@@ -101,9 +101,23 @@ KEYBOARD_LIBS   = gtk+-3.0 gmodule-2.0 libudev
 # ligada (org.freedesktop.ScreenSaver) e o controle (joystick) como
 # atividade. Residente: em C (GIO, Xlib, wayland-client, libudev).
 IDLE      = session/idle/big-wm-idle
-IDLE_LIBS = gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev
+IDLE_LIBS = gio-unix-2.0 x11 xext xscrnsaver xrandr wayland-client libudev
 IDLE_GEN  = session/idle/gen
-IDLE_XML  = $(WL_PROTOCOLS)/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml
+# idle-inhibit e ext-idle-notify (wayland-protocols); o escurecimento antes
+# do bloqueio usa o wlr-gamma-control ou, no monitor que recusa a gama, uma
+# camada do wlr-layer-shell (os dois XML vêm com o código; o xdg-shell é
+# referência do layer-shell) com um pixel (single-pixel-buffer, viewporter).
+IDLE_PROTO = idle-inhibit-unstable-v1 ext-idle-notify-v1 wlr-gamma-control-unstable-v1 \
+	wlr-layer-shell-unstable-v1 xdg-shell viewporter single-pixel-buffer-v1
+IDLE_XML_idle-inhibit-unstable-v1      = $(WL_PROTOCOLS)/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml
+IDLE_XML_ext-idle-notify-v1            = $(WL_PROTOCOLS)/staging/ext-idle-notify/ext-idle-notify-v1.xml
+IDLE_XML_wlr-gamma-control-unstable-v1 = session/idle/protocols/wlr-gamma-control-unstable-v1.xml
+IDLE_XML_wlr-layer-shell-unstable-v1   = session/idle/protocols/wlr-layer-shell-unstable-v1.xml
+IDLE_XML_xdg-shell                     = $(WL_PROTOCOLS)/stable/xdg-shell/xdg-shell.xml
+IDLE_XML_viewporter                    = $(WL_PROTOCOLS)/stable/viewporter/viewporter.xml
+IDLE_XML_single-pixel-buffer-v1        = $(WL_PROTOCOLS)/staging/single-pixel-buffer/single-pixel-buffer-v1.xml
+IDLE_GEN_H = $(IDLE_PROTO:%=$(IDLE_GEN)/%-client-protocol.h)
+IDLE_GEN_C = $(IDLE_PROTO:%=$(IDLE_GEN)/%-protocol.c)
 # Controle na tela do big-keyboard por cima do bloqueio (Wayland): layout e
 # desenho copiados em session/lockscreen/bk/.
 GAMEPAD_OVL_SRC = session/lockscreen/bk/bk-controls.c session/lockscreen/bk/bk-ctlpaint.c
@@ -243,19 +257,20 @@ install-zoom: $(ZOOM_PLUGIN)
 
 lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE) $(IDLE)
 
-$(IDLE_GEN)/idle-inhibit-unstable-v1-client-protocol.h: $(IDLE_XML)
-	$(INSTALL) -d $(IDLE_GEN)
-	$(WL_SCANNER) client-header $< $@
+define IDLE_PROTO_RULES
+$(IDLE_GEN)/$(1)-client-protocol.h: $(IDLE_XML_$(1))
+	$$(INSTALL) -d $$(IDLE_GEN)
+	$$(WL_SCANNER) client-header $$< $$@
 
-$(IDLE_GEN)/idle-inhibit-unstable-v1-protocol.c: $(IDLE_XML)
-	$(INSTALL) -d $(IDLE_GEN)
-	$(WL_SCANNER) private-code $< $@
+$(IDLE_GEN)/$(1)-protocol.c: $(IDLE_XML_$(1))
+	$$(INSTALL) -d $$(IDLE_GEN)
+	$$(WL_SCANNER) private-code $$< $$@
+endef
+$(foreach p,$(IDLE_PROTO),$(eval $(call IDLE_PROTO_RULES,$(p))))
 
-$(IDLE): $(IDLE).c $(GAMEPAD_SRC) session/lockscreen/big-wm-gamepad.h \
-		$(IDLE_GEN)/idle-inhibit-unstable-v1-client-protocol.h $(IDLE_GEN)/idle-inhibit-unstable-v1-protocol.c
+$(IDLE): $(IDLE).c $(GAMEPAD_SRC) session/lockscreen/big-wm-gamepad.h $(IDLE_GEN_H) $(IDLE_GEN_C)
 	$(CC) -std=gnu11 $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -I$(IDLE_GEN) \
-		$$($(PKG_CONFIG) --cflags $(IDLE_LIBS)) -o $@ $< $(GAMEPAD_SRC) \
-		$(IDLE_GEN)/idle-inhibit-unstable-v1-protocol.c \
+		$$($(PKG_CONFIG) --cflags $(IDLE_LIBS)) -o $@ $< $(GAMEPAD_SRC) $(IDLE_GEN_C) \
 		$(LDFLAGS) $$($(PKG_CONFIG) --libs $(IDLE_LIBS)) -lm
 
 $(KEYBOARD_MODULE): session/lockscreen/gtklock-keyboard.c $(OSK_SRC) $(OSK_HDR) $(GAMEPAD_OVL_SRC) $(GAMEPAD_OVL_HDR)

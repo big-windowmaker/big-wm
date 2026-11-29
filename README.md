@@ -356,6 +356,10 @@ Wayland).
   jogo SDL, o Firefox, o Chromium, o VLC ou o mpv pedem, a tela não apaga nem
   bloqueia; e o controle (joystick) conta como atividade por 30 s, para jogos
   em janela. Ao fim do pedido ou da atividade a contagem recomeça do zero.
+  Nos 30 s antes do bloqueio a tela escurece aos poucos (a gama dos
+  monitores; no Wayland, onde o monitor não aceita gama, uma camada
+  translúcida); mexer o mouse, digitar ou usar o controle traz o brilho de
+  volta sem bloquear.
 
 Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 [docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md](docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md).

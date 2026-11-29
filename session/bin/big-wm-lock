@@ -37,7 +37,11 @@ wayland=0
 
 if [ "${1:-}" = --watch ]; then
 	if [ "$wayland" = 0 ]; then
-		exec xss-lock ${XDG_SESSION_ID:+--session="$XDG_SESSION_ID"} --transfer-sleep-lock -- "$0"
+		# -n: com ciclo no protetor de tela do X (o big-wm-idle o põe quando
+		# escurece a tela antes), a ativação é só o aviso (o big-wm-idle
+		# escurece) e o bloqueio vem no ciclo; com ciclo 0 o xss-lock
+		# bloqueia na ativação, como sem o -n.
+		exec xss-lock ${XDG_SESSION_ID:+--session="$XDG_SESSION_ID"} --transfer-sleep-lock -n true -- "$0"
 	fi
 	# Wayland: a inatividade é do próprio wlmaker (ScreenLock); aqui só o
 	# logind. O swayidle acha a sessão pelo XDG_SESSION_ID e, com -w, só

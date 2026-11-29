@@ -11,6 +11,11 @@
 #           segura; Gamepad=false, Inhibit=false e LockAfter=0 valem ao vivo.
 #  Wayland  (wlmaker com ScreenLock.SettingsFile) o mesmo arquivo dá o tempo
 #           do bloqueio; um pedido segura; ao soltar, não bloqueia na hora.
+#  Escurecimento (Fade, LockAfter=33): X11, o protetor ativa aos 3 s com
+#           ciclo de 30 s (o bloqueio do xss-lock -n), a gama cai e volta com
+#           atividade, sem Fade o ciclo é 0; Wayland, o aviso do
+#           ext-idle-notify aos 3 s pega a gama dos monitores e um pedido a
+#           devolve, sem bloquear.
 #
 # uso: idle.sh <big-wm-idle>   (WLMAKER=... para outro wlmaker)
 set -u
@@ -146,7 +151,8 @@ then
 	}
 	conf LockAfter=3 Gamepad=true Inhibit=true
 	if start_idle; then
-		xset q | grep -q 'timeout:  3 ' || fail "X11: LockAfter=3 não virou o tempo do protetor: $(xset q | grep timeout)"
+		xset q | grep -q 'timeout:  3 .*cycle:  0' ||
+			fail "X11: LockAfter=3 não virou o tempo do protetor (ciclo 0): $(xset q | grep timeout)"
 		sleep 3.5
 		saver "sem atividade, 3,5 s com prazo de 3 s" on
 		# Os ScreenSaverNotify, que o xss-lock recebe (ele bloqueia no ON):
@@ -236,6 +242,48 @@ EOF2
 		sleep 3.6
 		saver "Inhibit=false: pedido ignorado" on
 		wait "$cpid"
+		# Escurecimento: a gama do CRTC (o Xvfb começa com zeros: uma linear
+		# antes) cai depois da ativação e volta com atividade.
+		if cc -o "$dir/gam" -x c - -lX11 -lXrandr 2>/dev/null <<'EOF2'
+#include <X11/Xlib.h>
+#include <X11/extensions/Xrandr.h>
+#include <stdio.h>
+int main(int argc, char **argv) {
+    (void)argv;
+    Display *d = XOpenDisplay(NULL);
+    if (!d) return 1;
+    XRRScreenResources *r = XRRGetScreenResourcesCurrent(d, DefaultRootWindow(d));
+    if (!r || r->ncrtc < 1) return 1;
+    XRRCrtcGamma *g = XRRGetCrtcGamma(d, r->crtcs[0]);
+    if (!g || g->size < 2) return 1;
+    if (argc > 1) {
+        for (int i = 0; i < g->size; i++) g->red[i] = g->green[i] = g->blue[i] = i * 65535 / (g->size - 1);
+        XRRSetCrtcGamma(d, r->crtcs[0], g);
+        XSync(d, False);
+    }
+    printf("%u\n", g->red[g->size - 1]);
+    return 0;
+}
+EOF2
+		then
+			"$dir/gam" linear >/dev/null
+			conf LockAfter=33 Gamepad=false Inhibit=true Fade=true
+			sleep 0.7
+			xset q | grep -q 'timeout:  3 .*cycle:  30' ||
+				fail "X11: Fade com LockAfter=33: esperado protetor aos 3 s com ciclo 30: $(xset q | grep timeout)"
+			xset s reset
+			sleep 4.5
+			g=$("$dir/gam")
+			[ "${g:-65535}" -lt 65000 ] || fail "X11: 1,5 s depois da ativação a gama não caiu ($g)"
+			xset s reset
+			sleep 0.4
+			g=$("$dir/gam")
+			[ "$g" = 65535 ] || fail "X11: a atividade não devolveu a gama ($g)"
+			conf LockAfter=33 Gamepad=false Inhibit=true Fade=false
+			sleep 0.7
+			xset q | grep -q 'timeout:  33 .*cycle:  0' ||
+				fail "X11: Fade=false: esperado protetor aos 33 s com ciclo 0: $(xset q | grep timeout)"
+		fi
 		stop_idle
 	fi
 	kill "${pids[-1]}" 2>/dev/null
@@ -280,6 +328,39 @@ if [ -n "$wlmaker" ] && grep -qa 'LockAfter=' "$wlmaker" && [ -r "$here/../../da
 			locked "4 s depois do UnInhibit" sim
 			wait "$cpid"
 			stop_idle
+			# Escurecimento: o aviso aos 3 s (o bloqueio seria aos 33 s).
+			rm -f "$dir/locked"
+			conf LockAfter=33 Fade=true
+			: >"$dir/idle.log"
+			# Brilho médio da tela (grim, PPM): o headless com pixman recusa a
+			# gama, então é a camada translúcida que escurece.
+			shot() {
+				command -v grim >/dev/null || { echo -; return; }
+				grim -t ppm "$dir/shot.ppm" 2>/dev/null || { echo -; return; }
+				python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read()
+w, h = (int(x) for x in d[:64].split()[1:3])
+p = d[len(d) - w * h * 3:][::97]
+print(sum(p) * 100 // (len(p) * 255))' "$dir/shot.ppm"
+			}
+			before=$(shot)
+			if start_idle; then
+				sleep 9
+				grep -q 'escurecendo' "$dir/idle.log" || fail "Wayland: sem o aviso do ext-idle-notify aos 3 s"
+				grep -Eq 'gama de [0-9]+ pontos|camada translúcida' "$dir/idle.log" ||
+					fail "Wayland: nem a gama nem a camada escureceram um monitor"
+				during=$(shot)
+				if [ "$before" != - ] && [ "$during" != - ] && [ "$before" -gt 10 ]; then
+					[ "$during" -lt $((before * 90 / 100)) ] ||
+						fail "Wayland: 6 s escurecendo, a tela não escureceu (brilho $before% -> $during%)"
+				fi
+				client 1 uninhibit 0
+				grep -q 'brilho de volta' "$dir/idle.log" || fail "Wayland: um pedido não devolveu o brilho"
+				after=$(shot)
+				[ "$after" = "$before" ] || fail "Wayland: depois do pedido o brilho não voltou ($before% -> $after%)"
+				locked "escurecendo, LockAfter=33" não
+				stop_idle
+			fi
 		fi
 	fi
 else
