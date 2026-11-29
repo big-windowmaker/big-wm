@@ -1,53 +1,57 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// big-wm-idle: a tela não apaga nem bloqueia enquanto o usuário assiste a um
-// vídeo ou joga com um controle, nas duas sessões do Big WindowMaker.
+// big-wm-idle: a inatividade das duas sessões do Big WindowMaker (aba
+// Inatividade do Big WM Display Resolution): desligar o monitor, bloquear a
+// tela, suspender o computador e escurecer a tela antes; e nada disso
+// enquanto o usuário assiste a um vídeo ou joga com um controle.
 //
-// O bloqueio por inatividade conta só o teclado e o mouse: o xss-lock (X11)
-// segue o protetor de tela do servidor X e o wlmaker (Wayland), a entrada
-// dele. Um controle (joystick) não passa por nenhum dos dois, e o pedido dos
-// programas para manter a tela ligada (org.freedesktop.ScreenSaver.Inhibit:
-// Steam, jogos SDL, Firefox, Chromium, VLC, mpv...) não tinha quem atendesse.
-// Este serviço:
+// A inatividade conta só o teclado e o mouse: o protetor de tela do X e o
+// wlmaker (a entrada dele). Um controle (joystick) não passa por nenhum dos
+// dois, e o pedido dos programas para manter a tela ligada
+// (org.freedesktop.ScreenSaver.Inhibit: Steam, jogos SDL, Firefox,
+// Chromium, VLC, mpv...) não tinha quem atendesse. Este serviço:
 //
 //   - atende o org.freedesktop.ScreenSaver no barramento da sessão (só se
-//     ninguém mais o tiver): enquanto um programa segura um pedido, a tela
-//     não apaga nem bloqueia; o pedido acaba com UnInhibit ou quando o
-//     programa sai do barramento;
+//     ninguém mais o tiver): enquanto um programa segura um pedido, nada
+//     acontece; o pedido acaba com UnInhibit ou quando o programa sai do
+//     barramento;
 //   - lê os controles (os mesmos do teclado na tela de bloqueio,
 //     big-wm-gamepad.c: só joysticks, nunca um teclado, sem gravar nada):
 //     um botão, o direcional, um analógico ou um gatilho conta como
 //     atividade por HOLD_SECONDS;
-//   - X11: aplica o tempo do bloqueio (protetor de tela e DPMS do servidor X,
-//     que disparam o xss-lock) e, enquanto há atividade ou pedido, suspende
-//     o protetor (XScreenSaverSuspend);
-//   - Wayland: segura um inibidor do idle-inhibit-unstable-v1 no wlmaker
-//     (que lê o tempo sozinho, do mesmo arquivo: ScreenLock.SettingsFile).
+//   - X11: o protetor de tela do X ativa no primeiro dos eventos (menos o
+//     escurecimento); o monitor desliga pelo DPMS do X; o bloqueio e a
+//     suspensão contam a partir da ativação (o xss-lock só cuida da
+//     suspensão do computador e do "loginctl lock-session"). Quem suspende o
+//     protetor (este serviço, durante a atividade ou um pedido; jogos SDL)
+//     suspende tudo;
+//   - Wayland: segura um inibidor do idle-inhibit-unstable-v1 no wlmaker; os
+//     avisos do ext-idle-notify-v1 (que respeitam os inibidores) marcam o
+//     escurecimento, o monitor (wlr-output-power-management) e a suspensão;
+//     o wlmaker bloqueia sozinho (lê o LockAfter do mesmo arquivo:
+//     ScreenLock.SettingsFile).
 //
 // Ao fim da atividade ou do último pedido, a contagem recomeça do zero (a
 // tela não bloqueia logo que o vídeo para).
 //
-// Escurecimento: nos FADE_SECONDS antes do bloqueio a tela escurece aos
-// poucos (gama dos monitores); o teclado, o mouse, o controle ou um pedido
-// devolvem o brilho na hora. Quem marca o início é quem conta a inatividade:
-//   - X11: o protetor de tela do X ativa FADE_SECONDS antes e o xss-lock
-//     (com -n, aviso) bloqueia no ciclo seguinte, FADE_SECONDS depois. O
-//     protetor "externo" que o próprio xss-lock registra impede que o X
-//     apague a tela no início (só um programa pode registrá-lo: este não o
-//     faz). Quem suspende o protetor (XScreenSaverSuspend: jogos SDL)
-//     suspende também o escurecimento;
-//   - Wayland: o aviso do ext-idle-notify-v1 do wlmaker, que respeita os
-//     inibidores. A gama vem do wlr-gamma-control; o monitor que a recusa
-//     (máquina virtual, luz noturna) recebe uma camada preta translúcida
-//     (wlr-layer-shell, sem área de entrada). Se este serviço cair, o
-//     compositor devolve a gama e tira a camada sozinho.
+// Escurecimento: antes do primeiro evento a tela escurece aos poucos (a gama
+// dos monitores; no Wayland, o monitor que recusa a gama recebe uma camada
+// preta translúcida do wlr-layer-shell, sem área de entrada); o teclado, o
+// mouse, o controle ou um pedido devolvem o brilho na hora. Se este serviço
+// cair, o compositor do Wayland devolve a gama e tira a camada sozinho; um
+// monitor desligado por ele volta quando ele sobe de novo (o autostart o
+// reinicia).
 //
-// Preferências: ~/.config/big-wm/idle.conf (Configurações > Monitores, aba
-// Inatividade), relidas quando mudam:
-//   LockAfter=600   segundos sem atividade até bloquear (0: nunca)
-//   Gamepad=true    o controle conta como atividade
-//   Inhibit=true    atende os pedidos dos programas (vídeos, jogos)
-//   Fade=true       escurece a tela aos poucos antes de bloquear
+// Preferências: ~/.config/big-wm/idle.conf, relidas quando mudam (segundos
+// sem atividade; 0: nunca):
+//   LockAfter=600      bloquear a tela
+//   ScreenOff=600      desligar o monitor (sem a chave: o mesmo do bloqueio)
+//   SuspendAfter=0     suspender o computador (logind)
+//   Fade=true          escurecer a tela antes do primeiro evento
+//   FadeSeconds=30     por quanto tempo
+//   Gamepad=true       o controle conta como atividade
+//   Inhibit=true       atende os pedidos dos programas (vídeos, jogos)
+//   LockOnSuspend=true (lida pelo big-wm-lock) bloquear ao suspender
 //
 // Sem polling: o laço do GLib espera o barramento, o udev, os controles, a
 // conexão com o X ou o compositor, o arquivo e um prazo.
@@ -82,14 +86,17 @@
 #include "viewporter-client-protocol.h"
 #include "wlr-gamma-control-unstable-v1-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#include "wlr-output-power-management-unstable-v1-client-protocol.h"
 
 // Atividade do controle vale por este tempo; o bloqueio conta a partir do
 // fim dele.
 #define HOLD_SECONDS 30
 // O mesmo padrão do X, do wlmaker (ScreenLock.IdleSeconds) e da aba.
 #define DEFAULT_LOCK_AFTER 600
-// Escurecimento: duração, brilho no fim e passo.
+// Escurecimento: duração (padrão e limites), brilho no fim e passo.
 #define FADE_SECONDS 30
+#define FADE_MIN_SECONDS 5
+#define FADE_MAX_SECONDS 120
 #define FADE_LEVEL 0.15
 #define FADE_TICK_MS 100
 // Depois do prazo, o brilho volta (o bloqueio já cobre a tela).
@@ -156,20 +163,30 @@ typedef struct {
     struct wp_viewport *ov_viewport;
     struct wl_buffer *ov_buffer;
     bool ov_configured;
+    struct zwlr_output_power_v1 *power;
+    int power_mode;        // -1: ainda não se sabe; 0: desligado; 1: ligado
+    bool powered_off;      // desligado por este serviço (por inatividade)
 } wlout;
+
+// Avisos de inatividade do Wayland (ext-idle-notify-v1).
+enum { NOTE_FADE, NOTE_OFF, NOTE_SUSPEND, NOTE_COUNT };
 
 static struct {
     // Preferências
     char *conf_path;
     int lock_after;
+    int screen_off;
+    int suspend_after;
     bool gamepad;
     bool inhibit;
     bool fade;
+    int fade_seconds;
     GFileMonitor *conf_monitor;
 
     // Escurecimento
     bool fading;
     long long fade_t0;
+    int fade_len;
     double fade_level;
     guint fade_tick;
 
@@ -194,7 +211,8 @@ static struct {
     Window root;
     bool has_xss, has_dpms, has_randr;
     int xss_event;
-    bool x_fade;           // o protetor do X tem o ciclo do escurecimento
+    int x_start;           // o protetor do X ativa aos x_start s (0: nunca)
+    guint x_lock_timer, x_suspend_timer;
     xcrtc *crtcs;
     int ncrtcs;
     guint x_source;
@@ -207,7 +225,8 @@ static struct {
     struct zwp_idle_inhibitor_v1 *wl_inhibitor;
     struct wl_seat *seat;
     struct ext_idle_notifier_v1 *idle_notifier;
-    struct ext_idle_notification_v1 *idle_note;
+    struct ext_idle_notification_v1 *notes[NOTE_COUNT];
+    struct zwlr_output_power_manager_v1 *power_manager;
     struct zwlr_gamma_control_manager_v1 *gamma_manager;
     struct zwlr_layer_shell_v1 *layer_shell;
     struct wp_viewporter *viewporter;
@@ -218,7 +237,12 @@ static struct {
 
     GMainLoop *loop;
     bool verbose;
-} S = {.lock_after = DEFAULT_LOCK_AFTER, .gamepad = true, .inhibit = true, .fade = true};
+} S = {.lock_after = DEFAULT_LOCK_AFTER,
+       .screen_off = DEFAULT_LOCK_AFTER,
+       .gamepad = true,
+       .inhibit = true,
+       .fade = true,
+       .fade_seconds = FADE_SECONDS};
 
 #define LOG(...)                                                                                                       \
     do {                                                                                                               \
@@ -227,6 +251,8 @@ static struct {
     } while (0)
 
 static void update(void);
+static void spawn_lock(bool idle);
+static void start_suspend(void);
 static void fade_start(void);
 static void fade_stop(const char *why);
 
@@ -242,10 +268,20 @@ parse_bool(const char *v, bool def)
     return def;
 }
 
+// Segundos (0: nunca) de "Chave=valor"; -1 se não vale.
+static int
+parse_seconds(const char *v)
+{
+    char *end;
+    errno = 0;
+    long n = strtol(v, &end, 10);
+    return !errno && end != v && !*end && n >= 0 && n < 2000000 ? (int)n : -1;
+}
+
 static void
 load_conf(void)
 {
-    int lock_after = DEFAULT_LOCK_AFTER;
+    int lock_after = DEFAULT_LOCK_AFTER, screen_off = -1, suspend_after = 0, fade_seconds = FADE_SECONDS;
     bool gamepad = true, inhibit = true, fade = true;
     char *text = NULL;
     if (g_file_get_contents(S.conf_path, &text, NULL, NULL)) {
@@ -257,35 +293,65 @@ load_conf(void)
                 continue;
             *eq = '\0';
             const char *k = line, *v = eq + 1;
-            if (!strcmp(k, "LockAfter")) {
-                char *end;
-                errno = 0;
-                long n = strtol(v, &end, 10);
-                if (!errno && end != v && !*end && n >= 0 && n < 2000000)
-                    lock_after = (int)n;
-            } else if (!strcmp(k, "Gamepad")) {
+            int n = parse_seconds(v);
+            if (!strcmp(k, "LockAfter") && n >= 0)
+                lock_after = n;
+            else if (!strcmp(k, "ScreenOff") && n >= 0)
+                screen_off = n;
+            else if (!strcmp(k, "SuspendAfter") && n >= 0)
+                suspend_after = n;
+            else if (!strcmp(k, "FadeSeconds") && n >= FADE_MIN_SECONDS && n <= FADE_MAX_SECONDS)
+                fade_seconds = n;
+            else if (!strcmp(k, "Gamepad"))
                 gamepad = parse_bool(v, true);
-            } else if (!strcmp(k, "Inhibit")) {
+            else if (!strcmp(k, "Inhibit"))
                 inhibit = parse_bool(v, true);
-            } else if (!strcmp(k, "Fade")) {
+            else if (!strcmp(k, "Fade"))
                 fade = parse_bool(v, true);
-            }
         }
         g_strfreev(lines);
         g_free(text);
     }
     S.lock_after = lock_after;
+    // Sem a chave (o arquivo de antes desta opção): o monitor desliga junto
+    // com o bloqueio, como era.
+    S.screen_off = screen_off >= 0 ? screen_off : lock_after;
+    S.suspend_after = suspend_after;
     S.gamepad = gamepad;
     S.inhibit = inhibit;
     S.fade = fade;
-    LOG("preferências: LockAfter=%d Gamepad=%d Inhibit=%d Fade=%d\n", lock_after, gamepad, inhibit, fade);
+    S.fade_seconds = fade_seconds;
+    LOG("preferências: LockAfter=%d ScreenOff=%d SuspendAfter=%d Fade=%d FadeSeconds=%d Gamepad=%d Inhibit=%d\n",
+        S.lock_after, S.screen_off, S.suspend_after, fade, fade_seconds, gamepad, inhibit);
 }
 
-// O escurecimento cabe antes do bloqueio (com 1 minuto: dos 30 aos 60 s).
-static bool
-fade_wanted(void)
+// O primeiro evento (monitor, bloqueio ou suspensão); 0: nenhum.
+static int
+first_event(void)
 {
-    return S.fade && S.lock_after > FADE_SECONDS;
+    int first = 0;
+    int t[] = {S.lock_after, S.screen_off, S.suspend_after};
+    for (size_t i = 0; i < G_N_ELEMENTS(t); i++)
+        if (t[i] > 0 && (!first || t[i] < first))
+            first = t[i];
+    return first;
+}
+
+// O escurecimento antes do primeiro evento, se cabe (com 1 minuto e 30 s de
+// escurecimento: dos 30 aos 60 s); 0: sem escurecimento.
+static int
+fade_length(void)
+{
+    int first = first_event();
+    return S.fade && first > S.fade_seconds ? S.fade_seconds : 0;
+}
+
+// Quando começa (o escurecimento ou, sem ele, o primeiro evento); 0: nunca.
+static int
+start_at(void)
+{
+    int first = first_event();
+    return first ? first - fade_length() : 0;
 }
 
 // == X11 ====================================================================
@@ -310,31 +376,36 @@ x_error(Display *d, XErrorEvent *e)
 }
 
 static void
+x_cancel_timers(void)
+{
+    if (S.x_lock_timer)
+        g_source_remove(S.x_lock_timer);
+    if (S.x_suspend_timer)
+        g_source_remove(S.x_suspend_timer);
+    S.x_lock_timer = S.x_suspend_timer = 0;
+}
+
+static void
 x_apply_timeouts(void)
 {
     if (!S.dpy)
         return;
-    // Com o escurecimento, o protetor ativa FADE_SECONDS antes e o xss-lock
-    // (-n) bloqueia no ciclo; sem ele, ciclo 0: o xss-lock bloqueia na
-    // ativação. 0: nunca.
-    bool fade = fade_wanted() && S.has_xss;
-    int timeout = fade ? S.lock_after - FADE_SECONDS : S.lock_after;
-    // Sem preferir apagar: sem o xss-lock (sessão live) o X não apaga a tela
-    // no início do escurecimento (o monitor desliga pelo DPMS, no prazo);
-    // com ele, o protetor externo dele vale de qualquer jeito.
-    XSetScreenSaver(S.dpy, timeout, fade ? FADE_SECONDS : 0, fade ? DontPreferBlanking : PreferBlanking,
-                    AllowExposures);
-    S.x_fade = fade;
-    if (!fade)
-        fade_stop("escurecimento desligado");
+    // O protetor ativa no começo (o escurecimento ou o primeiro evento); o
+    // bloqueio e a suspensão contam a partir da ativação. Sem preferir
+    // apagar: o X nunca apaga a tela sozinho (o monitor desliga pelo DPMS).
+    S.x_start = S.has_xss ? start_at() : 0;
+    x_cancel_timers();
+    fade_stop("o tempo mudou");
+    XSetScreenSaver(S.dpy, S.x_start, 0, DontPreferBlanking, AllowExposures);
     if (S.has_dpms) {
-        // O monitor desliga junto com o bloqueio (o padrão do Xorg: os dois
-        // aos 10 minutos); nunca bloquear também deixa o monitor ligado.
-        CARD16 t = (CARD16)MIN(S.lock_after, 65535);
+        CARD16 t = (CARD16)MIN(S.screen_off, 65535);
         DPMSSetTimeouts(S.dpy, t, t, t);
+        if (S.screen_off > 0)
+            DPMSEnable(S.dpy);
     }
     XFlush(S.dpy);
-    LOG("X11: bloqueio e DPMS em %d s, escurecimento %s\n", S.lock_after, fade ? "sim" : "não");
+    LOG("X11: protetor aos %d s (escurecimento %d s), monitor %d s, bloqueio %d s, suspensão %d s\n", S.x_start,
+        fade_length(), S.screen_off, S.lock_after, S.suspend_after);
 }
 
 // Gama dos CRTCs ligados, guardada no início do escurecimento (a luz noturna
@@ -393,24 +464,50 @@ x_gamma_restore(void)
     XFlush(S.dpy);
 }
 
+static gboolean
+on_x_lock(gpointer data)
+{
+    (void)data;
+    S.x_lock_timer = 0;
+    LOG("X11: bloqueando por inatividade\n");
+    spawn_lock(true);
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean
+on_x_suspend(gpointer data)
+{
+    (void)data;
+    S.x_suspend_timer = 0;
+    start_suspend();
+    return G_SOURCE_REMOVE;
+}
+
 static void
 x_saver_event(const XScreenSaverNotifyEvent *e)
 {
-    // ON (não forçado): o aviso, FADE_SECONDS antes do ciclo que bloqueia.
-    // OFF: atividade. O ciclo (o bloqueio) fica com o fim do prazo do
-    // escurecimento.
-    if (e->state == ScreenSaverOn && !e->forced && S.x_fade)
-        fade_start();
-    else if (e->state == ScreenSaverOff)
+    // ON (não forçado): a inatividade chegou ao começo; o servidor não ativa
+    // enquanto alguém suspende o protetor (pedido, controle, jogo SDL). OFF:
+    // atividade, tudo recomeça.
+    if (e->state == ScreenSaverOn && !e->forced && S.x_start > 0) {
+        if (fade_length())
+            fade_start();
+        x_cancel_timers();
+        if (S.lock_after > 0)
+            S.x_lock_timer = g_timeout_add((guint)(S.lock_after - S.x_start) * 1000u, on_x_lock, NULL);
+        if (S.suspend_after > 0)
+            S.x_suspend_timer = g_timeout_add((guint)(S.suspend_after - S.x_start) * 1000u, on_x_suspend, NULL);
+    } else if (e->state == ScreenSaverOff) {
+        x_cancel_timers();
         fade_stop("atividade");
+    }
 }
 
 static void
 x_set_held(bool held)
 {
     // Ao soltar, a contagem recomeça do zero antes de o protetor voltar a
-    // contar (o xss-lock recebe só um OFF; o ON, que bloqueia, vem depois
-    // do prazo inteiro).
+    // contar (só um OFF; o ON vem depois do prazo inteiro).
     if (!held)
         XResetScreenSaver(S.dpy);
     if (S.has_xss)
@@ -558,6 +655,8 @@ wlout_free(gpointer p)
     if (o->ctl)
         zwlr_gamma_control_v1_destroy(o->ctl);
     ov_close(o);
+    if (o->power)
+        zwlr_output_power_v1_destroy(o->power);
     wl_output_destroy(o->output);
     g_free(o);
 }
@@ -687,43 +786,118 @@ wl_gamma_restore(void)
     wl_display_flush(S.wl);
 }
 
+// -- Energia dos monitores (wlr-output-power-management) --------------------
+
 static void
-idle_idled(void *data, struct ext_idle_notification_v1 *note)
+power_mode(void *data, struct zwlr_output_power_v1 *power, uint32_t mode)
 {
-    (void)data;
+    (void)power;
+    wlout *o = data;
+    o->power_mode = mode == ZWLR_OUTPUT_POWER_V1_MODE_ON;
+}
+
+static void
+power_failed(void *data, struct zwlr_output_power_v1 *power)
+{
+    // O monitor sumiu ou outro programa controla a energia dele.
+    wlout *o = data;
+    zwlr_output_power_v1_destroy(power);
+    o->power = NULL;
+    o->power_mode = -1;
+    o->powered_off = false;
+}
+
+static const struct zwlr_output_power_v1_listener power_listener = {power_mode, power_failed};
+
+static void
+power_ensure(wlout *o)
+{
+    if (o->power || !S.power_manager)
+        return;
+    o->power_mode = -1;
+    o->power = zwlr_output_power_manager_v1_get_output_power(S.power_manager, o->output);
+    zwlr_output_power_v1_add_listener(o->power, &power_listener, o);
+}
+
+static void
+wl_power_set(bool on)
+{
+    int n = 0;
+    for (guint i = 0; i < S.outputs->len; i++) {
+        wlout *o = g_ptr_array_index(S.outputs, i);
+        if (on && !o->powered_off)
+            continue;
+        power_ensure(o);
+        if (!o->power)
+            continue;
+        zwlr_output_power_v1_set_mode(o->power, on ? ZWLR_OUTPUT_POWER_V1_MODE_ON : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
+        o->powered_off = !on;
+        n++;
+    }
+    wl_display_flush(S.wl);
+    if (n)
+        LOG("Wayland: %d monitor(es) %s\n", n, on ? "ligado(s)" : "desligado(s)");
+}
+
+// -- Avisos de inatividade ---------------------------------------------------
+
+static void
+note_idled(void *data, struct ext_idle_notification_v1 *note)
+{
     (void)note;
-    if (fade_wanted())
+    switch (GPOINTER_TO_INT(data)) {
+    case NOTE_FADE:
         fade_start();
+        break;
+    case NOTE_OFF:
+        wl_power_set(false);
+        break;
+    case NOTE_SUSPEND:
+        start_suspend();
+        break;
+    }
 }
 
 static void
-idle_resumed(void *data, struct ext_idle_notification_v1 *note)
+note_resumed(void *data, struct ext_idle_notification_v1 *note)
 {
-    (void)data;
     (void)note;
-    fade_stop("atividade");
+    switch (GPOINTER_TO_INT(data)) {
+    case NOTE_FADE:
+        fade_stop("atividade");
+        break;
+    case NOTE_OFF:
+        wl_power_set(true);
+        break;
+    }
 }
 
-static const struct ext_idle_notification_v1_listener idle_listener = {idle_idled, idle_resumed};
+static const struct ext_idle_notification_v1_listener note_listener = {note_idled, note_resumed};
 
-// O aviso vem FADE_SECONDS antes do bloqueio do wlmaker (que conta do mesmo
-// jeito: a mesma entrada, os mesmos inibidores, recomeça ao fim do último).
+// Os avisos contam como o wlmaker conta o bloqueio: a mesma entrada, os
+// mesmos inibidores, recomeçam ao fim do último.
 static void
 wl_idle_rearm(void)
 {
     if (!S.wl)
         return;
-    if (S.idle_note) {
-        ext_idle_notification_v1_destroy(S.idle_note);
-        S.idle_note = NULL;
+    for (int i = 0; i < NOTE_COUNT; i++) {
+        if (S.notes[i]) {
+            ext_idle_notification_v1_destroy(S.notes[i]);
+            S.notes[i] = NULL;
+        }
     }
     fade_stop("o tempo mudou");
-    if (fade_wanted() && S.idle_notifier && S.seat) {
-        S.idle_note = ext_idle_notifier_v1_get_idle_notification(
-            S.idle_notifier, (uint32_t)(S.lock_after - FADE_SECONDS) * 1000u, S.seat);
-        ext_idle_notification_v1_add_listener(S.idle_note, &idle_listener, NULL);
-        LOG("Wayland: escurecimento aos %d s\n", S.lock_after - FADE_SECONDS);
+    wl_power_set(true);
+    int at[NOTE_COUNT] = {fade_length() ? start_at() : 0, S.power_manager ? S.screen_off : 0, S.suspend_after};
+    for (int i = 0; i < NOTE_COUNT && S.idle_notifier && S.seat; i++) {
+        if (at[i] <= 0)
+            continue;
+        S.notes[i] = ext_idle_notifier_v1_get_idle_notification(S.idle_notifier, (uint32_t)at[i] * 1000u, S.seat);
+        ext_idle_notification_v1_add_listener(S.notes[i], &note_listener, GINT_TO_POINTER(i));
     }
+    LOG("Wayland: escurecimento aos %d s, monitor %d s, suspensão %d s\n", at[NOTE_FADE], at[NOTE_OFF],
+        at[NOTE_SUSPEND]);
     wl_display_flush(S.wl);
 }
 
@@ -749,6 +923,8 @@ registry_global(void *data, struct wl_registry *reg, uint32_t name, const char *
         S.viewporter = wl_registry_bind(reg, name, &wp_viewporter_interface, 1);
     } else if (!strcmp(iface, wp_single_pixel_buffer_manager_v1_interface.name)) {
         S.pixel_manager = wl_registry_bind(reg, name, &wp_single_pixel_buffer_manager_v1_interface, 1);
+    } else if (!strcmp(iface, zwlr_output_power_manager_v1_interface.name)) {
+        S.power_manager = wl_registry_bind(reg, name, &zwlr_output_power_manager_v1_interface, 1);
     } else if (!strcmp(iface, wl_output_interface.name)) {
         wlout *o = g_new0(wlout, 1);
         o->name = name;
@@ -823,6 +999,20 @@ wl_open(void)
     if (!S.idle_notifier || !S.seat || (!S.gamma_manager && !(S.layer_shell && S.viewporter && S.pixel_manager)))
         g_printerr("big-wm-idle: o compositor não tem o ext-idle-notify-v1 e o wlr-gamma-control ou o "
                    "wlr-layer-shell: sem escurecimento\n");
+    if (!S.power_manager)
+        g_printerr("big-wm-idle: o compositor não tem o wlr-output-power-management: o monitor não desliga\n");
+    // Um monitor que ficou desligado (este serviço caiu com ele desligado)
+    // volta a ligar.
+    for (guint i = 0; i < S.outputs->len; i++)
+        power_ensure(g_ptr_array_index(S.outputs, i));
+    wl_display_roundtrip(S.wl);
+    for (guint i = 0; i < S.outputs->len; i++) {
+        wlout *o = g_ptr_array_index(S.outputs, i);
+        if (o->power && o->power_mode == 0) {
+            zwlr_output_power_v1_set_mode(o->power, ZWLR_OUTPUT_POWER_V1_MODE_ON);
+            LOG("Wayland: um monitor estava desligado: ligando\n");
+        }
+    }
     wl_idle_rearm();
     wl_display_flush(S.wl);
     S.wl_source = g_unix_fd_add(wl_display_get_fd(S.wl), G_IO_IN | G_IO_HUP | G_IO_ERR, on_wl_readable, NULL);
@@ -846,12 +1036,12 @@ on_fade_tick(gpointer data)
 {
     (void)data;
     long long t = bwg_now_ms() - S.fade_t0;
-    if (t >= FADE_SECONDS * 1000LL + FADE_GRACE_MS) {
+    if (t >= S.fade_len * 1000LL + FADE_GRACE_MS) {
         S.fade_tick = 0;
         fade_stop("o prazo acabou");
         return G_SOURCE_REMOVE;
     }
-    double p = MIN(1.0, t / (FADE_SECONDS * 1000.0));
+    double p = MIN(1.0, t / (S.fade_len * 1000.0));
     gamma_apply(1.0 - (1.0 - FADE_LEVEL) * p);
     if (S.dpy)
         x_drain();
@@ -861,12 +1051,13 @@ on_fade_tick(gpointer data)
 static void
 fade_start(void)
 {
-    if (S.fading)
+    if (S.fading || !fade_length())
         return;
     S.fading = true;
+    S.fade_len = fade_length();
     S.fade_t0 = bwg_now_ms();
     S.fade_level = 1.0;
-    LOG("escurecendo: o bloqueio vem em %d s\n", FADE_SECONDS);
+    LOG("escurecendo por %d s\n", S.fade_len);
     if (S.dpy)
         x_gamma_save();
     if (S.wl)
@@ -1044,15 +1235,56 @@ on_sender_vanished(GDBusConnection *c, const char *name, gpointer data)
         update();
 }
 
+// idle: por inatividade (X11); o big-wm-lock só bloqueia se a sessão tem o
+// bloqueio automático (a sessão live não tem).
 static void
-start_lock(void)
+spawn_lock(bool idle)
 {
     GError *err = NULL;
-    char *argv[] = {"big-wm-lock", NULL};
+    char *argv[] = {"big-wm-lock", idle ? "--idle" : NULL, NULL};
     if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &err)) {
         g_printerr("big-wm-idle: big-wm-lock: %s\n", err->message);
         g_error_free(err);
     }
+}
+
+static void
+start_lock(void)
+{
+    spawn_lock(false);
+}
+
+static void
+on_suspend_done(GObject *src, GAsyncResult *res, gpointer data)
+{
+    (void)data;
+    GError *err = NULL;
+    GVariant *r = g_dbus_connection_call_finish(G_DBUS_CONNECTION(src), res, &err);
+    if (r) {
+        g_variant_unref(r);
+    } else {
+        g_printerr("big-wm-idle: suspender: %s\n", err->message);
+        g_error_free(err);
+    }
+}
+
+// Suspende pelo logind (o mesmo que o menu "Suspender"); o bloqueio ao
+// suspender, se ligado, vem do big-wm-lock (xss-lock / swayidle).
+static void
+start_suspend(void)
+{
+    GError *err = NULL;
+    GDBusConnection *sys = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, &err);
+    if (!sys) {
+        g_printerr("big-wm-idle: suspender: %s\n", err->message);
+        g_error_free(err);
+        return;
+    }
+    LOG("suspendendo por inatividade\n");
+    g_dbus_connection_call(sys, "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+                           "Suspend", g_variant_new("(b)", FALSE), NULL, G_DBUS_CALL_FLAGS_NONE, 10000, NULL,
+                           on_suspend_done, NULL);
+    g_object_unref(sys);
 }
 
 static void
@@ -1162,10 +1394,10 @@ on_conf_changed(GFileMonitor *m, GFile *f, GFile *other, GFileMonitorEvent ev, g
         ev != G_FILE_MONITOR_EVENT_DELETED && ev != G_FILE_MONITOR_EVENT_MOVED_IN &&
         ev != G_FILE_MONITOR_EVENT_RENAMED)
         return;
-    int old = S.lock_after;
-    bool old_fade = S.fade;
+    int old[] = {S.lock_after, S.screen_off, S.suspend_after, S.fade, S.fade_seconds};
     load_conf();
-    if (S.lock_after != old || S.fade != old_fade) {
+    int now[] = {S.lock_after, S.screen_off, S.suspend_after, S.fade, S.fade_seconds};
+    if (memcmp(old, now, sizeof old)) {
         x_apply_timeouts();
         wl_idle_rearm();
     }
@@ -1253,6 +1485,10 @@ main(int argc, char **argv)
     // Ao sair, a tela volta ao normal (o brilho também: a gama neutra chega
     // à tela antes de os controles saírem).
     fade_stop("saindo");
+    if (S.wl)
+        wl_power_set(true);
+    if (S.dpy)
+        x_cancel_timers();
     if (S.gamma_release) {
         g_source_remove(S.gamma_release);
         wl_display_roundtrip(S.wl);

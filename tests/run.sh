@@ -3628,6 +3628,43 @@ grep -q 'view-reveal' data/lock/gtklock-layout.ui.in && fail "gtklock: sem botã
 grep -q '<property name="invisible-char">●</property>' data/lock/gtklock-layout.ui.in ||
 	fail "gtklock: a senha aparece como bolinhas (●), não como dígitos"
 grep -q 'already_locked' session/bin/big-wm-lock || fail "big-wm-lock: bloqueio já ativo conferido por sessão"
+
+# Inatividade e suspensão (aba Inatividade): --idle só bloqueia no X11 se a
+# sessão tem o bloqueio automático (o xss-lock; a live não o inicia); sem
+# LockOnSuspend, a suspensão (XSS_SLEEP_LOCK_FD do xss-lock, --before-sleep
+# do swayidle) não bloqueia. Bloqueadores de mentira: nada aparece na tela.
+bl_dir=$(mktemp -d)
+mkdir -p "$bl_dir/bin" "$bl_dir/cfg/big-wm" "$bl_dir/run"
+chmod 700 "$bl_dir/run"
+for c in xsecurelock i3lock gtklock swaylock; do
+	printf '#!/bin/sh\necho %s >>"%s/locked"\n' "$c" "$bl_dir" >"$bl_dir/bin/$c"
+	chmod +x "$bl_dir/bin/$c"
+done
+printf '#!/bin/sh\nexit 1\n' >"$bl_dir/bin/big-wm-lockscreen"
+# O xss-lock "roda" com BL_XSS=0 (o texto é o script: sem expandir aqui).
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncase " $* " in *" xss-lock "*) exit "${BL_XSS:-1}" ;; esac\nexec /usr/bin/pgrep "$@"\n' >"$bl_dir/bin/pgrep"
+chmod +x "$bl_dir/bin/big-wm-lockscreen" "$bl_dir/bin/pgrep"
+bl_run() { # esperado(sim|não) descrição tipo LockOnSuspend [env...] -- args
+	local want=$1 what=$2 type=$3 los=$4 got=não vars=()
+	shift 4
+	while [ "$#" -gt 0 ] && [ "$1" != -- ]; do vars+=("$1"); shift; done
+	shift
+	printf '[Idle]\nLockOnSuspend=%s\n' "$los" >"$bl_dir/cfg/big-wm/idle.conf"
+	rm -f "$bl_dir/locked"
+	env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_CONFIG_HOME="$bl_dir/cfg" \
+		XDG_RUNTIME_DIR="$bl_dir/run" XDG_SESSION_TYPE="$type" DISPLAY=:bl WAYLAND_DISPLAY=bl-none \
+		BIG_WM_DATADIR="$PWD/data" "${vars[@]}" bash session/bin/big-wm-lock "$@" >/dev/null 2>&1 </dev/null
+	[ -s "$bl_dir/locked" ] && got=sim
+	[ "$got" = "$want" ] || fail "big-wm-lock: $what: bloqueou=$got (esperado $want)"
+}
+bl_run não "X11, inatividade sem o xss-lock (sessão live)" x11 true BL_XSS=1 -- --idle
+bl_run sim "X11, inatividade com o xss-lock" x11 true BL_XSS=0 -- --idle
+bl_run sim "X11, suspensão com LockOnSuspend=true" x11 true XSS_SLEEP_LOCK_FD=9 --
+bl_run não "X11, suspensão com LockOnSuspend=false" x11 false XSS_SLEEP_LOCK_FD=9 --
+bl_run não "Wayland, suspensão (swayidle) com LockOnSuspend=0" wayland 0 -- --before-sleep
+bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
+rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||
 	fail "big-wm-lock: o xsecurelock precisa do caminho completo do auth_big_wm (senão usa o auth_x11)"
@@ -3698,7 +3735,7 @@ if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev w
 	fi
 fi
 rm -rf "$id_dir"
-pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, tempo do bloqueio e escurecimento antes dele nas duas sessões)"
+pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, monitor, bloqueio, suspensão e escurecimento nas duas sessões; bloquear ao suspender)"
 
 # 9. Traduções (gettext, docs/i18n/14-testes-validacao.md): catálogos
 #    válidos, POTFILES completo, POT em dia, nenhum texto novo sem marcação

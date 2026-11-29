@@ -350,16 +350,18 @@ Wayland).
   desfoque, escurecimento, o que a janela mostra e os caracteres da senha, com
   prévia.
 - **Inatividade** (Configurações > Monitores, aba Inatividade; arquivo
-  `~/.config/big-wm/idle.conf`, o mesmo nas duas sessões): o tempo até
-  bloquear (no X11 o monitor desliga junto; "Nunca" desliga os dois). O
-  `big-wm-idle` atende o `org.freedesktop.ScreenSaver`: enquanto a Steam, um
-  jogo SDL, o Firefox, o Chromium, o VLC ou o mpv pedem, a tela não apaga nem
-  bloqueia; e o controle (joystick) conta como atividade por 30 s, para jogos
-  em janela. Ao fim do pedido ou da atividade a contagem recomeça do zero.
-  Nos 30 s antes do bloqueio a tela escurece aos poucos (a gama dos
-  monitores; no Wayland, onde o monitor não aceita gama, uma camada
-  translúcida); mexer o mouse, digitar ou usar o controle traz o brilho de
-  volta sem bloquear.
+  `~/.config/big-wm/idle.conf`, o mesmo nas duas sessões): quando desligar o
+  monitor, bloquear a tela e suspender o computador (cada um com o seu
+  tempo, ou nunca), escurecer a tela aos poucos antes do primeiro deles (10 s
+  a 1 min; mexer o mouse, digitar ou usar o controle traz o brilho de volta)
+  e se a suspensão (menu, tampa, botão) bloqueia a tela. O `big-wm-idle`
+  cuida de tudo isso (no Wayland o monitor desliga pelo
+  wlr-output-power-management e o wlmaker bloqueia) e atende o
+  `org.freedesktop.ScreenSaver`: enquanto a Steam, um jogo SDL, o Firefox, o
+  Chromium, o VLC ou o mpv pedem, nada acontece; e o controle (joystick)
+  conta como atividade por 30 s, para jogos em janela. Ao fim do pedido ou
+  da atividade a contagem recomeça do zero. Na sessão live não há bloqueio
+  automático.
 
 Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 [docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md](docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md).

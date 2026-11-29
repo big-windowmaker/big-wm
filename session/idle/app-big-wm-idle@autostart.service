@@ -1,0 +1,6 @@
+# Big WindowMaker: o big-wm-idle volta se cair. No X11 é ele quem bloqueia a
+# tela, desliga o monitor e suspende por inatividade; no Wayland, um monitor
+# que ele desligou só volta a ligar com ele rodando.
+[Service]
+Restart=on-failure
+RestartSec=2

@@ -11,11 +11,15 @@
 #           segura; Gamepad=false, Inhibit=false e LockAfter=0 valem ao vivo.
 #  Wayland  (wlmaker com ScreenLock.SettingsFile) o mesmo arquivo dá o tempo
 #           do bloqueio; um pedido segura; ao soltar, não bloqueia na hora.
-#  Escurecimento (Fade, LockAfter=33): X11, o protetor ativa aos 3 s com
-#           ciclo de 30 s (o bloqueio do xss-lock -n), a gama cai e volta com
-#           atividade, sem Fade o ciclo é 0; Wayland, o aviso do
-#           ext-idle-notify aos 3 s pega a gama dos monitores e um pedido a
-#           devolve, sem bloquear.
+#  Escurecimento (Fade, LockAfter=33): X11, o protetor ativa aos 3 s, a
+#           gama cai e volta com atividade, sem Fade o protetor ativa no
+#           prazo; Wayland, o aviso do ext-idle-notify aos 3 s pega a gama dos
+#           monitores e um pedido a devolve, sem bloquear.
+#  Bloqueio, monitor e suspensão: X11, o big-wm-idle chama o big-wm-lock
+#           --idle e o Suspend do logind (de mentira, no barramento do teste)
+#           a partir da ativação do protetor; atividade cancela; Wayland, o
+#           wlmaker desliga os monitores (wlr-output-power-management), o
+#           logind recebe o Suspend e um pedido religa os monitores.
 #
 # uso: idle.sh <big-wm-idle>   (WLMAKER=... para outro wlmaker)
 set -u
@@ -39,10 +43,13 @@ mkdir -p "$dir/rt" "$dir/home/.config/big-wm" "$dir/safebin"
 chmod 700 "$dir/rt"
 # Nada do sistema de verdade: nem desligar, nem o systemd do usuário.
 for c in systemctl loginctl reboot poweroff halt shutdown systemd-run dbus-update-activation-environment \
-	big-wm-session-ctl big-wm-lock; do
+	big-wm-session-ctl; do
 	printf '#!/bin/sh\nexit 1\n' >"$dir/safebin/$c"
 	chmod +x "$dir/safebin/$c"
 done
+# O bloqueio de mentira só anota.
+printf '#!/bin/sh\necho "big-wm-lock $*" >>"%s/lock.log"\n' "$dir" >"$dir/safebin/big-wm-lock"
+chmod +x "$dir/safebin/big-wm-lock"
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
 export HOME=$dir/home XDG_CONFIG_HOME=$dir/home/.config XDG_RUNTIME_DIR=$dir/rt PATH=$dir/safebin:$PATH
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent BIG_WM_LOCK_GAMEPAD=0
@@ -60,6 +67,25 @@ dbus-daemon --config-file="$dir/bus.conf" --fork --print-address=3 --print-pid=4
 pids+=("$(cat "$dir/bus.pid")")
 DBUS_SESSION_BUS_ADDRESS=$(head -n1 "$dir/bus.addr")
 export DBUS_SESSION_BUS_ADDRESS
+# Um logind de mentira no mesmo barramento (o "de sistema" do teste): anota
+# os pedidos de suspensão.
+DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
+python3 -I - "$dir/suspend.log" <<'PYEOF' &
+import sys
+from gi.repository import Gio, GLib
+xml = ("<node><interface name='org.freedesktop.login1.Manager'><method name='Suspend'>"
+       "<arg type='b' direction='in'/></method></interface></node>")
+iface = Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0]
+def call(conn, sender, path, i, method, params, inv):
+    with open(sys.argv[1], "a") as f:
+        f.write("Suspend\n")
+    inv.return_value(None)
+def acquired(conn, name):
+    conn.register_object("/org/freedesktop/login1", iface, call, None, None)
+Gio.bus_own_name(Gio.BusType.SYSTEM, "org.freedesktop.login1", 0, acquired, None, None)
+GLib.MainLoop().run()
+PYEOF
+pids+=($!)
 
 bad=0
 fail() {
@@ -269,8 +295,8 @@ EOF2
 			"$dir/gam" linear >/dev/null
 			conf LockAfter=33 Gamepad=false Inhibit=true Fade=true
 			sleep 0.7
-			xset q | grep -q 'timeout:  3 .*cycle:  30' ||
-				fail "X11: Fade com LockAfter=33: esperado protetor aos 3 s com ciclo 30: $(xset q | grep timeout)"
+			xset q | grep -q 'timeout:  3 .*cycle:  0' ||
+				fail "X11: Fade com LockAfter=33: esperado protetor aos 3 s: $(xset q | grep timeout)"
 			xset s reset
 			sleep 4.5
 			g=$("$dir/gam")
@@ -284,6 +310,26 @@ EOF2
 			xset q | grep -q 'timeout:  33 .*cycle:  0' ||
 				fail "X11: Fade=false: esperado protetor aos 33 s com ciclo 0: $(xset q | grep timeout)"
 		fi
+		# Bloqueio aos 6 s e suspensão aos 8 s, escurecendo por 5 s antes
+		# (o protetor ativa a 1 s); atividade no meio cancela os dois.
+		conf LockAfter=6 ScreenOff=0 SuspendAfter=8 Fade=true FadeSeconds=5 Gamepad=false Inhibit=true
+		sleep 0.7
+		xset q | grep -q 'timeout:  1 ' || fail "X11: protetor no começo do escurecimento (1 s): $(xset q | grep timeout)"
+		: >"$dir/lock.log"
+		: >"$dir/suspend.log"
+		xset s reset
+		sleep 4
+		# Usando o computador dos 4 aos 9 s (escurecia desde 1 s).
+		for _ in $(seq 10); do
+			xset s reset
+			sleep 0.5
+		done
+		[ -s "$dir/lock.log" ] && fail "X11: bloqueou com atividade desde os 4 s: $(cat "$dir/lock.log")"
+		[ -s "$dir/suspend.log" ] && fail "X11: suspendeu com atividade desde os 4 s"
+		xset s reset
+		sleep 9
+		grep -qx 'big-wm-lock --idle' "$dir/lock.log" || fail "X11: sem o big-wm-lock --idle aos 6 s: $(cat "$dir/lock.log")"
+		grep -q Suspend "$dir/suspend.log" || fail "X11: sem o Suspend do logind aos 8 s"
 		stop_idle
 	fi
 	kill "${pids[-1]}" 2>/dev/null
@@ -359,6 +405,20 @@ print(sum(p) * 100 // (len(p) * 255))' "$dir/shot.ppm"
 				after=$(shot)
 				[ "$after" = "$before" ] || fail "Wayland: depois do pedido o brilho não voltou ($before% -> $after%)"
 				locked "escurecendo, LockAfter=33" não
+				stop_idle
+			fi
+			# Monitor aos 6 s (o wlmaker desliga as saídas) e suspensão aos
+			# 8 s; um pedido religa os monitores.
+			conf LockAfter=0 ScreenOff=6 SuspendAfter=8 Fade=true FadeSeconds=5
+			: >"$dir/suspend.log"
+			if start_idle; then
+				sleep 9.5
+				grep -q 'Output power: Powered off' "$dir/wlmaker.log" ||
+					fail "Wayland: o monitor não desligou aos 6 s: $(grep -i 'output power' "$dir/wlmaker.log" | tail -2)"
+				grep -q Suspend "$dir/suspend.log" || fail "Wayland: sem o Suspend do logind aos 8 s"
+				client 1 uninhibit 0
+				grep -q 'Output power: Powered on' "$dir/wlmaker.log" || fail "Wayland: um pedido não religou o monitor"
+				locked "LockAfter=0" não
 				stop_idle
 			fi
 		fi
