@@ -349,6 +349,13 @@ Wayland).
 - **Configurações > Tela de bloqueio** (`big-wm-lock-settings`): fundo,
   desfoque, escurecimento, o que a janela mostra e os caracteres da senha, com
   prévia.
+- **Inatividade** (Configurações > Monitores, aba Inatividade; arquivo
+  `~/.config/big-wm/idle.conf`, o mesmo nas duas sessões): o tempo até
+  bloquear (no X11 o monitor desliga junto; "Nunca" desliga os dois). O
+  `big-wm-idle` atende o `org.freedesktop.ScreenSaver`: enquanto a Steam, um
+  jogo SDL, o Firefox, o Chromium, o VLC ou o mpv pedem, a tela não apaga nem
+  bloqueia; e o controle (joystick) conta como atividade por 30 s, para jogos
+  em janela. Ao fim do pedido ou da atividade a contagem recomeça do zero.
 
 Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 [docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md](docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md).
@@ -480,7 +487,7 @@ convertido do Window Maker na sessão Wayland ("SessÃ£o").
 | `big-wm-themes` | any | Logo, temas e estilos do Window Maker, tema de ícones `BigWindowMaker`, papéis de parede e emblemas das sessões |
 | `big-wm-welcome` | any | Boas-vindas do primeiro login (Apresentando o Big WindowMaker), X11 e Wayland |
 | `big-wm-notifications` | x86_64 | Notificações: balões que não tiram o foco, central com histórico, Não perturbe e sininho na bandeja (X11 e Wayland) |
-| `big-wm-lockscreen` | x86_64 | **Tela de bloqueio OPENSTEP**: fundo desfocado, módulos `auth_big_wm` e `saver_big_wm` do xsecurelock, teclado na tela do gtklock e o controle de videogame |
+| `big-wm-lockscreen` | x86_64 | **Tela de bloqueio OPENSTEP**: fundo desfocado, módulos `auth_big_wm` e `saver_big_wm` do xsecurelock, teclado na tela do gtklock e o controle de videogame; `big-wm-idle` (vídeos, jogos e controle mantêm a tela ligada) |
 | `big-wm-locate-pointer` | x86_64 | Sacudir o mouse aumenta o ponteiro (no Wayland, o daemon só grava a configuração e o wlmaker desenha); `big-wm-xkill` e o cursor da caveira |
 | `big-wm-zoom` | x86_64 | Ampliação da tela com Ctrl+Alt+roda na sessão X11 (plugin do picom 13) |
 | `big-wm-name` | any | Nome do sistema: "Big WindowMaker, based on BigLinux" no os-release, no lsb-release e no console; substitui o `bigcommunity-name` |

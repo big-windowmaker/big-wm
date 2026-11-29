@@ -30,7 +30,7 @@ license=('GPL-2.0-or-later')
 makedepends=('git' 'python' 'desktop-file-utils' 'librsvg' 'json-glib' 'libdbusmenu-glib'
 	'gtk3' 'gtk-layer-shell' 'wayland' 'wayland-protocols' 'pango' 'libx11' 'gettext'
 	'libxi' 'libxfixes' 'libxext' 'libxcursor' 'libxrandr' 'libxres' 'cairo' 'gdk-pixbuf2'
-	'fontconfig' 'systemd-libs'
+	'fontconfig' 'systemd-libs' 'libxss'
 	'libxcb' 'xcb-util-keysyms' 'libev' 'pixman'
 	'grub' 'freetype2' 'gsfonts')
 # tests/run.sh pula o shellcheck quando ele falta; no build do pacote ele roda.
@@ -251,8 +251,10 @@ package_big-wm-wayland() {
 		# (0173-0180); r96-9: soltar na coluna do Clip, abaixo dos ícones,
 		# põe o ícone no fim dela (0181: sem isso a bandeja arrastada para o
 		# fim do Clip era encerrada); r96-10: Rolagem, memória por modo e
-		# Ctrl+Alt do wmake-zones 0.5 (0182-0184)
-		'wlmaker>=1:0.8.r96.g5576886-10' 'xorg-xwayland' 'swaybg'
+		# Ctrl+Alt do wmake-zones 0.5 (0182-0184); r96-12: tempo do bloqueio
+		# pelo idle.conf (ScreenLock.SettingsFile) e contagem recomeçada ao
+		# fim do último inibidor (0187)
+		'wlmaker>=1:0.8.r96.g5576886-12' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.
@@ -354,9 +356,10 @@ package_big-wm-lockscreen() {
 	# Tudo o que os binários ligam direto (readelf: NEEDED): glib2 (libglib e
 	# libgobject); pango e harfbuzz: o teclado na tela (o do big-keyboard)
 	# escreve com o Pango no X11 também; libxext: big-wm-lockscreen;
-	# at-spi2-core (atk) e zlib: o módulo do gtklock.
+	# at-spi2-core (atk) e zlib: o módulo do gtklock; libxss e wayland: o
+	# big-wm-idle (inatividade).
 	depends=('glibc' 'libx11' 'libxext' 'libxi' 'libxrandr' 'cairo' 'pango' 'harfbuzz' 'gdk-pixbuf2' 'glib2'
-		'fontconfig' 'hicolor-icon-theme' 'gtk3' 'at-spi2-core' 'zlib' 'systemd-libs')
+		'fontconfig' 'hicolor-icon-theme' 'gtk3' 'at-spi2-core' 'zlib' 'systemd-libs' 'libxss' 'wayland')
 	optdepends=('xsecurelock: a tela de bloqueio na sessão X11'
 		'gtklock>=5: a tela de bloqueio na sessão Wayland (o módulo do teclado é da versão 5)'
 		'big-keyboard: o controle na tela aberto aparece por cima do bloqueio no Wayland (0.2.2 ou mais novo)')

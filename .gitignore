@@ -14,6 +14,8 @@ session/kwin-screenshot/big-wm-kwin-screenshot
 session/mic-tray/big-wm-mic-tray
 session/lockscreen/big-wm-lockscreen
 session/lockscreen/big-wm-keyboard.so
+session/idle/big-wm-idle
+session/idle/gen/
 session/zoom/big-wm-picom-zoom.so
 session/notifications/big-wm-notifications
 session/notifications/gen/

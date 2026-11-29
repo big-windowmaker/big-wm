@@ -97,6 +97,13 @@ XSECURELOCK_DIR = $(LIBDIR)/xsecurelock
 # Teclado na tela do bloqueio no Wayland: módulo do gtklock.
 KEYBOARD_MODULE = session/lockscreen/big-wm-keyboard.so
 KEYBOARD_LIBS   = gtk+-3.0 gmodule-2.0 libudev
+# Inatividade das duas sessões: pedidos dos programas para manter a tela
+# ligada (org.freedesktop.ScreenSaver) e o controle (joystick) como
+# atividade. Residente: em C (GIO, Xlib, wayland-client, libudev).
+IDLE      = session/idle/big-wm-idle
+IDLE_LIBS = gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev
+IDLE_GEN  = session/idle/gen
+IDLE_XML  = $(WL_PROTOCOLS)/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml
 # Controle na tela do big-keyboard por cima do bloqueio (Wayland): layout e
 # desenho copiados em session/lockscreen/bk/.
 GAMEPAD_OVL_SRC = session/lockscreen/bk/bk-controls.c session/lockscreen/bk/bk-ctlpaint.c
@@ -234,7 +241,22 @@ install-zoom: $(ZOOM_PLUGIN)
 	$(INSTALL_DATA) session/zoom/app-picom@autostart.service \
 		"$(DESTDIR)$(LIBDIR)/systemd/user/app-picom@autostart.service.d/big-wm-zoom.conf"
 
-lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE)
+lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE) $(IDLE)
+
+$(IDLE_GEN)/idle-inhibit-unstable-v1-client-protocol.h: $(IDLE_XML)
+	$(INSTALL) -d $(IDLE_GEN)
+	$(WL_SCANNER) client-header $< $@
+
+$(IDLE_GEN)/idle-inhibit-unstable-v1-protocol.c: $(IDLE_XML)
+	$(INSTALL) -d $(IDLE_GEN)
+	$(WL_SCANNER) private-code $< $@
+
+$(IDLE): $(IDLE).c $(GAMEPAD_SRC) session/lockscreen/big-wm-gamepad.h \
+		$(IDLE_GEN)/idle-inhibit-unstable-v1-client-protocol.h $(IDLE_GEN)/idle-inhibit-unstable-v1-protocol.c
+	$(CC) -std=gnu11 $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -I$(IDLE_GEN) \
+		$$($(PKG_CONFIG) --cflags $(IDLE_LIBS)) -o $@ $< $(GAMEPAD_SRC) \
+		$(IDLE_GEN)/idle-inhibit-unstable-v1-protocol.c \
+		$(LDFLAGS) $$($(PKG_CONFIG) --libs $(IDLE_LIBS)) -lm
 
 $(KEYBOARD_MODULE): session/lockscreen/gtklock-keyboard.c $(OSK_SRC) $(OSK_HDR) $(GAMEPAD_OVL_SRC) $(GAMEPAD_OVL_HDR)
 	$(CC) -std=gnu11 $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -fPIC -shared -fvisibility=hidden \
@@ -250,8 +272,10 @@ $(LOCKSCREEN): $(LOCKSCREEN).c $(OSK_SRC) $(OSK_HDR)
 bk-check:
 	session/lockscreen/bk/sync.sh --check $(BIG_KEYBOARD)
 
-install-lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE)
+install-lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE) $(IDLE)
 	$(INSTALL_BIN) $(LOCKSCREEN) $(DESTDIR)$(BINDIR)/big-wm-lockscreen
+	$(INSTALL_BIN) $(IDLE) $(DESTDIR)$(BINDIR)/big-wm-idle
+	$(INSTALL_DATA) session/idle/big-wm-idle.desktop $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/big-wm-idle.desktop
 	$(INSTALL) -Dm755 $(KEYBOARD_MODULE) $(DESTDIR)$(LIBDIR)/gtklock/big-wm-keyboard.so
 	$(INSTALL) -d $(DESTDIR)$(XSECURELOCK_DIR)
 	# O xsecurelock só aceita módulos que sejam arquivos comuns (recusa

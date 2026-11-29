@@ -920,6 +920,21 @@ sys.stdout.write("\n".join(l for l in t.split("\n") if "DrawerIcon" not in l))' 
 	[ "$(grep -c 'IgnoreDecorationChanges = YES;' "$home/GNUstep/Defaults/WMWindowAttributes")" = 1 ] &&
 		grep -q 'NoTitlebar = YES;' "$home/GNUstep/Defaults/WMWindowAttributes" ||
 		fail "firstrun não pôs a moldura do Window Maker no \"*\" do WMWindowAttributes (ou mexeu no resto)"
+	# Tempo do bloqueio do Wayland pela aba Inatividade (idle.conf): o
+	# ScreenLock de um Config.plist anterior ganha o SettingsFile uma vez.
+	printf '{\n    ScreenLock = {\n        IdleSeconds = 300;\n        Command = "/usr/bin/big-wm-lock";\n    };\n}\n' \
+		>"$home/.config/wlmaker/Config.plist"
+	rm -f "$home/.config/big-wm/migrations/wayland-idle-settings"
+	run_firstrun en_US.UTF-8 wayland
+	run_firstrun en_US.UTF-8 wayland
+	[ "$(grep -c 'SettingsFile = "~/.config/big-wm/idle.conf";' "$home/.config/wlmaker/Config.plist")" = 1 ] &&
+		grep -q 'IdleSeconds = 300;' "$home/.config/wlmaker/Config.plist" &&
+		python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" >/dev/null ||
+		fail "firstrun não pôs o idle.conf no ScreenLock do Config.plist (ou mexeu no resto): $(cat "$home/.config/wlmaker/Config.plist")"
+	sed -i '/SettingsFile/d' "$home/.config/wlmaker/Config.plist"
+	run_firstrun en_US.UTF-8 wayland
+	grep -q 'SettingsFile' "$home/.config/wlmaker/Config.plist" &&
+		fail "firstrun devolveu o SettingsFile do ScreenLock apagado pelo usuário"
 	sed -i '/ServerDecoration/d' "$home/.config/wlmaker/Config.plist"
 	run_firstrun en_US.UTF-8 wayland
 	grep -q 'ServerDecoration' "$home/.config/wlmaker/Config.plist" &&
@@ -3656,6 +3671,34 @@ grep -q 'lock_opt VirtualKeyboard && args+=(-m' session/bin/big-wm-lock &&
 	fail "big-wm-lock: o módulo do gtklock vale para todos (VirtualKeyboard=false tira só o teclado)"
 rm -rf "$ls_dir"
 pass "tela de bloqueio (fundo, prévia, layout do gtklock, conversa com o authproto, controle físico)"
+
+# Inatividade (big-wm-idle): pedidos para manter a tela ligada e o controle
+# como atividade, nas duas sessões; o tempo do bloqueio pelo idle.conf.
+id_dir=$(mktemp -d)
+grep -q '^    ScreenLock = {$' data/wlmaker/Config.plist.in &&
+	sed -n '/^    ScreenLock = {$/,/^    };$/p' data/wlmaker/Config.plist.in |
+	grep -q 'SettingsFile = "~/.config/big-wm/idle.conf";' ||
+	fail "Config.plist do wlmaker: o ScreenLock sem o SettingsFile do idle.conf"
+grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' session/idle/big-wm-idle.desktop ||
+	fail "big-wm-idle.desktop: só nas sessões Big WindowMaker (o org.freedesktop.ScreenSaver é do Plasma, do XFCE...)"
+grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null &&
+	fail "big-wm-idle: sem ativação D-Bus do org.freedesktop.ScreenSaver (tomaria o nome nos outros desktops)"
+if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
+	command -v wayland-scanner >/dev/null; then
+	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||
+		{ touch session/idle/big-wm-idle.c && make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1; }; then
+		session/idle/big-wm-idle --help >/dev/null 2>&1 || fail "big-wm-idle --help"
+		tests/integration/idle.sh session/idle/big-wm-idle >"$id_dir/idle.log" 2>&1
+		case $? in
+		0 | 77) ;;
+		*) fail "big-wm-idle: $(grep FALHOU "$id_dir/idle.log" | head -n5)" ;;
+		esac
+	else
+		fail "big-wm-idle não compila sem avisos: $(tail -n5 "$id_dir/build.log")"
+	fi
+fi
+rm -rf "$id_dir"
+pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, tempo do bloqueio nas duas sessões)"
 
 # 9. Traduções (gettext, docs/i18n/14-testes-validacao.md): catálogos
 #    válidos, POTFILES completo, POT em dia, nenhum texto novo sem marcação

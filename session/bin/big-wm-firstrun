@@ -1644,6 +1644,22 @@ migrate_wayland_frames() {
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
+# Inatividade (novembro de 2026): o tempo do bloqueio do wlmaker vem do
+# arquivo da aba Inatividade de Configurações > Monitores, o mesmo da sessão
+# X11 (SettingsFile no ScreenLock de um Config.plist anterior). Uma vez só
+# (a marca): quem tirar não vê voltar. Um wlmaker sem a chave a ignora.
+migrate_wayland_idle() {
+	local config=$1 mark=$config_home/big-wm/migrations/wayland-idle-settings
+	[ -w "$config" ] && [ ! -e "$mark" ] || return 0
+	grep -q '^    ScreenLock = {$' "$config" || return 0
+	if ! sed -n '/^    ScreenLock = {$/,/^    };$/p' "$config" | grep -q 'SettingsFile'; then
+		sed -i -e '/^    ScreenLock = {$/,/^    };$/{' \
+			-e '/^    };$/i\        SettingsFile = "~/.config/big-wm/idle.conf";' -e '}' "$config" || return 0
+		log "tempo do bloqueio pela aba Inatividade: $config"
+	fi
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
 # "Configurações..." dos lançadores do Dock e do Clip (wlmaker com os menus
 # do Window Maker): o comando entra num Config.plist que ainda não o tem,
 # logo depois do ThemeFile.
@@ -1698,6 +1714,7 @@ setup_wayland() {
 	migrate_wayland_pointer_tools "$dst/Config.plist"
 	migrate_wayland_dock_settings "$dst/Config.plist"
 	migrate_wayland_frames "$dst/Config.plist"
+	migrate_wayland_idle "$dst/Config.plist"
 	migrate_browser_wayland "$dst/State.plist"
 	migrate_wayland_icons "$dst/State.plist"
 	migrate_wayland_dock_keys "$dst/State.plist"
