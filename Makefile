@@ -106,16 +106,13 @@ IDLE_GEN  = session/idle/gen
 # idle-inhibit e ext-idle-notify (wayland-protocols); o escurecimento antes
 # do bloqueio usa o wlr-gamma-control ou, no monitor que recusa a gama, uma
 # camada do wlr-layer-shell (o xdg-shell é referência do layer-shell) com um
-# pixel (single-pixel-buffer, viewporter); o monitor desliga pelo
-# wlr-output-power-management. Os XML wlr-* vêm com o código.
+# pixel (single-pixel-buffer, viewporter). Os XML wlr-* vêm com o código.
 IDLE_PROTO = idle-inhibit-unstable-v1 ext-idle-notify-v1 wlr-gamma-control-unstable-v1 \
-	wlr-layer-shell-unstable-v1 xdg-shell viewporter single-pixel-buffer-v1 \
-	wlr-output-power-management-unstable-v1
+	wlr-layer-shell-unstable-v1 xdg-shell viewporter single-pixel-buffer-v1
 IDLE_XML_idle-inhibit-unstable-v1      = $(WL_PROTOCOLS)/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml
 IDLE_XML_ext-idle-notify-v1            = $(WL_PROTOCOLS)/staging/ext-idle-notify/ext-idle-notify-v1.xml
 IDLE_XML_wlr-gamma-control-unstable-v1 = session/idle/protocols/wlr-gamma-control-unstable-v1.xml
 IDLE_XML_wlr-layer-shell-unstable-v1   = session/idle/protocols/wlr-layer-shell-unstable-v1.xml
-IDLE_XML_wlr-output-power-management-unstable-v1 = session/idle/protocols/wlr-output-power-management-unstable-v1.xml
 IDLE_XML_xdg-shell                     = $(WL_PROTOCOLS)/stable/xdg-shell/xdg-shell.xml
 IDLE_XML_viewporter                    = $(WL_PROTOCOLS)/stable/viewporter/viewporter.xml
 IDLE_XML_single-pixel-buffer-v1        = $(WL_PROTOCOLS)/staging/single-pixel-buffer/single-pixel-buffer-v1.xml

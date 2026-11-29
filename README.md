@@ -355,8 +355,9 @@ Wayland).
   tempo, ou nunca), escurecer a tela aos poucos antes do primeiro deles (10 s
   a 1 min; mexer o mouse, digitar ou usar o controle traz o brilho de volta)
   e se a suspensão (menu, tampa, botão) bloqueia a tela. O `big-wm-idle`
-  cuida de tudo isso (no Wayland o monitor desliga pelo
-  wlr-output-power-management e o wlmaker bloqueia) e atende o
+  cuida de tudo isso (no Wayland o wlmaker bloqueia e o monitor fica
+  ligado: no wlroots um monitor desligado é tratado como desconectado) e
+  atende o
   `org.freedesktop.ScreenSaver`: enquanto a Steam, um jogo SDL, o Firefox, o
   Chromium, o VLC ou o mpv pedem, nada acontece; e o controle (joystick)
   conta como atividade por 30 s, para jogos em janela. Ao fim do pedido ou

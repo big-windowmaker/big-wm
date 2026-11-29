@@ -3735,7 +3735,7 @@ if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev w
 	fi
 fi
 rm -rf "$id_dir"
-pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, monitor, bloqueio, suspensão e escurecimento nas duas sessões; bloquear ao suspender)"
+pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, monitor no X11, bloqueio, suspensão e escurecimento nas duas sessões; bloquear ao suspender)"
 
 # 9. Traduções (gettext, docs/i18n/14-testes-validacao.md): catálogos
 #    válidos, POTFILES completo, POT em dia, nenhum texto novo sem marcação

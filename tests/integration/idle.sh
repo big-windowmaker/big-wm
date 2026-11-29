@@ -18,8 +18,8 @@
 #  Bloqueio, monitor e suspensão: X11, o big-wm-idle chama o big-wm-lock
 #           --idle e o Suspend do logind (de mentira, no barramento do teste)
 #           a partir da ativação do protetor; atividade cancela; Wayland, o
-#           wlmaker desliga os monitores (wlr-output-power-management), o
-#           logind recebe o Suspend e um pedido religa os monitores.
+#           logind recebe o Suspend e o monitor nunca é desligado (no wlroots
+#           um monitor desligado some, como desconectado: o wlmaker caiu).
 #
 # uso: idle.sh <big-wm-idle>   (WLMAKER=... para outro wlmaker)
 set -u
@@ -407,17 +407,15 @@ print(sum(p) * 100 // (len(p) * 255))' "$dir/shot.ppm"
 				locked "escurecendo, LockAfter=33" não
 				stop_idle
 			fi
-			# Monitor aos 6 s (o wlmaker desliga as saídas) e suspensão aos
-			# 8 s; um pedido religa os monitores.
+			# Suspensão aos 8 s; o ScreenOff (6 s) não desliga o monitor no
+			# Wayland.
 			conf LockAfter=0 ScreenOff=6 SuspendAfter=8 Fade=true FadeSeconds=5
 			: >"$dir/suspend.log"
 			if start_idle; then
 				sleep 9.5
-				grep -q 'Output power: Powered off' "$dir/wlmaker.log" ||
-					fail "Wayland: o monitor não desligou aos 6 s: $(grep -i 'output power' "$dir/wlmaker.log" | tail -2)"
+				grep -q 'Output power' "$dir/wlmaker.log" &&
+					fail "Wayland: o monitor foi desligado: $(grep -i 'output power' "$dir/wlmaker.log" | tail -2)"
 				grep -q Suspend "$dir/suspend.log" || fail "Wayland: sem o Suspend do logind aos 8 s"
-				client 1 uninhibit 0
-				grep -q 'Output power: Powered on' "$dir/wlmaker.log" || fail "Wayland: um pedido não religou o monitor"
 				locked "LockAfter=0" não
 				stop_idle
 			fi

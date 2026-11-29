@@ -27,9 +27,11 @@
 //     suspende tudo;
 //   - Wayland: segura um inibidor do idle-inhibit-unstable-v1 no wlmaker; os
 //     avisos do ext-idle-notify-v1 (que respeitam os inibidores) marcam o
-//     escurecimento, o monitor (wlr-output-power-management) e a suspensão;
-//     o wlmaker bloqueia sozinho (lê o LockAfter do mesmo arquivo:
-//     ScreenLock.SettingsFile).
+//     escurecimento e a suspensão; o wlmaker bloqueia sozinho (lê o
+//     LockAfter do mesmo arquivo: ScreenLock.SettingsFile). O monitor não
+//     desliga: no wlroots um monitor desligado some do Wayland (o wl_output
+//     é destruído) e todos tratam como desconectado (os perfis de monitor
+//     são reaplicados, o Dock muda de lugar; o wlmaker caiu assim).
 //
 // Ao fim da atividade ou do último pedido, a contagem recomeça do zero (a
 // tela não bloqueia logo que o vídeo para).
@@ -38,14 +40,14 @@
 // dos monitores; no Wayland, o monitor que recusa a gama recebe uma camada
 // preta translúcida do wlr-layer-shell, sem área de entrada); o teclado, o
 // mouse, o controle ou um pedido devolvem o brilho na hora. Se este serviço
-// cair, o compositor do Wayland devolve a gama e tira a camada sozinho; um
-// monitor desligado por ele volta quando ele sobe de novo (o autostart o
-// reinicia).
+// cair, o compositor do Wayland devolve a gama e tira a camada sozinho (o
+// autostart o reinicia: no X11 é ele quem bloqueia).
 //
 // Preferências: ~/.config/big-wm/idle.conf, relidas quando mudam (segundos
 // sem atividade; 0: nunca):
 //   LockAfter=600      bloquear a tela
-//   ScreenOff=600      desligar o monitor (sem a chave: o mesmo do bloqueio)
+//   ScreenOff=600      desligar o monitor, só no X11 (sem a chave: o mesmo do
+//                      bloqueio)
 //   SuspendAfter=0     suspender o computador (logind)
 //   Fade=true          escurecer a tela antes do primeiro evento
 //   FadeSeconds=30     por quanto tempo
@@ -86,7 +88,6 @@
 #include "viewporter-client-protocol.h"
 #include "wlr-gamma-control-unstable-v1-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
-#include "wlr-output-power-management-unstable-v1-client-protocol.h"
 
 // Atividade do controle vale por este tempo; o bloqueio conta a partir do
 // fim dele.
@@ -163,13 +164,10 @@ typedef struct {
     struct wp_viewport *ov_viewport;
     struct wl_buffer *ov_buffer;
     bool ov_configured;
-    struct zwlr_output_power_v1 *power;
-    int power_mode;        // -1: ainda não se sabe; 0: desligado; 1: ligado
-    bool powered_off;      // desligado por este serviço (por inatividade)
 } wlout;
 
 // Avisos de inatividade do Wayland (ext-idle-notify-v1).
-enum { NOTE_FADE, NOTE_OFF, NOTE_SUSPEND, NOTE_COUNT };
+enum { NOTE_FADE, NOTE_SUSPEND, NOTE_COUNT };
 
 static struct {
     // Preferências
@@ -226,7 +224,6 @@ static struct {
     struct wl_seat *seat;
     struct ext_idle_notifier_v1 *idle_notifier;
     struct ext_idle_notification_v1 *notes[NOTE_COUNT];
-    struct zwlr_output_power_manager_v1 *power_manager;
     struct zwlr_gamma_control_manager_v1 *gamma_manager;
     struct zwlr_layer_shell_v1 *layer_shell;
     struct wp_viewporter *viewporter;
@@ -325,12 +322,12 @@ load_conf(void)
         S.lock_after, S.screen_off, S.suspend_after, fade, fade_seconds, gamepad, inhibit);
 }
 
-// O primeiro evento (monitor, bloqueio ou suspensão); 0: nenhum.
+// O primeiro evento (monitor, só no X11; bloqueio ou suspensão); 0: nenhum.
 static int
 first_event(void)
 {
     int first = 0;
-    int t[] = {S.lock_after, S.screen_off, S.suspend_after};
+    int t[] = {S.lock_after, S.wl ? 0 : S.screen_off, S.suspend_after};
     for (size_t i = 0; i < G_N_ELEMENTS(t); i++)
         if (t[i] > 0 && (!first || t[i] < first))
             first = t[i];
@@ -655,8 +652,6 @@ wlout_free(gpointer p)
     if (o->ctl)
         zwlr_gamma_control_v1_destroy(o->ctl);
     ov_close(o);
-    if (o->power)
-        zwlr_output_power_v1_destroy(o->power);
     wl_output_destroy(o->output);
     g_free(o);
 }
@@ -786,59 +781,6 @@ wl_gamma_restore(void)
     wl_display_flush(S.wl);
 }
 
-// -- Energia dos monitores (wlr-output-power-management) --------------------
-
-static void
-power_mode(void *data, struct zwlr_output_power_v1 *power, uint32_t mode)
-{
-    (void)power;
-    wlout *o = data;
-    o->power_mode = mode == ZWLR_OUTPUT_POWER_V1_MODE_ON;
-}
-
-static void
-power_failed(void *data, struct zwlr_output_power_v1 *power)
-{
-    // O monitor sumiu ou outro programa controla a energia dele.
-    wlout *o = data;
-    zwlr_output_power_v1_destroy(power);
-    o->power = NULL;
-    o->power_mode = -1;
-    o->powered_off = false;
-}
-
-static const struct zwlr_output_power_v1_listener power_listener = {power_mode, power_failed};
-
-static void
-power_ensure(wlout *o)
-{
-    if (o->power || !S.power_manager)
-        return;
-    o->power_mode = -1;
-    o->power = zwlr_output_power_manager_v1_get_output_power(S.power_manager, o->output);
-    zwlr_output_power_v1_add_listener(o->power, &power_listener, o);
-}
-
-static void
-wl_power_set(bool on)
-{
-    int n = 0;
-    for (guint i = 0; i < S.outputs->len; i++) {
-        wlout *o = g_ptr_array_index(S.outputs, i);
-        if (on && !o->powered_off)
-            continue;
-        power_ensure(o);
-        if (!o->power)
-            continue;
-        zwlr_output_power_v1_set_mode(o->power, on ? ZWLR_OUTPUT_POWER_V1_MODE_ON : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
-        o->powered_off = !on;
-        n++;
-    }
-    wl_display_flush(S.wl);
-    if (n)
-        LOG("Wayland: %d monitor(es) %s\n", n, on ? "ligado(s)" : "desligado(s)");
-}
-
 // -- Avisos de inatividade ---------------------------------------------------
 
 static void
@@ -848,9 +790,6 @@ note_idled(void *data, struct ext_idle_notification_v1 *note)
     switch (GPOINTER_TO_INT(data)) {
     case NOTE_FADE:
         fade_start();
-        break;
-    case NOTE_OFF:
-        wl_power_set(false);
         break;
     case NOTE_SUSPEND:
         start_suspend();
@@ -865,9 +804,6 @@ note_resumed(void *data, struct ext_idle_notification_v1 *note)
     switch (GPOINTER_TO_INT(data)) {
     case NOTE_FADE:
         fade_stop("atividade");
-        break;
-    case NOTE_OFF:
-        wl_power_set(true);
         break;
     }
 }
@@ -888,16 +824,14 @@ wl_idle_rearm(void)
         }
     }
     fade_stop("o tempo mudou");
-    wl_power_set(true);
-    int at[NOTE_COUNT] = {fade_length() ? start_at() : 0, S.power_manager ? S.screen_off : 0, S.suspend_after};
+    int at[NOTE_COUNT] = {fade_length() ? start_at() : 0, S.suspend_after};
     for (int i = 0; i < NOTE_COUNT && S.idle_notifier && S.seat; i++) {
         if (at[i] <= 0)
             continue;
         S.notes[i] = ext_idle_notifier_v1_get_idle_notification(S.idle_notifier, (uint32_t)at[i] * 1000u, S.seat);
         ext_idle_notification_v1_add_listener(S.notes[i], &note_listener, GINT_TO_POINTER(i));
     }
-    LOG("Wayland: escurecimento aos %d s, monitor %d s, suspensão %d s\n", at[NOTE_FADE], at[NOTE_OFF],
-        at[NOTE_SUSPEND]);
+    LOG("Wayland: escurecimento aos %d s, suspensão %d s\n", at[NOTE_FADE], at[NOTE_SUSPEND]);
     wl_display_flush(S.wl);
 }
 
@@ -923,8 +857,6 @@ registry_global(void *data, struct wl_registry *reg, uint32_t name, const char *
         S.viewporter = wl_registry_bind(reg, name, &wp_viewporter_interface, 1);
     } else if (!strcmp(iface, wp_single_pixel_buffer_manager_v1_interface.name)) {
         S.pixel_manager = wl_registry_bind(reg, name, &wp_single_pixel_buffer_manager_v1_interface, 1);
-    } else if (!strcmp(iface, zwlr_output_power_manager_v1_interface.name)) {
-        S.power_manager = wl_registry_bind(reg, name, &zwlr_output_power_manager_v1_interface, 1);
     } else if (!strcmp(iface, wl_output_interface.name)) {
         wlout *o = g_new0(wlout, 1);
         o->name = name;
@@ -999,20 +931,6 @@ wl_open(void)
     if (!S.idle_notifier || !S.seat || (!S.gamma_manager && !(S.layer_shell && S.viewporter && S.pixel_manager)))
         g_printerr("big-wm-idle: o compositor não tem o ext-idle-notify-v1 e o wlr-gamma-control ou o "
                    "wlr-layer-shell: sem escurecimento\n");
-    if (!S.power_manager)
-        g_printerr("big-wm-idle: o compositor não tem o wlr-output-power-management: o monitor não desliga\n");
-    // Um monitor que ficou desligado (este serviço caiu com ele desligado)
-    // volta a ligar.
-    for (guint i = 0; i < S.outputs->len; i++)
-        power_ensure(g_ptr_array_index(S.outputs, i));
-    wl_display_roundtrip(S.wl);
-    for (guint i = 0; i < S.outputs->len; i++) {
-        wlout *o = g_ptr_array_index(S.outputs, i);
-        if (o->power && o->power_mode == 0) {
-            zwlr_output_power_v1_set_mode(o->power, ZWLR_OUTPUT_POWER_V1_MODE_ON);
-            LOG("Wayland: um monitor estava desligado: ligando\n");
-        }
-    }
     wl_idle_rearm();
     wl_display_flush(S.wl);
     S.wl_source = g_unix_fd_add(wl_display_get_fd(S.wl), G_IO_IN | G_IO_HUP | G_IO_ERR, on_wl_readable, NULL);
@@ -1485,8 +1403,6 @@ main(int argc, char **argv)
     // Ao sair, a tela volta ao normal (o brilho também: a gama neutra chega
     // à tela antes de os controles saírem).
     fade_stop("saindo");
-    if (S.wl)
-        wl_power_set(true);
     if (S.dpy)
         x_cancel_timers();
     if (S.gamma_release) {
