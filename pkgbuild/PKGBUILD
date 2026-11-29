@@ -253,8 +253,9 @@ package_big-wm-wayland() {
 		# fim do Clip era encerrada); r96-10: Rolagem, memória por modo e
 		# Ctrl+Alt do wmake-zones 0.5 (0182-0184); r96-12: tempo do bloqueio
 		# pelo idle.conf (ScreenLock.SettingsFile) e contagem recomeçada ao
-		# fim do último inibidor (0187)
-		'wlmaker>=1:0.8.r96.g5576886-12' 'xorg-xwayland' 'swaybg'
+		# fim do último inibidor (0187); r96-13: a sessão não cai quando um
+		# monitor volta com a tela bloqueada (0188)
+		'wlmaker>=1:0.8.r96.g5576886-13' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.

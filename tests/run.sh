@@ -3222,16 +3222,21 @@ for f in big-wm-firstrun big-wm-wprefs-sync big-wm-session-ctl logger; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
 done
 for f in big-wm-dock-audio big-wm-dock-controller; do printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"; done
-printf 'big_wm_nocsd() { :; }\n' >"$sw/lib/big-wm-env.sh"
-# wlmaker falso: anota o WLR_RENDERER de cada vez; falha sem o pixman
-# (SW_MODE=fail), sempre (always) ou sai bem (ok)
+printf 'big_wm_nocsd() { :; }\nbig_wm_step() { shift; "$@"; }\n' >"$sw/lib/big-wm-env.sh"
+# wlmaker falso: como o de verdade, zera o ~/.cache/wlmaker.log ao iniciar
+# (até com --help); anota o WLR_RENDERER de cada vez; falha sem o pixman
+# (SW_MODE=fail), sempre (always), trava com um FATAL (trap: sai com 133,
+# SIGTRAP) ou sai bem (ok)
 cat >"$sw/bin/wlmaker" <<'EOF'
 #!/bin/sh
+mkdir -p "$HOME/.cache"
+echo "wlmaker $*" >"$HOME/.cache/wlmaker.log"
 [ "$1" = --help ] && exit 0
 echo "${WLR_RENDERER:-auto}" >>"$SW_LOG"
 case $SW_MODE in
 ok) exit 0 ;;
 always) exit 1 ;;
+trap) echo "(FATAL) ASSERT failed: teste" >>"$HOME/.cache/wlmaker.log"; exit 133 ;;
 fail) [ "$WLR_RENDERER" = pixman ] && exit 0 || exit 1 ;;
 esac
 EOF
@@ -3259,8 +3264,32 @@ sw_run always '' 0
 sw_run always
 [ "$sw_status" = 1 ] && [ "$sw_calls" = "auto pixman " ] ||
 	fail "startbigwm-wayland: o status da segunda tentativa se perdeu ($sw_status: $sw_calls)"
+# O log da sessão anterior (a que travou) vira .old antes de qualquer
+# execução do wlmaker, que o zeraria; uma sessão que termina num travamento
+# fica também em ~/.cache/big-wm-crash (as 5 últimas).
+mkdir -p "$sw/home/.cache/big-wm-crash"
+echo "(FATAL) a sessão anterior" >"$sw/home/.cache/wlmaker.log"
+for n in 1 2 3 4 5 6; do
+	echo velho >"$sw/home/.cache/big-wm-crash/wlmaker-2026010$n-000000.log"
+	touch -d "2026-01-0$n" "$sw/home/.cache/big-wm-crash/wlmaker-2026010$n-000000.log"
+done
+sw_run trap '' 0
+grep -q 'a sessão anterior' "$sw/home/.cache/wlmaker.log.old" 2>/dev/null ||
+	fail "startbigwm-wayland: o log da sessão que travou se perdeu ($(cat "$sw/home/.cache/wlmaker.log.old" 2>&1))"
+sw_crash=$(ls -t "$sw/home/.cache/big-wm-crash"/wlmaker-*.log 2>/dev/null)
+grep -q 'ASSERT failed: teste' "$(echo "$sw_crash" | head -n1)" 2>/dev/null ||
+	fail "startbigwm-wayland: o log do travamento não foi para ~/.cache/big-wm-crash: $sw_crash"
+[ "$(echo "$sw_crash" | wc -l)" = 5 ] ||
+	fail "startbigwm-wayland: ~/.cache/big-wm-crash deve guardar 5 logs: $(echo "$sw_crash" | wc -l)"
+[ "$(stat -c %a "$sw/home/.cache/big-wm-crash")" = 700 ] ||
+	fail "startbigwm-wayland: ~/.cache/big-wm-crash só do usuário"
+rm -f "$sw/home/.cache/big-wm-crash"/*
+sw_run ok
+[ -z "$(ls "$sw/home/.cache/big-wm-crash")" ] || fail "startbigwm-wayland: arquivou o log de uma saída normal"
+grep -q -- '--help' session/bin/startbigwm-wayland && grep -qE '^[^#]*wlmaker --help' session/bin/startbigwm-wayland &&
+	fail "startbigwm-wayland: rodar o wlmaker --help zera o log da sessão anterior"
 rm -rf "$sw"
-pass "startbigwm-wayland: sem renderizador aceito pelo wlroots, de novo com o pixman"
+pass "startbigwm-wayland: sem renderizador aceito pelo wlroots, de novo com o pixman; log do travamento guardado"
 
 # Nome do sistema (big-wm-name) sobre os arquivos como a base os deixa: o
 # os-release do filesystem (ID=manjaro), o lsb-release do community-release e

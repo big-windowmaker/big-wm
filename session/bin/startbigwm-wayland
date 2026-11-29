@@ -17,6 +17,32 @@ export DESKTOP_SESSION=big-wm-wayland
 # shellcheck source=session/lib/big-wm-env.sh
 . /usr/lib/big-wm/big-wm-env.sh
 
+# O wlmaker trunca o ~/.cache/wlmaker.log ao iniciar (até com --help): guarda
+# o da sessão anterior antes de qualquer coisa rodá-lo. Ele traz a mensagem
+# do erro quando a sessão terminou num travamento.
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+if [ -s "$cache/wlmaker.log" ]; then
+	mv -f "$cache/wlmaker.log" "$cache/wlmaker.log.old" 2>/dev/null || true
+fi
+# Sessão que terminou com erro (travamento, sinal): o log vai também para
+# ~/.cache/big-wm-crash, com a data (as 5 últimas), para o big-wm-doctor e
+# para um relatório; o .old acima só guarda a sessão anterior.
+archive_crash_log() {
+	local st=$1 dir=$cache/big-wm-crash stamp f
+	[ "$st" -ne 0 ] && [ -s "$cache/wlmaker.log" ] || return 0
+	mkdir -p "$dir" 2>/dev/null && chmod 700 "$dir" || return 0
+	stamp=$(date +%Y%m%d-%H%M%S)
+	cp -f "$cache/wlmaker.log" "$dir/wlmaker-$stamp.log" 2>/dev/null || return 0
+	for f in wlmdock wlmdock-clip; do
+		[ -s "$cache/$f.log" ] && cp -f "$cache/$f.log" "$dir/$f-$stamp.log" 2>/dev/null
+	done
+	# shellcheck disable=SC2012
+	ls -1t "$dir"/wlmaker-*.log 2>/dev/null | tail -n +6 | while read -r f; do
+		rm -f -- "$f" "${f/wlmaker-/wlmdock-}" "${f/wlmaker-/wlmdock-clip-}"
+	done
+	logger -t startbigwm-wayland "wlmaker terminou com $st$([ "$st" -gt 128 ] && echo " (sinal $((st - 128)))"); log em $dir/wlmaker-$stamp.log" 2>/dev/null || true
+}
+
 [ -z "$QT_QPA_PLATFORM" ] && export QT_QPA_PLATFORM='wayland;xcb'
 [ -z "$MOZ_ENABLE_WAYLAND" ] && export MOZ_ENABLE_WAYLAND=1
 [ -z "$ELECTRON_OZONE_PLATFORM_HINT" ] && export ELECTRON_OZONE_PLATFORM_HINT=auto
@@ -54,20 +80,14 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}/wlmaker
 args=(--start_xwayland)
 # XWayland sob demanda (wlmaker do big-wm): só sobe com o primeiro aplicativo
 # X11, ~35 MB a menos no login. O DISPLAY já fica reservado desde o início.
-wlmaker --help 2>&1 | grep -q -- --lazy_xwayland && args+=(--lazy_xwayland)
+# (Lido no binário: rodar o wlmaker, mesmo com --help, trunca o log.)
+grep -qa -- lazy_xwayland "$(command -v wlmaker)" && args+=(--lazy_xwayland)
 [ -e "$config/RootMenu.plist" ] && args+=("--root_menu_file=$config/RootMenu.plist")
 # Um Theme.plist feito pelo usuário vale como antes; o gerado pelo
 # big-wm-wprefs-sync é escolhido pelo ThemeFile do Config.plist (que o
 # wlmaker relê ao recarregar, e que o big-wm-theme troca entre claro e escuro).
 if [ -e "$config/Theme.plist" ] && ! head -c 300 "$config/Theme.plist" | grep -q 'Gerado pelo big-wm-wprefs-sync'; then
 	args+=("--theme_file=$config/Theme.plist")
-fi
-
-# O wlmaker trunca o ~/.cache/wlmaker.log ao iniciar: guarda o da sessão
-# anterior, que traz a mensagem do erro quando ela terminou num travamento.
-cache=${XDG_CACHE_HOME:-$HOME/.cache}
-if [ -s "$cache/wlmaker.log" ]; then
-	mv -f "$cache/wlmaker.log" "$cache/wlmaker.log.old" 2>/dev/null || true
 fi
 
 # Intel Gen4 (GMA X3000/4500, ver big-wm-intel-gen4): o GLES2 do wlroots
@@ -87,11 +107,13 @@ status=$?
 # pixman quando a placa não tem render node). Nesse caso, de novo com o
 # renderizador por software do próprio wlroots, como o Dock já usa. Uma
 # escolha do usuário (WLR_RENDERER) vale como está.
+archive_crash_log "$status"
 if [ "$status" -ne 0 ] && [ -z "${WLR_RENDERER:-}" ] &&
 	[ $((SECONDS - started)) -lt "${BIG_WM_WAYLAND_RETRY_SECONDS:-15}" ]; then
 	logger -t startbigwm-wayland "wlmaker saiu com $status logo ao iniciar; de novo com WLR_RENDERER=pixman" 2>/dev/null || true
 	WLR_RENDERER=pixman wlmaker "${args[@]}" "$@"
 	status=$?
+	archive_crash_log "$status"
 fi
 
 big-wm-session-ctl stop
