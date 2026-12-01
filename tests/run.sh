@@ -920,6 +920,10 @@ sys.stdout.write("\n".join(l for l in t.split("\n") if "DrawerIcon" not in l))' 
 	[ "$(grep -c 'IgnoreDecorationChanges = YES;' "$home/GNUstep/Defaults/WMWindowAttributes")" = 1 ] &&
 		grep -q 'NoTitlebar = YES;' "$home/GNUstep/Defaults/WMWindowAttributes" ||
 		fail "firstrun não pôs a moldura do Window Maker no \"*\" do WMWindowAttributes (ou mexeu no resto)"
+	sed -i '/ServerDecoration/d' "$home/.config/wlmaker/Config.plist"
+	run_firstrun en_US.UTF-8 wayland
+	grep -q 'ServerDecoration' "$home/.config/wlmaker/Config.plist" &&
+		fail "firstrun devolveu a moldura apagada pelo usuário"
 	# Tempo do bloqueio do Wayland pela aba Inatividade (idle.conf): o
 	# ScreenLock de um Config.plist anterior ganha o SettingsFile uma vez.
 	printf '{\n    ScreenLock = {\n        IdleSeconds = 300;\n        Command = "/usr/bin/big-wm-lock";\n    };\n}\n' \
@@ -935,10 +939,24 @@ sys.stdout.write("\n".join(l for l in t.split("\n") if "DrawerIcon" not in l))' 
 	run_firstrun en_US.UTF-8 wayland
 	grep -q 'SettingsFile' "$home/.config/wlmaker/Config.plist" &&
 		fail "firstrun devolveu o SettingsFile do ScreenLock apagado pelo usuário"
-	sed -i '/ServerDecoration/d' "$home/.config/wlmaker/Config.plist"
+	# ScreenLock fechado com outra indentação, antes de outro bloco: o
+	# SettingsFile entra no ScreenLock, não no seguinte.
+	printf '{\n    ScreenLock = {\n        IdleSeconds = 300;\n        };\n    Outro = {\n        A = 1;\n    };\n}\n' \
+		>"$home/.config/wlmaker/Config.plist"
+	rm -f "$home/.config/big-wm/migrations/wayland-idle-settings"
 	run_firstrun en_US.UTF-8 wayland
-	grep -q 'ServerDecoration' "$home/.config/wlmaker/Config.plist" &&
-		fail "firstrun devolveu a moldura apagada pelo usuário"
+	sed -n '/ScreenLock = {/,/^        };/p' "$home/.config/wlmaker/Config.plist" | grep -q 'SettingsFile' &&
+		! sed -n '/Outro = {/,/};/p' "$home/.config/wlmaker/Config.plist" | grep -q 'SettingsFile' &&
+		python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" >/dev/null ||
+		fail "firstrun: SettingsFile fora do ScreenLock com outra indentação: $(cat "$home/.config/wlmaker/Config.plist")"
+	# Um SettingsFile do usuário fica como está.
+	printf '{\n    ScreenLock = {\n        SettingsFile = "~/meu.conf";\n    };\n}\n' >"$home/.config/wlmaker/Config.plist"
+	rm -f "$home/.config/big-wm/migrations/wayland-idle-settings"
+	run_firstrun en_US.UTF-8 wayland
+	[ "$(grep -c SettingsFile "$home/.config/wlmaker/Config.plist")" = 1 ] &&
+		grep -q 'SettingsFile = "~/meu.conf";' "$home/.config/wlmaker/Config.plist" &&
+		[ -e "$home/.config/big-wm/migrations/wayland-idle-settings" ] ||
+		fail "firstrun: trocou o SettingsFile do usuário (ou não marcou a migração): $(cat "$home/.config/wlmaker/Config.plist")"
 	python3 -c 'import json, sys
 a, b, c = (json.load(open(p)) for p in sys.argv[1:])
 assert a["browser"] == {"show_home_button": True, "custom_chrome_frame": False}, a
@@ -3244,7 +3262,7 @@ chmod +x "$sw/bin"/* "$sw/lib"/*
 sed "s|/usr/lib/big-wm|$sw/lib|g" session/bin/startbigwm-wayland >"$sw/start"
 sw_run() { # modo, WLR_RENDERER do usuário (vazio: nenhum), segundos para repetir
 	: >"$sw/log"
-	env -i PATH="$sw/bin:/usr/bin:/bin" HOME="$sw/home" SW_LOG="$sw/log" SW_MODE="$1" \
+	env -i PATH="$sw/bin:/usr/bin:/bin" HOME="${SW_HOME:-$sw/home}" SW_LOG="$sw/log" SW_MODE="$1" \
 		${2:+WLR_RENDERER=$2} ${3:+BIG_WM_WAYLAND_RETRY_SECONDS=$3} bash "$sw/start"
 	sw_status=$?
 	sw_calls=$(tr '\n' ' ' <"$sw/log")
@@ -3286,6 +3304,26 @@ grep -q 'ASSERT failed: teste' "$(echo "$sw_crash" | head -n1)" 2>/dev/null ||
 rm -f "$sw/home/.cache/big-wm-crash"/*
 sw_run ok
 [ -z "$(ls "$sw/home/.cache/big-wm-crash")" ] || fail "startbigwm-wayland: arquivou o log de uma saída normal"
+# As duas tentativas (a do pixman vem no mesmo segundo) ficam guardadas.
+sw_run always
+[ "$(find "$sw/home/.cache/big-wm-crash" -name 'wlmaker-*.log' | wc -l)" = 2 ] ||
+	fail "startbigwm-wayland: a segunda tentativa apagou o log da primeira: $(ls "$sw/home/.cache/big-wm-crash")"
+# A limpeza tira os logs do Dock e do Clip junto, também com "wlmaker-" no
+# caminho do cache.
+swh="$sw/wlmaker-casa"
+mkdir -p "$swh/.cache/big-wm-crash"
+for n in 1 2 3 4 5 6; do
+	for f in wlmaker wlmdock wlmdock-clip; do
+		echo velho >"$swh/.cache/big-wm-crash/$f-2026010$n-000000.log"
+		touch -d "2026-01-0$n" "$swh/.cache/big-wm-crash/$f-2026010$n-000000.log"
+	done
+done
+echo "(FATAL) x" >"$swh/.cache/wlmaker.log"
+SW_HOME=$swh sw_run trap '' 0
+[ -e "$swh/.cache/big-wm-crash/wlmdock-20260102-000000.log" ] || [ -e "$swh/.cache/big-wm-crash/wlmdock-clip-20260102-000000.log" ] &&
+	fail "startbigwm-wayland: os logs do Dock e do Clip do log apagado ficaram: $(ls "$swh/.cache/big-wm-crash")"
+[ -e "$swh/.cache/big-wm-crash/wlmdock-20260106-000000.log" ] ||
+	fail "startbigwm-wayland: a limpeza apagou o log do Dock de um log guardado"
 grep -q -- '--help' session/bin/startbigwm-wayland && grep -qE '^[^#]*wlmaker --help' session/bin/startbigwm-wayland &&
 	fail "startbigwm-wayland: rodar o wlmaker --help zera o log da sessão anterior"
 rm -rf "$sw"

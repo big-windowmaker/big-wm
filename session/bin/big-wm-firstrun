@@ -1651,12 +1651,38 @@ migrate_wayland_frames() {
 migrate_wayland_idle() {
 	local config=$1 mark=$config_home/big-wm/migrations/wayland-idle-settings
 	[ -w "$config" ] && [ ! -e "$mark" ] || return 0
-	grep -q '^    ScreenLock = {$' "$config" || return 0
-	if ! sed -n '/^    ScreenLock = {$/,/^    };$/p' "$config" | grep -q 'SettingsFile'; then
-		sed -i -e '/^    ScreenLock = {$/,/^    };$/{' \
-			-e '/^    };$/i\        SettingsFile = "~/.config/big-wm/idle.conf";' -e '}' "$config" || return 0
+	local tmp rc
+	# O fim do ScreenLock pelas chaves (não pela indentação, que o usuário
+	# pode ter mudado): o SettingsFile entra antes dele, se ainda não está.
+	# 0: posto; 2: já estava (o valor do usuário fica); 1: sem ScreenLock
+	# fechado (nada muda e a migração tenta de novo).
+	tmp=$(mktemp "$config.XXXXXX") || return 0
+	awk -v add='        SettingsFile = "~/.config/big-wm/idle.conf";' '
+		!found && /^[[:space:]]*ScreenLock[[:space:]]*=[[:space:]]*\{[[:space:]]*$/ { found = 1; inb = 1; depth = 0 }
+		inb {
+			l = $0
+			gsub(/"([^"\\]|\\.)*"/, "", l)
+			if (depth == 1 && l ~ /^[[:space:]]*SettingsFile[[:space:]]*=/) has = 1
+			o = gsub(/\{/, "", l)
+			c = gsub(/\}/, "", l)
+			if (c > 0 && depth + o - c <= 0) { if (!has) print add; inb = 0; closed = 1 }
+			depth += o - c
+		}
+		{ print }
+		END { exit !closed ? 1 : has ? 2 : 0 }' "$config" >"$tmp"
+	rc=$?
+	case $rc in
+	0)
+		cat "$tmp" >"$config" || { rm -f "$tmp"; return 0; }
 		log "tempo do bloqueio pela aba Inatividade: $config"
-	fi
+		;;
+	2) ;;
+	*)
+		rm -f "$tmp"
+		return 0
+		;;
+	esac
+	rm -f "$tmp"
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
