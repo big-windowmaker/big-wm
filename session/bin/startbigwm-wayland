@@ -28,17 +28,25 @@ fi
 # ~/.cache/big-wm-crash, com a data (as 5 últimas), para o big-wm-doctor e
 # para um relatório; o .old acima só guarda a sessão anterior.
 archive_crash_log() {
-	local st=$1 dir=$cache/big-wm-crash stamp f
+	local st=$1 dir=$cache/big-wm-crash stamp f b n=1
 	[ "$st" -ne 0 ] && [ -s "$cache/wlmaker.log" ] || return 0
 	mkdir -p "$dir" 2>/dev/null && chmod 700 "$dir" || return 0
 	stamp=$(date +%Y%m%d-%H%M%S)
+	# A nova tentativa com o pixman pode cair no mesmo segundo: sem apagar a
+	# primeira.
+	while [ -e "$dir/wlmaker-$stamp.log" ]; do
+		n=$((n + 1))
+		stamp=${stamp%%_*}_$n
+	done
 	cp -f "$cache/wlmaker.log" "$dir/wlmaker-$stamp.log" 2>/dev/null || return 0
 	for f in wlmdock wlmdock-clip; do
 		[ -s "$cache/$f.log" ] && cp -f "$cache/$f.log" "$dir/$f-$stamp.log" 2>/dev/null
 	done
 	# shellcheck disable=SC2012
 	ls -1t "$dir"/wlmaker-*.log 2>/dev/null | tail -n +6 | while read -r f; do
-		rm -f -- "$f" "${f/wlmaker-/wlmdock-}" "${f/wlmaker-/wlmdock-clip-}"
+		b=${f##*/}
+		b=${b#wlmaker-}
+		rm -f -- "$f" "$dir/wlmdock-$b" "$dir/wlmdock-clip-$b"
 	done
 	logger -t startbigwm-wayland "wlmaker terminou com $st$([ "$st" -gt 128 ] && echo " (sinal $((st - 128)))"); log em $dir/wlmaker-$stamp.log" 2>/dev/null || true
 }
