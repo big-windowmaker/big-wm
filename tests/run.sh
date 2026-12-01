@@ -924,6 +924,39 @@ sys.stdout.write("\n".join(l for l in t.split("\n") if "DrawerIcon" not in l))' 
 	run_firstrun en_US.UTF-8 wayland
 	grep -q 'ServerDecoration' "$home/.config/wlmaker/Config.plist" &&
 		fail "firstrun devolveu a moldura apagada pelo usuário"
+	# Tempo do bloqueio do Wayland pela aba Inatividade (idle.conf): o
+	# ScreenLock de um Config.plist anterior ganha o SettingsFile uma vez.
+	printf '{\n    ScreenLock = {\n        IdleSeconds = 300;\n        Command = "/usr/bin/big-wm-lock";\n    };\n}\n' \
+		>"$home/.config/wlmaker/Config.plist"
+	rm -f "$home/.config/big-wm/migrations/wayland-idle-settings"
+	run_firstrun en_US.UTF-8 wayland
+	run_firstrun en_US.UTF-8 wayland
+	[ "$(grep -c 'SettingsFile = "~/.config/big-wm/idle.conf";' "$home/.config/wlmaker/Config.plist")" = 1 ] &&
+		grep -q 'IdleSeconds = 300;' "$home/.config/wlmaker/Config.plist" &&
+		python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" >/dev/null ||
+		fail "firstrun não pôs o idle.conf no ScreenLock do Config.plist (ou mexeu no resto): $(cat "$home/.config/wlmaker/Config.plist")"
+	sed -i '/SettingsFile/d' "$home/.config/wlmaker/Config.plist"
+	run_firstrun en_US.UTF-8 wayland
+	grep -q 'SettingsFile' "$home/.config/wlmaker/Config.plist" &&
+		fail "firstrun devolveu o SettingsFile do ScreenLock apagado pelo usuário"
+	# ScreenLock fechado com outra indentação, antes de outro bloco: o
+	# SettingsFile entra no ScreenLock, não no seguinte.
+	printf '{\n    ScreenLock = {\n        IdleSeconds = 300;\n        };\n    Outro = {\n        A = 1;\n    };\n}\n' \
+		>"$home/.config/wlmaker/Config.plist"
+	rm -f "$home/.config/big-wm/migrations/wayland-idle-settings"
+	run_firstrun en_US.UTF-8 wayland
+	sed -n '/ScreenLock = {/,/^        };/p' "$home/.config/wlmaker/Config.plist" | grep -q 'SettingsFile' &&
+		! sed -n '/Outro = {/,/};/p' "$home/.config/wlmaker/Config.plist" | grep -q 'SettingsFile' &&
+		python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" >/dev/null ||
+		fail "firstrun: SettingsFile fora do ScreenLock com outra indentação: $(cat "$home/.config/wlmaker/Config.plist")"
+	# Um SettingsFile do usuário fica como está.
+	printf '{\n    ScreenLock = {\n        SettingsFile = "~/meu.conf";\n    };\n}\n' >"$home/.config/wlmaker/Config.plist"
+	rm -f "$home/.config/big-wm/migrations/wayland-idle-settings"
+	run_firstrun en_US.UTF-8 wayland
+	[ "$(grep -c SettingsFile "$home/.config/wlmaker/Config.plist")" = 1 ] &&
+		grep -q 'SettingsFile = "~/meu.conf";' "$home/.config/wlmaker/Config.plist" &&
+		[ -e "$home/.config/big-wm/migrations/wayland-idle-settings" ] ||
+		fail "firstrun: trocou o SettingsFile do usuário (ou não marcou a migração): $(cat "$home/.config/wlmaker/Config.plist")"
 	python3 -c 'import json, sys
 a, b, c = (json.load(open(p)) for p in sys.argv[1:])
 assert a["browser"] == {"show_home_button": True, "custom_chrome_frame": False}, a
@@ -3207,16 +3240,21 @@ for f in big-wm-firstrun big-wm-wprefs-sync big-wm-session-ctl logger; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
 done
 for f in big-wm-dock-audio big-wm-dock-controller; do printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"; done
-printf 'big_wm_nocsd() { :; }\n' >"$sw/lib/big-wm-env.sh"
-# wlmaker falso: anota o WLR_RENDERER de cada vez; falha sem o pixman
-# (SW_MODE=fail), sempre (always) ou sai bem (ok)
+printf 'big_wm_nocsd() { :; }\nbig_wm_step() { shift; "$@"; }\n' >"$sw/lib/big-wm-env.sh"
+# wlmaker falso: como o de verdade, zera o ~/.cache/wlmaker.log ao iniciar
+# (até com --help); anota o WLR_RENDERER de cada vez; falha sem o pixman
+# (SW_MODE=fail), sempre (always), trava com um FATAL (trap: sai com 133,
+# SIGTRAP) ou sai bem (ok)
 cat >"$sw/bin/wlmaker" <<'EOF'
 #!/bin/sh
+mkdir -p "$HOME/.cache"
+echo "wlmaker $*" >"$HOME/.cache/wlmaker.log"
 [ "$1" = --help ] && exit 0
 echo "${WLR_RENDERER:-auto}" >>"$SW_LOG"
 case $SW_MODE in
 ok) exit 0 ;;
 always) exit 1 ;;
+trap) echo "(FATAL) ASSERT failed: teste" >>"$HOME/.cache/wlmaker.log"; exit 133 ;;
 fail) [ "$WLR_RENDERER" = pixman ] && exit 0 || exit 1 ;;
 esac
 EOF
@@ -3224,7 +3262,7 @@ chmod +x "$sw/bin"/* "$sw/lib"/*
 sed "s|/usr/lib/big-wm|$sw/lib|g" session/bin/startbigwm-wayland >"$sw/start"
 sw_run() { # modo, WLR_RENDERER do usuário (vazio: nenhum), segundos para repetir
 	: >"$sw/log"
-	env -i PATH="$sw/bin:/usr/bin:/bin" HOME="$sw/home" SW_LOG="$sw/log" SW_MODE="$1" \
+	env -i PATH="$sw/bin:/usr/bin:/bin" HOME="${SW_HOME:-$sw/home}" SW_LOG="$sw/log" SW_MODE="$1" \
 		${2:+WLR_RENDERER=$2} ${3:+BIG_WM_WAYLAND_RETRY_SECONDS=$3} bash "$sw/start"
 	sw_status=$?
 	sw_calls=$(tr '\n' ' ' <"$sw/log")
@@ -3244,8 +3282,52 @@ sw_run always '' 0
 sw_run always
 [ "$sw_status" = 1 ] && [ "$sw_calls" = "auto pixman " ] ||
 	fail "startbigwm-wayland: o status da segunda tentativa se perdeu ($sw_status: $sw_calls)"
+# O log da sessão anterior (a que travou) vira .old antes de qualquer
+# execução do wlmaker, que o zeraria; uma sessão que termina num travamento
+# fica também em ~/.cache/big-wm-crash (as 5 últimas).
+mkdir -p "$sw/home/.cache/big-wm-crash"
+echo "(FATAL) a sessão anterior" >"$sw/home/.cache/wlmaker.log"
+for n in 1 2 3 4 5 6; do
+	echo velho >"$sw/home/.cache/big-wm-crash/wlmaker-2026010$n-000000.log"
+	touch -d "2026-01-0$n" "$sw/home/.cache/big-wm-crash/wlmaker-2026010$n-000000.log"
+done
+sw_run trap '' 0
+grep -q 'a sessão anterior' "$sw/home/.cache/wlmaker.log.old" 2>/dev/null ||
+	fail "startbigwm-wayland: o log da sessão que travou se perdeu ($(cat "$sw/home/.cache/wlmaker.log.old" 2>&1))"
+sw_crash=$(ls -t "$sw/home/.cache/big-wm-crash"/wlmaker-*.log 2>/dev/null)
+grep -q 'ASSERT failed: teste' "$(echo "$sw_crash" | head -n1)" 2>/dev/null ||
+	fail "startbigwm-wayland: o log do travamento não foi para ~/.cache/big-wm-crash: $sw_crash"
+[ "$(echo "$sw_crash" | wc -l)" = 5 ] ||
+	fail "startbigwm-wayland: ~/.cache/big-wm-crash deve guardar 5 logs: $(echo "$sw_crash" | wc -l)"
+[ "$(stat -c %a "$sw/home/.cache/big-wm-crash")" = 700 ] ||
+	fail "startbigwm-wayland: ~/.cache/big-wm-crash só do usuário"
+rm -f "$sw/home/.cache/big-wm-crash"/*
+sw_run ok
+[ -z "$(ls "$sw/home/.cache/big-wm-crash")" ] || fail "startbigwm-wayland: arquivou o log de uma saída normal"
+# As duas tentativas (a do pixman vem no mesmo segundo) ficam guardadas.
+sw_run always
+[ "$(find "$sw/home/.cache/big-wm-crash" -name 'wlmaker-*.log' | wc -l)" = 2 ] ||
+	fail "startbigwm-wayland: a segunda tentativa apagou o log da primeira: $(ls "$sw/home/.cache/big-wm-crash")"
+# A limpeza tira os logs do Dock e do Clip junto, também com "wlmaker-" no
+# caminho do cache.
+swh="$sw/wlmaker-casa"
+mkdir -p "$swh/.cache/big-wm-crash"
+for n in 1 2 3 4 5 6; do
+	for f in wlmaker wlmdock wlmdock-clip; do
+		echo velho >"$swh/.cache/big-wm-crash/$f-2026010$n-000000.log"
+		touch -d "2026-01-0$n" "$swh/.cache/big-wm-crash/$f-2026010$n-000000.log"
+	done
+done
+echo "(FATAL) x" >"$swh/.cache/wlmaker.log"
+SW_HOME=$swh sw_run trap '' 0
+[ -e "$swh/.cache/big-wm-crash/wlmdock-20260102-000000.log" ] || [ -e "$swh/.cache/big-wm-crash/wlmdock-clip-20260102-000000.log" ] &&
+	fail "startbigwm-wayland: os logs do Dock e do Clip do log apagado ficaram: $(ls "$swh/.cache/big-wm-crash")"
+[ -e "$swh/.cache/big-wm-crash/wlmdock-20260106-000000.log" ] ||
+	fail "startbigwm-wayland: a limpeza apagou o log do Dock de um log guardado"
+grep -q -- '--help' session/bin/startbigwm-wayland && grep -qE '^[^#]*wlmaker --help' session/bin/startbigwm-wayland &&
+	fail "startbigwm-wayland: rodar o wlmaker --help zera o log da sessão anterior"
 rm -rf "$sw"
-pass "startbigwm-wayland: sem renderizador aceito pelo wlroots, de novo com o pixman"
+pass "startbigwm-wayland: sem renderizador aceito pelo wlroots, de novo com o pixman; log do travamento guardado"
 
 # Nome do sistema (big-wm-name) sobre os arquivos como a base os deixa: o
 # os-release do filesystem (ID=manjaro), o lsb-release do community-release e
@@ -3613,6 +3695,43 @@ grep -q 'view-reveal' data/lock/gtklock-layout.ui.in && fail "gtklock: sem botã
 grep -q '<property name="invisible-char">●</property>' data/lock/gtklock-layout.ui.in ||
 	fail "gtklock: a senha aparece como bolinhas (●), não como dígitos"
 grep -q 'already_locked' session/bin/big-wm-lock || fail "big-wm-lock: bloqueio já ativo conferido por sessão"
+
+# Inatividade e suspensão (aba Inatividade): --idle só bloqueia no X11 se a
+# sessão tem o bloqueio automático (o xss-lock; a live não o inicia); sem
+# LockOnSuspend, a suspensão (XSS_SLEEP_LOCK_FD do xss-lock, --before-sleep
+# do swayidle) não bloqueia. Bloqueadores de mentira: nada aparece na tela.
+bl_dir=$(mktemp -d)
+mkdir -p "$bl_dir/bin" "$bl_dir/cfg/big-wm" "$bl_dir/run"
+chmod 700 "$bl_dir/run"
+for c in xsecurelock i3lock gtklock swaylock; do
+	printf '#!/bin/sh\necho %s >>"%s/locked"\n' "$c" "$bl_dir" >"$bl_dir/bin/$c"
+	chmod +x "$bl_dir/bin/$c"
+done
+printf '#!/bin/sh\nexit 1\n' >"$bl_dir/bin/big-wm-lockscreen"
+# O xss-lock "roda" com BL_XSS=0 (o texto é o script: sem expandir aqui).
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncase " $* " in *" xss-lock "*) exit "${BL_XSS:-1}" ;; esac\nexec /usr/bin/pgrep "$@"\n' >"$bl_dir/bin/pgrep"
+chmod +x "$bl_dir/bin/big-wm-lockscreen" "$bl_dir/bin/pgrep"
+bl_run() { # esperado(sim|não) descrição tipo LockOnSuspend [env...] -- args
+	local want=$1 what=$2 type=$3 los=$4 got=não vars=()
+	shift 4
+	while [ "$#" -gt 0 ] && [ "$1" != -- ]; do vars+=("$1"); shift; done
+	shift
+	printf '[Idle]\nLockOnSuspend=%s\n' "$los" >"$bl_dir/cfg/big-wm/idle.conf"
+	rm -f "$bl_dir/locked"
+	env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_CONFIG_HOME="$bl_dir/cfg" \
+		XDG_RUNTIME_DIR="$bl_dir/run" XDG_SESSION_TYPE="$type" DISPLAY=:bl WAYLAND_DISPLAY=bl-none \
+		BIG_WM_DATADIR="$PWD/data" "${vars[@]}" bash session/bin/big-wm-lock "$@" >/dev/null 2>&1 </dev/null
+	[ -s "$bl_dir/locked" ] && got=sim
+	[ "$got" = "$want" ] || fail "big-wm-lock: $what: bloqueou=$got (esperado $want)"
+}
+bl_run não "X11, inatividade sem o xss-lock (sessão live)" x11 true BL_XSS=1 -- --idle
+bl_run sim "X11, inatividade com o xss-lock" x11 true BL_XSS=0 -- --idle
+bl_run sim "X11, suspensão com LockOnSuspend=true" x11 true XSS_SLEEP_LOCK_FD=9 --
+bl_run não "X11, suspensão com LockOnSuspend=false" x11 false XSS_SLEEP_LOCK_FD=9 --
+bl_run não "Wayland, suspensão (swayidle) com LockOnSuspend=0" wayland 0 -- --before-sleep
+bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
+rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||
 	fail "big-wm-lock: o xsecurelock precisa do caminho completo do auth_big_wm (senão usa o auth_x11)"
@@ -3656,6 +3775,39 @@ grep -q 'lock_opt VirtualKeyboard && args+=(-m' session/bin/big-wm-lock &&
 	fail "big-wm-lock: o módulo do gtklock vale para todos (VirtualKeyboard=false tira só o teclado)"
 rm -rf "$ls_dir"
 pass "tela de bloqueio (fundo, prévia, layout do gtklock, conversa com o authproto, controle físico)"
+
+# Inatividade (big-wm-idle): pedidos para manter a tela ligada e o controle
+# como atividade, nas duas sessões; o tempo do bloqueio pelo idle.conf.
+id_dir=$(mktemp -d)
+grep -q '^    ScreenLock = {$' data/wlmaker/Config.plist.in &&
+	sed -n '/^    ScreenLock = {$/,/^    };$/p' data/wlmaker/Config.plist.in |
+	grep -q 'SettingsFile = "~/.config/big-wm/idle.conf";' ||
+	fail "Config.plist do wlmaker: o ScreenLock sem o SettingsFile do idle.conf"
+grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' session/idle/big-wm-idle.desktop ||
+	fail "big-wm-idle.desktop: só nas sessões Big WindowMaker (o org.freedesktop.ScreenSaver é do Plasma, do XFCE...)"
+grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null &&
+	fail "big-wm-idle: sem ativação D-Bus do org.freedesktop.ScreenSaver (tomaria o nome nos outros desktops)"
+if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
+	command -v wayland-scanner >/dev/null; then
+	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||
+		{ touch session/idle/big-wm-idle.c && make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1; }; then
+		session/idle/big-wm-idle --help >/dev/null 2>&1 || fail "big-wm-idle --help"
+		tests/integration/idle.sh session/idle/big-wm-idle >"$id_dir/idle.log" 2>&1
+		case $? in
+		0 | 77) ;;
+		*) fail "big-wm-idle: $(grep FALHOU "$id_dir/idle.log" | head -n5)" ;;
+		esac
+		# O que o idle.sh pula sem falhar (sem Xvfb/xset/libXss, sem um
+		# wlmaker com o LockAfter): à vista no log, como o shellcheck.
+		grep -E '^idle: .*pulad' "$id_dir/idle.log" | sed 's/^/aviso: /' >&2
+	else
+		fail "big-wm-idle não compila sem avisos: $(tail -n5 "$id_dir/build.log")"
+	fi
+else
+	echo "aviso: big-wm-idle não compilado nem testado (falta gio-unix-2.0, x11, xext, xscrnsaver, wayland-client, libudev, wayland-protocols ou wayland-scanner)" >&2
+fi
+rm -rf "$id_dir"
+pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, monitor no X11, bloqueio, suspensão e escurecimento nas duas sessões; bloquear ao suspender)"
 
 # 9. Traduções (gettext, docs/i18n/14-testes-validacao.md): catálogos
 #    válidos, POTFILES completo, POT em dia, nenhum texto novo sem marcação

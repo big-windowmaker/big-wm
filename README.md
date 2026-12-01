@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.0.1-informational" alt="Versão 1.0.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.1.0-informational" alt="Versão 1.1.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -175,9 +175,9 @@ Capturas da ISO em QEMU/KVM, feitas pelo pipeline do
 
 ## Baixar e instalar
 
-### ISO (Beta 1)
+### ISO (Beta 2)
 
-**Big WindowMaker Beta 1** (x86_64, BIOS e UEFI): o download, a gravação no
+**Big WindowMaker Beta 2** (x86_64, BIOS e UEFI): o download, a gravação no
 pendrive e a instalação passo a passo, com capturas de cada tela, estão no
 [**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
 da organização; as ISOs ficam nas
@@ -349,6 +349,20 @@ Wayland).
 - **Configurações > Tela de bloqueio** (`big-wm-lock-settings`): fundo,
   desfoque, escurecimento, o que a janela mostra e os caracteres da senha, com
   prévia.
+- **Inatividade** (Configurações > Monitores, aba Inatividade; arquivo
+  `~/.config/big-wm/idle.conf`, o mesmo nas duas sessões): quando desligar o
+  monitor, bloquear a tela e suspender o computador (cada um com o seu
+  tempo, ou nunca), escurecer a tela aos poucos antes do primeiro deles (10 s
+  a 1 min; mexer o mouse, digitar ou usar o controle traz o brilho de volta)
+  e se a suspensão (menu, tampa, botão) bloqueia a tela. O `big-wm-idle`
+  cuida de tudo isso (no Wayland o wlmaker bloqueia e o monitor fica
+  ligado: no wlroots um monitor desligado é tratado como desconectado) e
+  atende o
+  `org.freedesktop.ScreenSaver`: enquanto a Steam, um jogo SDL, o Firefox, o
+  Chromium, o VLC ou o mpv pedem, nada acontece; e o controle (joystick)
+  conta como atividade por 30 s, para jogos em janela. Ao fim do pedido ou
+  da atividade a contagem recomeça do zero. Na sessão live não há bloqueio
+  automático.
 
 Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 [docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md](docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md).
@@ -386,7 +400,7 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 | **Microfone na bandeja** (`big-wm-mic-tray`) | Silenciar e o filtro de ruído do BigLinux ([docs/systray-microfone.md](docs/systray-microfone.md)) |
 | **HP, scrcpy e AirPlay** | `big-wm-hp`, `big-wm-scrcpy` e `big-wm-airplay` ([docs/aplicativos-hp-scrcpy-uxplay.md](docs/aplicativos-hp-scrcpy-uxplay.md)) |
 | **Diagnóstico** (`big-wm-doctor`) | Confere a instalação e a sessão (Dock, Clip, dockapps, serviços, erros do journal); `--repair` conserta o que sabe |
-| **Relatar problema** (menu, `big-wm-doctor --report`) | O diagnóstico mais o sistema (versões, GPU, monitores, travamentos, serviços com falha, erros do journal), sem nome de usuário, máquina, pastas, IPs ou e-mails, numa janela para conferir; "Abrir no GitHub" abre o formulário da issue preenchido. Nada é enviado sem o usuário |
+| **Relatar problema** (menu, `big-wm-doctor --report`) | O diagnóstico mais o sistema (versões, GPU, monitores, travamentos, serviços com falha, erros do journal), sem nome de usuário, máquina, pastas, IPs ou e-mails, numa janela para conferir; "Abrir no GitHub" abre o formulário da issue preenchido. Nada é enviado sem o usuário. Quando a sessão Wayland cai e volta à tela de login, o log dela fica em `~/.cache/big-wm-crash` (os 5 últimos), para anexar à issue |
 | **Tela de login de reserva** | Se uma atualização remove o gerenciador de login habilitado, um hook do pacman habilita o próximo instalado (wdm, lightdm, sddm, gdm, lxdm, ly) |
 
 ---
@@ -471,7 +485,11 @@ O [`pkgbuild/PKGBUILD`](pkgbuild/PKGBUILD) gera onze pacotes. A versão vem da
 `1:1.0.0.r3.g1deee08` três commits depois. O mesmo commit gera sempre a mesma
 versão. Até a 1.0.0 (26/11/2026), a versão era a data do build
 (`AA.MM.DD-HHMM`). A 1.0.1 (27/11/2026) corrige os acentos do menu
-convertido do Window Maker na sessão Wayland ("SessÃ£o").
+convertido do Window Maker na sessão Wayland ("SessÃ£o"). A 1.1.0
+(01/12/2026) traz a inatividade (`big-wm-idle`: vídeos, jogos e o controle
+mantêm a tela ligada; escurecer antes do bloqueio; monitor, bloqueio e
+suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
+`~/.cache/big-wm-crash`.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -480,7 +498,7 @@ convertido do Window Maker na sessão Wayland ("SessÃ£o").
 | `big-wm-themes` | any | Logo, temas e estilos do Window Maker, tema de ícones `BigWindowMaker`, papéis de parede e emblemas das sessões |
 | `big-wm-welcome` | any | Boas-vindas do primeiro login (Apresentando o Big WindowMaker), X11 e Wayland |
 | `big-wm-notifications` | x86_64 | Notificações: balões que não tiram o foco, central com histórico, Não perturbe e sininho na bandeja (X11 e Wayland) |
-| `big-wm-lockscreen` | x86_64 | **Tela de bloqueio OPENSTEP**: fundo desfocado, módulos `auth_big_wm` e `saver_big_wm` do xsecurelock, teclado na tela do gtklock e o controle de videogame |
+| `big-wm-lockscreen` | x86_64 | **Tela de bloqueio OPENSTEP**: fundo desfocado, módulos `auth_big_wm` e `saver_big_wm` do xsecurelock, teclado na tela do gtklock e o controle de videogame; `big-wm-idle` (vídeos, jogos e controle mantêm a tela ligada) |
 | `big-wm-locate-pointer` | x86_64 | Sacudir o mouse aumenta o ponteiro (no Wayland, o daemon só grava a configuração e o wlmaker desenha); `big-wm-xkill` e o cursor da caveira |
 | `big-wm-zoom` | x86_64 | Ampliação da tela com Ctrl+Alt+roda na sessão X11 (plugin do picom 13) |
 | `big-wm-name` | any | Nome do sistema: "Big WindowMaker, based on BigLinux" no os-release, no lsb-release e no console; substitui o `bigcommunity-name` |

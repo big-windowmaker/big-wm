@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Big WindowMaker: inactivity
+Name[pt_BR]=Big WindowMaker: inatividade
+Comment=Keeps the screen on for videos, games and gamepads
+Comment[pt_BR]=Mantém a tela ligada em vídeos, jogos e com o controle
+Exec=big-wm-idle
+TryExec=big-wm-idle
+OnlyShowIn=WindowMaker;wlmaker;
+NoDisplay=true

@@ -218,9 +218,14 @@
         WheelTilt = None;
     };
 
+    // Bloqueio por inatividade. O tempo vem do mesmo arquivo da sessão X11
+    // (Configurações > Monitores, aba Inatividade: LockAfter=, 0 é nunca),
+    // relido quando muda; sem ele, IdleSeconds. Vídeos, jogos e o controle
+    // seguram a tela pelo big-wm-idle (inibidor do idle-inhibit).
     ScreenLock = {
         IdleSeconds = 600;
         Command = "/usr/bin/big-wm-lock";
+        SettingsFile = "~/.config/big-wm/idle.conf";
     };
 
     // Sacudir o mouse aumenta o próprio ponteiro por um instante. As
