@@ -3818,7 +3818,7 @@ pass "chaveiro (gnome-keyring no big-wm-session, tela no ambiente do D-Bus)"
 step=$(mktemp -d)
 printf '#!/bin/sh\necho "$*" >>"%s/logger.txt"\n' "$step" >"$step/logger"
 chmod +x "$step/logger"
-step_run() { env -i HOME="$step" PATH="$step:/usr/bin:/bin" BIG_WM_STEP_TIMEOUT="$1" \
+step_run() { env -i HOME="$step" PATH="$step:/usr/bin:/bin" BIGWM_LIBDIR="$PWD/session/lib" BIG_WM_STEP_TIMEOUT="$1" \
 	bash -c '. session/lib/big-wm-env.sh; shift; big_wm_step 30 "$@"; echo "rc=$?"' _ "$@"; }
 started=$SECONDS
 out=$(step_run 1 sleep 30)
