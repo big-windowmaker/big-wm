@@ -22,7 +22,10 @@ jobs:
             meson gtk3 gtk-layer-shell wayland wayland-protocols libx11 gettext \
             libxi libxfixes libxext libxcursor libxrandr libxres cairo gdk-pixbuf2 libxcb \
             xcb-util-keysyms libev pixman xorg-server-xvfb adwaita-cursors \
-            grub freetype2 gsfonts xdg-utils python-gobject python-cairo libdbusmenu-gtk3
+            grub freetype2 gsfonts xdg-utils python-gobject python-cairo libdbusmenu-gtk3 \
+            libxss xorg-xset
+          # libxss: o big-wm-idle compila (sem o xscrnsaver.pc o pkg-config
+          # não dá nem o gio); xorg-xset: a parte X11 do tests/integration/idle.sh.
           # Os testes de tradução rodam programas com LANG=pt_BR.UTF-8: sem o
           # locale gerado, a glibc fica no C e as mensagens saem em inglês.
           sed -i 's/^#\(pt_BR\.UTF-8 UTF-8\)/\1/' /etc/locale.gen

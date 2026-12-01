@@ -3759,9 +3759,14 @@ if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev w
 		0 | 77) ;;
 		*) fail "big-wm-idle: $(grep FALHOU "$id_dir/idle.log" | head -n5)" ;;
 		esac
+		# O que o idle.sh pula sem falhar (sem Xvfb/xset/libXss, sem um
+		# wlmaker com o LockAfter): à vista no log, como o shellcheck.
+		grep -E '^idle: .*pulad' "$id_dir/idle.log" | sed 's/^/aviso: /' >&2
 	else
 		fail "big-wm-idle não compila sem avisos: $(tail -n5 "$id_dir/build.log")"
 	fi
+else
+	echo "aviso: big-wm-idle não compilado nem testado (falta gio-unix-2.0, x11, xext, xscrnsaver, wayland-client, libudev, wayland-protocols ou wayland-scanner)" >&2
 fi
 rm -rf "$id_dir"
 pass "inatividade (pedidos org.freedesktop.ScreenSaver, controle, monitor no X11, bloqueio, suspensão e escurecimento nas duas sessões; bloquear ao suspender)"

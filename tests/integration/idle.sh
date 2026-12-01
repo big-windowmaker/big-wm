@@ -334,6 +334,8 @@ EOF2
 	fi
 	kill "${pids[-1]}" 2>/dev/null
 	unset DISPLAY
+else
+	echo "idle: sem Xvfb, xset ou libXss: parte X11 pulada" >&2
 fi
 
 # == Wayland ================================================================
