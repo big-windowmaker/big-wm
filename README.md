@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.0.1-informational" alt="Versão 1.0.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.1.0-informational" alt="Versão 1.1.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -175,9 +175,9 @@ Capturas da ISO em QEMU/KVM, feitas pelo pipeline do
 
 ## Baixar e instalar
 
-### ISO (Beta 1)
+### ISO (Beta 2)
 
-**Big WindowMaker Beta 1** (x86_64, BIOS e UEFI): o download, a gravação no
+**Big WindowMaker Beta 2** (x86_64, BIOS e UEFI): o download, a gravação no
 pendrive e a instalação passo a passo, com capturas de cada tela, estão no
 [**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
 da organização; as ISOs ficam nas
@@ -400,7 +400,7 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 | **Microfone na bandeja** (`big-wm-mic-tray`) | Silenciar e o filtro de ruído do BigLinux ([docs/systray-microfone.md](docs/systray-microfone.md)) |
 | **HP, scrcpy e AirPlay** | `big-wm-hp`, `big-wm-scrcpy` e `big-wm-airplay` ([docs/aplicativos-hp-scrcpy-uxplay.md](docs/aplicativos-hp-scrcpy-uxplay.md)) |
 | **Diagnóstico** (`big-wm-doctor`) | Confere a instalação e a sessão (Dock, Clip, dockapps, serviços, erros do journal); `--repair` conserta o que sabe |
-| **Relatar problema** (menu, `big-wm-doctor --report`) | O diagnóstico mais o sistema (versões, GPU, monitores, travamentos, serviços com falha, erros do journal), sem nome de usuário, máquina, pastas, IPs ou e-mails, numa janela para conferir; "Abrir no GitHub" abre o formulário da issue preenchido. Nada é enviado sem o usuário |
+| **Relatar problema** (menu, `big-wm-doctor --report`) | O diagnóstico mais o sistema (versões, GPU, monitores, travamentos, serviços com falha, erros do journal), sem nome de usuário, máquina, pastas, IPs ou e-mails, numa janela para conferir; "Abrir no GitHub" abre o formulário da issue preenchido. Nada é enviado sem o usuário. Quando a sessão Wayland cai e volta à tela de login, o log dela fica em `~/.cache/big-wm-crash` (os 5 últimos), para anexar à issue |
 | **Tela de login de reserva** | Se uma atualização remove o gerenciador de login habilitado, um hook do pacman habilita o próximo instalado (wdm, lightdm, sddm, gdm, lxdm, ly) |
 
 ---
@@ -485,7 +485,11 @@ O [`pkgbuild/PKGBUILD`](pkgbuild/PKGBUILD) gera onze pacotes. A versão vem da
 `1:1.0.0.r3.g1deee08` três commits depois. O mesmo commit gera sempre a mesma
 versão. Até a 1.0.0 (26/11/2026), a versão era a data do build
 (`AA.MM.DD-HHMM`). A 1.0.1 (27/11/2026) corrige os acentos do menu
-convertido do Window Maker na sessão Wayland ("SessÃ£o").
+convertido do Window Maker na sessão Wayland ("SessÃ£o"). A 1.1.0
+(01/12/2026) traz a inatividade (`big-wm-idle`: vídeos, jogos e o controle
+mantêm a tela ligada; escurecer antes do bloqueio; monitor, bloqueio e
+suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
+`~/.cache/big-wm-crash`.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|

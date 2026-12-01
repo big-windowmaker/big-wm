@@ -25,8 +25,8 @@ if [ -s "$cache/wlmaker.log" ]; then
 	mv -f "$cache/wlmaker.log" "$cache/wlmaker.log.old" 2>/dev/null || true
 fi
 # Sessão que terminou com erro (travamento, sinal): o log vai também para
-# ~/.cache/big-wm-crash, com a data (as 5 últimas), para o big-wm-doctor e
-# para um relatório; o .old acima só guarda a sessão anterior.
+# ~/.cache/big-wm-crash, com a data (as 5 últimas), para anexar a um
+# relatório; o .old acima só guarda a sessão anterior.
 archive_crash_log() {
 	local st=$1 dir=$cache/big-wm-crash stamp f b n=1
 	[ "$st" -ne 0 ] && [ -s "$cache/wlmaker.log" ] || return 0
