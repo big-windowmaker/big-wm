@@ -167,7 +167,8 @@ then
 	n=90
 	while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
 	"$xvfb" ":$n" -noreset -nolisten tcp -screen 0 640x480x24 >/dev/null 2>&1 &
-	pids+=($!)
+	xpid=$!
+	pids+=("$xpid")
 	for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$n" ] && break; sleep 0.1; done
 	export DISPLAY=:$n XDG_SESSION_TYPE=x11
 	saver() { # descrição on|off
@@ -330,9 +331,55 @@ EOF2
 		sleep 9
 		grep -qx 'big-wm-lock --idle' "$dir/lock.log" || fail "X11: sem o big-wm-lock --idle aos 6 s: $(cat "$dir/lock.log")"
 		grep -q Suspend "$dir/suspend.log" || fail "X11: sem o Suspend do logind aos 8 s"
+		# Um pedido que chega com a tela já escurecendo (o protetor ativo) tira
+		# os prazos: suspender o protetor do X não o desativa.
+		: >"$dir/lock.log"
+		: >"$dir/suspend.log"
+		xset s reset
+		sleep 2
+		client 9 uninhibit 0 &
+		cpid=$!
+		sleep 8
+		[ -s "$dir/lock.log" ] && fail "X11: bloqueou durante um pedido que chegou no escurecimento: $(cat "$dir/lock.log")"
+		[ -s "$dir/suspend.log" ] && fail "X11: suspendeu durante um pedido que chegou no escurecimento"
+		wait "$cpid"
+		# Preferências trocadas com o protetor já ativo (o XSetScreenSaver não o
+		# desativa): a contagem recomeça e o bloqueio vem no novo prazo.
+		xset s reset
+		sleep 2
+		: >"$dir/lock.log"
+		conf LockAfter=6 ScreenOff=20 SuspendAfter=0 Fade=true FadeSeconds=5 Gamepad=false Inhibit=true
+		sleep 7.5
+		grep -qx 'big-wm-lock --idle' "$dir/lock.log" ||
+			fail "X11: sem bloqueio depois de trocar as preferências com o protetor ativo: $(cat "$dir/lock.log")"
+		# Com DPMS (Xorg; o Xvfb não tem), o monitor no mesmo tempo do
+		# protetor: o protetor ativa 1 s antes e o bloqueio vem no prazo.
+		if xset q | grep -q 'DPMS is'; then
+			: >"$dir/lock.log"
+			conf LockAfter=3 ScreenOff=3 SuspendAfter=0 Fade=false Gamepad=false Inhibit=true
+			sleep 0.7
+			xset q | grep -q 'timeout:  2 ' || fail "X11: com DPMS aos 3 s o protetor devia ativar aos 2 s: $(xset q | grep timeout)"
+			xset s reset
+			sleep 4.5
+			grep -qx 'big-wm-lock --idle' "$dir/lock.log" ||
+				fail "X11: DPMS no tempo do bloqueio: sem o big-wm-lock --idle aos 3 s: $(cat "$dir/lock.log")"
+			xset dpms force on
+		else
+			echo "idle: sem DPMS no servidor X: o teste do monitor no tempo do bloqueio pulado" >&2
+		fi
+		# SimulateUserActivity segura a tela também com o controle desligado.
+		conf LockAfter=3 ScreenOff=0 SuspendAfter=0 Fade=false Gamepad=false Inhibit=true
+		sleep 0.7
+		xset s reset
+		python3 -I -c 'from gi.repository import Gio
+Gio.bus_get_sync(Gio.BusType.SESSION).call_sync("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
+    "org.freedesktop.ScreenSaver", "SimulateUserActivity", None, None, 0, 3000, None)'
+		sleep 3.5
+		saver "SimulateUserActivity com Gamepad=false, 3,5 s depois" off
 		stop_idle
 	fi
-	kill "${pids[-1]}" 2>/dev/null
+	kill "$xpid" 2>/dev/null
+	wait "$xpid" 2>/dev/null
 	unset DISPLAY
 else
 	echo "idle: sem Xvfb, xset ou libXss: parte X11 pulada" >&2

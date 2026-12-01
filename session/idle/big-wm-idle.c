@@ -102,6 +102,8 @@
 #define FADE_TICK_MS 100
 // Depois do prazo, o brilho volta (o bloqueio já cobre a tela).
 #define FADE_GRACE_MS 1500
+// O maior tempo do protetor do X (XSetScreenSaver: 16 bits com sinal).
+#define X_MAX_SECONDS 32767
 
 static const char introspection_xml[] =
     "<node>"
@@ -199,6 +201,7 @@ static struct {
     unsigned pads_generation;
     GArray *pad_sources;   // guint
     long long last_activity_ms; // 0: nenhuma
+    long long last_simulated_ms; // SimulateUserActivity (vale sem o controle)
     guint hold_source;
 
     // Estado aplicado
@@ -387,19 +390,34 @@ x_apply_timeouts(void)
 {
     if (!S.dpy)
         return;
+    // O tempo do protetor do X é de 16 bits com sinal: até 32767 s (9 h).
+    int *limited[] = {&S.lock_after, &S.screen_off, &S.suspend_after};
+    for (size_t i = 0; i < G_N_ELEMENTS(limited); i++) {
+        if (*limited[i] > X_MAX_SECONDS) {
+            g_printerr("big-wm-idle: X11: %d s é mais que o X conta; vale %d s\n", *limited[i], X_MAX_SECONDS);
+            *limited[i] = X_MAX_SECONDS;
+        }
+    }
     // O protetor ativa no começo (o escurecimento ou o primeiro evento); o
     // bloqueio e a suspensão contam a partir da ativação. Sem preferir
     // apagar: o X nunca apaga a tela sozinho (o monitor desliga pelo DPMS).
     S.x_start = S.has_xss ? start_at() : 0;
+    // O DPMS que vence junto com o protetor vem antes dele e o ativa como
+    // forçado (sem o ON normal, nada bloquearia): o protetor ativa 1 s antes.
+    if (S.has_dpms && S.screen_off > 1 && S.x_start >= S.screen_off)
+        S.x_start = S.screen_off - 1;
     x_cancel_timers();
     fade_stop("o tempo mudou");
     XSetScreenSaver(S.dpy, S.x_start, 0, DontPreferBlanking, AllowExposures);
     if (S.has_dpms) {
-        CARD16 t = (CARD16)MIN(S.screen_off, 65535);
+        CARD16 t = (CARD16)S.screen_off;
         DPMSSetTimeouts(S.dpy, t, t, t);
         if (S.screen_off > 0)
             DPMSEnable(S.dpy);
     }
+    // O XSetScreenSaver não desativa um protetor já ativo (os prazos, que
+    // contam do ON, acabaram de ser cancelados): a contagem recomeça.
+    XResetScreenSaver(S.dpy);
     XFlush(S.dpy);
     LOG("X11: protetor aos %d s (escurecimento %d s), monitor %d s, bloqueio %d s, suspensão %d s\n", S.x_start,
         fade_length(), S.screen_off, S.lock_after, S.suspend_after);
@@ -486,7 +504,9 @@ x_saver_event(const XScreenSaverNotifyEvent *e)
     // ON (não forçado): a inatividade chegou ao começo; o servidor não ativa
     // enquanto alguém suspende o protetor (pedido, controle, jogo SDL). OFF:
     // atividade, tudo recomeça.
-    if (e->state == ScreenSaverOn && !e->forced && S.x_start > 0) {
+    // Um ON que já estava na fila quando a tela passou a ser segurada não
+    // arma nada.
+    if (e->state == ScreenSaverOn && !e->forced && S.x_start > 0 && !S.held) {
         if (fade_length())
             fade_start();
         x_cancel_timers();
@@ -563,6 +583,30 @@ x_open(void)
 
 // == Wayland ================================================================
 
+// Envia o que está no buffer. Com o socket cheio (EAGAIN), tenta de novo
+// quando ele aceitar mais: um inibidor criado ou destruído não fica parado
+// no buffer até o próximo evento do compositor.
+static guint wl_out_source;
+
+static gboolean
+on_wl_writable(gint fd, GIOCondition cond, gpointer data)
+{
+    (void)fd;
+    (void)cond;
+    (void)data;
+    if (wl_display_flush(S.wl) < 0 && errno == EAGAIN)
+        return G_SOURCE_CONTINUE;
+    wl_out_source = 0;
+    return G_SOURCE_REMOVE;
+}
+
+static void
+wl_flush(void)
+{
+    if (wl_display_flush(S.wl) < 0 && errno == EAGAIN && !wl_out_source)
+        wl_out_source = g_unix_fd_add(wl_display_get_fd(S.wl), G_IO_OUT, on_wl_writable, NULL);
+}
+
 // -- Camada (o monitor recusou a gama: máquina virtual, luz noturna) --------
 
 static void
@@ -609,7 +653,7 @@ ov_configure(void *data, struct zwlr_layer_surface_v1 *layer, uint32_t serial, u
         wp_viewport_set_destination(o->ov_viewport, (int)w, (int)h);
     o->ov_configured = true;
     ov_set(o, S.fade_level);
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static void
@@ -683,7 +727,7 @@ gamma_size(void *data, struct zwlr_gamma_control_v1 *ctl, uint32_t size)
     LOG("Wayland: gama de %u pontos num monitor\n", size);
     if (o->size && S.fading)
         wl_gamma_write(o, S.fade_level);
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static void
@@ -699,7 +743,7 @@ gamma_failed(void *data, struct zwlr_gamma_control_v1 *ctl)
     LOG("Wayland: gama recusada num monitor\n");
     if (S.fading)
         ov_open(o);
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static const struct zwlr_gamma_control_v1_listener gamma_listener = {gamma_size, gamma_failed};
@@ -717,7 +761,7 @@ on_gamma_release(gpointer data)
         }
         o->size = 0;
     }
-    wl_display_flush(S.wl);
+    wl_flush();
     return G_SOURCE_REMOVE;
 }
 
@@ -741,7 +785,7 @@ wl_gamma_open(void)
         o->ctl = zwlr_gamma_control_manager_v1_get_gamma_control(S.gamma_manager, o->output);
         zwlr_gamma_control_v1_add_listener(o->ctl, &gamma_listener, o);
     }
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static void
@@ -754,7 +798,7 @@ wl_gamma_set(double level)
         else if (o->ov_surface)
             ov_set(o, level);
     }
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static void
@@ -778,7 +822,7 @@ wl_gamma_restore(void)
     }
     if (pending && !S.gamma_release)
         S.gamma_release = g_timeout_add(500, on_gamma_release, NULL);
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 // -- Avisos de inatividade ---------------------------------------------------
@@ -787,6 +831,10 @@ static void
 note_idled(void *data, struct ext_idle_notification_v1 *note)
 {
     (void)note;
+    // Um aviso que o compositor mandou antes de receber o inibidor (vídeo,
+    // controle) chega depois que a tela passou a ser segurada: não vale.
+    if (S.held)
+        return;
     switch (GPOINTER_TO_INT(data)) {
     case NOTE_FADE:
         fade_start();
@@ -832,7 +880,7 @@ wl_idle_rearm(void)
         ext_idle_notification_v1_add_listener(S.notes[i], &note_listener, GINT_TO_POINTER(i));
     }
     LOG("Wayland: escurecimento aos %d s, suspensão %d s\n", at[NOTE_FADE], at[NOTE_SUSPEND]);
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static void
@@ -897,7 +945,7 @@ wl_set_held(bool held)
         zwp_idle_inhibitor_v1_destroy(S.wl_inhibitor);
         S.wl_inhibitor = NULL;
     }
-    wl_display_flush(S.wl);
+    wl_flush();
 }
 
 static gboolean
@@ -910,7 +958,7 @@ on_wl_readable(gint fd, GIOCondition cond, gpointer data)
         g_main_loop_quit(S.loop);
         return G_SOURCE_REMOVE;
     }
-    wl_display_flush(S.wl);
+    wl_flush();
     return G_SOURCE_CONTINUE;
 }
 
@@ -932,7 +980,7 @@ wl_open(void)
         g_printerr("big-wm-idle: o compositor não tem o ext-idle-notify-v1 e o wlr-gamma-control ou o "
                    "wlr-layer-shell: sem escurecimento\n");
     wl_idle_rearm();
-    wl_display_flush(S.wl);
+    wl_flush();
     S.wl_source = g_unix_fd_add(wl_display_get_fd(S.wl), G_IO_IN | G_IO_HUP | G_IO_ERR, on_wl_readable, NULL);
     return true;
 }
@@ -1003,9 +1051,9 @@ fade_stop(const char *why)
 // == Estado =================================================================
 
 static bool
-activity_recent(long long now)
+activity_recent(long long at, long long now)
 {
-    return S.last_activity_ms && now - S.last_activity_ms < HOLD_SECONDS * 1000LL;
+    return at && now - at < HOLD_SECONDS * 1000LL;
 }
 
 static gboolean
@@ -1021,11 +1069,13 @@ static void
 update(void)
 {
     long long now = bwg_now_ms();
-    bool pad = S.gamepad && activity_recent(now);
+    bool pad = S.gamepad && activity_recent(S.last_activity_ms, now);
+    bool sim = activity_recent(S.last_simulated_ms, now);
     bool req = S.inhibit && g_hash_table_size(S.inhibitors) > 0;
-    bool held = pad || req;
-    if (pad && !S.hold_source) {
-        long long left = S.last_activity_ms + HOLD_SECONDS * 1000LL - now;
+    bool held = pad || sim || req;
+    if ((pad || sim) && !S.hold_source) {
+        long long last = MAX(pad ? S.last_activity_ms : 0, sim ? S.last_simulated_ms : 0);
+        long long left = last + HOLD_SECONDS * 1000LL - now;
         S.hold_source = g_timeout_add((guint)MAX(left, 1) + 50, on_hold_timeout, NULL);
     }
     if (held == S.held)
@@ -1035,16 +1085,25 @@ update(void)
         g_hash_table_size(S.inhibitors));
     if (held)
         fade_stop("controle ou pedido");
+    // Suspender o protetor do X não desativa o que já está ativo (o
+    // escurecimento já começou): os prazos do bloqueio e da suspensão saem.
+    if (S.dpy && held)
+        x_cancel_timers();
     if (S.dpy)
         x_set_held(held);
     if (S.wl)
         wl_set_held(held);
 }
 
+// Atividade do controle (simulated: SimulateUserActivity, que vale também
+// com o controle desligado na aba).
 static void
-activity(void)
+activity(bool simulated)
 {
-    S.last_activity_ms = bwg_now_ms();
+    if (simulated)
+        S.last_simulated_ms = bwg_now_ms();
+    else
+        S.last_activity_ms = bwg_now_ms();
     if (!S.held || !S.hold_source)
         update();
 }
@@ -1075,7 +1134,7 @@ on_pad_readable(gint fd, GIOCondition cond, gpointer data)
     const bwg_pad *p = bwg_active(&S.pads);
     bool moved = n > 0 || S.pads.held || (p && (fabs(p->rx) > 0.5 || fabs(p->ry) > 0.5 || p->trig || p->stick));
     if (from_pad && moved && S.gamepad)
-        activity();
+        activity(false);
     if (S.pads.generation != S.pads_generation) {
         pads_rewatch();
         return G_SOURCE_REMOVE;
@@ -1118,6 +1177,21 @@ pads_open(void)
 }
 
 // == org.freedesktop.ScreenSaver ============================================
+
+// Até max bytes sem partir um caractere (o D-Bus só aceita UTF-8 válido de
+// volta no GetInhibitors).
+static char *
+utf8_cut(const char *s, gsize max)
+{
+    const char *end = s;
+    while (*end) {
+        const char *next = g_utf8_next_char(end);
+        if ((gsize)(next - s) > max)
+            break;
+        end = next;
+    }
+    return g_strndup(s, (gsize)(end - s));
+}
 
 static void
 inhibitor_free(gpointer p)
@@ -1220,8 +1294,8 @@ on_method(GDBusConnection *c, const char *sender, const char *path, const char *
             in->cookie = ++S.next_cookie;
         } while (!in->cookie || g_hash_table_contains(S.inhibitors, GUINT_TO_POINTER(in->cookie)));
         in->sender = g_strdup(sender);
-        in->app = g_strndup(app, 256);
-        in->reason = g_strndup(reason, 256);
+        in->app = utf8_cut(app, 256);
+        in->reason = utf8_cut(reason, 256);
         g_hash_table_insert(S.inhibitors, GUINT_TO_POINTER(in->cookie), in);
         // O vigia avisa também se o programa já saiu antes disto.
         in->watch_id = g_bus_watch_name_on_connection(c, sender, G_BUS_NAME_WATCHER_FLAGS_NONE, NULL,
@@ -1241,7 +1315,7 @@ on_method(GDBusConnection *c, const char *sender, const char *path, const char *
         }
         g_dbus_method_invocation_return_value(inv, NULL);
     } else if (!strcmp(method, "SimulateUserActivity")) {
-        activity();
+        activity(true);
         g_dbus_method_invocation_return_value(inv, NULL);
     } else if (!strcmp(method, "GetActive")) {
         g_dbus_method_invocation_return_value(inv, g_variant_new("(b)", FALSE));
