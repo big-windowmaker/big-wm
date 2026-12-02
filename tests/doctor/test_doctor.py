@@ -181,7 +181,7 @@ class Doctor(unittest.TestCase):
         self.assertEqual((g["level"], g["data"]["renderer"]), ("info", "pixman"))
         self.assertIn("VMSVGA", g["hint"])
 
-    def report(self, *args):
+    def report(self, *args, coredumps=""):
         """--report com journalctl, pacman e cia. falsos que despejam dados
         pessoais (usuário, máquina, IP, MAC, e-mail, home)."""
         import socket
@@ -192,10 +192,11 @@ class Doctor(unittest.TestCase):
                  f"de 192.168.7.2 e fe80:0:0:0:1:2:3:4, placa 3c:7c:3f:aa:bb:cc, fulano.silva@exemplo.com.br")
         for name, out in (("journalctl", dirty), ("pacman", "big-wm-session 26.11.26-1"),
                           ("lspci", '03:00.0 "VGA compatible controller" "AMD" "Navi 44" -rc0 "X" "Y"'),
-                          ("systemctl", ""), ("coredumpctl", "")):
+                          ("systemctl", ""), ("coredumpctl", coredumps)):
             self.write(os.path.join(fake, name), f"#!/bin/sh\necho '{out}'\n", 0o755)
         env = dict(os.environ, HOME=self.t, USER="fulano", WMAKER_USER_ROOT=self.gs, XDG_CONFIG_HOME=self.cfg,
                    XDG_CACHE_HOME=os.path.join(self.t, "cache"), BIGWM_DOCTOR_PROC=self.proc,
+                   BIGWM_DOCTOR_ETC=os.path.join(self.t, "etc"),
                    BIGWM_LIBDIR=os.path.join(ROOT, "session", "lib"), BIGWM_WMSTYLES=STYLES,
                    BIGWM_WM_GLOBAL=self.glob, LANG="C", PATH=fake + ":/usr/bin:/bin")
         for var in ("LC_ALL", "DISPLAY", "WAYLAND_DISPLAY"):
@@ -219,6 +220,29 @@ class Doctor(unittest.TestCase):
         for mark in ("<user>", "<host>", "~/Documentos/x.txt", "<ip>", "<mac>", "<email>",
                      "big-wm-session 26.11.26-1", "AMD Navi 44"):
             self.assertIn(mark, text)
+
+    def test_report_counts_crashes_by_program(self):
+        # o JSON do coredumpctl (systemd 262); na tabela a última coluna é o tamanho
+        dumps = ('[{"time":1,"pid":5,"uid":1000,"gid":1000,"sig":11,"corefile":"present",'
+                 '"exe":"/usr/bin/gnome-calculator","size":17265582},'
+                 '{"time":2,"pid":6,"uid":1000,"gid":1000,"sig":11,"corefile":"present",'
+                 '"exe":"/usr/bin/gnome-calculator","size":17265590},'
+                 '{"time":3,"pid":7,"uid":1000,"gid":1000,"sig":6,"corefile":"none","exe":"/usr/bin/sleep","size":0}]')
+        r = self.report("--report", "--print", coredumps=dumps)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Crashes (7 days): gnome-calculator (2), sleep (1)", r.stdout)
+        r = self.report("--report", "--print", coredumps="No coredumps found.")
+        self.assertIn("Crashes (7 days): none", r.stdout)
+        # Storage=none (o custom.conf do biglinux-improve-compatibility): o último arquivo vale
+        os.makedirs(os.path.join(self.t, "etc", "systemd", "coredump.conf.d"))
+        self.write(os.path.join(self.t, "etc", "systemd", "coredump.conf.d", "custom.conf"),
+                   "[Coredump]\nStorage=none\n")
+        r = self.report("--report", "--print", coredumps=dumps)
+        self.assertIn("Crashes (7 days): not recorded on this system (coredump Storage=none)", r.stdout)
+        self.write(os.path.join(self.t, "etc", "systemd", "coredump.conf.d", "zz-big-wm.conf"),
+                   "[Coredump]\nStorage=external\n")
+        r = self.report("--report", "--print", coredumps=dumps)
+        self.assertIn("Crashes (7 days): gnome-calculator (2), sleep (1)", r.stdout)
 
     def test_report_options(self):
         self.assertEqual(self.report("--print").returncode, 2)

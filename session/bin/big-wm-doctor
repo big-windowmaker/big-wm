@@ -20,7 +20,8 @@
 #
 # Sai com 0 sem avisos, 1 com algum aviso ou erro.
 #
-# Variáveis para testes: BIGWM_DOCTOR_PROC (o /proc), BIGWM_DOCTOR_SYS (o /sys), BIGWM_LIBDIR,
+# Variáveis para testes: BIGWM_DOCTOR_PROC (o /proc), BIGWM_DOCTOR_SYS (o /sys), BIGWM_DOCTOR_ETC (o /etc),
+# BIGWM_LIBDIR,
 # BIGWM_WMSTYLES, BIGWM_WM_GLOBAL, WMAKER_USER_ROOT, XDG_CONFIG_HOME.
 
 import gettext
@@ -48,6 +49,7 @@ CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
 GNUSTEP = os.environ.get("WMAKER_USER_ROOT") or os.path.join(HOME, "GNUstep")
 PROC = os.environ.get("BIGWM_DOCTOR_PROC", "/proc")
 SYS = os.environ.get("BIGWM_DOCTOR_SYS", "/sys")
+ETC = os.environ.get("BIGWM_DOCTOR_ETC", "/etc")
 LIBDIR = os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm")
 WMSTYLES = os.environ.get("BIGWM_WMSTYLES", "/usr/share/WindowMaker/Styles")
 DOCK_UNIT = "app-big\\x2dwm\\x2dtabbed\\x2ddock@autostart.service"
@@ -503,14 +505,19 @@ def system_report():
 
     logs = []
     if shutil.which("coredumpctl"):
-        _code, out = run(["coredumpctl", "list", "--since=-7d", "--no-pager", "--no-legend", "-q"], timeout=8)
+        # JSON: na tabela a última coluna é o tamanho (SIZE), não o programa
+        _code, out = run(["coredumpctl", "--json=short", "list", "--since=-7d", "--no-pager", "-q"], timeout=8)
+        try:
+            entries = json.loads(out) if out.strip() else []
+        except ValueError:
+            entries = []
         crashes = {}
-        for line in out.splitlines():
-            exe = os.path.basename(line.split()[-1]) if line.split() else ""
+        for entry in entries if isinstance(entries, list) else []:
+            exe = os.path.basename(str(entry.get("exe") or "?")) if isinstance(entry, dict) else "?"
             crashes[exe] = crashes.get(exe, 0) + 1
         storage = re.findall(r"^\s*Storage\s*=\s*(\w+)", "\n".join(
-            read(p) or "" for p in ["/etc/systemd/coredump.conf"] + sorted(glob.glob(
-                "/etc/systemd/coredump.conf.d/*.conf"))), re.M)
+            read(p) or "" for p in [os.path.join(ETC, "systemd", "coredump.conf")] + sorted(glob.glob(
+                os.path.join(ETC, "systemd", "coredump.conf.d", "*.conf")))), re.M)
         if storage and storage[-1] == "none":
             logs.append(_("Crashes (7 days): not recorded on this system (coredump Storage=none)"))
         else:
