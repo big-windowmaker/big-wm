@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Volume e música no Dock (novembro de 2026): o wmpulsemixer (volume da saída
-# e do microfone, PulseAudio/PipeWire) logo abaixo da bandeja e o wmusic
-# (controle dos players MPRIS) logo abaixo dele, nas duas sessões.
+# e do microfone, PulseAudio/PipeWire) e o wmusic (controle dos players
+# MPRIS), nas duas sessões.
 #
-# Contas novas já vêm assim (WMState e State.plist padrão). Numa conta
+# Contas novas já os têm (WMState e State.plist padrão). Numa conta
 # existente, uma vez por sessão (marca em ~/.config/big-wm/migrations):
 #
 #   - o volume antigo do Dock (wmix, pelo big-wm-mixer) dá lugar ao
@@ -20,14 +20,20 @@
 # "Restaurar a disposição recomendada" (menu Dockapps, ou --restore) pede
 # a disposição padrão no próximo login: o Window Maker regrava o WMState ao
 # sair e o wlmaker o Dockapps.plist, então mexer neles com a sessão aberta
-# se perderia. No login, antes do Dock: volume e música logo abaixo da
-# bandeja (wmix trocado, duplicatas tiradas), nas duas sessões.
+# se perderia. No login, antes do Dock: volume e música no Dock como no
+# Dock padrão da sessão, lido do arquivo instalado (X11: WMState, logo
+# abaixo da bandeja; Wayland: State.plist, acima do desligar e da bandeja):
+# logo depois do ladrilho que os precede no padrão e que o usuário ainda
+# tem no Dock (senão, logo antes do que os segue); wmix trocado, duplicatas
+# tiradas. Sem lugar no Dock (X11, tela baixa) ou sem o padrão, o pedido
+# fica para o próximo login.
 #
 #   big-wm-dock-audio x11 [WMState]          migração do X11 (startbigwm)
 #   big-wm-dock-audio wayland                migração do Wayland
 #   big-wm-dock-audio --restore              pede a disposição recomendada
 #
-# Arquivos: WMAKER_USER_ROOT (~/GNUstep), XDG_CONFIG_HOME (~/.config).
+# Arquivos: WMAKER_USER_ROOT (~/GNUstep), XDG_CONFIG_HOME (~/.config),
+# BIGWM_DATADIR (/usr/share/big-wm, os padrões).
 # BIG_WM_SCREEN_HEIGHT: altura da tela em vez do xwininfo (testes).
 
 import copy
@@ -45,6 +51,7 @@ GNUSTEP = os.environ.get("WMAKER_USER_ROOT") or os.path.expanduser("~/GNUstep")
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 MARKS = os.path.join(CONFIG, "big-wm", "migrations")
 RESTORE = os.path.join(CONFIG, "big-wm", "dock-audio-restore")
+DATADIR = os.environ.get("BIGWM_DATADIR") or "/usr/share/big-wm"
 
 # Textos: catálogo "big-wm", msgids em inglês (como no big-wm-dock-settings).
 _LOCALE = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "C"
@@ -192,26 +199,30 @@ def dock_arrays(text):
 
 
 def array_edits(text, entries, restore, height, has_mixer, has_music):
-    """Mudanças numa lista do Dock: (edições, descrição, terminou)."""
-    tray = next((e for e in entries if e.name.startswith("wmsystemtray")), None)
+    """Mudanças numa lista do Dock: (edições, descrição, terminou). restore:
+    a ordem do Dock padrão (nomes), ou None na migração."""
     old = next((e for e in entries if e.name in OLD_MIXERS and e.pos), None)
 
     if restore:
-        anchor = tray or next((e for e in entries if e.name == "Logo.WMDock"), None)
-        if anchor is None or anchor.pos is None:
-            return [], "Dock sem bandeja nem ícone principal", True
+        first, second = [n for n in restore if n in (MIXER, MUSIC)]
+        placed = {e.name: e for e in entries if e.pos}
+        before = restore[:restore.index(first)]
+        anchor = next((placed[n] for n in reversed(before) if n in placed), None)
+        if anchor is None:
+            return [], "Dock sem nenhum dos ladrilhos que vêm antes do volume no padrão", True
         x, y = anchor.pos
         drop = [e for e in entries if e.name in (MIXER, MUSIC) + OLD_MIXERS]
         keep = [e for e in entries if e not in drop and e.pos and e.pos[0] == x and e.pos[1] > y]
         last = y + 2 + len(keep)
         if height and (last + 1) * TILE > height:
-            return [], f"o Dock não cabe na tela ({height} linhas)", True
+            return [], f"o Dock não cabe na tela ({height} linhas)", False
         edits = [(e.start, e.end, "\x00") for e in drop]   # tirados (vírgula abaixo)
         for i, e in enumerate(sorted(keep, key=lambda e: e.pos[1])):
             edits.append((e.start, e.end, with_position(e.text, (x, y + 3 + i))))
         indent = entry_indent(text, anchor)
-        new = (",\n" + " " * indent + entry_text(MIXER, MIXER_CMD, (x, y + 1), indent) +
-               ",\n" + " " * indent + entry_text(MUSIC, MUSIC_CMD, (x, y + 2), indent))
+        commands = {MIXER: MIXER_CMD, MUSIC: MUSIC_CMD}
+        new = (",\n" + " " * indent + entry_text(first, commands[first], (x, y + 1), indent) +
+               ",\n" + " " * indent + entry_text(second, commands[second], (x, y + 2), indent))
         edits.append((anchor.end, anchor.end, new))
         return edits, f"volume e música logo abaixo de {anchor.name}", True
 
@@ -308,15 +319,21 @@ def x11(state, restore):
         with open(state, encoding="utf-8") as f:
             text = f.read()
     except OSError:
-        return 0                        # conta nova: o padrão já vem assim
+        # conta nova: o padrão já vem assim
+        if restore:
+            clear_restore("x11")
+        return 0
     new, what, done = x11_layout(text, restore, screen_height())
     if new is not None and new != text:
         write_atomic(state, new)
     log(f"Dock do X11: {what}")
     # Sem lugar no Dock (tela baixa) ou sem Dock ainda: tenta no próximo
-    # login. O resto (feito, já tinha, tirado pelo usuário) não volta.
+    # login, a migração e o pedido de restaurar. O resto (feito, já tinha,
+    # tirado pelo usuário) não volta.
     if done:
         set_mark(name)
+        if restore:
+            clear_restore("x11")
     return 0
 
 
@@ -394,13 +411,12 @@ def wayland_layout(doc, restore):
         for n in (W_MIXER, W_MUSIC) + W_OLD:
             while n in removed:
                 removed.remove(n)
-        tray = where("big-wm-tray")
-        key, index = (tray[0], tray[1] + 1) if tray else ("Dock", 0)
-        doc.setdefault(key, [])[index:index] = [W_MIXER, W_MUSIC]
-        if tray:
-            copy_after(key, "big-wm-tray", W_MIXER)
-            copy_after(key, "big-wm-tray", W_MUSIC)
-        return doc, f"volume e música logo abaixo da bandeja ({key})"
+        dock = doc.setdefault("Dock", [])
+        pair, (index, neighbor) = default_slot(dock, restore)
+        dock[index:index] = pair
+        for n in pair:
+            copy_after("Dock", neighbor, n)
+        return doc, f"volume e música no Dock, junto de {neighbor}" if neighbor else "volume e música no Dock"
 
     if W_MIXER in removed or W_MUSIC in removed:
         return None, "o usuário tirou o wmpulsemixer ou o wmusic: fica assim"
@@ -436,19 +452,35 @@ NEW_STATE_DOCKAPPS = ('wmclock, "big-wm-tray", wmpulsemixer, wmusic, wmcpuload, 
                       'wmnet, "wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes')
 
 
+def default_slot(names, default):
+    """Volume e música na ordem de default e onde entram em names: logo
+    depois do ladrilho mais próximo que os precede em default, senão logo
+    antes do mais próximo que os segue, senão no fim. (par, (índice,
+    vizinho ou None))."""
+    pair = [n for n in default if n in (W_MIXER, W_MUSIC)]
+    first, last = default.index(pair[0]), default.index(pair[-1])
+    for n in reversed(default[:first]):
+        if n in names:
+            return pair, (names.index(n) + 1, n)
+    for n in default[last + 1:]:
+        if n in names:
+            return pair, (names.index(n), n)
+    return pair, (len(names), None)
+
+
 def dock_dockapps_after(names, restore):
-    """Dock.Dockapps novo (nomes) ou None: volume e música após a bandeja."""
+    """Dock.Dockapps novo (nomes) ou None. Migração: o wmix vira volume e
+    música no lugar dele; restore (a ordem padrão): como no padrão."""
     names = list(names)
     if restore:
         names = [n for n in names if n not in (W_MIXER, W_MUSIC) + W_OLD]
-    elif W_MIXER in names or not any(n in names for n in W_OLD):
-        return None
-    else:
-        i = next(names.index(n) for n in W_OLD if n in names)
-        names[i:i + 1] = [W_MIXER] + ([W_MUSIC] if W_MUSIC not in names else [])
+        pair, (at, _neighbor) = default_slot(names, restore)
+        names[at:at] = pair
         return names
-    at = names.index("big-wm-tray") + 1 if "big-wm-tray" in names else 0
-    names[at:at] = [W_MIXER, W_MUSIC]
+    if W_MIXER in names or not any(n in names for n in W_OLD):
+        return None
+    i = next(names.index(n) for n in W_OLD if n in names)
+    names[i:i + 1] = [W_MIXER] + ([W_MUSIC] if W_MUSIC not in names else [])
     return names
 
 
@@ -494,17 +526,23 @@ def wayland(restore):
     try:
         with open(dockapps, encoding="utf-8") as f:
             doc = plist.loads(f.read(), "wlmaker")
-    except OSError:
+    except FileNotFoundError:
         doc = None
-    except plist.PlistError:
-        log(f"{dockapps} ilegível: fica como está")
-        doc = None
-    if isinstance(doc, dict):
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        # Sem marca nem pedido atendido: tenta de novo no próximo login.
+        log(f"{dockapps} ilegível ({e}): fica como está")
+        return 0
+    if doc is not None and not isinstance(doc, dict):
+        log(f"{dockapps} não é um dicionário: fica como está")
+        return 0
+    if doc is not None:
         new_doc, what = wayland_layout(doc, restore)
         if new_doc is not None:
             write_atomic(dockapps, dumps(new_doc) + "\n")
         log(f"Dock do wlmaker: {what}")
     set_mark(name)
+    if restore:
+        clear_restore("wayland")
     return 0
 
 
@@ -512,7 +550,7 @@ def request_restore():
     os.makedirs(os.path.dirname(RESTORE), exist_ok=True)
     with open(RESTORE, "w", encoding="utf-8") as f:
         f.write("x11\nwayland\n")
-    message = _("Volume and music will be back right below the tray at the next login.")
+    message = _("Volume and music will be back in their default place in the Dock at the next login.")
     print(message)
     if shutil.which("notify-send") and os.environ.get("BIG_WM_DOCK_AUDIO_NOTIFY", "1") == "1":
         try:
@@ -523,20 +561,45 @@ def request_restore():
     return 0
 
 
-def pending_restore(session):
+def restore_requests():
     try:
         with open(RESTORE, encoding="utf-8") as f:
-            pending = [line.strip() for line in f if line.strip()]
-    except OSError:
-        return False
-    if session not in pending:
-        return False
-    rest = [s for s in pending if s != session]
+            return [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def clear_restore(session):
+    """O pedido de restaurar da sessão foi atendido."""
+    rest = [s for s in restore_requests() if s != session]
     if rest:
         write_atomic(RESTORE, "\n".join(rest) + "\n")
     else:
         os.unlink(RESTORE)
-    return True
+
+
+def default_dock_order(session):
+    """Nomes do Dock padrão da sessão, de cima para baixo, lidos do arquivo
+    instalado; None (e o motivo no log) quando não dá para usá-lo."""
+    if session == "x11":
+        path, pair = os.path.join(DATADIR, "GNUstep", "Defaults", "WMState"), (MIXER, MUSIC)
+    else:
+        path, pair = os.path.join(DATADIR, "wlmaker", "State.plist"), (W_MIXER, W_MUSIC)
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if session == "x11":
+            entries = next((e for key, _h, e in dock_arrays(text) if key == "Applications"), [])
+            names = [e.name for e in sorted((e for e in entries if e.pos), key=lambda e: e.pos[1])]
+        else:
+            names = plist.loads(text, "wlmaker")["Dock"]["Dockapps"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        log(f"Dock padrão ilegível ({path}): {e!r}")
+        return None
+    if sorted(n for n in names if n in pair) != sorted(pair):
+        log(f"Dock padrão sem volume e música, uma vez cada ({path})")
+        return None
+    return names
 
 
 def main(argv):
@@ -547,9 +610,9 @@ def main(argv):
         return request_restore()
     if argv[1] == "x11":
         state = argv[2] if len(argv) > 2 else os.path.join(GNUSTEP, "Defaults", "WMState")
-        return x11(state, pending_restore("x11"))
+        return x11(state, default_dock_order("x11") if "x11" in restore_requests() else None)
     if argv[1] == "wayland":
-        return wayland(pending_restore("wayland"))
+        return wayland(default_dock_order("wayland") if "wayland" in restore_requests() else None)
     print(f"big-wm-dock-audio: comando desconhecido: {argv[1]}", file=sys.stderr)
     return 2
 

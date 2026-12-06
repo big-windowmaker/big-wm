@@ -1414,6 +1414,13 @@ printf '[Desktop Entry]\nType=Application\nName=TTS\nExec=python3 /usr/share/tts
 	>"$dock/data/applications/br.com.biglinux.tts.desktop"
 printf '[Desktop Entry]\nType=Application\nName=Telegram\nExec=Telegram\nStartupWMClass=TelegramDesktop\n' \
 	>"$dock/data/applications/org.telegram.desktop.desktop"
+# Atalho do Steam: o nome do .desktop tem espaços, e o Window Maker roda o
+# comando pelo sh -c.
+printf '[Desktop Entry]\nType=Application\nName=SoR4\nExec=steam steam://rungameid/985890\nStartupWMClass=steam_app_985890\n' \
+	>"$dock/data/applications/Streets of Rage 4.desktop"
+# Um dockapp com .desktop: fica de fora mesmo assim.
+printf '[Desktop Entry]\nType=Application\nName=Foo\nExec=wmfoo\nStartupWMClass=wmfoo\n' \
+	>"$dock/data/applications/wmfoo.desktop"
 printf '#!/bin/sh\n' >"$dock/bin/gtk-launch"
 chmod +x "$dock/bin/gtk-launch"
 cat >"$dock/WMState" <<'PLIST'
@@ -1430,6 +1437,10 @@ cat >"$dock/WMState" <<'PLIST'
       {
         Name = "Telegram.TelegramDesktop";
         Command = "Telegram-que-nao-existe";
+      },
+      {
+        Name = steam_app_985890.steam_app_985890;
+        Command = "steam-que-nao-existe";
       },
       {
         Name = "sem\\.desktop.Sem";
@@ -1456,15 +1467,17 @@ if grep -q 'Command = "gtk-launch br.com.biglinux.tts.desktop";' "$dock/WMState"
 	grep -q 'PasteCommand = "gtk-launch br.com.biglinux.tts.desktop %s";' "$dock/WMState" &&
 	grep -q 'DropCommand = "meu-comando %d";' "$dock/WMState" &&
 	grep -q 'Command = "gtk-launch org.telegram.desktop.desktop";' "$dock/WMState" &&
+	grep -qF "Command = \"gtk-launch 'Streets of Rage 4.desktop'\";" "$dock/WMState" &&
 	grep -q 'Command = "programa-que-nao-existe";' "$dock/WMState" &&
 	grep -q 'Command = "sh";' "$dock/WMState" &&
 	grep -q 'Command = "wmfoo-que-nao-existe";' "$dock/WMState" &&
 	[ -f "$dock/WMState.bak-dock-commands" ] && [ -f "$dock/mark" ] &&
 	python3 -I tests/plistcheck.py --wings "$dock/WMState"; then
-	# Uma vez: um comando quebrado depois da marca fica.
-	sed -i 's/Command = "sh";/Command = "biglinux-tts main.py";/' "$dock/WMState"
+	# Uma vez: um comando quebrado depois da marca fica, mesmo com o
+	# .desktop que o consertaria.
+	sed -i 's/ Command = "gtk-launch br.com.biglinux.tts.desktop";/ Command = "biglinux-tts main.py";/' "$dock/WMState"
 	dockcmd
-	if grep -q 'Command = "biglinux-tts main.py";' "$dock/WMState"; then
+	if grep -q ' Command = "biglinux-tts main.py";' "$dock/WMState"; then
 		pass "comandos quebrados do Dock trocados pelo .desktop, uma vez"
 	else
 		fail "big-wm-dock-commands rodou de novo depois da marca"
@@ -1473,6 +1486,65 @@ else
 	fail "big-wm-dock-commands: $(tr -d '\n' <"$dock/WMState")"
 fi
 rm -rf "$dock"
+
+# 6a1a. big-wm-dock-reset: o ResetDock só vai a um Window Maker em execução,
+#       pela janela de verificação dele (_NET_SUPPORTING_WM_CHECK com o nome,
+#       como no wmspec.c). Saído o Window Maker, a raiz guarda a propriedade e
+#       os átomos dele (servidor sem reinício): o comando avisa e sai com 1.
+dr_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$dr_xvfb" ]; then
+	dr=$(mktemp -d)
+	"$dr_xvfb" -displayfd 3 -noreset -screen 0 640x480x24 -nolisten tcp 3>"$dr/dpy" >/dev/null 2>&1 &
+	dr_x=$!
+	for _ in $(seq 50); do [ -s "$dr/dpy" ] && break; sleep 0.1; done
+	dr_d=":$(cat "$dr/dpy")"
+	DISPLAY=$dr_d python3 -I - "$dr/pronto" <<'PY' &
+import ctypes, ctypes.util, sys, time
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XCreateSimpleWindow.restype = ctypes.c_ulong
+x.XCreateSimpleWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong] + [ctypes.c_int] * 4 + [ctypes.c_uint, ctypes.c_ulong, ctypes.c_ulong]
+x.XInternAtom.restype = ctypes.c_ulong
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int,
+                              ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+dpy = x.XOpenDisplay(None)
+root = x.XDefaultRootWindow(dpy)
+win = ctypes.c_ulong(x.XCreateSimpleWindow(dpy, root, 0, 0, 1, 1, 0, 0, 0))
+check = x.XInternAtom(dpy, b"_NET_SUPPORTING_WM_CHECK", 0)
+for target in (root, win.value):
+    x.XChangeProperty(dpy, target, check, 33, 32, 0, ctypes.byref(win), 1)   # XA_WINDOW, PropModeReplace
+name = b"WindowMaker 0.96.0"
+x.XChangeProperty(dpy, win.value, x.XInternAtom(dpy, b"_NET_WM_NAME", 0),
+                  x.XInternAtom(dpy, b"UTF8_STRING", 0), 8, 0, name, len(name))
+x.XInternAtom(dpy, b"_WINDOWMAKER_WM_PROTOCOLS", 0)
+x.XSync(dpy, 0)
+open(sys.argv[1], "w").close()
+time.sleep(60)
+PY
+	dr_wm=$!
+	for _ in $(seq 50); do [ -e "$dr/pronto" ] && break; sleep 0.1; done
+	DISPLAY=$dr_d python3 -I session/bin/big-wm-dock-reset 2>"$dr/err-up"
+	dr_up=$?
+	kill "$dr_wm"
+	wait "$dr_wm" 2>/dev/null
+	DISPLAY=$dr_d python3 -I session/bin/big-wm-dock-reset 2>"$dr/err-gone"
+	dr_gone=$?
+	kill "$dr_x"
+	wait "$dr_x" 2>/dev/null
+	if [ "$dr_up" = 0 ] && [ "$dr_gone" = 1 ] && grep -q 'não está em execução' "$dr/err-gone"; then
+		pass "big-wm-dock-reset: só com o Window Maker em execução; saído ele, avisa"
+	else
+		fail "big-wm-dock-reset: com o Window Maker $dr_up ($(cat "$dr/err-up")), sem ele $dr_gone ($(cat "$dr/err-gone"))"
+	fi
+	rm -rf "$dr"
+else
+	echo "aviso: big-wm-dock-reset não testado (sem Xvfb)" >&2
+fi
 
 # 6a1a. big-wm-exit (Wayland): "Salvar a sessão" guarda os aplicativos das
 #       janelas abertas (app_id ou WM_CLASS -> .desktop; os da própria
@@ -1672,6 +1744,46 @@ if [ "$started" = "${want/wlmbattery,/}" ]; then
 else
 	fail "big-wm-dockapps sem bateria: iniciou '$started', esperado '${want/wlmbattery,/}'"
 fi
+# A lista do usuário: linhas de comentário saem; um "#" entre aspas fica.
+mkdir -p "$wld/cfg/big-wm"
+printf '# volume e música\nwmusic -c "big-wm-open music #2" # música\n  # recuado\nwlmclock\n' >"$wld/cfg/big-wm/dockapps"
+started=$(run_dockapps ":99")
+case $started in
+*"wlmclock,"*"wmusic -c big-wm-open music #2,"*) pass "big-wm-dockapps: lista do usuário com # entre aspas e comentários" ;;
+*) fail "big-wm-dockapps: lista do usuário com #: iniciou '$started'" ;;
+esac
+rm "$wld/cfg/big-wm/dockapps"
+# Os dockapps do X11 e os de GTK do big-wm-dockapps são os do catálogo do
+# menu: um que faltasse iniciaria como nativo, sem o XWayland garantido nem
+# a reabertura depois de uma queda dele.
+dl_bad=$(
+	x11_programs='' gtk_programs=''
+	eval "$(grep -E '^(x11_programs|gtk_programs)\+?=' session/bin/big-wm-dockapps)"
+	read -ra dl_x <<<"$x11_programs"
+	read -ra dl_g <<<"$gtk_programs"
+	n_x=0 n_g=0
+	while read -r kind p; do
+		case $kind in
+		X) n_x=$((n_x + 1)) list=$x11_programs ;;
+		*) n_g=$((n_g + 1)) list=$gtk_programs ;;
+		esac
+		case $list in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
+	done < <(python3 -I -B - <<'PY'
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
+menu = module_from_spec(spec_from_loader("menu", loader))
+loader.exec_module(menu)
+for p in sorted(menu.XWAYLAND_DOCKAPP_PROGRAMS):
+    print("X", p)
+for p in sorted(menu.GTK_DOCKAPPS):
+    print("G", p)
+PY
+	)
+	[ "${#dl_x[@]}" = "$n_x" ] && [ "${#dl_g[@]}" = "$n_g" ] || printf 'contagem %s/%s %s/%s' "${#dl_x[@]}" "$n_x" "${#dl_g[@]}" "$n_g"
+)
+[ -z "$dl_bad" ] && pass "big-wm-dockapps: dockapps do X11 e de GTK como no catálogo do menu" ||
+	fail "big-wm-dockapps: listas diferentes do big-wm-appmenu: $dl_bad"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
@@ -1774,6 +1886,11 @@ if out=$(python3 -I tests/dockapps/test_dock_controller.py 2>&1); then
 	pass "big-wm-dock-controller: controlador do Dock com Abas logo acima da bandeja (X11 e Wayland), uma vez"
 else
 	fail "big-wm-dock-controller: $out"
+fi
+if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
+	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
+else
+	fail "big-wm-dock-settings: $out"
 fi
 if out=$(python3 -I tests/doctor/test_doctor.py 2>&1); then
 	pass "big-wm-doctor: acha os problemas da auditoria (IconSize, estilo, autostart, temporários, binário antigo, dockapp em dobro); --repair só move"
@@ -1942,55 +2059,49 @@ if [ -n "$cbw_xvfb" ] && python3 -c 'import gi; gi.require_version("Gtk", "3.0")
 	rm -rf "$cbw"
 fi
 
-# 6a2. big-wm-clip-add: no Clip da área 1, na linha abaixo do Thunar, uma vez.
+# 6a2. big-wm-clip-add --remove: o ícone do Dock com Abas que a sessão punha
+#      no Clip da área 1 sai uma vez (o controlador no Dock já abre e oculta
+#      o dock), e o de baixo sobe; posto de volta pelo usuário, fica.
 clipt=$(mktemp -d)
-# Ícone do dock com abas: o padrão já o traz; uma entrada sem ícone (a
-# instalação de novembro, com o cubo padrão no Clip) ganha o ícone mesmo
-# depois de "já adicionado", sem perder as outras chaves.
+# Ícone da janela do Dock com Abas: o padrão o traz (sem ele, o cubo).
 grep -A3 '"big-wm-tabbed-dock.Big-wm-tabbed-dock" = {' data/GNUstep/Defaults/WMWindowAttributes |
-	grep -q 'Icon = "big-wm-tabbed-dock.png";' || fail "WMWindowAttributes: o dock com abas sem ícone (cubo no Clip)"
-printf '{\n  "big-wm-tabbed-dock.Big-wm-tabbed-dock" = {\n    DontSaveSession = YES;\n  };\n}\n' >"$clipt/WMWindowAttributes"
-echo big-wm-tabbed-dock.Big-wm-tabbed-dock >"$clipt/added"
-: >"$clipt/WMState"
-BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add \
-	big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock data/GNUstep/Defaults/WMState
-grep -q 'Icon = "data/GNUstep/Defaults/WMState"; AlwaysUserIcon = YES;' "$clipt/WMWindowAttributes" &&
-	grep -q 'DontSaveSession = YES;' "$clipt/WMWindowAttributes" &&
-	python3 -I tests/plistcheck.py --wings "$clipt/WMWindowAttributes" ||
-	fail "big-wm-clip-add: ícone do dock com abas numa entrada sem ícone"
-rm -f "$clipt/WMWindowAttributes" "$clipt/added" "$clipt/WMState"
-cp data/GNUstep/Defaults/WMState "$clipt/WMState"
-clipadd() { BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" \
-	python3 -I session/lib/big-wm-clip-add big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock; }
-clipadd && clipadd
-if [ "$(grep -c 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState")" = 1 ] &&
-	grep -A8 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
-	python3 -I tests/plistcheck.py --wings "$clipt/WMState"; then
-	sed -i '/big-wm-tabbed-dock.Big-wm-tabbed-dock/,/}/d' "$clipt/WMState"
-	clipadd
-	if grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState"; then
-		fail "big-wm-clip-add devolveu ao Clip um ícone tirado pelo usuário"
-	else
-		pass "Big Tabbed Dock no Clip abaixo do Thunar"
-	fi
-else
-	fail "big-wm-clip-add: $(grep -n -A9 'Applications' "$clipt/WMState" | tr -d '\n' | head -c 600)"
-fi
-# --remove: o ícone do dock com abas que a sessão punha no Clip sai uma vez
-# (o controlador no Dock já abre e oculta o dock); posto de volta, fica.
-rm -f "$clipt/added"
-cp data/GNUstep/Defaults/WMState "$clipt/WMState"
-clipadd
-# Um ícone abaixo dele sobe para o lugar (sem buraco no Clip).
-BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add outro.Outro outro
+	grep -q 'Icon = "big-wm-tabbed-dock.png";' || fail "WMWindowAttributes: o dock com abas sem ícone (cubo)"
+cat >"$clipt/WMState.posto" <<'PLIST'
+{
+  Workspaces = (
+    {
+      Name = "1";
+      Clip = {
+        Applications = (
+          {
+            Name = thunar.Thunar;
+            Command = thunar;
+            Position = "0,2";
+          },
+          {
+            Name = "big-wm-tabbed-dock.Big-wm-tabbed-dock";
+            Command = "big-wm-tabbed-dock";
+            Position = "0,3";
+          },
+          {
+            Name = "outro.Outro";
+            Command = outro;
+            Position = "0,4";
+          }
+        );
+      };
+    }
+  );
+}
+PLIST
+cp "$clipt/WMState.posto" "$clipt/WMState"
 clipdel() { BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_REMOVED="$clipt/removed" \
 	python3 -I session/lib/big-wm-clip-add --remove big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock; }
 clipdel
 if ! grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" &&
-	grep -A8 'Name = "outro.Outro";' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
+	grep -A3 'Name = "outro.Outro";' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
 	grep -q 'thunar.Thunar' "$clipt/WMState" && python3 -I tests/plistcheck.py --wings "$clipt/WMState"; then
-	rm -f "$clipt/added"
-	clipadd
+	cp "$clipt/WMState.posto" "$clipt/WMState"
 	clipdel
 	grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" &&
 		pass "Dock com Abas fora do Clip (uma vez; posto de volta pelo usuário, fica)" ||
@@ -1999,9 +2110,12 @@ else
 	fail "big-wm-clip-add --remove: $(grep -n -A9 'Applications' "$clipt/WMState" | tr -d '\n' | head -c 600)"
 fi
 cp "$clipt/WMState" "$clipt/WMState.antes"
-! BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add \
-	--remove so-o-nome 2>/dev/null && cmp -s "$clipt/WMState" "$clipt/WMState.antes" ||
-	fail "big-wm-clip-add --remove sem o comando não recusou (ou mexeu no WMState)"
+for args in "--remove so-o-nome" "outro.Outro outro"; do
+	# shellcheck disable=SC2086 # as palavras de cada caso
+	! BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_REMOVED="$clipt/removed" python3 -I session/lib/big-wm-clip-add \
+		$args 2>/dev/null && cmp -s "$clipt/WMState" "$clipt/WMState.antes" ||
+		fail "big-wm-clip-add $args não recusou (ou mexeu no WMState)"
+done
 grep -q 'big-wm-clip-add --remove big-wm-tabbed-dock' session/bin/startbigwm &&
 	! grep -q 'big-wm-clip-add big-wm-tabbed-dock' session/bin/startbigwm ||
 	fail "startbigwm ainda põe o Dock com Abas no Clip"
@@ -2032,10 +2146,32 @@ desktop sys org.telegram.desktop 'Name=Telegram\nExec=x\nCategories=Network;'
 # Já no menu raiz (Configurações > Preferências do Dock com Abas): não se repete
 # em Aplicativos; o Buscar aplicativos continua mostrando.
 desktop sys btdprefs 'Name=Preferências do Dock com Abas\nExec=x\nCategories=Settings;\nX-BigWM-RootMenu=true'
+# IDs com espaço (atalhos do Steam), aspas e ";": os dois gerenciadores
+# rodam o comando do menu pelo sh -c.
+desktop home 'Streets of Rage 4' 'Name=Streets of Rage 4\nExec=x\nCategories=Game;'
+desktop home "Tom's;touch x" 'Name=Aspas\nExec=x\nCategories=Game;'
 menu=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME=$apps/home \
 	XDG_DATA_DIRS=$apps/sys python3 -I session/bin/big-wm-appmenu --no-cache)
 printf '%s\n' "$menu" >"$apps/menu.plist"
 python3 -I tests/plistcheck.py --wings "$apps/menu.plist" || fail "big-wm-appmenu: plist inválido"
+python3 -I -B - "$apps/menu.plist" <<'PY' || fail "big-wm-appmenu: ID do .desktop sem aspas de shell no gtk-launch"
+import shlex, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+commands = []
+def walk(node):
+    if isinstance(node, list):
+        if len(node) == 3 and node[1] == "EXEC":
+            commands.append(shlex.split(node[2]))
+        for n in node:
+            walk(n)
+walk(plist.loads(open(sys.argv[1], encoding="utf-8").read()))
+want = [["gtk-launch", "Streets of Rage 4"], ["gtk-launch", "Tom's;touch x"]]
+sys.exit(0 if all(w in commands for w in want) else f"comandos: {commands}")
+PY
 expect() { grep -qF -- "$1" <<<"$menu" || fail "big-wm-appmenu: falta $1"; }
 reject() { grep -qF -- "$1" <<<"$menu" && fail "big-wm-appmenu: não devia ter $1"; }
 expect '"Aplicativos",'

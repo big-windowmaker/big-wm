@@ -101,6 +101,29 @@ class Controller(Base):
         self.assertIn('Dockapps = (wmclock, "big-wm-tabbed-dock-dockapp", "big-wm-tray", wmpulsemixer);',
                       self.read(state))
 
+    def test_wayland_shipped_state_unchanged(self):
+        """Guards: persisted data: the controller the default puts in the Clip stays alone."""
+        state = os.path.join(self.config, "wlmaker", "State.plist")
+        with open(os.path.join(ROOT, "data", "wlmaker", "State.plist"), encoding="utf-8") as f:
+            shipped = f.read()
+        self.write(state, shipped)
+        self.run_ctrl("wayland")
+        self.assertEqual(self.read(state), shipped)
+
+    def test_wayland_unreadable_retried(self):
+        """Guards: regression: no one-shot mark while Dockapps.plist cannot be read."""
+        dockapps = os.path.join(self.config, "wlmaker", "Dockapps.plist")
+        mark = os.path.join(self.config, "big-wm", "migrations", "dock-controller-2026-11-wayland")
+        broken = '{\n  Dock = ("big-wm-tray", wmclock)\n  Order = ();\n}\n'
+        self.write(dockapps, broken)
+        self.run_ctrl("wayland")
+        self.assertEqual(self.read(dockapps), broken)
+        self.assertFalse(os.path.exists(mark))
+        self.write(dockapps, '{\n  Dock = ("big-wm-tray", wmclock);\n}\n')
+        self.run_ctrl("wayland")
+        self.assertIn('"big-wm-tabbed-dock-dockapp"', self.read(dockapps))
+        self.assertTrue(os.path.exists(mark))
+
     def test_wayland_removed(self):
         dockapps = os.path.join(self.config, "wlmaker", "Dockapps.plist")
         text = '{\n  Dock = ("big-wm-tray", wmclock);\n  Removed = ("big-wm-tabbed-dock-dockapp");\n}\n'
