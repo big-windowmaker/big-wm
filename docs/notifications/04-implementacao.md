@@ -34,24 +34,37 @@ O arquivo é do usuário, editado à mão (`big-wm-notifications --reload`
 aplica). O servidor só grava `DoNotDisturb`, e só num arquivo que ele
 consegue ler: as outras chaves e os comentários ficam como estão.
 
+Comentário só em linha própria, começada por `#`: o resto da linha de uma
+chave é o valor, e um valor que não se lê vale o padrão.
+
 ```ini
 [Notifications]
-Toasts=true                     # balões
-Timeout=6                       # segundos (o remetente pode pedir outro)
-Position=top-right              # top-left, bottom-right, bottom-left
-Monitor=-1                      # -1: monitor do ponteiro (X11) / do compositor
+# Balões
+Toasts=true
+# Segundos (o remetente pode pedir outro)
+Timeout=6
+# top-right, top-left, bottom-right, bottom-left
+Position=top-right
+# -1: monitor do ponteiro (X11) / do compositor
+Monitor=-1
 MaxVisible=3
-MarginX=76                      # distância da borda (o Dock fica à direita)
+# Distância da borda (o Dock fica à direita)
+MarginX=76
 MarginY=12
 DoNotDisturb=false
 DoNotDisturbAllowsCritical=true
 History=true
-RetentionDays=14                # 0: sem limite de idade
+# 0: sem limite de idade
+RetentionDays=14
 MaxHistory=200
-Sound=false                     # canberra-gtk-play, se instalado
-Animations=true                 # surgir suave (Wayland)
-HideOnLock=true                 # sem balões com a sessão bloqueada
-MutedApps=App1;App2             # vão só para o histórico
+# canberra-gtk-play, se instalado
+Sound=false
+# Surgir suave (Wayland)
+Animations=true
+# Sem balões com a sessão bloqueada (X11)
+HideOnLock=true
+# Vão só para o histórico
+MutedApps=App1;App2
 ```
 
 ## Decisões
