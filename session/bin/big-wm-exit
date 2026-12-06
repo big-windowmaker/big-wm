@@ -23,6 +23,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 
 _LOCALE = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "C"
 _TRANSLATION = gettext.translation("big-wm", os.environ.get("BIGWM_LOCALEDIR"), fallback=True,
@@ -172,10 +173,14 @@ def session_apps():
 def save_session():
     apps = session_apps()
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    tmp = STATE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("".join(a + "\n" for a in apps))
-    os.replace(tmp, STATE)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(STATE), prefix=".wayland-session.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("".join(a + "\n" for a in apps))
+        os.replace(tmp, STATE)
+    except BaseException:
+        os.unlink(tmp)
+        raise
     return apps
 
 

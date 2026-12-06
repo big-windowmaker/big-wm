@@ -47,6 +47,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 
@@ -89,12 +90,22 @@ def load_conf():
     return conf
 
 
+def replace_file(path, text):
+    """path passa a ter text de uma vez: temporário no mesmo diretório,
+    trocado por rename (dois gravadores nunca dividem o temporário)."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=f".{os.path.basename(path)}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
 def save_conf(conf):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
-    tmp = CONF + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("[Clipboard]\n" + "".join(f"{k}={conf[k]}\n" for k in DEFAULTS))
-    os.replace(tmp, CONF)
+    replace_file(CONF, "[Clipboard]\n" + "".join(f"{k}={conf[k]}\n" for k in DEFAULTS))
 
 
 def flag(conf, key):
@@ -212,9 +223,7 @@ def set_last_copy(text_hash):
     old = os.umask(0o077)
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        with open(path + ".tmp", "w", encoding="ascii") as f:
-            f.write(text_hash or "")
-        os.replace(path + ".tmp", path)
+        replace_file(path, text_hash or "")
     except OSError:
         pass
     finally:

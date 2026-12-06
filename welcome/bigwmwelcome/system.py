@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 
@@ -333,10 +334,14 @@ class Preferences:
 
     def save(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            self.parser.write(f)
-        os.replace(tmp, self.path)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), prefix=".welcome.conf.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                self.parser.write(f)
+            os.replace(tmp, self.path)
+        except BaseException:
+            os.unlink(tmp)
+            raise
 
 
 def should_autostart(prefs, live=False):
