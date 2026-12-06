@@ -95,6 +95,17 @@ main(void)
     CHECK_STR(bwn_text_clean("  padded  ", 100), "padded");
     CHECK_STR(bwn_text_clean("abcdef", 4), "abcd…");
     CHECK_STR(bwn_text_clean("<b>not markup</b>", 100), "<b>not markup</b>");
+    /* Past 16 bytes per character the text is not read either. */
+    char controls[80];
+    memset(controls, '\x01', 70);
+    strcpy(controls + 70, "abc");
+    CHECK_STR(bwn_text_clean(controls, 4), "…");
+    CHECK_STR(bwn_text_clean(controls, 5), "abc");
+
+    /* A cut never ends inside a character: "é" is C3 A9. */
+    CHECK(bwn_utf8_head("a\xc3\xa9", 2) == 1);
+    CHECK(bwn_utf8_head("a\xc3\xa9", 3) == 3);
+    CHECK(bwn_utf8_head("ab", 10) == 2);
 
     /* Relative time (C locale: the English source strings). */
     gint64 now = g_get_real_time();

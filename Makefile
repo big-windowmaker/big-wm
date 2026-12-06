@@ -137,9 +137,10 @@ BIG_KEYBOARD   ?= ../big-keyboard
 # org.freedesktop.Notifications, balões, central e sininho da bandeja, em C
 # com GTK 3 (o layer-shell no Wayland). O xdg-activation entrega ao
 # aplicativo o token do clique na ação (wayland-scanner, wayland-protocols).
+# As imagens dos remetentes, o glycin decodifica na sandbox dele.
 NOTIFY      = session/notifications/big-wm-notifications
 NOTIFY_SRC  = $(wildcard session/notifications/*.c)
-NOTIFY_LIBS = gtk+-3.0 gtk-layer-shell-0 wayland-client x11
+NOTIFY_LIBS = gtk+-3.0 gtk-layer-shell-0 wayland-client x11 glycin-2
 # wlr-foreign-toplevel (o clique traz a janela do aplicativo à frente): o
 # XML vem com o código, o wayland-protocols não o tem.
 NOTIFY_FTL  = session/notifications/protocols/wlr-foreign-toplevel-management-unstable-v1.xml

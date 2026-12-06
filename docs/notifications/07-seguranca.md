@@ -11,7 +11,10 @@
 - **Imagens**: `image-data` conferido (dimensões até 2048, 8 bits, 3 ou 4
   canais, stride e tamanho dos dados) e reduzido a 400 px; caminhos só
   absolutos ou `file://`, de arquivo comum até 64 MiB (FIFO e dispositivo
-  recusados sem esperar), carregados já em 400 px.
+  recusados antes de abrir), lidos até o tamanho que tinham. Arquivos e
+  ícones de GNotification são decodificados pelo glycin, na sandbox dele;
+  uma imagem que declara um lado acima de 8192 é recusada antes de os pixels
+  serem decodificados (SVG não: é desenhado já em 400 px).
 - **Ações**: as chaves voltam ao remetente em `ActionInvoked`; nunca são
   executadas. Chaves vazias, longas ou com controle são descartadas; até 8.
 - **Abuso**: 20 notificações a cada 10 s por remetente com balão (as demais só
