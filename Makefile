@@ -292,7 +292,7 @@ install-lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE) $(IDLE)
 	$(INSTALL_BIN) $(IDLE) $(DESTDIR)$(BINDIR)/big-wm-idle
 	$(INSTALL_DATA) session/idle/big-wm-idle.desktop $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/big-wm-idle.desktop
 	# A unidade que o systemd gera do autostart ("-" vira \x2d no nome).
-	$(INSTALL_DATA) session/idle/app-big-wm-idle@autostart.service \
+	$(INSTALL_DATA) session/idle/big-wm-idle-restart.conf \
 		"$(DESTDIR)$(LIBDIR)/systemd/user/app-big\x2dwm\x2didle@autostart.service.d/big-wm-restart.conf"
 	$(INSTALL) -Dm755 $(KEYBOARD_MODULE) $(DESTDIR)$(LIBDIR)/gtklock/big-wm-keyboard.so
 	$(INSTALL) -d $(DESTDIR)$(XSECURELOCK_DIR)

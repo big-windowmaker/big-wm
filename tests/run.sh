@@ -3939,6 +3939,11 @@ grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' session/idle/big-wm-idle.desktop ||
 	fail "big-wm-idle.desktop: só nas sessões Big WindowMaker (o org.freedesktop.ScreenSaver é do Plasma, do XFCE...)"
 grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null &&
 	fail "big-wm-idle: sem ativação D-Bus do org.freedesktop.ScreenSaver (tomaria o nome nos outros desktops)"
+# O bloqueador iniciado pelo big-wm-idle fica no cgroup da unidade: uma queda
+# ou um Restart dele não pode encerrar a tela bloqueada.
+grep -qx 'KillMode=process' session/idle/big-wm-idle-restart.conf &&
+	grep -qx 'ExitType=main' session/idle/big-wm-idle-restart.conf ||
+	fail "app-big-wm-idle@autostart: sem KillMode=process e ExitType=main, religar o big-wm-idle desbloqueia o X11"
 if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
 	command -v wayland-scanner >/dev/null; then
 	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||
