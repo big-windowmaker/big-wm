@@ -3505,6 +3505,40 @@ grep -qx 'Target = blender' data/libalpm/big-wm-blender-hip.hook ||
 rm -rf "$hr"
 pass "big-wm-blender-hip: oferece o hip-runtime-amd só com Blender + GPU AMD, fora do live, sem chamar o pacman"
 
+# Tema do Plymouth (plymouth-theme-big-wm antes/depois): o big-wm volta quando
+# outro pacote o troca, o initramfs é refeito quando o próprio tema é
+# atualizado, e o tema que o usuário escolheu fica. O
+# plymouth-set-default-theme falso grava o tema e anota cada chamada.
+pr=$(mktemp -d)
+mkdir -p "$pr/bin" "$pr/etc/plymouth" "$pr/run"
+cat >"$pr/bin/plymouth-set-default-theme" <<EOF
+#!/bin/sh
+echo "\$*" >>"$pr/chamadas"
+printf '[Daemon]\nTheme=%s\n' "\$2" >"$pr/etc/plymouth/plymouthd.conf"
+EOF
+chmod +x "$pr/bin/plymouth-set-default-theme"
+ply() { # tema antes, tema que outro pacote põe, pacotes da transação
+	rm -f "$pr/chamadas"
+	printf '[Daemon]\nTheme=%s\n' "$1" >"$pr/etc/plymouth/plymouthd.conf"
+	BIG_WM_PLYMOUTH_ROOT=$pr PATH="$pr/bin:$PATH" bash themes/boot/plymouth/libalpm/plymouth-theme-big-wm antes
+	printf '[Daemon]\nTheme=%s\n' "$2" >"$pr/etc/plymouth/plymouthd.conf"
+	printf '%s\n' "$3" | BIG_WM_PLYMOUTH_ROOT=$pr PATH="$pr/bin:$PATH" \
+		bash themes/boot/plymouth/libalpm/plymouth-theme-big-wm depois >/dev/null
+	grep -h '^Theme=' "$pr/etc/plymouth/plymouthd.conf"
+	cat "$pr/chamadas" 2>/dev/null
+}
+[ "$(ply big-wm community plymouth-theme-community)" = "$(printf 'Theme=big-wm\n-R big-wm')" ] ||
+	fail "plymouth-theme-big-wm: o big-wm não voltou depois de outro pacote trocá-lo"
+[ "$(ply spinner community plymouth-theme-community)" = Theme=community ] ||
+	fail "plymouth-theme-big-wm: mexeu num tema que não era o big-wm"
+[ "$(ply big-wm big-wm plymouth-theme-big-wm)" = "$(printf 'Theme=big-wm\n-R big-wm')" ] ||
+	fail "plymouth-theme-big-wm: o initramfs não foi refeito com o tema atualizado"
+[ "$(ply big-wm big-wm plymouth)" = Theme=big-wm ] ||
+	fail "plymouth-theme-big-wm: refez o initramfs sem o tema mudar"
+[ -e "$pr/run/plymouth-theme-big-wm.ativo" ] && fail "plymouth-theme-big-wm: a marca ficou depois da transação"
+rm -rf "$pr"
+pass "plymouth-theme-big-wm: o big-wm volta, o tema escolhido pelo usuário fica"
+
 # Notificações (big-wm-notifications): funções puras (markup seguro, tempo
 # relativo, busca sem acentos); o servidor num barramento e num Xvfb
 # próprios (protocolo, entradas hostis, enxurrada, Não perturbe, histórico

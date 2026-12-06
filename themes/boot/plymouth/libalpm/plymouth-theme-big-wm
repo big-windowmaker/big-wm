@@ -12,11 +12,14 @@
 # muda (a escolha do usuário ou de outra edição é respeitada). Quando o
 # próprio plymouth-theme-big-wm é atualizado com o tema ativo, o initramfs é
 # refeito para levar as imagens novas.
+#
+# BIG_WM_PLYMOUTH_ROOT: raiz alternativa (/etc, /run), para os testes.
 
 set -u
 
-conf=/etc/plymouth/plymouthd.conf
-marca=/run/plymouth-theme-big-wm.ativo
+root=${BIG_WM_PLYMOUTH_ROOT:-}
+conf=$root/etc/plymouth/plymouthd.conf
+marca=$root/run/plymouth-theme-big-wm.ativo
 
 msg() { echo "  -> plymouth-theme-big-wm: $*"; }
 
