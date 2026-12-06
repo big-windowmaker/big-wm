@@ -19,7 +19,7 @@
 # Xorg; sem elas (o disco foi para outro computador, o driver foi removido),
 # apaga a que escreveu. Uma configuração do usuário com outro nome não é
 # tocada. O startbigwm-wayland usa o renderizador por software do wlroots
-# quando este arquivo existe.
+# quando a placa é Gen4 (--check), com ou sem o driver e este arquivo.
 #
 # Uso: big-wm-intel-gen4 [--check]   (--check: só diz se a placa é Gen4)
 
