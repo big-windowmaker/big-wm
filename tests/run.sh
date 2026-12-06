@@ -3731,7 +3731,7 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 no Enter depois do pedido" >&2; exit 1; }
 				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
 				# A janela do xsecurelock some (o holder sai) e chega uma
-				# tecla: o auth sai com falha, nunca com 0.
+				# tecla: o auth sai sozinho com 1, sem o "X Error" do Xlib.
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
 				python3 -c '
 import ctypes, ctypes.util, time
@@ -3745,7 +3745,7 @@ print(w, flush=True)
 time.sleep(30)' >"$ls_dir/authwin2" &
 				holder2=$!
 				for _ in $(seq 50); do [ -s "$ls_dir/authwin2" ] && break; sleep 0.1; done
-				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" 2>"$ls_dir/gone.err" &
 				au=$!
 				sleep 0.5
 				kill "$holder2"
@@ -3753,8 +3753,17 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 				sleep 0.3
 				printf 'a' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
-				kill "$au" 2>/dev/null
-				wait "$au" && { echo "FALHOU: auth_big_wm saiu com 0 quando a janela do xsecurelock sumiu" >&2; exit 1; }
+				if kill -0 "$au" 2>/dev/null; then
+					kill -KILL "$au"
+					echo "FALHOU: auth_big_wm não saiu quando a janela do xsecurelock sumiu" >&2
+					exit 1
+				fi
+				wait "$au"
+				au_status=$?
+				[ "$au_status" = 1 ] ||
+					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
+				! grep -q 'X Error' "$ls_dir/gone.err" ||
+					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
 				# Só com um controle (uinput, onde o usuário pode criar um): o
 				# primeiro botão abre o teclado, o cursor vai a q e w, Start
 				# entrega "qw" ao authproto, que aceita.
