@@ -240,6 +240,10 @@ def wlmaker_has_zoom():
     return wlmaker_knows("ZoomReset")
 
 
+# Espaços e comentários até a vírgula que separa dois valores de um menu.
+_TO_COMMA = re.compile(r"(?:\s|//[^\n]*|/\*.*?\*/)*,", re.S)
+
+
 class Editor:
     """Troca os filhos de submenus mantendo o resto do texto."""
 
@@ -257,6 +261,10 @@ class Editor:
         ls = self.text.rfind("\n", 0, title.start) + 1
         return re.match(r"\s*", self.text[ls:]).group(0) + "  "
 
+    def comma_after(self, node):
+        """Posição logo depois da vírgula que segue node (título ou item)."""
+        return _TO_COMMA.match(self.text, node.end).end()
+
     def replace_children(self, menu, texts, indent):
         """Filhos (menos o título) de menu passam a ser texts."""
         kids = menu.items[1:]
@@ -268,13 +276,21 @@ class Editor:
             self.edits.append((title.end, title.end, sep + sep.join(texts) if texts else ""))
 
     def replace_item(self, node, text):
-        """Troca só o item node: irmãos e submenus ficam intactos (edições
-        de submenus aninhados não se sobrepõem)."""
+        """Troca só o item node: irmãos e submenus ficam intactos."""
         self.edits.append((node.start, node.end, text))
 
+    def remove_item(self, node, prev):
+        """Tira node, com a vírgula antes dele e os comentários que o
+        precedem."""
+        self.edits.append((self.comma_after(prev) - 1, node.end, ""))
+
     def apply(self):
+        edits = sorted(self.edits)
+        for (_s, end, _t), (start, _e, _u) in zip(edits, edits[1:]):
+            if start < end:
+                raise ValueError("edições sobrepostas no menu")
         out = self.text
-        for s, e, t in sorted(self.edits, reverse=True):
+        for s, e, t in reversed(edits):
             out = out[:s] + t + out[e:]
         return out
 
@@ -511,23 +527,19 @@ def wlmaker_compat(path):
     ed = Editor(text)
 
     def walk(menu):
-        kids = menu.items[1:]
-        texts, changed = [], False
-        for n in kids:
-            action = None if is_submenu(n) else command_of(n)[0]
-            if not zoom and action in ("ZoomIn", "ZoomOut", "ZoomReset"):
-                changed = True
-                continue
-            if not force and action == "ForceCloseSelect":
-                texts.append(item_text(label_of(n), "ShellExecute", "big-wm-kill", "wlmaker"))
-                changed = True
-                continue
-            texts.append(text[n.start:n.end])
-        if changed and texts:
-            ed.replace_children(menu, texts, ed.indent_of(kids[0], menu))
-        for n in kids:
+        # Cada item tirado ou trocado é uma edição só dele: as de um submenu
+        # aninhado nunca se sobrepõem às do menu de fora.
+        pairs = list(zip(menu.items, menu.items[1:]))
+        dropped = [(prev, n) for prev, n in pairs if not zoom and not is_submenu(n)
+                   and command_of(n)[0] in ("ZoomIn", "ZoomOut", "ZoomReset")]
+        if len(dropped) < len(pairs):
+            for prev, n in dropped:
+                ed.remove_item(n, prev)
+        for _prev, n in pairs:
             if is_submenu(n):
                 walk(n)
+            elif not force and command_of(n)[0] == "ForceCloseSelect":
+                ed.replace_item(n, item_text(label_of(n), "ShellExecute", "big-wm-kill", "wlmaker"))
 
     walk(root)
     new_text = ed.apply()

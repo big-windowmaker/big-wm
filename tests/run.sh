@@ -1481,6 +1481,27 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 else
 	fail "big-wm-menu-migrate com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
+# wlmaker-compat num wlmaker sem a ampliação e sem a caveira, com itens a
+# tirar ou trocar num submenu e no submenu dentro dele.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Aumentar Escala", ZoomIn),
+    ("Mais",
+      ("Forçar o fechamento", ForceCloseSelect),
+      ("Diminuir Escala", ZoomOut)),
+    ("Outro", ShellExecute, "x")),
+  ("Sair", Quit))
+MENU
+: >"$bx/caps"
+BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
+if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q -e Zoom -e ForceCloseSelect "$bx/menu.plist" &&
+	grep -q '("Forçar o fechamento", ShellExecute, "big-wm-kill")' "$bx/menu.plist" &&
+	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist"; then
+	pass "big-wm-menu-migrate wlmaker-compat: edições num submenu e no submenu dentro dele"
+else
+	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
