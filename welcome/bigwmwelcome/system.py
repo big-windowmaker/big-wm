@@ -329,6 +329,9 @@ class Preferences:
         return self.parser.getboolean("welcome", "show-at-login", fallback=False)
 
     def set(self, key, value):
+        # Read again: a key saved by another Preferences since this one read
+        # the file (seen, on the first run) must survive the rewrite.
+        self.parser.read(self.path, encoding="utf-8")
         self.parser.set("welcome", key, "true" if value else "false")
         self.save()
 

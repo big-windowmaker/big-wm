@@ -17,12 +17,14 @@
  *
  * O que aparece vem só de fontes confiáveis:
  *   - "biglinux-microphone-cli status" (o mesmo JSON do plasmoide):
- *     mic_enabled/mic_running, output_enabled/output_running,
- *     audio_available;
+ *     mic_enabled, mic_fault (o plugin que deixa o filtro do microfone de
+ *     fora, ou null; mic_running é falso sempre que nada grava, com o filtro
+ *     suspenso), output_enabled/output_running, audio_available;
  *   - "wpctl get-volume @DEFAULT_AUDIO_SOURCE@": [MUTED] no microfone padrão.
  * Ícone: microfone (audio-input-microphone-symbolic) ou microfone silenciado
- * (microphone-sensitivity-muted-symbolic); com um filtro ligado que não está
- * rodando, ou sem áudio, o item pede atenção (dialog-warning-symbolic). Sem
+ * (microphone-sensitivity-muted-symbolic); com uma falha no filtro do
+ * microfone, o do som do sistema ligado e parado, ou sem áudio, o item pede
+ * atenção (dialog-warning-symbolic), como o plasmoide. Sem
  * wpctl o estado de silêncio não é mostrado (nada inventado).
  *
  * Cliques, iguais nas duas bandejas: esquerdo abre as configurações
@@ -107,7 +109,7 @@ static const char item_xml[] =
 /* == Leitura do estado (sem D-Bus) ======================================== */
 
 typedef struct {
-    gboolean mic_enabled, output_enabled, mic_running, output_running, audio_available;
+    gboolean mic_enabled, output_enabled, mic_fault, output_running, audio_available;
 } mic_status_t;
 
 typedef enum { MUTED_UNKNOWN = -1, MUTED_NO = 0, MUTED_YES = 1 } muted_t;
@@ -146,7 +148,9 @@ parse_status(const char *text, mic_status_t *st)
     if (!json_bool(o, "mic_enabled", &s.mic_enabled) || !json_bool(o, "output_enabled", &s.output_enabled))
         return FALSE;
     gboolean v;
-    s.mic_running = json_bool(o, "mic_running", &v) && v;
+    JsonNode *fault = json_object_get_member(o, "mic_fault");
+    s.mic_fault = fault && JSON_NODE_HOLDS_VALUE(fault) && json_node_get_value_type(fault) == G_TYPE_STRING &&
+                  *json_node_get_string(fault);
     s.output_running = json_bool(o, "output_running", &v) && v;
     s.audio_available = json_bool(o, "audio_available", &v) && v;
     *st = s;
@@ -176,8 +180,9 @@ event_matters(const char *line)
     return strstr(line, " on sink ") && !g_str_has_prefix(line, "Event 'change'");
 }
 
+/* error: o que o último "set" não conseguiu, ou NULL. */
 static void
-describe(const mic_status_t *st, muted_t muted, sni_t *out)
+describe(const mic_status_t *st, muted_t muted, const char *error, sni_t *out)
 {
     out->title = g_strdup(_("Microphone"));
     if (!st) {
@@ -193,10 +198,12 @@ describe(const mic_status_t *st, muted_t muted, sni_t *out)
         g_string_append_printf(b, "%s\n", _("Microphone active"));
     g_string_append_printf(b, "%s%s\n", _("Microphone filter: "), st->mic_enabled ? _("on") : _("off"));
     g_string_append_printf(b, "%s%s", _("System sound filter: "), st->output_enabled ? _("on") : _("off"));
-    gboolean attention = !st->audio_available || (st->mic_enabled && !st->mic_running) ||
-                         (st->output_enabled && !st->output_running);
-    if (attention) {
+    gboolean attention = !st->audio_available || st->mic_fault || (st->output_enabled && !st->output_running);
+    if (attention)
         g_string_append_printf(b, "\n%s", _("Some filters are not ready: open the settings."));
+    if (error)
+        g_string_append_printf(b, "\n%s", error);
+    if (attention || error) {
         out->status = "NeedsAttention";
         out->icon = ICON_ATTENTION;
     } else {
@@ -317,7 +324,8 @@ static mic_status_t status;
 static muted_t muted = MUTED_UNKNOWN;
 static sni_t sni;
 static int fast, pending;
-static guint refresh_id;
+static const char *set_error;
+static guint refresh_id, poll_id;
 static GSubprocess *subscribe;
 static GCancellable *subscribe_cancel;
 
@@ -326,6 +334,7 @@ static DbusmenuMenuitem *menu_root, *notice, *notice_sep, *mic_item, *out_item, 
 
 static void refresh(void);
 static void update_menu(void);
+static void ensure_poll(void);
 
 static void
 emit(const char *name, GVariant *args)
@@ -462,12 +471,23 @@ update_menu(void)
     dbusmenu_menuitem_property_set_bool(notice_sep, DBUSMENU_MENUITEM_PROP_VISIBLE, *text != '\0');
 }
 
+/* Os códigos do "biglinux-microphone-cli set", com os textos do plasmoide:
+ * 16 é a escolha gravada que os microfones ainda não seguem. O aviso fica
+ * até o próximo "set" que dá certo. */
 static void
 filter_done(int code, const char *out, gpointer data)
 {
-    (void)code, (void)out, (void)data;
+    (void)out, (void)data;
     busy = FALSE;
     fast = 3;
+    ensure_poll();
+    if (code == 0)
+        set_error = NULL;
+    else if (code == 16)
+        set_error = _("The change is saved, but the microphones do not follow it yet.");
+    else
+        set_error = _("The change could not be applied. Your previous choices have been kept where possible. "
+                      "Open settings for details.");
     refresh();
 }
 
@@ -561,7 +581,7 @@ finish(void)
         return;
     sni_t old = sni;
     sni = (sni_t){0};
-    describe(have_status ? &status : NULL, muted, &sni);
+    describe(have_status ? &status : NULL, muted, set_error, &sni);
     if (strcmp(sni.status, old.status))
         emit("NewStatus", g_variant_new("(s)", sni.status));
     if (strcmp(sni.icon, old.icon))
@@ -570,6 +590,7 @@ finish(void)
         emit("NewToolTip", NULL);
     sni_clear(&old);
     update_menu();
+    ensure_poll();
 }
 
 static void
@@ -626,6 +647,7 @@ config_changed(GFileMonitor *m, GFile *file, GFile *other, GFileMonitorEvent ev,
     g_autofree char *name = g_file_get_basename(file);
     if (name && !strcmp(name, "settings.json")) {
         fast = 3;
+        ensure_poll();
         refresh_soon(300);
     }
 }
@@ -638,20 +660,36 @@ refresh_later(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
+/* A leitura a cada 7 s só existe sem o "pactl subscribe" (ou com ele
+ * morto), logo depois de uma mudança nas configurações (o filtro leva uns
+ * segundos para subir) ou enquanto a última leitura falhou (até voltar). */
+static gboolean
+poll_needed(void)
+{
+    return !subscribe || fast > 0 || !have_status;
+}
+
 static gboolean
 on_timer(gpointer data)
 {
     (void)data;
-    /* Só sem o "pactl subscribe" (ou com ele morto), logo depois de uma
-     * mudança nas configurações (o filtro leva uns segundos para subir) ou
-     * enquanto a última leitura falhou (até voltar). */
-    if (!subscribe || fast > 0 || !have_status)
+    if (poll_needed())
         refresh();
     if (fast > 0) {
         fast--;
         g_timeout_add(1500, refresh_later, NULL);
     }
-    return G_SOURCE_CONTINUE;
+    if (poll_needed())
+        return G_SOURCE_CONTINUE;
+    poll_id = 0;
+    return G_SOURCE_REMOVE;
+}
+
+static void
+ensure_poll(void)
+{
+    if (!poll_id && poll_needed())
+        poll_id = g_timeout_add_seconds(7, on_timer, NULL);
 }
 
 /* -- pactl subscribe ------------------------------------------------------ */
@@ -686,6 +724,7 @@ on_line(GObject *src, GAsyncResult *res, gpointer data)
         g_object_unref(s);
         g_clear_object(&subscribe);
         g_clear_object(&subscribe_cancel);
+        ensure_poll();
         g_timeout_add_seconds(10, resubscribe, NULL);
         return;
     }
@@ -802,7 +841,7 @@ print_state(void)
         m = code == 0 ? parse_muted(vol) : MUTED_UNKNOWN;
     }
     sni_t s = {0};
-    describe(ok ? &st : NULL, m, &s);
+    describe(ok ? &st : NULL, m, NULL, &s);
     printf("status=%s icon=%s autostart=%s\n%s\n", s.status, s.icon, autostart_enabled() ? "True" : "False",
            s.body);
     sni_clear(&s);
@@ -874,8 +913,8 @@ main(int argc, char **argv)
     if (monitor)
         g_signal_connect(monitor, "changed", G_CALLBACK(config_changed), NULL);
     start_subscribe();
-    g_timeout_add_seconds(7, on_timer, NULL);
     refresh();
+    ensure_poll();
 
     g_unix_signal_add(SIGTERM, on_signal, NULL);
     g_unix_signal_add(SIGINT, on_signal, NULL);

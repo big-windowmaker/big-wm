@@ -117,9 +117,8 @@ class Welcome(Gtk.Application):
     def do_activate(self):
         if self.window is None:
             self.window = WelcomeWindow(self)
-            prefs = system.Preferences()
-            if not prefs.seen:
-                prefs.set("seen", True)
+            if not self.window.prefs.seen:
+                self.window.prefs.set("seen", True)
         self.window.present()
 
 
@@ -611,6 +610,8 @@ class WelcomeWindow(Gtk.ApplicationWindow):
                     self.note_state.set_text(
                         _("{name} is now the default browser.").format(name=b.get_label())
                         if ok else _("Could not change the default browser."))
+                    if ok:  # the illustration titles its window with the browser
+                        self._restart_demo()
         d.destroy()
 
     def _dialog_theme(self):
@@ -674,11 +675,11 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         area.pack_start(Gtk.Label(label=_("Screen zoom: Ctrl+Alt+wheel zooms in and out, "
                                           "Ctrl+Alt+0 goes back to normal; also in the main "
                                           "menu: Appearance > Zoom in and Zoom out."),
-                                  xalign=0, wrap=True), False, False, 0)
+                                  xalign=0, wrap=True, max_width_chars=50), False, False, 0)
         if self.session == system.WAYLAND:
             area.pack_start(Gtk.Label(label=_("The magnifier window is available in the X11 "
                                               "session."),
-                                      xalign=0, wrap=True), False, False, 0)
+                                      xalign=0, wrap=True, max_width_chars=50), False, False, 0)
         d.show_all()
         d.run()
         d.destroy()
