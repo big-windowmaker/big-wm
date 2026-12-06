@@ -3701,6 +3701,35 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				kill "$au" 2>/dev/null
 				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
+				# O PAM demora a pedir a senha: um Enter antes do pedido não
+				# manda nada; a senha digitada fica para o Enter depois dele.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					sleep 1
+					printf 'P 10\nPassword: \n'
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					printf 'e 22\nAuthentication failure\n'
+					exit 1
+				EOP
+				: >"$AUTH_LOG"
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.3
+				printf 'certa\r' >&7
+				sleep 1.5
+				if ! kill -0 "$au" 2>/dev/null || [ -s "$AUTH_LOG" ]; then
+					kill "$au" 2>/dev/null
+					echo "FALHOU: o Enter antes do pedido do authproto mandou a senha" >&2
+					exit 1
+				fi
+				printf '\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 no Enter depois do pedido" >&2; exit 1; }
+				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
 				# A janela do xsecurelock some (o holder sai) e chega uma
 				# tecla: o auth sai com falha, nunca com 0.
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
