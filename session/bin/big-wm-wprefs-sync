@@ -1611,6 +1611,14 @@ class Syncer:
         new = {"base": mode_theme, "overlay": {item_id(k): v for k, v in overlay.items()}, "sha256": None,
                "base_sha256": _sha(base_text) if base_text is not None else None}
 
+        def keep_hand_edit():
+            # O Theme.plist gerado e editado à mão vai para um .bak antes de
+            # ser refeito ou apagado (THEME_HEADER).
+            if _sha(cur) != prev.get("sha256"):
+                stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                shutil.copy2(user, f"{user}.bak-{stamp}")
+                log(f"tema do wlmaker editado à mão guardado em {user}.bak-{stamp}")
+
         def set_theme_file(path):
             # O mesmo tema padrão por outro caminho (BIGWM_DATADIR) já serve.
             if tf in shipped and path in shipped and os.path.basename(tf) == os.path.basename(path):
@@ -1627,6 +1635,7 @@ class Syncer:
                 if self.dry_run:
                     print(f"{user}: removido (tema padrão do modo)", file=self.out)
                 else:
+                    keep_hand_edit()
                     self.pending_files[user] = None
                     self.changed.add("Theme.plist")
             set_theme_file(mode_theme)
@@ -1647,10 +1656,8 @@ class Syncer:
                 for k, v in overlay.items():
                     print(f"{item_id(k)}: {json.dumps(base.get(k))} -> {json.dumps(v)}", file=self.out)
             else:
-                if ours and _sha(cur) != prev.get("sha256"):
-                    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-                    shutil.copy2(user, f"{user}.bak-{stamp}")
-                    log(f"tema do wlmaker editado à mão guardado em {user}.bak-{stamp}")
+                if ours:
+                    keep_hand_edit()
                 self.pending_files[user] = doc.text
                 self.changed.add("Theme.plist")
             new["sha256"] = _sha(doc.text)

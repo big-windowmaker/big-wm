@@ -587,6 +587,29 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.wl("Config.plist")["ThemeFile"],
                          os.path.join(ROOT, "data", "wlmaker", "Theme.plist"))
 
+    def test_restore_keeps_hand_edited_theme(self):
+        # De volta ao estilo padrão, o Theme.plist gerado sai; editado à mão,
+        # a versão do usuário fica num .bak.
+        def baks():
+            return [n for n in os.listdir(self.cfgdir) if n.startswith("Theme.plist.bak-")]
+        self.sync()
+        self.edit_wm(FTitleColor="#ffe060")
+        self.sync()
+        self.edit_wm(FTitleColor=None)
+        self.sync()
+        self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
+        self.assertEqual(baks(), [])
+        self.edit_wm(FTitleColor="#ffe060")
+        self.sync()
+        doc = ws.PlistDoc(self.read(".config/wlmaker/Theme.plist"))
+        doc.set(("Window", "TitleBar", "Height"), "30")
+        self.write(".config/wlmaker/Theme.plist", doc.text)
+        self.edit_wm(FTitleColor=None)
+        self.sync()
+        self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
+        self.assertEqual(len(baks()), 1)
+        self.assertEqual(self.read(".config/wlmaker/" + baks()[0]), doc.text)
+
     def test_generated_theme_follows_new_package_theme(self):
         # Theme.plist gerado (aparência personalizada): um tema padrão novo do
         # pacote (aqui, menus mais largos) chega a ele no próximo sync, com a
