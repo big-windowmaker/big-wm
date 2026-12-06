@@ -14,6 +14,15 @@
 set -u
 
 root=${BIG_WM_DM_ROOT:-}
+
+# Textos: catálogo "big-wm", no idioma do pacman (o do sistema no pamac).
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
 link=$root/etc/systemd/system/display-manager.service
 units=$root/usr/lib/systemd/system
 
@@ -36,9 +45,10 @@ removed=${target##*/}
 case $removed in
 wdm.service | lightdm.service) ;;
 *)
-	echo "Big WindowMaker: AVISO: o display-manager.service aponta para $removed," \
-		"que foi removido; o próximo boot abre no console. Habilite uma tela de" \
-		"login: systemctl enable --force NOME.service" >&2
+	# O formato vem do catálogo (o %s é conferido pelo msgfmt --check).
+	# shellcheck disable=SC2059
+	# xgettext: c-format
+	printf "$(_t "Big WindowMaker: WARNING: display-manager.service points to %s, which was removed; the next boot opens the console. Enable a login screen: systemctl enable --force NAME.service")\n" "$removed" >&2
 	exit 0
 	;;
 esac
@@ -47,12 +57,13 @@ for dm in wdm lightdm sddm gdm lxdm; do
 	[ -f "$units/$dm.service" ] || continue
 	if systemctl --root="${root:-/}" enable --force "$dm.service" >/dev/null 2>&1 &&
 		link_ok; then
-		echo "Big WindowMaker: a tela de login removida foi trocada por $dm."
+		# shellcheck disable=SC2059
+		# xgettext: c-format
+		printf "$(_t "Big WindowMaker: the removed login screen was replaced by %s.")\n" "$dm"
 		exit 0
 	fi
 done
 
-echo "Big WindowMaker: AVISO: nenhuma tela de login instalada; o próximo boot" \
-	"abre no console. Instale o wdm ou o lightdm e rode:" \
-	"systemctl enable --force lightdm" >&2
+_t "Big WindowMaker: WARNING: no login screen is installed; the next boot opens the console. Install wdm or lightdm and run: systemctl enable --force lightdm" >&2
+echo >&2
 exit 0

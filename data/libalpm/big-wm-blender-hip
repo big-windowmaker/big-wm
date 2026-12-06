@@ -17,6 +17,16 @@ set -u
 root=${BIG_WM_HIP_ROOT:-}
 pkg=hip-runtime-amd
 
+# Textos: catálogo "big-wm", no idioma do pacman (o do sistema no pamac),
+# também o da notificação.
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
 # Alguma GPU (classe 0x03xxxx) da AMD (vendor 0x1002)?
 gpu_amd() {
 	for dev in "$root"/sys/class/drm/card[0-9]*/device; do
@@ -33,17 +43,16 @@ grep -qw misobasedir "$root/proc/cmdline" 2>/dev/null && exit 0
 gpu_amd || exit 0
 [ -z "$root" ] && pacman -Q "$pkg" >/dev/null 2>&1 && exit 0
 
-echo "Big WindowMaker: o Blender pode renderizar na GPU AMD com o pacote $pkg" \
-	"(cerca de 1,4 GB para baixar). Instale pelo Adicionar/remover programas ou com:" \
-	"sudo pacman -S --asdeps $pkg"
+_t "Big WindowMaker: Blender can render on the AMD GPU with the hip-runtime-amd package (about 1.4 GB to download). Install it with Add/Remove Software or with: sudo pacman -S --asdeps hip-runtime-amd"
+echo
 command -v notify-send >/dev/null || exit 0
+title=$(_t "Blender can use the AMD GPU")
+body=$(_t "Install hip-runtime-amd (about 1.4 GB) with Add/Remove Software, or in a terminal: sudo pacman -S --asdeps hip-runtime-amd. Then, in Blender: Edit > Preferences > System > HIP.")
 # Um aviso por usuário: a lista de sessões traz também a do gerenciador de
 # serviços de cada um (systemd 256).
 loginctl list-users --no-legend 2>/dev/null | while read -r uid user _; do
 	[ -S "$root/run/user/$uid/bus" ] || continue
 	runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
-		notify-send -a "Big WindowMaker" -i blender "O Blender pode usar a GPU AMD" \
-		"Instale o $pkg (cerca de 1,4 GB) pelo Adicionar/remover programas, ou no terminal: sudo pacman -S --asdeps $pkg. Depois, no Blender: Editar > Preferências > Sistema > HIP." \
-		2>/dev/null || true
+		notify-send -a "Big WindowMaker" -i blender "$title" "$body" 2>/dev/null || true
 done
 exit 0

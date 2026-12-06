@@ -6,6 +6,6 @@ Operation = Install
 Target = blender
 
 [Action]
-Description = Big WindowMaker: conferindo o suporte do Blender à GPU AMD...
+Description = Big WindowMaker: checking Blender support for the AMD GPU...
 When = PostTransaction
 Exec = /usr/share/libalpm/scripts/big-wm-blender-hip

@@ -21,6 +21,15 @@ root=${BIG_WM_PLYMOUTH_ROOT:-}
 conf=$root/etc/plymouth/plymouthd.conf
 marca=$root/run/plymouth-theme-big-wm.ativo
 
+# Textos: catálogo "big-wm" (do big-wm-session; sem ele, em inglês).
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
 msg() { echo "  -> plymouth-theme-big-wm: $*"; }
 
 tema_no_conf() {
@@ -45,15 +54,15 @@ depois)
 	rm -f "$marca"
 	command -v plymouth-set-default-theme >/dev/null || exit 0
 	if [ "$(tema_no_conf)" != big-wm ]; then
-		msg "tema big-wm restaurado (outro pacote tentou trocá-lo)"
+		msg "$(_t "big-wm theme restored (another package tried to change it)")"
 		plymouth-set-default-theme -R big-wm
 	elif [ "$atualizado" = 1 ]; then
-		msg "refazendo o initramfs com o tema atualizado"
+		msg "$(_t "rebuilding the initramfs with the updated theme")"
 		plymouth-set-default-theme -R big-wm
 	fi
 	;;
 *)
-	echo "uso: $0 antes|depois" >&2
+	echo "usage: $0 antes|depois" >&2
 	exit 2
 	;;
 esac

@@ -37,3 +37,6 @@ session/notifications/ui-toast.c
 session/notifications/util.c
 session/notifications/activate.c
 session/notifications/gtknotif.c
+data/libalpm/big-wm-blender-hip
+data/libalpm/big-wm-display-manager
+themes/boot/plymouth/libalpm/plymouth-theme-big-wm

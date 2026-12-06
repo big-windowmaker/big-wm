@@ -12,6 +12,6 @@ Target = manjaro-release
 Target = biglinux-release
 
 [Action]
-Description = Big WindowMaker: nome do sistema...
+Description = Big WindowMaker: system name...
 When = PostTransaction
 Exec = /usr/share/libalpm/scripts/big-wm-name

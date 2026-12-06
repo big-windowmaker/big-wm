@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 17:00-0300\n"
+"POT-Creation-Date: 2026-12-06 17:07-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -1814,6 +1814,63 @@ msgid ""
 msgstr ""
 "Nenhum terminal instalado. Instale um terminal (por exemplo, ashyterm) em "
 "Adicionar/remover programas."
+
+#: data/libalpm/big-wm-blender-hip:46
+msgid ""
+"Big WindowMaker: Blender can render on the AMD GPU with the hip-runtime-amd "
+"package (about 1.4 GB to download). Install it with Add/Remove Software or "
+"with: sudo pacman -S --asdeps hip-runtime-amd"
+msgstr ""
+"Big WindowMaker: o Blender pode renderizar na GPU AMD com o pacote hip-"
+"runtime-amd (cerca de 1,4 GB para baixar). Instale pelo Adicionar/remover "
+"programas ou com: sudo pacman -S --asdeps hip-runtime-amd"
+
+#: data/libalpm/big-wm-blender-hip:49
+msgid "Blender can use the AMD GPU"
+msgstr "O Blender pode usar a GPU AMD"
+
+#: data/libalpm/big-wm-blender-hip:50
+msgid ""
+"Install hip-runtime-amd (about 1.4 GB) with Add/Remove Software, or in a "
+"terminal: sudo pacman -S --asdeps hip-runtime-amd. Then, in Blender: Edit > "
+"Preferences > System > HIP."
+msgstr ""
+"Instale o hip-runtime-amd (cerca de 1,4 GB) pelo Adicionar/remover "
+"programas, ou no terminal: sudo pacman -S --asdeps hip-runtime-amd. Depois, "
+"no Blender: Editar > Preferências > Sistema > HIP."
+
+#: data/libalpm/big-wm-display-manager:51
+#, c-format, sh-printf-format
+msgid ""
+"Big WindowMaker: WARNING: display-manager.service points to %s, which was "
+"removed; the next boot opens the console. Enable a login screen: systemctl "
+"enable --force NAME.service"
+msgstr ""
+"Big WindowMaker: AVISO: o display-manager.service aponta para %s, que foi "
+"removido; o próximo boot abre no console. Habilite uma tela de login: "
+"systemctl enable --force NOME.service"
+
+#: data/libalpm/big-wm-display-manager:62
+#, c-format, sh-printf-format
+msgid "Big WindowMaker: the removed login screen was replaced by %s."
+msgstr "Big WindowMaker: a tela de login removida foi trocada por %s."
+
+#: data/libalpm/big-wm-display-manager:67
+msgid ""
+"Big WindowMaker: WARNING: no login screen is installed; the next boot opens "
+"the console. Install wdm or lightdm and run: systemctl enable --force lightdm"
+msgstr ""
+"Big WindowMaker: AVISO: nenhuma tela de login instalada; o próximo boot abre "
+"no console. Instale o wdm ou o lightdm e rode: systemctl enable --force "
+"lightdm"
+
+#: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:57
+msgid "big-wm theme restored (another package tried to change it)"
+msgstr "tema big-wm restaurado (outro pacote tentou trocá-lo)"
+
+#: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:60
+msgid "rebuilding the initramfs with the updated theme"
+msgstr "refazendo o initramfs com o tema atualizado"
 
 #: session/kill/big-wm-xkill.c:159
 msgid "Force close"

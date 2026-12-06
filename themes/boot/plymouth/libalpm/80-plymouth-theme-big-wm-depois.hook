@@ -6,7 +6,7 @@ Target = plymouth
 Target = plymouth-theme-*
 
 [Action]
-Description = Mantendo o tema do Plymouth big-wm escolhido...
+Description = Keeping the chosen big-wm Plymouth theme...
 When = PostTransaction
 Exec = /usr/share/libalpm/scripts/plymouth-theme-big-wm depois
 NeedsTargets

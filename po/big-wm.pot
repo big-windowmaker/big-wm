@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 17:00-0300\n"
+"POT-Creation-Date: 2026-12-06 17:07-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1707,6 +1707,51 @@ msgstr ""
 msgid ""
 "No terminal installed. Install a terminal (for example, ashyterm) in Add/"
 "Remove Software."
+msgstr ""
+
+#: data/libalpm/big-wm-blender-hip:46
+msgid ""
+"Big WindowMaker: Blender can render on the AMD GPU with the hip-runtime-amd "
+"package (about 1.4 GB to download). Install it with Add/Remove Software or "
+"with: sudo pacman -S --asdeps hip-runtime-amd"
+msgstr ""
+
+#: data/libalpm/big-wm-blender-hip:49
+msgid "Blender can use the AMD GPU"
+msgstr ""
+
+#: data/libalpm/big-wm-blender-hip:50
+msgid ""
+"Install hip-runtime-amd (about 1.4 GB) with Add/Remove Software, or in a "
+"terminal: sudo pacman -S --asdeps hip-runtime-amd. Then, in Blender: Edit > "
+"Preferences > System > HIP."
+msgstr ""
+
+#: data/libalpm/big-wm-display-manager:51
+#, c-format, sh-printf-format
+msgid ""
+"Big WindowMaker: WARNING: display-manager.service points to %s, which was "
+"removed; the next boot opens the console. Enable a login screen: systemctl "
+"enable --force NAME.service"
+msgstr ""
+
+#: data/libalpm/big-wm-display-manager:62
+#, c-format, sh-printf-format
+msgid "Big WindowMaker: the removed login screen was replaced by %s."
+msgstr ""
+
+#: data/libalpm/big-wm-display-manager:67
+msgid ""
+"Big WindowMaker: WARNING: no login screen is installed; the next boot opens "
+"the console. Install wdm or lightdm and run: systemctl enable --force lightdm"
+msgstr ""
+
+#: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:57
+msgid "big-wm theme restored (another package tried to change it)"
+msgstr ""
+
+#: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:60
+msgid "rebuilding the initramfs with the updated theme"
 msgstr ""
 
 #: session/kill/big-wm-xkill.c:159
