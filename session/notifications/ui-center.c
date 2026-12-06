@@ -21,7 +21,8 @@
 static GtkWidget *win, *catcher, *list, *empty, *search, *undo_bar, *undo_label, *dnd_switch,
     *scroll, *clear_btn;
 static GList *undo_items;
-static guint undo_id, read_id, rebuild_id, clock_id;
+static guint undo_id, read_id, rebuild_id, clock_id, grab_id;
+static int grab_tries;
 static gboolean building;
 
 gboolean
@@ -661,6 +662,7 @@ center_close(void)
     g_clear_handle_id(&read_id, g_source_remove);
     g_clear_handle_id(&rebuild_id, g_source_remove);
     g_clear_handle_id(&clock_id, g_source_remove);
+    g_clear_handle_id(&grab_id, g_source_remove);
     undo_drop();
     if (!bwn_wayland())
         gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default()));
@@ -754,6 +756,26 @@ build(void)
     return box;
 }
 
+/* X11: another client's grab (a shortcut key still held, an open menu)
+ * refuses ours, and the popup would have no keyboard and no click outside.
+ * Tries again for half a second, then closes. */
+static gboolean
+center_grab(gpointer data)
+{
+    (void)data;
+    GdkSeat *seat = gdk_display_get_default_seat(gdk_display_get_default());
+    if (gdk_seat_grab(seat, gtk_widget_get_window(win), GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL,
+                      NULL) == GDK_GRAB_SUCCESS) {
+        grab_id = 0;
+        return G_SOURCE_REMOVE;
+    }
+    if (++grab_tries < 10)
+        return G_SOURCE_CONTINUE;
+    grab_id = 0;
+    center_close();
+    return G_SOURCE_REMOVE;
+}
+
 static void
 center_open(void)
 {
@@ -822,8 +844,9 @@ center_open(void)
         gtk_widget_add_events(win, GDK_BUTTON_PRESS_MASK);
         g_signal_connect(win, "button-press-event", G_CALLBACK(on_press), NULL);
         g_signal_connect(win, "grab-broken-event", G_CALLBACK(on_grab_broken), NULL);
-        gdk_seat_grab(gdk_display_get_default_seat(d), gtk_widget_get_window(win), GDK_SEAT_CAPABILITY_ALL,
-                      TRUE, NULL, NULL, NULL, NULL);
+        grab_tries = 0;
+        if (center_grab(NULL) == G_SOURCE_CONTINUE)
+            grab_id = g_timeout_add(50, center_grab, NULL);
     }
     /* Seen: the unread marks go after a moment with the panel open. */
     read_id = g_timeout_add(1500, mark_read, NULL);
