@@ -1369,6 +1369,9 @@ printf '[Desktop Entry]\nType=Application\nName=Telegram\nExec=Telegram\nStartup
 # comando pelo sh -c.
 printf '[Desktop Entry]\nType=Application\nName=SoR4\nExec=steam steam://rungameid/985890\nStartupWMClass=steam_app_985890\n' \
 	>"$dock/data/applications/Streets of Rage 4.desktop"
+# Um dockapp com .desktop: fica de fora mesmo assim.
+printf '[Desktop Entry]\nType=Application\nName=Foo\nExec=wmfoo\nStartupWMClass=wmfoo\n' \
+	>"$dock/data/applications/wmfoo.desktop"
 printf '#!/bin/sh\n' >"$dock/bin/gtk-launch"
 chmod +x "$dock/bin/gtk-launch"
 cat >"$dock/WMState" <<'PLIST'
@@ -1421,10 +1424,11 @@ if grep -q 'Command = "gtk-launch br.com.biglinux.tts.desktop";' "$dock/WMState"
 	grep -q 'Command = "wmfoo-que-nao-existe";' "$dock/WMState" &&
 	[ -f "$dock/WMState.bak-dock-commands" ] && [ -f "$dock/mark" ] &&
 	python3 -I tests/plistcheck.py --wings "$dock/WMState"; then
-	# Uma vez: um comando quebrado depois da marca fica.
-	sed -i 's/Command = "sh";/Command = "biglinux-tts main.py";/' "$dock/WMState"
+	# Uma vez: um comando quebrado depois da marca fica, mesmo com o
+	# .desktop que o consertaria.
+	sed -i 's/ Command = "gtk-launch br.com.biglinux.tts.desktop";/ Command = "biglinux-tts main.py";/' "$dock/WMState"
 	dockcmd
-	if grep -q 'Command = "biglinux-tts main.py";' "$dock/WMState"; then
+	if grep -q ' Command = "biglinux-tts main.py";' "$dock/WMState"; then
 		pass "comandos quebrados do Dock trocados pelo .desktop, uma vez"
 	else
 		fail "big-wm-dock-commands rodou de novo depois da marca"
