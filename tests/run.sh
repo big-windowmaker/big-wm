@@ -56,7 +56,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -343,6 +343,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	[ "$(readlink "$home/GNUstep/Library/WindowMaker/Screenshots")" = "$pictures/Capturas de tela" ] &&
 		[ -d "$pictures/Capturas de tela" ] || fail "pasta de capturas não foi ligada a Imagens"
 	[ -e "$home/GNUstep/Library/WindowMaker/autostart" ] && fail "firstrun não deve criar autostart (o Window Maker chamaria system())"
+	# Sem LANG (o script roda com set -u): o menu em inglês e as etapas
+	# depois das pastas também rodam.
+	nolang=$(mktemp -d)
+	mkdir -p "$nolang/kvantum/QTStepOpenStep"
+	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" -e "s|^kvantumdir=.*|kvantumdir=$nolang/kvantum|" \
+		session/bin/big-wm-firstrun >"$nolang/firstrun"
+	env -u LANG -u LC_ALL HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
+		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm" BIGWM_FIREFOX_THEME="$nolang/nada" bash "$nolang/firstrun" x11 2>/dev/null
+	cmp -s "$nolang/GNUstep/Defaults/WMRootMenu" data/GNUstep/Defaults/WMRootMenu &&
+		grep -qx 'theme=QTStepOpenStep' "$nolang/.config/Kvantum/kvantum.kvconfig" ||
+		fail "firstrun sem LANG: sem o menu em inglês ou parou antes do Kvantum"
+	rm -rf "$nolang"
 	grep -q '@XKB_' "$home/.config/wlmaker/Config.plist" && fail "Config.plist com marcadores não substituídos"
 	python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" || fail "Config.plist gerado inválido"
 	grep -q 'GeneratePlistMenu, "big-wm-appmenu --wlmaker"' "$home/.config/wlmaker/RootMenu.plist" ||
@@ -505,6 +517,7 @@ EOF
 		sed -e '/big-wm-tabbed-dock --preferences/d' -e 's#(Monitores, EXEC, "big-wm-display-resolution")#(Monitores, EXEC, arandr)#' \
 			-e 's#^  (Navegador, EXEC, "big-wm-open browser"),$#&\n  ("Meu item", EXEC, "meu-programa"),#' >"$old_menu"
 	ws_env=(HOME="$home" XDG_CONFIG_HOME="$home/.config" LANG=pt_BR.UTF-8 BIGWM_DATADIR="$fakeroot/usr/share/big-wm"
+		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm"
 		BIGWM_WLMAKER="$home/wlmaker-zoom" BIGWM_WM_GLOBAL="$home/nada")
 	env "${ws_env[@]}" python3 -I session/bin/big-wm-wprefs-sync --no-reload 2>/dev/null
 	grep -q 'convertido do menu do Window Maker' "$wl_menu" && ! grep -q 'tabbed-dock --preferences' "$wl_menu" ||
@@ -558,6 +571,18 @@ open(sys.argv[2], "w", encoding="ascii").write("".join(c if ord(c) < 128 else ""
 		grep -q '"Organização de janelas"' "$wl_menu" && ! grep -q 'Ã' "$wl_menu" &&
 		python3 -I tests/plistcheck.py "$wl_menu" ||
 		fail "wprefs-sync: acentos em escapes octais estragados no menu do wlmaker: $(grep -n 'Ã' "$wl_menu" | head -3)"
+	# As migrações do X11 também leem os rótulos em escapes octais: o
+	# Configurações é reorganizado e os itens novos entram em português.
+	rm -rf "$home"/.config/big-wm/migrations
+	git show "6804286:data/GNUstep/Defaults/WMRootMenu.pt_BR" | sed '/RESET_DOCK/d' |
+		python3 -I -c 'import sys
+t = sys.stdin.read()
+sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.encode()) for c in t))' >"$old_menu"
+	mm_firstrun pt_BR.UTF-8 x11 2>/dev/null
+	[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-x11" ] &&
+		grep -q '("Restaurar posição do Dock", RESET_DOCK),' "$old_menu" && ! grep -q 'Restore Dock' "$old_menu" &&
+		grep -q '"Controle de Volume", EXEC, pavucontrol' "$old_menu" && python3 -I tests/plistcheck.py --wings "$old_menu" ||
+		fail "firstrun: WMRootMenu em escapes octais não migrado em português: $(grep -n -e RESET_DOCK -e pavucontrol "$old_menu")"
 	# Lançadores do Dock e do Clip do scrcpy, HPLIP e UxPlay originais passam
 	# aos do Big WindowMaker, uma vez, só com os .desktop novos instalados.
 	# As etapas anteriores rodam com o XDG_DATA_DIRS da máquina: com o
@@ -781,6 +806,13 @@ EOF
 	cp "$menu" "$home/menu-conflito"
 	run_firstrun pt_BR.UTF-8 x11
 	cmp -s "$menu" "$home/menu-conflito" || fail "firstrun: Super+V entrou num menu que já usava Mod4+v"
+	# Nem quando é um atalho do Window Maker (preferências) que usa Mod4+v.
+	grep -v 'big-wm-open clipboard' data/GNUstep/Defaults/WMRootMenu.pt_BR >"$menu"
+	cp "$home/GNUstep/Defaults/WindowMaker" "$home/prefs-antes"
+	sed -i 's/^}$/  WindowShortcut1Key = "Mod4+v";\n}/' "$home/GNUstep/Defaults/WindowMaker"
+	run_firstrun pt_BR.UTF-8 x11
+	grep -q 'big-wm-open clipboard' "$menu" && fail "firstrun: Super+V entrou com o Mod4+v nos atalhos do Window Maker"
+	cp "$home/prefs-antes" "$home/GNUstep/Defaults/WindowMaker"
 	cp data/GNUstep/Defaults/WMRootMenu.pt_BR "$menu"
 
 	# Terminal do Thunar/exo: sem o xfce4-mime-helper o exo só lê o
@@ -965,6 +997,21 @@ assert b["browser"]["custom_chrome_frame"] is True and c == {}, (b, c)' \
 		"$home/.config/google-chrome/Profile 1/Preferences" \
 		"$home/.config/chromium/Default/Preferences" ||
 		fail "firstrun: barra de título do sistema no Chrome"
+	# VS Code e família: a barra do Window Maker uma vez, só sem a chave no
+	# settings.json; uma escolha do usuário fica.
+	mkdir -p "$home/.config/VSCodium/User" "$home/.config/Code/User"
+	printf '{\n    "editor.fontSize": 14\n}\n' >"$home/.config/VSCodium/User/settings.json"
+	printf '{\n    "window.titleBarStyle": "custom"\n}\n' >"$home/.config/Code/User/settings.json"
+	cp "$home/.config/Code/User/settings.json" "$home/code-antes"
+	run_firstrun en_US.UTF-8 x11
+	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {"window.titleBarStyle": "native", "editor.fontSize": 14}' \
+		"$home/.config/VSCodium/User/settings.json" && cmp -s "$home/.config/Code/User/settings.json" "$home/code-antes" ||
+		fail "firstrun: barra de título do VS Code (ou trocou a escolha do usuário)"
+	# --reset: a configuração atual vai para um .bak e os padrões voltam.
+	printf 'meu\n' >"$home/GNUstep/Defaults/meu"
+	run_firstrun en_US.UTF-8 "--reset x11"
+	compgen -G "$home/GNUstep.bak-*/Defaults/meu" >/dev/null && [ ! -e "$home/GNUstep/Defaults/meu" ] &&
+		[ -e "$home/GNUstep/Defaults/WMRootMenu" ] || fail "firstrun --reset x11: sem a cópia da configuração anterior"
 	pass big-wm-firstrun
 else
 	fail "big-wm-firstrun"
@@ -1401,7 +1448,7 @@ printf '[Desktop Entry]\nType=Application\nName=AshyTerm\nExec=ashyterm\nStartup
 	>"$bx/share/applications/com.fsmarques.ashyterm.desktop"
 bexit() {
 	env PATH="$bx/bin:$PATH" XDG_DATA_HOME="$bx/none" XDG_DATA_DIRS="$bx/share" XDG_STATE_HOME="$bx/state" \
-		GNUSTEP_USER_ROOT="$bx/gnustep" BIG_WM_EXIT_DRYRUN=1 python3 -I session/bin/big-wm-exit "$@"
+		WMAKER_USER_ROOT="$bx/gnustep" BIG_WM_EXIT_DRYRUN=1 python3 -I session/bin/big-wm-exit "$@"
 }
 saved=$(bexit --save | tr '\n' ,)
 want="org.gnome.Calculator.desktop,firefox.desktop,com.fsmarques.ashyterm.desktop,"
@@ -1424,7 +1471,7 @@ else
 fi
 # A caixa começa como o SaveSessionOnExit do Window Maker (X11).
 # shellcheck disable=SC2016 # o código Python entre aspas simples
-default_of() { env GNUSTEP_USER_ROOT="$bx/gnustep" python3 -I -c '
+default_of() { env WMAKER_USER_ROOT="$bx/gnustep" python3 -I -c '
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("bwe", "session/bin/big-wm-exit")
@@ -1479,6 +1526,48 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 	pass "big-wm-menu-migrate: itens em submenus aninhados trocados, menu válido"
 else
 	fail "big-wm-menu-migrate com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
+# wlmaker-compat num wlmaker sem a ampliação e sem a caveira, com itens a
+# tirar ou trocar num submenu e no submenu dentro dele.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Aumentar Escala", ZoomIn),
+    ("Mais",
+      ("Forçar o fechamento", ForceCloseSelect),
+      ("Diminuir Escala", ZoomOut)),
+    ("Outro", ShellExecute, "x")),
+  ("Sair", Quit))
+MENU
+: >"$bx/caps"
+BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
+if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q -e Zoom -e ForceCloseSelect "$bx/menu.plist" &&
+	grep -q '("Forçar o fechamento", ShellExecute, "big-wm-kill")' "$bx/menu.plist" &&
+	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist"; then
+	pass "big-wm-menu-migrate wlmaker-compat: edições num submenu e no submenu dentro dele"
+else
+	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
+# Comentários entre os itens do Configurações reorganizado vão junto com o
+# item que vem depois deles.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    // o volume
+    ("Volume", ShellExecute, "pavucontrol"),
+    /* do usuário */
+    ("Meu item", ShellExecute, "meu"),
+    ("Window Maker", ShellExecute, "WPrefs")))
+MENU
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
+	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
+	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&
+	grep -q '("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))' "$bx/menu.plist"; then
+	pass "big-wm-menu-migrate: comentários do usuário ficam no Configurações reorganizado"
+else
+	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
 rm -rf "$bx"
 
@@ -1678,11 +1767,22 @@ printf 'lixo' >"$cbt/data/big-wm/clipboard.db" && rm -f "$cbt/data/big-wm/clipbo
 printf 'depois' | cb --store
 [ "$(cbdump)" = Hdepois ] && compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" >/dev/null ||
 	fail "big-wm-clipboard: banco corrompido guardado ao lado e um novo criado"
+# Um erro que não é de corrupção (aqui, o banco sem permissão de leitura;
+# também disco cheio ou banco travado) deixa o banco no lugar.
+if [ "$(id -u)" != 0 ]; then
+	chmod 000 "$cbt/data/big-wm/clipboard.db"
+	printf 'agora não' | cb --store 2>/dev/null
+	chmod 600 "$cbt/data/big-wm/clipboard.db"
+	[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 1 ] ||
+		fail "big-wm-clipboard: banco ilegível por um momento foi trocado por um vazio"
+fi
 python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("PRAGMA user_version=9"); d.commit()' \
 	"$cbt/data/big-wm/clipboard.db"
 printf 'x' | cb --store 2>/dev/null
-[ "$(python3 -I -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("PRAGMA user_version").fetchone()[0])' \
-	"$cbt/data/big-wm/clipboard.db")" = 9 ] || fail "big-wm-clipboard: banco de versão mais nova ficou intocado"
+[ "$(python3 -I -c 'import sqlite3, sys
+d = sqlite3.connect(sys.argv[1])
+print(d.execute("PRAGMA user_version").fetchone()[0], d.execute("SELECT count(*) FROM items WHERE text = ?", ("x",)).fetchone()[0])' \
+	"$cbt/data/big-wm/clipboard.db")" = "9 0" ] || fail "big-wm-clipboard: banco de versão mais nova ficou intocado"
 printf 'persist=false\n' >"$cbt/cfg/big-wm/clipboard.conf"
 printf 'só na memória' | cb --store
 [ -s "$cbt/rt/big-wm/clipboard.db" ] && ! cbdump | grep -q x ||
@@ -1690,6 +1790,35 @@ printf 'só na memória' | cb --store
 printf 'capture=false\n' >"$cbt/cfg/big-wm/clipboard.conf"
 printf 'não' | cb --store
 cbdump | grep -q 'não' && fail "big-wm-clipboard: com a gravação desligada nada entra"
+rm -rf "$cbt"
+# "Manter o histórico depois de reiniciar" leva os itens para o outro banco
+# e só então apaga o antigo; sem o banco novo (aqui, sem XDG_RUNTIME_DIR)
+# o histórico fica onde está e a preferência não muda.
+cbpersist() { # XDG_RUNTIME_DIR (vazio: sem ele), persist novo
+	local env=(env -u XDG_RUNTIME_DIR)
+	[ -n "$1" ] && env=(env XDG_RUNTIME_DIR="$1")
+	"${env[@]}" XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" python3 -I -c 'import sys
+sys.dont_write_bytecode = True
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("clipboard", "session/bin/big-wm-clipboard")
+cb = module_from_spec(spec_from_loader("clipboard", loader))
+loader.exec_module(cb)
+cb.save_preferences(cb.load_conf(), {"persist": sys.argv[1]})' "$2"
+}
+mkdir -p "$cbt/rt" "$cbt/cfg/big-wm"
+printf 'favorito' | cb --store && printf 'favorito' | cb --favorite on
+cbpersist "" false 2>/dev/null
+[ "$(cbdump)" = Ffavorito ] && [ ! -e "$cbt/rt/big-wm/clipboard.db" ] &&
+	grep -qx 'persist=true' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: sem o banco da memória, o histórico do disco foi apagado"
+cbpersist "$cbt/rt" false
+[ "$(cbdump)" = Ffavorito ] && [ -s "$cbt/rt/big-wm/clipboard.db" ] && [ ! -e "$cbt/data/big-wm/clipboard.db" ] &&
+	grep -qx 'persist=false' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: histórico não foi do disco para a memória"
+cbpersist "$cbt/rt" true
+[ "$(cbdump)" = Ffavorito ] && [ ! -e "$cbt/rt/big-wm/clipboard.db" ] && grep -qx 'persist=true' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: histórico não voltou da memória para o disco"
 rm -rf "$cbt"
 # --copy: no Wayland, o texto vai para o wl-copy pela entrada padrão (o
 # wmcliphist do XWayland usa ao escolher um item); nunca na linha de comando.
@@ -2433,6 +2562,20 @@ cp -r "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
 mkdir -p "$fx/home/.mozilla/firefox/meu/chrome" && printf '/* meu */\n' >"$fx/home/.mozilla/firefox/meu/chrome/userChrome.css"
 sed -n '/^firefox_theme=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun |
 	sed "s#/usr/bin/firefox#$fx/firefox#g" >"$fx/lib.sh"
+# Com o Firefox aberto nada muda: ele regravaria o prefs.js ao sair.
+(
+	# shellcheck disable=SC2329,SC2034 # usados pelo setup_firefox carregado abaixo
+	log() { :; }
+	# shellcheck disable=SC2329
+	pgrep() { return 0; }
+	# shellcheck disable=SC2034
+	config_home=$fx/home/.config HOME=$fx/home BIGWM_FIREFOX_THEME=$fx/theme
+	# shellcheck source=/dev/null
+	. "$fx/lib.sh"
+	setup_firefox
+)
+[ -e "$fx/home/.mozilla/firefox/novo/prefs.js" ] || [ -e "$fx/home/.mozilla/firefox/novo/chrome" ] &&
+	fail "Firefox: perfil mudado com o Firefox aberto"
 (
 	# shellcheck disable=SC2329,SC2034 # usados pelo setup_firefox carregado abaixo
 	log() { :; }
@@ -2467,7 +2610,7 @@ pass "Firefox: tema Netscape só com o tema padrão; perfis do usuário respeita
 #     Firefox no formato do próprio WebApps; um editado pelo usuário fica.
 wa=$(mktemp -d)
 mkdir -p "$wa/skel" "$wa/home/.local/share/applications" "$wa/home/.local/share/biglinux-webapps"
-for site in web.whatsapp.com__ discord.com__; do
+for site in web.whatsapp.com__ discord.com__ www.youtube.com__; do
 	cat >"$wa/skel/brave-$site-Default.desktop" <<-EOF
 		[Desktop Entry]
 		Version=1.0
@@ -2488,10 +2631,26 @@ for site in web.whatsapp.com__ discord.com__; do
 	cp "$wa/skel/brave-$site-Default.desktop" "$wa/home/.local/share/applications/"
 done
 sed -i 's/^Name=Site$/Name=Meu Discord/' "$wa/home/.local/share/applications/brave-discord.com__-Default.desktop"
+# Um WebApp do Firefox já com o nome do novo fica como está.
+printf '[Desktop Entry]\nName=Meu YouTube\n' >"$wa/home/.local/share/applications/firefox-www.youtube.com__-Browser.desktop"
 printf '[{"browser": "brave", "app_file": "brave-web.whatsapp.com__-Default.desktop", "app_profile": "Default"}]\n' \
 	>"$wa/home/.local/share/biglinux-webapps/webapps.json"
 printf '#!/bin/sh\n' >"$wa/firefox" && chmod +x "$wa/firefox"
 sed -n '/^webapps_skel=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun >"$wa/lib.sh"
+# Com o Brave instalado, nada muda.
+cp -r "$wa/home" "$wa/home-antes"
+(
+	# shellcheck disable=SC2329
+	log() { :; }
+	# shellcheck disable=SC2034
+	data_home=$wa/home/.local/share BIGWM_WEBAPPS_SKEL=$wa/skel BIGWM_FIREFOX_BIN=$wa/firefox
+	# shellcheck source=/dev/null
+	. "$wa/lib.sh"
+	# shellcheck disable=SC2329
+	brave_installed() { return 0; }
+	setup_webapps
+)
+diff -r "$wa/home-antes" "$wa/home" >/dev/null || fail "WebApps: mudados com o Brave instalado"
 (
 	# shellcheck disable=SC2329
 	log() { :; }
@@ -2516,8 +2675,34 @@ python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))[0]; assert d == {
 	"$wa/home/.local/share/biglinux-webapps/webapps.json" "$new.desktop" || fail "WebApps: webapps.json não acompanhou"
 grep -q '^Name=Meu Discord$' "$wapps/brave-discord.com__-Default.desktop" && [ ! -e "$wapps/firefox-discord.com__-Browser.desktop" ] ||
 	fail "WebApps: WebApp editado pelo usuário foi trocado"
+[ -e "$wapps/brave-www.youtube.com__-Default.desktop" ] &&
+	[ "$(cat "$wapps/firefox-www.youtube.com__-Browser.desktop")" = "$(printf '[Desktop Entry]\nName=Meu YouTube')" ] ||
+	fail "WebApps: um WebApp do Firefox que já existia foi trocado"
 rm -rf "$wa"
 pass "WebApps do /etc/skel no Firefox (sem o Brave); os do usuário ficam"
+# O Brave do Clip (contas antigas) só passa ao Firefox depois que o Brave
+# sai do sistema.
+br=$(mktemp -d)
+printf '{\n  Clip = { Applications = ({ Name = "brave-browser.Brave-browser"; }); };\n}\n' >"$br/WMState"
+cp "$br/WMState" "$br/WMState.antes"
+sed -n -e '/^browser_moved() {/,/^}/p' -e '/^migrate_browser_x11() {/,/^}/p' session/bin/big-wm-firstrun >"$br/lib.sh"
+(
+	# shellcheck disable=SC2329
+	log() { :; }
+	# shellcheck disable=SC2329
+	clip_icon() { :; }
+	# shellcheck source=/dev/null
+	. "$br/lib.sh"
+	# shellcheck disable=SC2329
+	browser_moved() { return 1; }
+	migrate_browser_x11 "$br"
+	cmp -s "$br/WMState" "$br/WMState.antes" || exit 1
+	# shellcheck disable=SC2329
+	browser_moved() { return 0; }
+	migrate_browser_x11 "$br"
+	grep -q 'Name = Navigator.firefox;' "$br/WMState"
+) || fail "Clip: o Brave passou ao Firefox com o Brave instalado (ou não passou sem ele)"
+rm -rf "$br"
 
 # 7. Layout de teclado (big-wm-keyboard.sh) com localectl falso.
 kbd=$(mktemp -d)
@@ -4085,7 +4270,7 @@ for f in $(grep -v '^#' po/POTFILES); do
 	for l in pt_BR.UTF-8:Cancelar:Ampliação\ da\ tela en_US.UTF-8:Cancel:Screen\ zoom es_ES.UTF-8:Cancelar:Screen\ zoom; do
 		IFS=: read -r lang want1 want2 <<<"$l"
 		got=$(env -u DISPLAY -u WAYLAND_DISPLAY -u LANGUAGE -u LC_ALL -u LC_MESSAGES LANG="$lang" \
-			timeout 30 python3 -I - "$f" 2>/dev/null <<'EOF'
+			BIGWM_LIBDIR="$PWD/session/lib" timeout 30 python3 -I - "$f" 2>/dev/null <<'EOF'
 import runpy, sys
 _ = runpy.run_path(sys.argv[1], run_name="i18n_test")["_"]
 print(_("Cancel") + ":" + _("Screen zoom"))

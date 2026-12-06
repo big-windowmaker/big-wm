@@ -161,7 +161,9 @@ Decisões:
 - **Menus editados:** `big-wm-menu-migrate settings-2026-11` lê o menu como
   property list, com a posição de cada item no texto, e troca só os filhos
   de Configurações e de Aparência; o resto do arquivo fica byte a byte
-  (itens do usuário, comentários, formatação do WPrefs). Num menu editado:
+  (itens do usuário, comentários, formatação do WPrefs), e um comentário
+  entre esses filhos vai junto com o item que vem depois dele. Num menu
+  editado:
   - Organização de janelas, Tela de bloqueio e Dockapps saem de Aparência
     para Configurações (se já estavam em Configurações, só saem de
     Aparência);

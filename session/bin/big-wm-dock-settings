@@ -42,9 +42,8 @@ import signal
 import subprocess
 import sys
 import tempfile
-
-# --- Property list (GNUstep, texto) -------------------------------------------
-
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -55,80 +54,16 @@ _TRANSLATION = gettext.translation("big-wm", os.environ.get("BIGWM_LOCALEDIR"), 
 _ = _TRANSLATION.gettext
 
 
-class PlistError(Exception):
-    pass
+# --- Property list (GNUstep, texto) -------------------------------------------
 
-
-_TOKEN = re.compile(r'\s+|//[^\n]*|/\*.*?\*/', re.S)
-_UNQUOTED = re.compile(r'[A-Za-z0-9_.$:/+\-]+')
-
-
-def loads(text):
-    pos = [0]
-
-    def skip():
-        while True:
-            m = _TOKEN.match(text, pos[0])
-            if not m or m.end() == pos[0]:
-                return
-            pos[0] = m.end()
-
-    def value():
-        skip()
-        if pos[0] >= len(text):
-            raise PlistError("fim inesperado")
-        c = text[pos[0]]
-        if c == '{':
-            pos[0] += 1
-            d = {}
-            while True:
-                skip()
-                if text[pos[0]] == '}':
-                    pos[0] += 1
-                    return d
-                k = value()
-                skip()
-                if text[pos[0]] != '=':
-                    raise PlistError("esperado '=' em %d" % pos[0])
-                pos[0] += 1
-                d[k] = value()
-                skip()
-                if text[pos[0]] == ';':
-                    pos[0] += 1
-        if c == '(':
-            pos[0] += 1
-            a = []
-            while True:
-                skip()
-                if text[pos[0]] == ')':
-                    pos[0] += 1
-                    return a
-                a.append(value())
-                skip()
-                if text[pos[0]] == ',':
-                    pos[0] += 1
-        if c == '"':
-            pos[0] += 1
-            out = []
-            while text[pos[0]] != '"':
-                if text[pos[0]] == '\\':
-                    pos[0] += 1
-                    out.append({'n': '\n', 't': '\t'}.get(text[pos[0]], text[pos[0]]))
-                else:
-                    out.append(text[pos[0]])
-                pos[0] += 1
-            pos[0] += 1
-            return ''.join(out)
-        m = _UNQUOTED.match(text, pos[0])
-        if not m:
-            raise PlistError("caractere inesperado %r em %d" % (c, pos[0]))
-        pos[0] = m.end()
-        return m.group(0)
-
-    v = value()
-    skip()
-    return v
-
+# O leitor é o big-wm-plist (BIGWM_LIBDIR, /usr/lib/big-wm), carregado sem
+# gravar __pycache__. State.plist e Dockapps.plist são do wlmaker (dialeto
+# "wlmaker"); o WMWindowAttributes, do Window Maker ("wings").
+sys.dont_write_bytecode = True
+_plist_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _plist_loader))
+_plist_loader.exec_module(plist)
 
 _BARE = re.compile(r'[A-Za-z0-9_.]+')
 
@@ -202,7 +137,7 @@ def set_window_icon(key, icon, path=None):
     except FileNotFoundError:
         text = ''
     if text.strip():
-        loads(text)  # um arquivo que não se entende não é regravado
+        plist.loads(text)  # um arquivo que não se entende não é regravado
     line = 'Icon = %s; AlwaysUserIcon = YES;' % quote(icon)
     quoted = '"' + key.replace('\\', '\\\\').replace('"', '\\"') + '"'
     m = re.search(r'(^|[\s{;])(%s|%s)\s*=\s*\{' % (re.escape(quoted), re.escape(key)), text)
@@ -230,20 +165,20 @@ def set_window_icon(key, icon, path=None):
         text = text[:i] + '  %s = {\n    %s\n  };\n' % (quote(key), line) + text[i:]
     else:
         text = '{\n  %s = {\n    %s\n  };\n}\n' % (quote(key), line)
-    loads(text)
+    plist.loads(text)
     write_atomic(path, text)
 
 
 def load_state():
     try:
         with open(STATE, encoding='utf-8') as f:
-            return loads(f.read())
+            return plist.loads(f.read(), 'wlmaker')
     except FileNotFoundError:
         for d in ['/usr/share/big-wm/wlmaker'] + [os.path.join(x, 'wlmaker') for x in data_dirs()]:
             p = os.path.join(d, 'State.plist')
             if os.path.isfile(p):
                 with open(p, encoding='utf-8') as f:
-                    return loads(f.read())
+                    return plist.loads(f.read(), 'wlmaker')
         raise
 
 
@@ -274,8 +209,8 @@ def yes(v):
 def removed_dockapps():
     try:
         with open(DOCKAPPS, encoding='utf-8') as f:
-            d = loads(f.read())
-    except (OSError, PlistError):
+            d = plist.loads(f.read(), 'wlmaker')
+    except (OSError, plist.PlistError):
         return {}, []
     return d, list(d.get('Removed') or [])
 
