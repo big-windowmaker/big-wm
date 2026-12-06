@@ -127,6 +127,11 @@ tinham caído voltam. Se continuar, use **Relatar problema**.
 Se nem o mouse responde, Ctrl+Alt+F3 abre um terminal de texto, onde dá para
 entrar e encerrar o programa.
 
+**O leitor de tela não lê os ícones da bandeja.** Nas duas sessões a
+bandeja é um ladrilho desenhado (wmsystemtray no X11, `big-wm-tray` no
+Wayland): os ícones não têm nome para o Orca nem caminho pelo teclado, só
+pelo mouse.
+
 **Instalei por uma ISO antiga e o pacman não atualiza o Window Maker.** As
 ISOs antigas tinham a linha `IgnorePkg = windowmaker` no
 `/etc/pacman.conf`. Apague essa linha e ative o repositório `[big-wm]` (veja

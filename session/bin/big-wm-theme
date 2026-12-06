@@ -357,6 +357,22 @@ icons_replaceable() { # valor atual
 	return 1
 }
 
+# gtk-icon-theme-name=name no settings.ini: trocada no lugar quando já tem
+# valor (current), senão inserida no [Settings] ou num [Settings] novo.
+ini_set_icons() {
+	local ini=$1 name=$2 current=$3 repl
+	# O nome vai para a substituição do sed, onde \ e & são especiais.
+	repl=${name//\\/\\\\}
+	repl=${repl//&/\\&}
+	if [ -n "$current" ]; then
+		sed -i "s/^\([[:space:]]*gtk-icon-theme-name[[:space:]]*=[[:space:]]*\).*/\1$repl/" "$ini"
+	elif grep -q '^\[Settings\]' "$ini" 2>/dev/null; then
+		sed -i "0,/^\[Settings\]/s//&\ngtk-icon-theme-name=$repl/" "$ini"
+	else
+		mkdir -p "${ini%/*}" && printf '[Settings]\ngtk-icon-theme-name=%s\n' "$name" >>"$ini"
+	fi
+}
+
 apply_icons() {
 	local mode=$1 want current ini
 	want=$(pair icons "$mode")
@@ -378,13 +394,7 @@ apply_icons() {
 		current=$(sed -n 's/^[[:space:]]*gtk-icon-theme-name[[:space:]]*=[[:space:]]*//p' "$ini" 2>/dev/null | head -n1)
 		[ "$current" = "$want" ] && continue
 		icons_replaceable "$current" || continue
-		if [ -n "$current" ]; then
-			sed -i "s/^\([[:space:]]*gtk-icon-theme-name[[:space:]]*=[[:space:]]*\).*/\1${want//\&/\\\&}/" "$ini"
-		elif grep -q '^\[Settings\]' "$ini" 2>/dev/null; then
-			sed -i "0,/^\[Settings\]/s//&\ngtk-icon-theme-name=$want/" "$ini"
-		else
-			mkdir -p "${ini%/*}" && printf '[Settings]\ngtk-icon-theme-name=%s\n' "$want" >>"$ini"
-		fi
+		ini_set_icons "$ini" "$want" "$current"
 		log "ícones (${ini#"$config_home"/}): $want"
 	done
 }
@@ -463,13 +473,7 @@ set_icons() {
 		gsettings set org.gnome.desktop.interface icon-theme "$want" 2>/dev/null
 	for ini in "$config_home/gtk-3.0/settings.ini" "$config_home/gtk-4.0/settings.ini"; do
 		current=$(sed -n 's/^[[:space:]]*gtk-icon-theme-name[[:space:]]*=[[:space:]]*//p' "$ini" 2>/dev/null | head -n1)
-		if [ -n "$current" ]; then
-			sed -i "s/^\([[:space:]]*gtk-icon-theme-name[[:space:]]*=[[:space:]]*\).*/\1${want//\&/\\\&}/" "$ini"
-		elif grep -q '^\[Settings\]' "$ini" 2>/dev/null; then
-			sed -i "0,/^\[Settings\]/s//&\ngtk-icon-theme-name=$want/" "$ini"
-		else
-			mkdir -p "${ini%/*}" && printf '[Settings]\ngtk-icon-theme-name=%s\n' "$want" >>"$ini"
-		fi
+		ini_set_icons "$ini" "$want" "$current"
 	done
 	log "tema de ícones escolhido: $want"
 }

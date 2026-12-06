@@ -258,15 +258,25 @@ static int config_set_enabled(bool on)
         if (n > 0)
             used += (size_t)n;
     }
+    /* Temporário único no mesmo diretório: dois gravadores nunca dividem
+     * o mesmo arquivo antes do rename. */
     char tmpname[4200];
-    snprintf(tmpname, sizeof tmpname, "%s.tmp", path);
-    f = fopen(tmpname, "w");
-    if (!f)
+    snprintf(tmpname, sizeof tmpname, "%s.XXXXXX", path);
+    int fd = mkstemp(tmpname);
+    if (fd < 0)
         return -1;
+    f = fdopen(fd, "w");
+    if (!f) {
+        close(fd);
+        unlink(tmpname);
+        return -1;
+    }
     fputs(buf, f);
-    if (fclose(f) != 0)
+    if (fclose(f) != 0 || rename(tmpname, path) != 0) {
+        unlink(tmpname);
         return -1;
-    return rename(tmpname, path);
+    }
+    return 0;
 }
 
 /* ---- detector ------------------------------------------------------------ */

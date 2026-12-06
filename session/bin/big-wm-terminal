@@ -113,6 +113,8 @@ if [ -n "$found" ]; then
 	fi
 	case $found in
 	gnome-terminal | kgx) exec "$found" -- "${cmd[@]}" ;;
+	# O -e do xfce4-terminal recebe uma linha só; o -x, o resto dos argumentos.
+	xfce4-terminal) exec "$found" -x "${cmd[@]}" ;;
 	*) exec "$found" -e "${cmd[@]}" ;;
 	esac
 fi

@@ -17,7 +17,9 @@ ficar na bandeja com ícone de microfone, menu, uma instância, X11 e Wayland.
 - No Plasma, a bandeja é o plasmoide `br.com.biglinux.micnoise` (QML) do
   mesmo pacote. Ele usa só:
   - `biglinux-microphone-cli status` → JSON com `mic_enabled`,
-    `mic_running`, `output_enabled`, `output_running`, `audio_available`;
+    `mic_fault` (o plugin que deixa o filtro do microfone de fora, ou
+    `null`), `output_enabled`, `output_running`, `audio_available`; o
+    `mic_running` é falso sempre que nada grava (filtro suspenso);
   - `biglinux-microphone-cli set mic|output on|off`;
   - releitura a cada 7 s e quando `~/.config/biglinux-microphone/settings.json`
     muda (inotifywait);
@@ -45,7 +47,8 @@ as duas versões.
 - **Ícone**: `audio-input-microphone-symbolic` (microfone ativo) ou
   `microphone-sensitivity-muted-symbolic` (silenciado); `Status
   NeedsAttention` + `dialog-warning-symbolic` quando o status não pode ser
-  lido, sem áudio, ou com um filtro ligado que não está rodando. Nomes
+  lido, sem áudio, com uma falha no filtro do microfone (`mic_fault`) ou
+  com o filtro do som do sistema ligado e parado. Nomes
   simbólicos: as duas bandejas os pintam na cor do tema (claro/escuro). Os
   `big-noise-reduction-*` do pacote são claros e somem no ladrilho cinza.
 - **Balão**: "Microfone ativo/silenciado", "Filtro do microfone:

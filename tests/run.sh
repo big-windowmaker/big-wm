@@ -2990,6 +2990,8 @@ keyboard() { # saída do localectl falso, conteúdo do vconsole.conf
 }
 got=$(keyboard '   X11 Layout: (unset)\n' 'KEYMAP=br-abnt2')
 [ "$got" = "br|abnt2||terminate:ctrl_alt_bksp" ] || fail "teclado: X11 sem layout deve seguir o console (obtido: $got)"
+got=$(keyboard '' "KEYMAP='br-abnt2'")
+[ "$got" = "br|abnt2||terminate:ctrl_alt_bksp" ] || fail "teclado: KEYMAP entre aspas simples (obtido: $got)"
 got=$(keyboard '   X11 Layout: de\n   X11 Variant: nodeadkeys\n' 'KEYMAP=br-abnt2')
 [ "$got" = "de|pc105|nodeadkeys|" ] || fail "teclado: layout X11 do localectl deve prevalecer (obtido: $got)"
 got=$(keyboard '' '')
@@ -3115,8 +3117,25 @@ expected="-u -S -f $wp/a b.png
 [ "$(cat "$wp/calls")" = "$expected" ] || fail "big-wm-wallpaper (X11): $(cat "$wp/calls")"
 [ "$(cat "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg
 fit" ] || fail "big-wm-wallpaper: escolha guardada errada: $(cat "$wp/cfg/big-wm/wallpaper")"
+# Wayland: uma imagem que o swaybg não abre (arquivo corrompido) é recusada
+# antes de trocar o papel de parede e de ser guardada.
+mkdir -p "$wp/run"
+printf '#!/bin/sh\necho "$*" >>"%s/units"\n' "$wp" >"$wp/bin/systemd-run"
+printf '#!/bin/sh\nexit 0\n' >"$wp/bin/systemctl"
+cp "$wp/bin/systemctl" "$wp/bin/pgrep"
+chmod +x "$wp/bin/systemd-run" "$wp/bin/systemctl" "$wp/bin/pgrep"
+printf 'não é uma imagem' >"$wp/ruim.png"
+python3 -I -c 'import sys, gi; gi.require_version("GdkPixbuf", "2.0"); from gi.repository import GdkPixbuf
+GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1, 1).savev(sys.argv[1], "png", [], [])' "$wp/boa.png"
+wwall() { PATH="$wp/bin:$PATH" XDG_CONFIG_HOME="$wp/cfg" XDG_RUNTIME_DIR="$wp/run" WAYLAND_DISPLAY=wayland-teste \
+	bash session/bin/big-wm-wallpaper "$@"; }
+wwall "$wp/ruim.png" 2>/dev/null && fail "big-wm-wallpaper (Wayland) aceitou uma imagem que não abre"
+[ ! -e "$wp/units" ] && [ "$(head -n1 "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg" ] ||
+	fail "big-wm-wallpaper (Wayland): imagem que não abre trocou o fundo: $(cat "$wp/units" "$wp/cfg/big-wm/wallpaper")"
+wwall "$wp/boa.png" && [[ $(<"$wp/units") == *"swaybg -m fit -i $wp/boa.png" ]] ||
+	fail "big-wm-wallpaper (Wayland): $(cat "$wp/units")"
 rm -rf "$wp"
-pass "papel de parede: escala suave, modos de ajuste guardados"
+pass "papel de parede: escala suave, modos de ajuste guardados, imagem que não abre recusada"
 
 # big-wm-monitors: o layout salvo no ARandR é aplicado no início da sessão
 # só com todas as saídas dele conectadas; se o xrandr falhar, automático.
@@ -3180,6 +3199,18 @@ env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$i
 	grep -qx 'gtk-icon-theme-name=Papirus' "$it/cfg/gtk-3.0/settings.ini" &&
 	grep -qx 'gtk-icon-theme-name=Papirus' "$it/cfg/gtk-4.0/settings.ini" ||
 	fail "big-wm-theme icons não gravou o tema nos settings.ini"
+# Nome com & e \ (especiais na substituição do sed), inserido num
+# settings.ini sem a chave e depois trocado no lugar.
+ith "$it/sys/icons/A&B\\c" $'Name=AB\nDirectories=a'
+printf '[Settings]\n' >"$it/cfg/gtk-4.0/settings.ini"
+for _ in 1 2; do
+	env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$it/sys" XDG_CONFIG_HOME="$it/cfg" \
+		BIGWM_ICONSDIR="$it/none" BIGWM_LIBDIR="$PWD/session/lib" bash session/bin/big-wm-theme icons 'A&B\c' 2>/dev/null
+	grep -qxF 'gtk-icon-theme-name=A&B\c' "$it/cfg/gtk-4.0/settings.ini" ||
+		fail "big-wm-theme icons 'A&B\\c': $(cat "$it/cfg/gtk-4.0/settings.ini")"
+done
+env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$it/sys" XDG_CONFIG_HOME="$it/cfg" \
+	BIGWM_ICONSDIR="$it/none" BIGWM_LIBDIR="$PWD/session/lib" bash session/bin/big-wm-theme icons Papirus 2>/dev/null
 # XSETTINGS (sessão X11 com xsettingsd): tema GTK do modo e ícones em uso.
 grep -qx 'Net/IconThemeName "Papirus"' "$it/cfg/big-wm/xsettingsd.conf" &&
 	grep -qx 'Net/ThemeName "OneStepBack"' "$it/cfg/big-wm/xsettingsd.conf" ||
@@ -4823,7 +4854,11 @@ done
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	env -i PATH="$PATH" HOME="$i18n" "$@" bash -c '
-		systemctl() { echo "systemctl $*"; [ "$2" != -q ]; }
+		systemctl() {
+			echo "systemctl $*"
+			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
+			[ "$2" != -q ]
+		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
 		export -f systemctl dbus-update-activation-environment
 		exec bash session/bin/big-wm-session-ctl start'
@@ -4838,6 +4873,18 @@ done
 [[ "$out" == *LC_ALL* ]] && fail "big-wm-session-ctl: não mexe no LC_ALL"
 out=$(ctl DISPLAY=:9)
 [[ " $out " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] && fail "big-wm-session-ctl: sem LANG na sessão, o idioma do systemd fica ($out)"
+# O wayland-bin do PATH da sessão Wayland (mpv) vai para o systemd --user e
+# o D-Bus (Dock, Clip, Thunar) e sai numa sessão sem ele; o resto do PATH do
+# systemd --user fica.
+wb=/usr/lib/big-wm/wayland-bin
+out=$(ctl PATH="$wb:$PATH" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=$wb:/usr/local/bin:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: wayland-bin fora do PATH do systemd ($out)"
+out=$(ctl MGR_PATH="/opt/x:$wb:/usr/bin" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=/opt/x:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: wayland-bin da sessão anterior ficou ($out)"
+out=$(ctl MGR_PATH="$wb:/usr/bin" PATH="$wb:$PATH" DISPLAY=:9)
+[[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH já certo foi regravado ($out)"
 # O "stop" chama o systemctl de verdade (pelo timeout): só o texto.
 # shellcheck disable=SC2016 # o texto literal do script
 grep -qx '	systemctl --user unset-environment "${vars\[@\]}"' session/bin/big-wm-session-ctl ||
