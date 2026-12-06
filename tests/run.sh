@@ -343,6 +343,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	[ "$(readlink "$home/GNUstep/Library/WindowMaker/Screenshots")" = "$pictures/Capturas de tela" ] &&
 		[ -d "$pictures/Capturas de tela" ] || fail "pasta de capturas não foi ligada a Imagens"
 	[ -e "$home/GNUstep/Library/WindowMaker/autostart" ] && fail "firstrun não deve criar autostart (o Window Maker chamaria system())"
+	# Sem LANG (o script roda com set -u): o menu em inglês e as etapas
+	# depois das pastas também rodam.
+	nolang=$(mktemp -d)
+	mkdir -p "$nolang/kvantum/QTStepOpenStep"
+	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" -e "s|^kvantumdir=.*|kvantumdir=$nolang/kvantum|" \
+		session/bin/big-wm-firstrun >"$nolang/firstrun"
+	env -u LANG -u LC_ALL HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
+		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm" BIGWM_FIREFOX_THEME="$nolang/nada" bash "$nolang/firstrun" x11 2>/dev/null
+	cmp -s "$nolang/GNUstep/Defaults/WMRootMenu" data/GNUstep/Defaults/WMRootMenu &&
+		grep -qx 'theme=QTStepOpenStep' "$nolang/.config/Kvantum/kvantum.kvconfig" ||
+		fail "firstrun sem LANG: sem o menu em inglês ou parou antes do Kvantum"
+	rm -rf "$nolang"
 	grep -q '@XKB_' "$home/.config/wlmaker/Config.plist" && fail "Config.plist com marcadores não substituídos"
 	python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" || fail "Config.plist gerado inválido"
 	grep -q 'GeneratePlistMenu, "big-wm-appmenu --wlmaker"' "$home/.config/wlmaker/RootMenu.plist" ||
