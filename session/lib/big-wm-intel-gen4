@@ -32,11 +32,14 @@ marker='# Gerado pelo big-wm-intel-gen4'
 gen4_ids=' 0x2972 0x2982 0x2992 0x29a2 0x2a02 0x2a12 0x2a42 0x2e02 0x2e12 0x2e22 0x2e32 0x2e42 0x2e92 '
 
 has_gen4() {
-	local dev
+	local dev class vendor device
 	for dev in "$sysfs"/*; do
-		[ "$(cat "$dev/vendor" 2>/dev/null)" = 0x8086 ] || continue
-		case "$(cat "$dev/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
-		case "$gen4_ids" in *" $(cat "$dev/device" 2>/dev/null) "*) return 0 ;; esac
+		read -r class 2>/dev/null <"$dev/class" || continue
+		[[ $class == 0x03* ]] || continue
+		read -r vendor 2>/dev/null <"$dev/vendor" || continue
+		[ "$vendor" = 0x8086 ] || continue
+		read -r device 2>/dev/null <"$dev/device" || continue
+		[[ $gen4_ids == *" $device "* ]] && return 0
 	done
 	return 1
 }
