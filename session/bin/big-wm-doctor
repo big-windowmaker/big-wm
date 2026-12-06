@@ -586,9 +586,10 @@ def show_report(text, path, url):
     win.connect("destroy", Gtk.main_quit)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=12)
     intro = Gtk.Label(xalign=0, wrap=True, label=_(
-        "This is everything the report contains: personal names, addresses and folders are already "
-        "removed. Nothing is sent from here. \"Open on GitHub\" opens the problem form with this "
-        "information filled in; describe what happened there. Saved in %s") % path)
+        "This is everything the report contains. User and computer names, the home folder, IP and MAC "
+        "addresses and e-mail addresses are removed; other names, such as files, Wi-Fi networks and "
+        "window titles, may remain: review the text. \"Open on GitHub\" sends this text to GitHub in "
+        "the problem form as the page opens; describe what happened there. Saved in %s") % path)
     box.pack_start(intro, False, False, 0)
     view = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
     view.get_buffer().set_text(text)
