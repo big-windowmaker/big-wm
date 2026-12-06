@@ -4510,6 +4510,35 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 no Enter depois do pedido" >&2; exit 1; }
 				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
+				# O pedido e as teclas no mesmo poll (o auth_big_wm parado
+				# enquanto os dois chegam): o pedido abre o campo antes, e o
+				# Enter manda a senha.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					: >"$AUTH_LOG.started"
+					for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+					printf 'P 10\nPassword: \n'
+					: >"$AUTH_LOG.prompt"
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					[ "$pw" = certa ] && exit 0
+					exit 1
+				EOP
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
+				kill -STOP "$au"
+				: >"$AUTH_LOG.go"
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.prompt" ] && break; sleep 0.05; done
+				printf 'certa\r' >&7
+				kill -CONT "$au"
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				if kill "$au" 2>/dev/null; then
+					echo "FALHOU: o Enter que chegou junto com o pedido do authproto não mandou a senha" >&2
+					exit 1
+				fi
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 com o pedido e a senha no mesmo poll" >&2; exit 1; }
 				# A janela do xsecurelock some (o holder sai) e chega uma
 				# tecla: o auth sai sozinho com 1, sem o "X Error" do Xlib.
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
