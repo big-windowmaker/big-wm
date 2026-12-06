@@ -100,6 +100,18 @@ def test_airplay(tmp):
     check(m.firewall_blocks() is False, "big-wm-airplay: faixa 7000:7001 liberada")
     os.unlink(os.path.join(ufw, "user.rules"))
     check(m.firewall_blocks() is False, "big-wm-airplay: regras ilegíveis não viram aviso inventado")
+    # Sem o pacote avahi, Configurar rede... (que só liga o serviço) não aparece.
+    bindir = os.path.join(tmp, "bin")
+    os.makedirs(bindir)
+    script(os.path.join(bindir, "uxplay"), "#!/bin/sh\n")
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = bindir
+    try:
+        lines, need = m.Window.problems(None)
+    finally:
+        os.environ["PATH"] = saved
+    check(not need and any("avahi" in line for line in lines),
+          "big-wm-airplay: sem o avahi instalado: %r" % ((lines, need),))
 
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))

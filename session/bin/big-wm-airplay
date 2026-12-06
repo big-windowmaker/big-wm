@@ -258,7 +258,10 @@ class Window(Gtk.ApplicationWindow):
         if shutil.which("uxplay") is None:
             return [_("The <b>uxplay</b> package is not installed.")], False
         need = False
-        if not avahi_running():
+        if shutil.which("avahi-daemon") is None:
+            lines.append(_("Discovery is off: the <b>avahi</b> package is not installed, "
+                           "so the iPhone cannot find this computer."))
+        elif not avahi_running():
             need = True
             lines.append(_("Discovery is off: the <b>Avahi</b> service (avahi-daemon) is not running, "
                            "so the iPhone cannot find this computer."))
@@ -397,7 +400,7 @@ class Window(Gtk.ApplicationWindow):
         self.setup.set_sensitive(False)
         self.set_state("◌ " + _("Asking for the administrator password..."))
         args = ["pkexec", SETUP]
-        if not avahi_running():
+        if shutil.which("avahi-daemon") is not None and not avahi_running():
             args.append("avahi")
         if firewall_blocks():
             args.append("firewall")
