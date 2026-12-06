@@ -31,7 +31,7 @@ link_ok() {
 [ -L "$link" ] || exit 0
 link_ok && exit 0
 
-for dm in wdm lightdm sddm gdm lxdm ly; do
+for dm in wdm lightdm sddm gdm lxdm; do
 	[ -f "$units/$dm.service" ] || continue
 	if systemctl --root="${root:-/}" enable --force "$dm.service" >/dev/null 2>&1 &&
 		link_ok; then

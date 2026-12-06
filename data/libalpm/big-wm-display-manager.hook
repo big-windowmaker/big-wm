@@ -9,7 +9,6 @@ Target = usr/lib/systemd/system/lightdm.service
 Target = usr/lib/systemd/system/sddm.service
 Target = usr/lib/systemd/system/gdm.service
 Target = usr/lib/systemd/system/lxdm.service
-Target = usr/lib/systemd/system/ly.service
 
 [Action]
 Description = Big WindowMaker: conferindo a tela de login...
