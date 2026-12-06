@@ -1945,6 +1945,12 @@ if [ "$(id -u)" != 0 ]; then
 	[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 2 ] ||
 		fail "big-wm-clipboard: banco ilegível por um momento foi trocado por um vazio"
 fi
+# Um SQLite de outro programa (versão 1, sem a tabela items) vai para o lado.
+python3 -I -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript("DROP TABLE items; PRAGMA user_version=1")' \
+	"$cbt/data/big-wm/clipboard.db"
+printf 'depois' | cb --store
+[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 3 ] ||
+	fail "big-wm-clipboard: banco de outro programa guardado ao lado e um novo criado"
 python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("PRAGMA user_version=9"); d.commit()' \
 	"$cbt/data/big-wm/clipboard.db"
 printf 'x' | cb --store 2>/dev/null
