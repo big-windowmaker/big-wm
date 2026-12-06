@@ -559,6 +559,18 @@ open(sys.argv[2], "w", encoding="ascii").write("".join(c if ord(c) < 128 else ""
 		grep -q '"Organização de janelas"' "$wl_menu" && ! grep -q 'Ã' "$wl_menu" &&
 		python3 -I tests/plistcheck.py "$wl_menu" ||
 		fail "wprefs-sync: acentos em escapes octais estragados no menu do wlmaker: $(grep -n 'Ã' "$wl_menu" | head -3)"
+	# As migrações do X11 também leem os rótulos em escapes octais: o
+	# Configurações é reorganizado e os itens novos entram em português.
+	rm -rf "$home"/.config/big-wm/migrations
+	git show "6804286:data/GNUstep/Defaults/WMRootMenu.pt_BR" | sed '/RESET_DOCK/d' |
+		python3 -I -c 'import sys
+t = sys.stdin.read()
+sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.encode()) for c in t))' >"$old_menu"
+	mm_firstrun pt_BR.UTF-8 x11 2>/dev/null
+	[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-x11" ] &&
+		grep -q '("Restaurar posição do Dock", RESET_DOCK),' "$old_menu" && ! grep -q 'Restore Dock' "$old_menu" &&
+		grep -q '"Controle de Volume", EXEC, pavucontrol' "$old_menu" && python3 -I tests/plistcheck.py --wings "$old_menu" ||
+		fail "firstrun: WMRootMenu em escapes octais não migrado em português: $(grep -n -e RESET_DOCK -e pavucontrol "$old_menu")"
 	# Lançadores do Dock e do Clip do scrcpy, HPLIP e UxPlay originais passam
 	# aos do Big WindowMaker, uma vez, só com os .desktop novos instalados.
 	# As etapas anteriores rodam com o XDG_DATA_DIRS da máquina: com o

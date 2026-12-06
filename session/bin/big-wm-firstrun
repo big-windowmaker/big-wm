@@ -279,7 +279,7 @@ migrate_shortcuts_2026_11() {
 	if grep -q 'SHORTCUT, "Control+Mod1+Escape", EXEC, "big-wm-kill"),$' "$menu" &&
 		! grep -q 'big-wm-open taskmanager' "$menu" && key_free Control+Shift+Escape "$menu" "$prefs"; then
 		label="Task manager"
-		grep -q '"Forçar o fechamento"' "$menu" && label="Gerenciador de tarefas"
+		grep -q -e '"Forçar o fechamento"' -e '"For\\303\\247ar o fechamento"' "$menu" && label="Gerenciador de tarefas"
 		sed -i "0,/SHORTCUT, \"Control+Mod1+Escape\", EXEC, \"big-wm-kill\"),\$/s//&\\n    (\"$label\", SHORTCUT, \"Control+Shift+Escape\", EXEC, \"big-wm-open taskmanager\"),/" "$menu"
 		log "menu: Gerenciador de tarefas (Ctrl+Shift+Esc) em $menu"
 	fi
@@ -358,7 +358,7 @@ migrate_wallpaper_menu() {
 	[ -w "$menu" ] && grep -q 'WITH wmsetbg -u -s"),$' "$menu" || return 0
 	sed -i 's#WITH wmsetbg -u -s"),$#WITH big-wm-wallpaper"),#' "$menu"
 	if ! grep -q 'big-wm-wallpaper --mode' "$menu"; then
-		if grep -q '"Papéis de parede"' "$menu"; then
+		if grep -q -e '"Papéis de parede"' -e '"Pap\\303\\251is de parede"' "$menu"; then
 			block='    (\n      "Ajuste do papel de parede",\n      (Preencher, EXEC, "big-wm-wallpaper --mode fill"),\n      (Ajustar, EXEC, "big-wm-wallpaper --mode fit"),\n      ("Tamanho original", EXEC, "big-wm-wallpaper --mode center"),\n      (Esticar, EXEC, "big-wm-wallpaper --mode stretch"),\n      ("Lado a lado", EXEC, "big-wm-wallpaper --mode tile"),\n      ("Estender pelos monitores", EXEC, "big-wm-wallpaper --mode span")\n    ),'
 		else
 			block='    (\n      "Wallpaper fit",\n      (Fill, EXEC, "big-wm-wallpaper --mode fill"),\n      (Fit, EXEC, "big-wm-wallpaper --mode fit"),\n      ("Original size", EXEC, "big-wm-wallpaper --mode center"),\n      (Stretch, EXEC, "big-wm-wallpaper --mode stretch"),\n      (Tile, EXEC, "big-wm-wallpaper --mode tile"),\n      ("Span all monitors", EXEC, "big-wm-wallpaper --mode span")\n    ),'
@@ -390,7 +390,7 @@ migrate_reset_dock() {
 	local menu=$1 label="Restore Dock position"
 	[ -w "$menu" ] && grep -q ', ARRANGE_ICONS),$' "$menu" || return 0
 	grep -q 'RESET_DOCK' "$menu" && return 0
-	grep -q '"Organizar ícones"' "$menu" && label="Restaurar posição do Dock"
+	grep -q -e '"Organizar ícones"' -e '"Organizar \\303\\255cones"' "$menu" && label="Restaurar posição do Dock"
 	sed -i "0,/, ARRANGE_ICONS),\$/s//&\\n    (\"$label\", RESET_DOCK),/" "$menu"
 	log "menu: Restaurar posição do Dock em $menu"
 }
@@ -559,7 +559,7 @@ migrate_wmake_zones_menu() {
 	command -v wmake-zones >/dev/null || return 0
 	[ -w "$menu" ] && grep -q ', WORKSPACE_MENU),$' "$menu" || return 0
 	grep -q 'wmake-zones' "$menu" && return 0
-	if grep -q '"Áreas de trabalho"' "$menu"; then
+	if grep -q -e '"Áreas de trabalho"' -e '"\\303\\201reas de trabalho"' "$menu"; then
 		title='Organização de janelas'
 		items=('"Zonas: ligar/desligar", EXEC, "wmake-zones zones toggle"'
 			'"Mosaico automático: ligar/desligar", EXEC, "wmake-zones autotile toggle"'
@@ -604,7 +604,11 @@ migrate_lock_settings_menu() {
 	command -v big-wm-lock-settings >/dev/null || return 0
 	grep -q 'big-wm-lock-settings' "$menu" && return 0
 	grep -q 'big-wm-appmenu \(--wlmaker \)\?--dockapps"),$' "$menu" || return 0
-	if grep -q '"Aparência"' "$menu"; then label='"Tela de bloqueio..."'; else label='"Lock screen..."'; fi
+	if grep -q -e '"Aparência"' -e '"Apar\\303\\252ncia"' "$menu"; then
+		label='"Tela de bloqueio..."'
+	else
+		label='"Lock screen..."'
+	fi
 	tmp=$(mktemp "${menu}.XXXXXX") || return 0
 	L="$label" A="$action" awk '{ print }
 		/big-wm-appmenu (--wlmaker )?--dockapps"\),$/ && !d {
