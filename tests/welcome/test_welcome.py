@@ -125,6 +125,16 @@ class PreferencesTest(unittest.TestCase):
             prefs.set("show-at-login", True)
             self.assertTrue(system.should_autostart(system.Preferences(path)))
 
+    def test_older_reader_keeps_seen(self):
+        """Guards: persisted format: a writer that read the file earlier keeps seen."""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "welcome.conf")
+            window = system.Preferences(path)
+            system.Preferences(path).set("seen", True)
+            window.set("show-at-login", True)
+            window.set("show-at-login", False)
+            self.assertFalse(system.should_autostart(system.Preferences(path)))
+
 
 class SafetyTest(unittest.TestCase):
     def test_set_default_browser_rejects_odd_names(self):

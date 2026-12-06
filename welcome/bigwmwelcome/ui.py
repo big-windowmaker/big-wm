@@ -117,9 +117,8 @@ class Welcome(Gtk.Application):
     def do_activate(self):
         if self.window is None:
             self.window = WelcomeWindow(self)
-            prefs = system.Preferences()
-            if not prefs.seen:
-                prefs.set("seen", True)
+            if not self.window.prefs.seen:
+                self.window.prefs.set("seen", True)
         self.window.present()
 
 
