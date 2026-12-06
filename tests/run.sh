@@ -1765,7 +1765,7 @@ dl_bad=$(
 		*) n_g=$((n_g + 1)) list=$gtk_programs ;;
 		esac
 		case $list in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
-	done < <(python3 -I - <<'PY'
+	done < <(python3 -I -B - <<'PY'
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
@@ -2151,7 +2151,7 @@ menu=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME
 	XDG_DATA_DIRS=$apps/sys python3 -I session/bin/big-wm-appmenu --no-cache)
 printf '%s\n' "$menu" >"$apps/menu.plist"
 python3 -I tests/plistcheck.py --wings "$apps/menu.plist" || fail "big-wm-appmenu: plist inválido"
-python3 -I - "$apps/menu.plist" <<'PY' || fail "big-wm-appmenu: ID do .desktop sem aspas de shell no gtk-launch"
+python3 -I -B - "$apps/menu.plist" <<'PY' || fail "big-wm-appmenu: ID do .desktop sem aspas de shell no gtk-launch"
 import shlex, sys
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
