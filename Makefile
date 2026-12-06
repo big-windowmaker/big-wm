@@ -421,6 +421,9 @@ install-session: $(MIC_TRAY)
 	done
 	$(INSTALL_DATA) session/systemd/big-wm-session.target $(DESTDIR)$(LIBDIR)/systemd/user/big-wm-session.target
 	for f in session/autostart/*.desktop; do $(INSTALL_DATA) $$f $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/$${f##*/}; done
+	# A unidade que o systemd gera do autostart do bloqueio ("-" vira \x2d).
+	$(INSTALL_DATA) session/autostart/big-wm-locker-restart.conf \
+		"$(DESTDIR)$(LIBDIR)/systemd/user/app-big\x2dwm\x2dlocker@autostart.service.d/big-wm.conf"
 	$(INSTALL_DATA) session/xsessions/big-wm.desktop $(DESTDIR)$(DATADIR)/xsessions/big-wm.desktop
 	for f in $(GNUSTEP_DEFAULTS); do $(INSTALL_DATA) data/GNUstep/Defaults/$$f $(DESTDIR)$(PKGDATADIR)/GNUstep/Defaults/$$f; done
 	# Tema GTK de nome estável (GTK_THEME=BigWindowMaker, ver big-wm-theme.sh):

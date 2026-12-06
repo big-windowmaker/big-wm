@@ -4210,6 +4210,10 @@ grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null 
 grep -qx 'KillMode=process' session/idle/big-wm-idle-restart.conf &&
 	grep -qx 'ExitType=main' session/idle/big-wm-idle-restart.conf ||
 	fail "app-big-wm-idle@autostart: sem KillMode=process e ExitType=main, religar o big-wm-idle desbloqueia o X11"
+grep -qx 'KillMode=process' session/autostart/big-wm-locker-restart.conf &&
+	grep -qx 'ExitType=main' session/autostart/big-wm-locker-restart.conf &&
+	[ -e "$destdir/usr/lib/systemd/user/app-big\x2dwm\x2dlocker@autostart.service.d/big-wm.conf" ] ||
+	fail "app-big-wm-locker@autostart: sem KillMode=process e ExitType=main, a queda do xss-lock desbloqueia o X11"
 if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
 	command -v wayland-scanner >/dev/null; then
 	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||
