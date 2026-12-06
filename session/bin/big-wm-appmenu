@@ -58,7 +58,7 @@ def N_(text):
     return text
 
 
-CACHE_VERSION = "6"
+CACHE_VERSION = "7"
 
 # Categorias principais da especificação (e as dos webapps do BigLinux), na
 # ordem em que desempatam: um aplicativo com "Settings;System;" vai para
@@ -433,7 +433,7 @@ def render_icon_themes(lang_keys, action, use_cache=True):
     items = []
     for theme_id, label in icon_themes(lang_keys, use_cache):
         mark = "\u2713 " if theme_id == current else "    "
-        command = "big-wm-theme icons " + shlex.quote(theme_id)
+        command = menu_command("big-wm-theme icons " + shlex.quote(theme_id), action)
         items.append(f"  ({quote(mark + label)}, {action}, {quote(command)})")
     if not items:
         none = _("No icon themes installed")
@@ -461,7 +461,7 @@ def render_wallpapers(action):
             if ext.lower() not in WALLPAPER_EXTS or path in seen or stem == "default":
                 continue
             seen.add(path)
-            command = "big-wm-wallpaper " + shlex.quote(path)
+            command = menu_command("big-wm-wallpaper " + shlex.quote(path), action)
             items.append(f"  ({quote(stem)}, {action}, {quote(command)})")
     if not items:
         items.append(f"  ({quote('—')}, {action}, {quote('true')})")
@@ -830,6 +830,15 @@ def quote(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def menu_command(command, action):
+    """O comando de shell de um item: o wlmaker (ShellExecute) o passa ao
+    sh -c; o Window Maker (EXEC), antes, ao ExpandOptions, em que a barra
+    invertida escapa e % abre uma opção (%s: a seleção)."""
+    if action == "EXEC":
+        return command.replace("\\", "\\\\").replace("%", "\\%")
+    return command
+
+
 def launch_id(app_id):
     """O argumento do gtk-launch: o ID, ou o nome do arquivo quando o ID já
     termina em ".desktop" (org.telegram.desktop): o gtk-launch toma esse ID
@@ -850,7 +859,7 @@ def render(apps, labels, action="EXEC"):
             # distinguíveis pelo ID.
             label = name if name not in seen else f"{name} ({app_id})"
             seen.add(name)
-            command = "gtk-launch " + shlex.quote(launch_id(app_id))
+            command = menu_command("gtk-launch " + shlex.quote(launch_id(app_id)), action)
             items.append(f"    ({quote(label)}, {action}, {quote(command)})")
         submenus.append((labels.get(category, category), items))
     # "Outros" sempre por último; o resto em ordem alfabética.
