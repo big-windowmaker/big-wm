@@ -66,6 +66,12 @@ SCHEMA_VERSION = 1
 
 class NewerDatabase(Exception):
     """Banco de uma versão mais nova do programa: fica intocado."""
+
+
+class UnusableDatabase(Exception):
+    """Banco corrompido ou de outro programa: vai para o lado."""
+
+
 DEFAULTS = {"capture": "true", "persist": "true", "limit": "200", "days": "0", "max_kib": "256"}
 LIMIT_RANGE = (10, 1000)
 
@@ -143,13 +149,12 @@ def connect(conf):
         except NewerDatabase:
             print("big-wm-clipboard: o banco é de uma versão mais nova; nada foi alterado", file=sys.stderr)
             return None
-        except sqlite3.DatabaseError as e:
-            # Corrompido ou de outro programa: guardado ao lado, com o -wal e
-            # o -shm, e começa vazio. Outro erro (disco cheio, banco travado
-            # por outro processo, E/S) não diz nada do arquivo: segue adiante.
-            if e.sqlite_errorcode & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
-                raise
-            aside = f"{path}.corrompido-{int(time.time())}"
+        except UnusableDatabase:
+            # Guardado ao lado, com o -wal e o -shm, e começa vazio. O nome
+            # único mantém cada banco já guardado.
+            fd, aside = tempfile.mkstemp(prefix=f"{os.path.basename(path)}.corrompido-{int(time.time())}-",
+                                         dir=directory)
+            os.close(fd)
             os.replace(path, aside)
             for suffix in ("-wal", "-shm"):
                 try:
@@ -168,6 +173,9 @@ def _open(path):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
             raise NewerDatabase(path)
+        if version and not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'items'").fetchone():
+            raise UnusableDatabase(path)
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("PRAGMA synchronous=NORMAL")
         if version < 1:
@@ -184,7 +192,14 @@ def _open(path):
                 PRAGMA user_version = 1;
             """)
         db.execute("SELECT count(*) FROM items").fetchone()
-    except (sqlite3.DatabaseError, NewerDatabase):
+    except sqlite3.DatabaseError as e:
+        db.close()
+        # Outro erro (disco cheio, banco travado por outro processo, E/S)
+        # não diz nada do arquivo: segue adiante.
+        if e.sqlite_errorcode & 0xFF in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            raise UnusableDatabase(path) from e
+        raise
+    except (NewerDatabase, UnusableDatabase):
         db.close()
         raise
     return db

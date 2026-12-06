@@ -892,6 +892,29 @@ EOF
 	PATH=$wb:$PATH run_firstrun pt_BR.UTF-8 x11
 	[ "$(cat "$home/.wmcliphistrc")" = 'clipboard PRIMARY' ] || fail "firstrun: trocou o .wmcliphistrc do usuário"
 	rm -rf "$wb"
+	# Teclado do bloqueio: um lock.conf igual ao que a tela de Configurações
+	# anterior gravava com os padrões perde o KeyboardTheme=light, uma vez;
+	# com outra chave mudada, fica.
+	lockconf=$home/.config/big-wm/lock.conf lockmark=$home/.config/big-wm/migrations/lock-keyboard-theme
+	oldsave() { # chaves depois do KeyboardTheme
+		printf '%s\n' '[Lock]' Background=blur Image= Blur=4 Dim=45 ShowLogo=true ShowUser=true ShowClock=true \
+			ShowDate=true ShowCapsLock=true ShowKeyboardLayout=true VirtualKeyboard=true VirtualKeyboardButton=true \
+			KeyboardTouch=true KeyboardLayout=auto KeyboardSize=medium KeyboardTheme=light "$@"
+	}
+	for mask in "" PasswordMask=square PasswordMask=dot; do
+		oldsave ${mask:+"$mask"} >"$lockconf" && rm -f "$lockmark"
+		run_firstrun pt_BR.UTF-8 x11
+		[ "$(cat "$lockconf")" = "$(oldsave ${mask:+"$mask"} | grep -vx KeyboardTheme=light)" ] ||
+			fail "firstrun: lock.conf gravado com os padrões ($mask) ficou com o KeyboardTheme=light"
+	done
+	oldsave PasswordMask=dot >"$lockconf"
+	run_firstrun pt_BR.UTF-8 wayland
+	grep -qx KeyboardTheme=light "$lockconf" || fail "firstrun: tirou o KeyboardTheme=light de novo depois da marca"
+	oldsave PasswordMask=diamond >"$lockconf" && rm -f "$lockmark"
+	run_firstrun pt_BR.UTF-8 wayland
+	grep -qx KeyboardTheme=light "$lockconf" && [ -e "$lockmark" ] ||
+		fail "firstrun: tirou o KeyboardTheme=light de um lock.conf com outra chave mudada"
+	rm -f "$lockconf"
 	# Restaurar posição do Dock: um menu sem o item o ganha uma vez.
 	grep -v RESET_DOCK data/GNUstep/Defaults/WMRootMenu.pt_BR >"$home/GNUstep/Defaults/WMRootMenu"
 	run_firstrun pt_BR.UTF-8 x11
@@ -1690,6 +1713,62 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 else
 	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
+# Os comentários de um item que sai ficam, e um /* */ de várias linhas
+# guarda o recuo de dentro.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    /* do usuário
+       em duas linhas */
+    ("Meu item", ShellExecute, "meu"),
+    // a lupa antiga
+    ("Ampliar a tela", OutputMagnify),
+    ("Window Maker", ShellExecute, "WPrefs")))
+MENU
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+if out=$(diff - "$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    /* do usuário
+       em duas linhas */
+    ("Meu item", ShellExecute, "meu"),
+    // a lupa antiga
+    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))
+MENU
+); then
+	pass "big-wm-menu-migrate: comentários de um item tirado do Configurações ficam"
+else
+	fail "big-wm-menu-migrate: comentários de um item tirado do Configurações: $out"
+fi
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Outro", ShellExecute, "x"),
+    // ampliar
+    ("Aumentar Escala", ZoomIn),
+    ("Diminuir Escala", ZoomOut),
+    ("Fim", ShellExecute, "y"),
+    // por último
+    ("Restaurar", ZoomReset)),
+  ("Sair", Quit))
+MENU
+BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
+if out=$(diff - "$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Outro", ShellExecute, "x"),
+    // ampliar
+    ("Fim", ShellExecute, "y")
+    // por último
+),
+  ("Sair", Quit))
+MENU
+); then
+	pass "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados ficam"
+else
+	fail "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados: $out"
+fi
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
@@ -1929,9 +2008,12 @@ cb --clear history
 [ "$(cbdump)" = Ffavorito ] || fail "big-wm-clipboard: limpar mantendo os favoritos"
 cb --clear all
 [ -z "$(cbdump)" ] || fail "big-wm-clipboard: limpar tudo"
-printf 'lixo' >"$cbt/data/big-wm/clipboard.db" && rm -f "$cbt/data/big-wm/clipboard.db-"*
-printf 'depois' | cb --store
-[ "$(cbdump)" = Hdepois ] && compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" >/dev/null ||
+# Dois bancos estragados no mesmo segundo: cada um guardado com seu nome.
+for i in 1 2; do
+	printf 'lixo' >"$cbt/data/big-wm/clipboard.db" && rm -f "$cbt/data/big-wm/clipboard.db-"*
+	printf 'depois' | cb --store
+done
+[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 2 ] ||
 	fail "big-wm-clipboard: banco corrompido guardado ao lado e um novo criado"
 # Um erro que não é de corrupção (aqui, o banco sem permissão de leitura;
 # também disco cheio ou banco travado) deixa o banco no lugar.
@@ -1939,9 +2021,15 @@ if [ "$(id -u)" != 0 ]; then
 	chmod 000 "$cbt/data/big-wm/clipboard.db"
 	printf 'agora não' | cb --store 2>/dev/null
 	chmod 600 "$cbt/data/big-wm/clipboard.db"
-	[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 1 ] ||
+	[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 2 ] ||
 		fail "big-wm-clipboard: banco ilegível por um momento foi trocado por um vazio"
 fi
+# Um SQLite de outro programa (versão 1, sem a tabela items) vai para o lado.
+python3 -I -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript("DROP TABLE items; PRAGMA user_version=1")' \
+	"$cbt/data/big-wm/clipboard.db"
+printf 'depois' | cb --store
+[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 3 ] ||
+	fail "big-wm-clipboard: banco de outro programa guardado ao lado e um novo criado"
 python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("PRAGMA user_version=9"); d.commit()' \
 	"$cbt/data/big-wm/clipboard.db"
 printf 'x' | cb --store 2>/dev/null
@@ -4453,6 +4541,35 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 no Enter depois do pedido" >&2; exit 1; }
 				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
+				# O pedido e as teclas no mesmo poll (o auth_big_wm parado
+				# enquanto os dois chegam): o pedido abre o campo antes, e o
+				# Enter manda a senha.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					: >"$AUTH_LOG.started"
+					for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+					printf 'P 10\nPassword: \n'
+					: >"$AUTH_LOG.prompt"
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					[ "$pw" = certa ] && exit 0
+					exit 1
+				EOP
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
+				kill -STOP "$au"
+				: >"$AUTH_LOG.go"
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.prompt" ] && break; sleep 0.05; done
+				printf 'certa\r' >&7
+				kill -CONT "$au"
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				if kill "$au" 2>/dev/null; then
+					echo "FALHOU: o Enter que chegou junto com o pedido do authproto não mandou a senha" >&2
+					exit 1
+				fi
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 com o pedido e a senha no mesmo poll" >&2; exit 1; }
 				# A janela do xsecurelock some (o holder sai) e chega uma
 				# tecla: o auth sai sozinho com 1, sem o "X Error" do Xlib.
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
@@ -4580,6 +4697,8 @@ bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
 cp /usr/bin/sleep "$bl_dir/i3lock"
 DISPLAY=:bl "$bl_dir/i3lock" 30 &
 bl_held=$!
+# Até o exec, o processo de fundo ainda é o bash: o big-wm-lock não o veria.
+while kill -0 "$bl_held" 2>/dev/null && [ "$(cat "/proc/$bl_held/comm" 2>/dev/null)" != i3lock ]; do sleep 0.01; done
 bl_run não "X11, tela já bloqueada" x11 true --
 kill "$bl_held"
 wait "$bl_held" 2>/dev/null

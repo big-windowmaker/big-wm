@@ -242,8 +242,9 @@ def wlmaker_has_zoom():
     return wlmaker_knows("ZoomReset")
 
 
+_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 # Espaços e comentários até a vírgula que separa dois valores de um menu.
-_TO_COMMA = re.compile(r"(?:\s|//[^\n]*|/\*.*?\*/)*,", re.S)
+_TO_COMMA = re.compile(rf"(?:\s|{_COMMENT.pattern})*,", re.DOTALL)
 
 
 class Editor:
@@ -270,9 +271,10 @@ class Editor:
 
     def lead(self, node, prev, indent):
         """Comentários entre a vírgula que segue prev e node, cada um numa
-        linha com o recuo indent ("" sem eles)."""
-        between = self.text[self.comma_after(prev):node.start].strip()
-        return "".join(line.strip() + "\n" + indent for line in between.splitlines() if line.strip())
+        linha que começa com o recuo indent ("" sem eles); as linhas de
+        dentro de um /* */ ficam como estavam."""
+        between = self.text[self.comma_after(prev):node.start]
+        return "".join(m.group(0).rstrip() + "\n" + indent for m in _COMMENT.finditer(between))
 
     def replace_children(self, menu, texts, indent):
         """Filhos (menos o título) de menu passam a ser texts, que trazem os
@@ -286,10 +288,26 @@ class Editor:
         """Troca só o item node: irmãos e submenus ficam intactos."""
         self.edits.append((node.start, node.end, text))
 
-    def remove_item(self, node, prev):
-        """Tira node, com a vírgula antes dele e os comentários que o
-        precedem."""
-        self.edits.append((self.comma_after(prev) - 1, node.end, ""))
+    def remove_item(self, node, prev, last):
+        """Tira node e uma vírgula vizinha: a de depois dele, ou a de antes
+        quando nenhum item que fica vem depois (last). Os comentários ficam
+        no lugar; um // nunca passa a terminar na mesma linha que o texto
+        seguinte."""
+        text = self.text
+        if last:
+            comma = self.comma_after(prev) - 1
+            kept = text[comma + 1:node.start].rstrip()
+            if kept and text[node.end:].partition("\n")[0].strip():
+                kept += "\n"
+            self.edits.append((comma, node.end, kept))
+            return
+        start, end = node.start, self.comma_after(node)
+        kept = "".join(m.group(0) + "\n" for m in _COMMENT.finditer(text, node.end, end))
+        line_start = text.rfind("\n", 0, node.start) + 1
+        line_end = text.find("\n", end)
+        if not text[line_start:start].strip() and line_end >= 0 and not text[end:line_end].strip():
+            start, end = line_start, line_end + 1
+        self.edits.append((start, end, kept))
 
     def apply(self):
         edits = sorted(self.edits)
@@ -335,19 +353,22 @@ def settings_2026_11(path, flavor):
     zoom = wlmaker_has_zoom() if flavor == "wlmaker" else True
     indent = ed.indent_of(settings.items[1], settings) if len(settings.items) > 1 else "    "
 
-    # Configurações atual: [(id ou None, texto)].
-    items = []
+    # Configurações atual: [(id ou None, texto)]. Os comentários de um item
+    # que sai vão para o seguinte (pending).
+    items, pending = [], ""
     for prev, n in zip(settings.items, settings.items[1:]):
         key = classify(n)
         if flavor == "wlmaker" and not is_submenu(n):
             action, _arg = command_of(n)
             if (label_of(n), action) in WLMAKER_DROP:
+                pending += ed.lead(n, prev, indent)
                 continue
         t = src(n)
         ren = RENAMES.get(key, {}).get(label_of(n))
         if ren and ren[0 if pt else 1]:
             t = renamed(t, n, ren[0 if pt else 1])
-        items.append((key, ed.lead(n, prev, indent) + t))
+        items.append((key, pending + ed.lead(n, prev, indent) + t))
+        pending = ""
     present = {k for k, _t in items if k}
 
     # Itens que saem de Aparência.
@@ -398,6 +419,8 @@ def settings_2026_11(path, flavor):
         present.add(key)
     if flavor == "wlmaker" and "lupa" not in present and zoom:
         items.append(("lupa", item_text("Lupa" if pt else "Magnifier", "ZoomIn", None, flavor)))
+    if pending and items:
+        items[-1] = (items[-1][0], pending + items[-1][1])
 
     # Ordem nova dos itens padrão; um item do usuário segue o que o precedia.
     known = sorted((it for it in items if it[0]), key=lambda it: ORDER_INDEX[it[0]])
@@ -536,11 +559,13 @@ def wlmaker_compat(path):
         # Cada item tirado ou trocado é uma edição só dele: as de um submenu
         # aninhado nunca se sobrepõem às do menu de fora.
         pairs = list(zip(menu.items, menu.items[1:]))
-        dropped = [(prev, n) for prev, n in pairs if not zoom and not is_submenu(n)
-                   and command_of(n)[0] in ("ZoomIn", "ZoomOut", "ZoomReset")]
-        if len(dropped) < len(pairs):
-            for prev, n in dropped:
-                ed.remove_item(n, prev)
+        drop = [not zoom and not is_submenu(n) and command_of(n)[0] in ("ZoomIn", "ZoomOut", "ZoomReset")
+                for _prev, n in pairs]
+        if not all(drop):
+            last_kept = max(i for i, d in enumerate(drop) if not d)
+            for i, (prev, n) in enumerate(pairs):
+                if drop[i]:
+                    ed.remove_item(n, prev, i > last_kept)
         for _prev, n in pairs:
             if is_submenu(n):
                 walk(n)

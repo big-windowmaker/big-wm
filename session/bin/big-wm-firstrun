@@ -638,6 +638,44 @@ migrate_lock_settings_menu() {
 	log "menu: Tela de bloqueio... em $menu"
 }
 
+# Teclado da tela de bloqueio: a tela de Configurações de versões anteriores
+# gravava todas as chaves do lock.conf, com o KeyboardTheme=light padrão de
+# então; sem a chave, o teclado segue o modo claro ou escuro da sessão. Só
+# um lock.conf igual ao que ela gravava com os padrões perde a chave: com
+# qualquer outra chave mudada, o tema claro pode ter sido escolhido. Uma vez.
+migrate_lock_keyboard_theme() {
+	local conf=$config_home/big-wm/lock.conf mark=$config_home/big-wm/migrations/lock-keyboard-theme old
+	[ -e "$mark" ] && return 0
+	if [ -e "$conf" ]; then
+		[ -r "$conf" ] && [ -w "$conf" ] || return 0
+		old='[Lock]
+Background=blur
+Image=
+Blur=4
+Dim=45
+ShowLogo=true
+ShowUser=true
+ShowClock=true
+ShowDate=true
+ShowCapsLock=true
+ShowKeyboardLayout=true
+VirtualKeyboard=true
+VirtualKeyboardButton=true
+KeyboardTouch=true
+KeyboardLayout=auto
+KeyboardSize=medium
+KeyboardTheme=light'
+		# Sem PasswordMask e com cada padrão que ela teve (square, depois dot).
+		case $(<"$conf") in
+		"$old" | "$old"$'\nPasswordMask=square' | "$old"$'\nPasswordMask=dot')
+			sed -i '/^KeyboardTheme=light$/d' "$conf" || return 0
+			log "bloqueio: o teclado na tela segue o tema da sessão ($conf)"
+			;;
+		esac
+	fi
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
 # "Relatar problema" (big-wm-doctor --report) logo depois de "Sobre" nos
 # menus de versões anteriores (X11 e wlmaker). Uma vez por menu (a marca):
 # tirado pelo usuário depois, não volta. Um menu sem o "Sobre" fica como está.
@@ -1788,8 +1826,8 @@ setup_wayland() {
 }
 
 case "${1:-}" in
-x11) setup_x11; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
-wayland) setup_wayland; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
+x11) setup_x11; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; migrate_lock_keyboard_theme; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
+wayland) setup_wayland; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; migrate_lock_keyboard_theme; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
 *)
 	echo "uso: ${0##*/} [--reset] x11|wayland" >&2
 	exit 2
