@@ -268,6 +268,16 @@ p = start()
 check(p.poll() is None, "starts with a damaged history")
 p.send_signal(signal.SIGTERM)
 p.wait(timeout=10)
+# A history of a newer version (after a downgrade) stays as it is.
+newer = GLib.Variant("(ua(usssssyxb))", (2, [(1, "App", "", "", "newer", "", 1, 0, False)])).get_data_as_bytes()
+with open(hist, "wb") as fh:
+    fh.write(newer.get_data())
+p = start()
+notify(summary="after a downgrade", timeout=100)
+p.send_signal(signal.SIGTERM)
+p.wait(timeout=10)
+with open(hist, "rb") as fh:
+    check(fh.read() == newer.get_data(), "a newer history is kept")
 shutil.rmtree(tmp + "/state")
 p = start()
 for i in range(3):

@@ -237,6 +237,7 @@ history_path(void)
 }
 
 static guint32 max_id;
+static gboolean history_newer; /* the file is a newer version's: never written */
 
 guint32 bwn_store_max_id(void);
 guint32
@@ -253,6 +254,17 @@ history_load(void)
     gsize len = 0;
     if (!g_file_get_contents(path, &data, &len, NULL))
         return;
+    /* Every format starts with its version (a leading u). A newer version's
+     * file is kept for it (a downgrade); a damaged one shows a number no
+     * version reaches, and is replaced. */
+    guint32 head = 0;
+    if (len >= sizeof head)
+        memcpy(&head, data, sizeof head);
+    if (head > HISTORY_VERSION && head <= 0xffff) {
+        history_newer = TRUE;
+        g_warning("%s is of a newer version (%u): kept, this session's history is not saved", path, head);
+        return;
+    }
     g_autoptr(GBytes) bytes = g_bytes_new_take(g_steal_pointer(&data), len);
     g_autoptr(GVariant) v =
         g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(HISTORY_FORMAT), bytes, FALSE));
@@ -296,6 +308,8 @@ bwn_store_flush(void)
         g_unlink(path);
         return TRUE;
     }
+    if (history_newer)
+        return TRUE;
     GVariantBuilder b;
     g_variant_builder_init(&b, G_VARIANT_TYPE("a(usssssyxb)"));
     for (GList *l = items; l; l = l->next) {

@@ -18,7 +18,8 @@
   nas chaves editadas à mão nem num arquivo que não se lê; clique real numa
   ação (xdotool; a chave inválida não vira botão) → `ActionInvoked` + motivo
   2; segunda instância sai; histórico 0600 em pasta 0700, arquivo danificado,
-  releitura; Limpar; até 256 abertas (as mais antigas fecham com motivo 4).
+  o de versão mais nova fica intacto, releitura; Limpar; até 256 abertas (as
+  mais antigas fecham com motivo 4).
 - Escolha do servidor: `big-wm-notifyd` (com e sem dunstrc do usuário) e o
   `dunst.service` cortado só nas sessões Big WindowMaker.
 

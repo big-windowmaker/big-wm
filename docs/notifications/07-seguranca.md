@@ -20,9 +20,11 @@
 - **Foco**: o token de ativação entregue a um aplicativo vem do clique do
   usuário numa ação; o compositor (wlmaker 0159) recusa os demais.
 - **Histórico**: `$XDG_STATE_HOME/big-wm/notifications-history`, modo 0600
-  (a pasta, se ainda não existe, é criada 0700), gravação atômica; sem imagens nem ações; notificações
-  `transient` nunca são gravadas; retenção por dias e quantidade;
-  `History=false` apaga o arquivo. Arquivo danificado é ignorado.
+  (a pasta, se ainda não existe, é criada 0700), gravação atômica; sem
+  imagens nem ações; notificações `transient` nunca são gravadas; retenção
+  por dias e quantidade; `History=false` apaga o arquivo. Arquivo danificado
+  é ignorado; o de uma versão mais nova (depois de voltar o pacote) fica como
+  está, e o histórico dessa sessão não é gravado.
 - **Tela bloqueada** (X11): sem balões enquanto o logind indica `LockedHint`,
   que o xss-lock marca (exceto críticas); as notificações vão para o
   histórico. No Wayland nada marca o `LockedHint`: os balões ficam sob a tela
