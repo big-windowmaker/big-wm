@@ -418,7 +418,7 @@ bwn_set_dnd(gboolean on)
     if (s->dnd == on)
         return;
     s->dnd = on;
-    bwn_settings_save();
+    bwn_settings_save_dnd();
     if (on) {
         dnd_missed = 0;
         bwn_toast_hide_all();

@@ -30,7 +30,9 @@ até o próximo login.
 
 ## Configuração (`~/.config/big-wm/notifications.conf`)
 
-Só as chaves diferentes do padrão são gravadas.
+O arquivo é do usuário, editado à mão (`big-wm-notifications --reload`
+aplica). O servidor só grava `DoNotDisturb`, e só num arquivo que ele
+consegue ler: as outras chaves e os comentários ficam como estão.
 
 ```ini
 [Notifications]

@@ -97,7 +97,7 @@ BwnNotif *bwn_notif_ref(BwnNotif *n);
 void bwn_notif_unref(BwnNotif *n);
 BwnSettings *bwn_settings(void);
 void bwn_settings_load(void);
-void bwn_settings_save(void);
+void bwn_settings_save_dnd(void);
 void bwn_store_init(void);
 void bwn_store_add(BwnNotif *n);   /* takes a reference; replaces same id */
 BwnNotif *bwn_store_lookup(guint32 id);

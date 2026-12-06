@@ -172,7 +172,13 @@ check(p.poll() is None and st["toasts"] <= 3, f"flood: {st}")
 # Beyond 20 in 10 s, this sender gets no balloon: still in the history.
 check(st["total"] >= 80, f"flood kept in the history: {st}")
 
-# 8. Do not disturb: no balloons, the history goes on, persisted.
+# 8. Do not disturb: no balloons, the history goes on, persisted; the
+#    user's own keys, edited by hand and not reloaded yet, stay.
+conf_path = tmp + "/config/big-wm/notifications.conf"
+os.makedirs(os.path.dirname(conf_path), exist_ok=True)
+hand = "[Notifications]\n# my settings\nTimeout=10\nPosition=bottom-left\nMutedApps=Spotify;\n"
+with open(conf_path, "w", encoding="utf-8") as fh:
+    fh.write(hand)
 call(CTL, "SetDoNotDisturb", GLib.Variant("(b)", (True,)))
 before = status()
 f = notify(summary="quiet", timeout=-1)
@@ -180,9 +186,17 @@ pump(0.3)
 st = status()
 check(st["dnd"] and st["toasts"] == 0 and st["total"] >= before["total"], f"dnd: {st}")
 check([s[1][1] for s in closed(f)] == [1], "dnd: no balloon, expired for the sender")
-conf = open(tmp + "/config/big-wm/notifications.conf").read()
-check("DoNotDisturb=true" in conf, "dnd persisted")
+with open(conf_path, encoding="utf-8") as fh:
+    conf = fh.read()
+check(conf == hand.replace("Spotify;\n", "Spotify;\nDoNotDisturb=true\n"), f"dnd persisted, hand edits kept: {conf!r}")
+damaged = hand + "a line without an equals sign\n"
+with open(conf_path, "w", encoding="utf-8") as fh:
+    fh.write(damaged)
 call(CTL, "SetDoNotDisturb", GLib.Variant("(b)", (False,)))
+with open(conf_path, encoding="utf-8") as fh:
+    conf = fh.read()
+check(conf == damaged, f"a file that does not parse is left alone: {conf!r}")
+os.unlink(conf_path)
 
 # 9. Clicking an action button (X11, xdotool): ActionInvoked + closed(2).
 if shutil.which("xdotool"):

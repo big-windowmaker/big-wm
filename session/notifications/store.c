@@ -177,52 +177,32 @@ bwn_settings_load(void)
     settings.muted_apps = g_key_file_get_string_list(kf, "Notifications", "MutedApps", NULL, NULL);
 }
 
+/* Do not disturb is the one key the server writes: it is set or removed on
+ * the file as it is now, so the keys the user edits by hand, maybe not
+ * reloaded yet, stay. A file that does not parse is left alone. */
 void
-bwn_settings_save(void)
+bwn_settings_save_dnd(void)
 {
-    BwnSettings def = { 0 };
-    BwnSettings cur = settings;
-    settings.position = NULL;
-    settings.muted_apps = NULL;
-    settings_defaults();
-    def = settings;
-    settings = cur;
-
     g_autofree char *path = settings_path();
     g_autoptr(GKeyFile) kf = g_key_file_new();
-    g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
-#define SET_BOOL(k, f)                                                                     \
-    if (cur.f != def.f) g_key_file_set_boolean(kf, "Notifications", k, cur.f);             \
-    else g_key_file_remove_key(kf, "Notifications", k, NULL);
-#define SET_INT(k, f)                                                                      \
-    if (cur.f != def.f) g_key_file_set_integer(kf, "Notifications", k, cur.f);             \
-    else g_key_file_remove_key(kf, "Notifications", k, NULL);
-    SET_BOOL("Toasts", toasts);
-    SET_INT("Timeout", timeout_s);
-    SET_INT("Monitor", monitor);
-    SET_INT("MaxVisible", max_visible);
-    SET_INT("MarginX", margin_x);
-    SET_INT("MarginY", margin_y);
-    SET_BOOL("DoNotDisturb", dnd);
-    SET_BOOL("DoNotDisturbAllowsCritical", dnd_critical);
-    SET_BOOL("History", history);
-    SET_INT("RetentionDays", retention_days);
-    SET_INT("MaxHistory", max_history);
-    SET_BOOL("Sound", sound);
-    SET_BOOL("Animations", animations);
-    SET_BOOL("HideOnLock", hide_on_lock);
-    if (g_strcmp0(cur.position, def.position) != 0)
-        g_key_file_set_string(kf, "Notifications", "Position", cur.position);
+    g_autoptr(GError) e = NULL;
+    if (!g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS | G_KEY_FILE_KEEP_TRANSLATIONS, &e)) {
+        if (!g_error_matches(e, G_FILE_ERROR, G_FILE_ERROR_NOENT)) {
+            g_warning("%s: %s; Do not disturb not saved", path, e->message);
+            return;
+        }
+        g_clear_error(&e);
+    }
+    if (settings.dnd)
+        g_key_file_set_boolean(kf, "Notifications", "DoNotDisturb", TRUE);
     else
-        g_key_file_remove_key(kf, "Notifications", "Position", NULL);
-    g_free(def.position);
-#undef SET_BOOL
-#undef SET_INT
+        g_key_file_remove_key(kf, "Notifications", "DoNotDisturb", NULL);
     g_autofree char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     gsize len;
     g_autofree char *data = g_key_file_to_data(kf, &len, NULL);
-    g_file_set_contents_full(path, data, len, G_FILE_SET_CONTENTS_CONSISTENT, 0644, NULL);
+    if (!g_file_set_contents_full(path, data, len, G_FILE_SET_CONTENTS_CONSISTENT, 0644, &e))
+        g_warning("%s; Do not disturb not saved", e->message);
 }
 
 /* == Store ================================================================= */
