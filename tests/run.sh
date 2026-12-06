@@ -3701,6 +3701,31 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				kill "$au" 2>/dev/null
 				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
+				# A janela do xsecurelock some (o holder sai) e chega uma
+				# tecla: o auth sai com falha, nunca com 0.
+				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
+				python3 -c '
+import ctypes, ctypes.util, time
+X = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+X.XOpenDisplay.restype = ctypes.c_void_p
+X.XCreateSimpleWindow.restype = ctypes.c_ulong
+d = ctypes.c_void_p(X.XOpenDisplay(None))
+w = X.XCreateSimpleWindow(d, ctypes.c_ulong(X.XDefaultRootWindow(d)), 0, 0, 800, 600, 0, ctypes.c_ulong(0), ctypes.c_ulong(0))
+X.XFlush(d)
+print(w, flush=True)
+time.sleep(30)' >"$ls_dir/authwin2" &
+				holder2=$!
+				for _ in $(seq 50); do [ -s "$ls_dir/authwin2" ] && break; sleep 0.1; done
+				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.5
+				kill "$holder2"
+				wait "$holder2" 2>/dev/null
+				sleep 0.3
+				printf 'a' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" && { echo "FALHOU: auth_big_wm saiu com 0 quando a janela do xsecurelock sumiu" >&2; exit 1; }
 				# Só com um controle (uinput, onde o usuário pode criar um): o
 				# primeiro botão abre o teclado, o cursor vai a q e w, Start
 				# entrega "qw" ao authproto, que aceita.
