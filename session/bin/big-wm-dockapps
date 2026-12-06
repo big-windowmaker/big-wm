@@ -6,7 +6,8 @@
 #
 #   big-wm-dockapps
 #
-# A lista vem de ~/.config/big-wm/dockapps (um comando por linha; # comenta)
+# A lista vem de ~/.config/big-wm/dockapps (um comando por linha, como no
+# shell; # comenta)
 # ou, sem o arquivo, do padrão: os dockapps do Dock da sessão X11, os
 # mesmos programas (o wlmaker põe a janela de ícone de um dockapp X11 num
 # ladrilho, pelo XWayland): relógio, volume (wmpulsemixer: saída e
@@ -34,10 +35,12 @@ program_of() {
 }
 
 # Dockapps do X11 (programas): só com o XWayland. Os do catálogo do menu
-# (big-wm-appmenu, XWAYLAND_DOCKAPPS) e os do padrão.
-x11_programs=" big-wm-tabbed-dock-dockapp wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist wmshutdown wmcube wmfsm wmglobe wmgtemp
- wmCalClock wmtime wmclockmon wmtz pclock minicontrol wmcpufreq wmmon wmtop wmwifi wmbattery wmapmload
- wmusic wmweather wmsun wmmoonclock wmcalc minidock wmudmount mount.app "
+# (big-wm-appmenu, XWAYLAND_DOCKAPPS), que inclui os do padrão; o teste
+# confere as duas listas. Cada nome entre espaços: o case procura " nome ".
+x11_programs=" big-wm-tabbed-dock-dockapp wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist"
+x11_programs+=" wmshutdown wmcube wmfsm wmglobe wmgtemp wmCalClock wmtime wmclockmon wmtz pclock minicontrol"
+x11_programs+=" wmcpufreq wmmon wmtop wmwifi wmbattery wmapmload wmusic wmweather wmsun wmmoonclock wmcalc"
+x11_programs+=" minidock wmudmount mount.app big-keyboard-dockapp "
 # Os de GTK só desenham a janela de ícone com o backend X11; os aplicativos
 # que eles abrem (big-wm-open) voltam ao Wayland (BIG_WM_DOCKAPP_X11).
 gtk_programs=" wmcliphist wmshutdown minidock minicontrol wmudmount "
@@ -89,7 +92,9 @@ power_supply=${BIG_WM_POWER_SUPPLY:-/sys/class/power_supply}
 has_battery() { compgen -G "$power_supply/BAT*" >/dev/null; }
 
 if [ -r "$list" ]; then
-	mapfile -t apps < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$list")
+	# Só as linhas de comentário saem: o eval de cada comando trata um
+	# " #" no fim da linha e mantém um "#" entre aspas.
+	mapfile -t apps < <(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$list")
 else
 	apps=()
 	for group in "${groups[@]}"; do
