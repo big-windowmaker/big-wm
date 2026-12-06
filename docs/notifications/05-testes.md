@@ -12,7 +12,8 @@
   `replaces_id` (de outro remetente e aplicativo: id novo); expiração →
   motivo 1; crítica não expira; image-data gigante/curta/negativa/16 bits e
   com stride maior que os dados; FIFO como imagem, ícone e ícone de
-  GNotification; corpo de 1 MB; caracteres de controle; `desktop-entry` com
+  GNotification; PNG de 560 KB que declara 12000 x 12000 (caminho e ícone de
+  GNotification) sem passar de 256 MiB de pico; corpo de 1 MB; caracteres de controle; `desktop-entry` com
   `../`; 80 notificações seguidas (≤ 3 balões, todas no histórico); depois de
   20 em 10 s o remetente fica sem balão; "não perturbe" persistido sem tocar
   nas chaves editadas à mão nem num arquivo que não se lê; clique real numa

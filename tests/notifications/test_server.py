@@ -10,10 +10,12 @@ import os
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 from gi.repository import Gio, GLib
 
@@ -65,6 +67,29 @@ def new_sender():
         Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, None),
         Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
         None, None)
+
+
+def png_of_zeros(path, side):
+    """An RGBA PNG of side x side zeros: about 560 KB on disk at 12000, side * side * 4 bytes decoded."""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    z = zlib.compressobj(9)
+    row = bytes(1 + 4 * side)  # filter byte, pixels
+    idat = b"".join(z.compress(row) for _ in range(side)) + z.flush()
+    with open(path, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 6, 0, 0, 0))
+                 + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
+
+
+def reset_peak(pid):
+    with open(f"/proc/{pid}/clear_refs", "w", encoding="ascii") as fh:
+        fh.write("5")  # VmHWM starts again from the current resident size
+
+
+def peak_mib(pid):
+    with open(f"/proc/{pid}/status", encoding="utf-8") as fh:
+        return next(int(line.split()[1]) // 1024 for line in fh if line.startswith("VmHWM:"))
 
 
 def status():
@@ -165,7 +190,21 @@ except GLib.Error as err:
     p.kill()
     raise SystemExit(f"FAIL: a FIFO image blocks the server ({err.message})") from err
 
-# 6b. A replacement after the balloon is gone pops nothing up; its old
+# 6b. An image declaring 12000 x 12000 pixels is refused before it is
+#     decoded: decoded, it takes about 550 MiB of the server's memory.
+bomb = tmp + "/bomb.png"
+png_of_zeros(bomb, 12000)
+reset_peak(p.pid)
+notify(summary="bomb path", hints={"image-path": GLib.Variant("s", bomb)}, timeout=100, conn=new_sender())
+check(peak_mib(p.pid) < 256, f"image-path declaring 12000 x 12000 decoded: peak {peak_mib(p.pid)} MiB")
+with open(bomb, "rb") as fh:
+    bomb_icon = Gio.BytesIcon.new(GLib.Bytes.new(fh.read())).serialize()
+reset_peak(p.pid)
+call(GTK, "AddNotification", GLib.Variant("(ssa{sv})", ("org.test.Bomb", "b1", {
+    "title": GLib.Variant("s", "bomb"), "icon": bomb_icon})))
+check(peak_mib(p.pid) < 256, f"GNotification icon declaring 12000 x 12000 decoded: peak {peak_mib(p.pid)} MiB")
+
+# 6c. A replacement after the balloon is gone pops nothing up; its old
 #     (hidden) expiry never closes the replacement. A sender of its own:
 #     beyond its rate, the first would expire at once.
 repl = new_sender()
