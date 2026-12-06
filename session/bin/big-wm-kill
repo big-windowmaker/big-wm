@@ -56,7 +56,8 @@ TEXT = {
     "none": N_("No open windows."),
     "closing": N_("Asked “%s” to close (process not found)."),
     "killed": N_("“%s” was terminated."),
-    "refused": N_("“%s” is part of the session and is not terminated here."),
+    "refused": N_("“%s” is part of the session and is not terminated here; "
+                  "its window was asked to close."),
     "nowl": N_("The compositor does not report the open windows (wlr-foreign-toplevel)."),
 }
 
@@ -436,6 +437,9 @@ def wayland_main(list_only):
         return 0
     try:
         if protected(pid):
+            # Fechar a janela, como o botão da barra de título, não encerra
+            # nada: um aplicativo que ainda responde (um big-wm-*) fecha.
+            wl.close(handle)
             notify(t["refused"] % name)
             return 1
         terminate(pidfd)

@@ -808,8 +808,12 @@ msgstr "“%s” foi encerrado."
 
 #: session/bin/big-wm-kill:59
 #, python-format
-msgid "“%s” is part of the session and is not terminated here."
-msgstr "“%s” faz parte da sessão e não é encerrado por aqui."
+msgid ""
+"“%s” is part of the session and is not terminated here; its window was asked "
+"to close."
+msgstr ""
+"“%s” faz parte da sessão e não é encerrado por aqui; a janela recebeu o pedido "
+"para fechar."
 
 #: session/bin/big-wm-kill:60
 msgid "The compositor does not report the open windows (wlr-foreign-toplevel)."

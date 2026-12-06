@@ -777,7 +777,9 @@ msgstr ""
 
 #: session/bin/big-wm-kill:59
 #, python-format
-msgid "“%s” is part of the session and is not terminated here."
+msgid ""
+"“%s” is part of the session and is not terminated here; its window was asked "
+"to close."
 msgstr ""
 
 #: session/bin/big-wm-kill:60
