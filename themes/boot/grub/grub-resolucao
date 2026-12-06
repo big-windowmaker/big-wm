@@ -189,10 +189,27 @@ uefi() {
 	[ -d "$sysfs/firmware/efi" ]
 }
 
-# Valor de uma variável no /etc/default/grub (sem os arquivos do grub.d).
-valor_padrao() {
-	sed -n "s/^[[:space:]]*$1=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" \
-		"$raiz/etc/default/grub" 2>/dev/null | tail -n1
+# Valor de uma variável: o último nos arquivos dados.
+valor() { # variável arquivo...
+	local var=$1
+	shift
+	sed -n "s/^[[:space:]]*$var=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" \
+		"$@" 2>/dev/null | tail -n1
+}
+
+# O menu é gráfico (gfxterm)? Como o grub-mkconfig: o GRUB_TERMINAL vale
+# também para a saída e, sem nenhum dos dois, a saída é gfxterm. O valor é o
+# último do /etc/default/grub e do grub.d. Num menu em texto o grub-mkconfig
+# não grava o gfxmode.
+menu_grafico() {
+	local f saida arquivos=("$raiz/etc/default/grub")
+	for f in "$raiz"/etc/default/grub.d/*.cfg; do
+		[ -e "$f" ] && arquivos+=("$f")
+	done
+	saida=$(valor GRUB_TERMINAL "${arquivos[@]}")
+	[ -n "$saida" ] || saida=$(valor GRUB_TERMINAL_OUTPUT "${arquivos[@]}")
+	case " ${saida:-gfxterm} " in *" gfxterm "*) return 0 ;; esac
+	return 1
 }
 
 conteudo() {
@@ -204,7 +221,7 @@ conteudo() {
 		# O GRUB usa o primeiro modo da lista que o firmware oferecer.
 		GRUB_GFXMODE="$lista"
 	EOF
-	if uefi && [ -z "$(valor_padrao GRUB_GFXPAYLOAD_LINUX)" ]; then
+	if uefi && [ -z "$(valor GRUB_GFXPAYLOAD_LINUX "$raiz/etc/default/grub")" ]; then
 		echo 'GRUB_GFXPAYLOAD_LINUX="keep"'
 	fi
 }
@@ -351,11 +368,9 @@ if [ "$modo" = listar ] || [ "$modo" = interativo ]; then
 			printf '  %-12s %-10s %-13s %s\n' "$m" "${n:-?}" "($o)" "$t"
 		done <<<"$lista_mon"
 	fi
-	saida_term=$(valor_padrao GRUB_TERMINAL_OUTPUT)
-	case $saida_term in
-	*console* | *serial*)
-		echo "Aviso: GRUB_TERMINAL_OUTPUT=$saida_term no /etc/default/grub: o menu é em texto e a resolução não vale." ;;
-	esac
+	if ! menu_grafico; then
+		echo "Aviso: GRUB_TERMINAL ou GRUB_TERMINAL_OUTPUT sem gfxterm: o menu é em texto e a resolução não vale."
+	fi
 	if [ -e "$dropin" ]; then
 		echo "Configuração atual ($dropin):"
 		config_de "$dropin" | sed 's/^/  /'
@@ -381,7 +396,9 @@ auto)
 	if [ "$primeiro_boot" = 1 ] && [ -e "$estado/primeiro-boot" ]; then
 		exit 0
 	fi
-	if [ -z "$escolha" ]; then
+	if ! menu_grafico; then
+		log "menu do GRUB em texto (GRUB_TERMINAL sem gfxterm): a resolução não vale, GRUB fica como está"
+	elif [ -z "$escolha" ]; then
 		log "nenhum monitor com resolução conhecida (sem EDID, máquina virtual?): GRUB fica como está"
 	else
 		IFS='|' read -r _ n _ _ <<<"$escolha"

@@ -45,14 +45,6 @@ def N_(text):
     return text
 
 
-# Processos da sessão que nunca são encerrados por aqui.
-PROTECTED = {
-    "wlmaker", "wlmdock", "Xwayland", "Xorg", "wmaker", "systemd", "dbus-daemon",
-    "dbus-broker", "pipewire", "wireplumber", "pipewire-pulse", "big-wm-tray",
-    "swaybg", "swaylock", "i3lock", "dunst", "big-wm-notifica", "xdg-desktop-portal",
-    "big-wm-kill",
-}
-
 TEXT = {
     "title": N_("Force quit"),
     "intro": N_("Choose the window of the application that stopped responding. "
@@ -204,6 +196,14 @@ def comm(pid):
         return ""
 
 
+def parent(pid):
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
+            return int(f.read().rpartition(")")[2].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
 def processes():
     for entry in os.listdir("/proc"):
         if entry.isdigit() and own_process(int(entry)):
@@ -218,7 +218,7 @@ def pid_from_dbus(app_id):
             ["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus",
              "--object-path", "/org/freedesktop/DBus", "--method",
              "org.freedesktop.DBus.GetConnectionUnixProcessID", app_id],
-            capture_output=True, text=True, timeout=3).stdout
+            capture_output=True, text=True, timeout=3, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     digits = "".join(c for c in out.split(",")[0] if c.isdigit())
@@ -268,16 +268,18 @@ def pid_from_x11(app_id):
         return None
     try:
         ids = subprocess.run(["xdotool", "search", "--class", f"^{app_id}$"], capture_output=True,
-                             text=True, timeout=3).stdout.split()
+                             text=True, timeout=3, check=False).stdout.split()
+        pids = set()
         for wid in ids:
             out = subprocess.run(["xprop", "-id", wid, "_NET_WM_PID"], capture_output=True,
-                                 text=True, timeout=3).stdout
+                                 text=True, timeout=3, check=False).stdout
             digits = out.rsplit("=", 1)[-1].strip()
             if digits.isdigit():
-                return int(digits)
+                pids.add(int(digits))
     except (OSError, subprocess.TimeoutExpired):
-        pass
-    return None
+        return None
+    # Janelas de duas instâncias: não há como saber qual é a escolhida.
+    return pids.pop() if len(pids) == 1 else None
 
 
 def find_pid(app_id):
@@ -289,11 +291,24 @@ def find_pid(app_id):
     wanted = {n[:15] for n in desktop_executables(app_id)}
     last = app_id.rsplit(".", 1)[-1]
     wanted |= {app_id[:15], app_id.lower()[:15], last[:15], last.lower()[:15]}
-    candidates = [p for p in processes() if comm(p) in wanted]
+    candidates = {p for p in processes() if comm(p) in wanted}
     if candidates:
-        # O mais antigo é o processo principal (os filhos vêm depois).
-        return min(candidates)
+        # O principal é o que não descende de outro com o mesmo nome. Com
+        # duas instâncias (dois mpv), qualquer escolha pode ser a errada.
+        roots = [p for p in candidates if parent(p) not in candidates]
+        return roots[0] if len(roots) == 1 else None
     return pid_from_x11(app_id)
+
+
+def protected(pid):
+    """Da sessão, de outro usuário ou um ancestral: a recusa do big-wm-xkill,
+    a mesma do X11. Sem resposta dele, nada é encerrado."""
+    try:
+        out = subprocess.run(["big-wm-xkill", "--protected-pid", str(pid)], capture_output=True,
+                             text=True, timeout=3, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return out.split() != [str(pid), "livre"]
 
 
 def terminate(pid):
@@ -399,7 +414,7 @@ def wayland_main(list_only):
         return 0
     name = top["title"] or top["app_id"]
     pid = find_pid(top["app_id"])
-    if pid and comm(pid) in PROTECTED:
+    if pid and protected(pid):
         notify(t["refused"] % name)
         return 1
     if pid:

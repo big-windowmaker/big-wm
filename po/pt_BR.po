@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 14:47-0300\n"
+"POT-Creation-Date: 2026-12-06 17:16-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -51,7 +51,7 @@ msgstr "Formatos de imagem"
 msgid "Additional support for"
 msgstr "Suporte adicional a"
 
-#: session/bin/big-wm-about:63 session/bin/big-wm-doctor:504
+#: session/bin/big-wm-about:63 session/bin/big-wm-doctor:521
 msgid "Monitors"
 msgstr "Monitores"
 
@@ -73,31 +73,47 @@ msgid_plural "%d monitors found"
 msgstr[0] "%d monitor encontrado"
 msgstr[1] "%d monitores encontrados"
 
-#: session/bin/big-wm-airplay:203 session/bin/big-wm-airplay:462
+#: session/bin/big-wm-airplay:248 session/bin/big-wm-airplay:526
 msgid "AirPlay receiver"
 msgstr "Receptor AirPlay"
 
-#: session/bin/big-wm-airplay:221
+#: session/bin/big-wm-airplay:266
 msgid "Network name:"
 msgstr "Nome na rede:"
 
-#: session/bin/big-wm-airplay:226
+#: session/bin/big-wm-airplay:271
 msgid "Status:"
 msgstr "Estado:"
 
-#: session/bin/big-wm-airplay:233
+#: session/bin/big-wm-airplay:278
 msgid "Set up network..."
 msgstr "Configurar rede..."
 
-#: session/bin/big-wm-airplay:236 session/bin/big-wm-airplay:378
+#: session/bin/big-wm-airplay:281
+msgid "Close the ports"
+msgstr "Fechar as portas"
+
+#: session/bin/big-wm-airplay:282
+msgid "Removes the firewall rules that let AirPlay in."
+msgstr "Apaga as regras do firewall que deixam o AirPlay entrar."
+
+#: session/bin/big-wm-airplay:285 session/bin/big-wm-airplay:432
 msgid "Start"
 msgstr "Iniciar"
 
-#: session/bin/big-wm-airplay:254
+#: session/bin/big-wm-airplay:304
 msgid "The <b>uxplay</b> package is not installed."
 msgstr "O pacote <b>uxplay</b> não está instalado."
 
-#: session/bin/big-wm-airplay:258
+#: session/bin/big-wm-airplay:307
+msgid ""
+"Discovery is off: the <b>avahi</b> package is not installed, so the iPhone "
+"cannot find this computer."
+msgstr ""
+"Descoberta desligada: o pacote <b>avahi</b> não está instalado, e sem ele o "
+"iPhone não encontra este computador."
+
+#: session/bin/big-wm-airplay:311
 msgid ""
 "Discovery is off: the <b>Avahi</b> service (avahi-daemon) is not running, so "
 "the iPhone cannot find this computer."
@@ -105,7 +121,7 @@ msgstr ""
 "Descoberta desligada: o serviço <b>Avahi</b> (avahi-daemon) não está "
 "rodando, e sem ele o iPhone não encontra este computador."
 
-#: session/bin/big-wm-airplay:262
+#: session/bin/big-wm-airplay:315
 msgid ""
 "The firewall (ufw) blocks the AirPlay ports (7000, 7001, 7100/TCP and 6000, "
 "6001, 7011/UDP)."
@@ -113,28 +129,28 @@ msgstr ""
 "O firewall (ufw) bloqueia as portas do AirPlay (7000, 7001, 7100/TCP e 6000, "
 "6001, 7011/UDP)."
 
-#: session/bin/big-wm-airplay:270
+#: session/bin/big-wm-airplay:324
 msgid "Stopped."
 msgstr "Parado."
 
-#: session/bin/big-wm-airplay:299
+#: session/bin/big-wm-airplay:353
 msgid "Stop"
 msgstr "Parar"
 
-#: session/bin/big-wm-airplay:300
+#: session/bin/big-wm-airplay:354
 msgid "Starting..."
 msgstr "Iniciando..."
 
-#: session/bin/big-wm-airplay:342
+#: session/bin/big-wm-airplay:396
 msgid "a device"
 msgstr "um aparelho"
 
-#: session/bin/big-wm-airplay:343
+#: session/bin/big-wm-airplay:397
 #, python-format
 msgid "Connected: <b>%s</b> is mirroring."
 msgstr "Conectado: <b>%s</b> está espelhando."
 
-#: session/bin/big-wm-airplay:345
+#: session/bin/big-wm-airplay:399
 #, python-format
 msgid ""
 "Visible on the network as <b>%s</b>; waiting for a connection.\n"
@@ -143,23 +159,23 @@ msgstr ""
 "Visível na rede como <b>%s</b>; aguardando conexão.\n"
 "No iPhone ou iPad: Central de Controle › Espelhamento de Tela."
 
-#: session/bin/big-wm-airplay:353
+#: session/bin/big-wm-airplay:407
 msgid "Stopping..."
 msgstr "Parando..."
 
-#: session/bin/big-wm-airplay:381
+#: session/bin/big-wm-airplay:435
 msgid "The receiver could not announce itself on the network (DNS-SD)."
 msgstr "O receptor não conseguiu se anunciar na rede (DNS-SD)."
 
-#: session/bin/big-wm-airplay:384
+#: session/bin/big-wm-airplay:438
 msgid "uxplay stopped:"
 msgstr "O uxplay parou:"
 
-#: session/bin/big-wm-airplay:393
+#: session/bin/big-wm-airplay:459
 msgid "Asking for the administrator password..."
 msgstr "Pedindo a senha de administrador..."
 
-#: session/bin/big-wm-airplay:416
+#: session/bin/big-wm-airplay:480
 msgid "Setup cancelled."
 msgstr "Configuração cancelada."
 
@@ -189,7 +205,7 @@ msgstr "Desenvolvimento"
 
 #: session/bin/big-wm-appmenu:85 session/bin/big-wm-doctor:415
 #: session/bin/big-wm-doctor:421 session/bin/big-wm-doctor:439
-#: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:497
+#: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:510
 msgid "Graphics"
 msgstr "Gráficos"
 
@@ -210,7 +226,7 @@ msgid "Internet"
 msgstr "Internet"
 
 #: session/bin/big-wm-appmenu:90 session/bin/big-wm-appmenu:164
-#: session/bin/big-wm-doctor:490
+#: session/bin/big-wm-doctor:503
 msgid "System"
 msgstr "Sistema"
 
@@ -480,7 +496,7 @@ msgstr "Conteúdo"
 msgid "Copied on"
 msgstr "Copiado em"
 
-#: session/bin/big-wm-clipboard:585 session/notifications/ui-center.c:682
+#: session/bin/big-wm-clipboard:585 session/notifications/ui-center.c:699
 msgid "Clear"
 msgstr "Limpar"
 
@@ -497,13 +513,13 @@ msgid "Preferences..."
 msgstr "Preferências..."
 
 #: session/bin/big-wm-clipboard:598 session/bin/big-wm-clipboard:755
-#: session/bin/big-wm-doctor:592
+#: session/bin/big-wm-doctor:610
 msgid "Copy"
 msgstr "Copiar"
 
-#: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:593
-#: session/bin/big-wm-lock-settings:233 session/mic-tray/big-wm-mic-tray.c:546
-#: session/notifications/ui-center.c:688 session/notifications/ui-toast.c:211
+#: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:611
+#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:546
+#: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr "Fechar"
 
@@ -748,11 +764,11 @@ msgstr ""
 "A impressão continua funcionando sem ele; para configurar uma impressora há "
 "também Configurações de impressão."
 
-#: session/bin/big-wm-kill:57
+#: session/bin/big-wm-kill:49
 msgid "Force quit"
 msgstr "Forçar o fechamento"
 
-#: session/bin/big-wm-kill:58
+#: session/bin/big-wm-kill:50
 msgid ""
 "Choose the window of the application that stopped responding. The "
 "application will be terminated and unsaved work in it is lost."
@@ -760,42 +776,42 @@ msgstr ""
 "Escolha a janela do aplicativo que parou de responder. O aplicativo será "
 "encerrado e o que não foi salvo nele se perde."
 
-#: session/bin/big-wm-kill:60
+#: session/bin/big-wm-kill:52
 msgid "_Force quit"
 msgstr "_Forçar o fechamento"
 
-#: session/bin/big-wm-kill:61 session/bin/big-wm-scrcpy:113
+#: session/bin/big-wm-kill:53 session/bin/big-wm-scrcpy:113
 msgid "_Cancel"
 msgstr "_Cancelar"
 
-#: session/bin/big-wm-kill:62
+#: session/bin/big-wm-kill:54
 msgid "Application"
 msgstr "Aplicativo"
 
-#: session/bin/big-wm-kill:63
+#: session/bin/big-wm-kill:55
 msgid "Window"
 msgstr "Janela"
 
-#: session/bin/big-wm-kill:64
+#: session/bin/big-wm-kill:56
 msgid "No open windows."
 msgstr "Nenhuma janela aberta."
 
-#: session/bin/big-wm-kill:65
+#: session/bin/big-wm-kill:57
 #, python-format
 msgid "Asked “%s” to close (process not found)."
 msgstr "Pedido de fechamento enviado para “%s” (processo não encontrado)."
 
-#: session/bin/big-wm-kill:66
+#: session/bin/big-wm-kill:58
 #, python-format
 msgid "“%s” was terminated."
 msgstr "“%s” foi encerrado."
 
-#: session/bin/big-wm-kill:67
+#: session/bin/big-wm-kill:59
 #, python-format
 msgid "“%s” is part of the session and is not terminated here."
 msgstr "“%s” faz parte da sessão e não é encerrado por aqui."
 
-#: session/bin/big-wm-kill:68
+#: session/bin/big-wm-kill:60
 msgid "The compositor does not report the open windows (wlr-foreign-toplevel)."
 msgstr "O compositor não informa as janelas abertas (wlr-foreign-toplevel)."
 
@@ -844,7 +860,7 @@ msgstr "escuro"
 msgid "light"
 msgstr "claro"
 
-#: session/bin/big-wm-doctor:139 session/bin/big-wm-doctor:491
+#: session/bin/big-wm-doctor:139 session/bin/big-wm-doctor:504
 msgid "Session"
 msgstr "Sessão"
 
@@ -1116,76 +1132,79 @@ msgstr "Saia e entre de novo na sessão, ou rode: %s"
 msgid "%(n)d temporary files moved to %(dir)s"
 msgstr "%(n)d temporários movidos para %(dir)s"
 
-#: session/bin/big-wm-doctor:490
+#: session/bin/big-wm-doctor:503
 msgid "Kernel"
 msgstr "Kernel"
 
-#: session/bin/big-wm-doctor:494
+#: session/bin/big-wm-doctor:507
 msgid "Packages"
 msgstr "Pacotes"
 
-#: session/bin/big-wm-doctor:522
+#: session/bin/big-wm-doctor:539
 msgid "Crashes (7 days): not recorded on this system (coredump Storage=none)"
 msgstr ""
 "Travamentos (7 dias): não são registrados neste sistema (coredump "
 "Storage=none)"
 
-#: session/bin/big-wm-doctor:524
+#: session/bin/big-wm-doctor:541
 msgid "Crashes (7 days)"
 msgstr "Travamentos (7 dias)"
 
-#: session/bin/big-wm-doctor:525 session/bin/big-wm-doctor:528
-#: session/bin/big-wm-doctor:532
+#: session/bin/big-wm-doctor:542 session/bin/big-wm-doctor:545
+#: session/bin/big-wm-doctor:549
 msgid "none"
 msgstr "nenhum"
 
-#: session/bin/big-wm-doctor:527
+#: session/bin/big-wm-doctor:544
 msgid "Failed services"
 msgstr "Serviços com falha"
 
-#: session/bin/big-wm-doctor:532
+#: session/bin/big-wm-doctor:549
 msgid "Errors in the journal (this boot, last 60)"
 msgstr "Erros no journal (desde o boot, últimos 60)"
 
-#: session/bin/big-wm-doctor:565
+#: session/bin/big-wm-doctor:582
 msgid "Report a problem"
 msgstr "Relatar problema"
 
-#: session/bin/big-wm-doctor:572
+#: session/bin/big-wm-doctor:589
 #, python-format
 msgid ""
-"This is everything the report contains: personal names, addresses and "
-"folders are already removed. Nothing is sent from here. \"Open on GitHub\" "
-"opens the problem form with this information filled in; describe what "
-"happened there. Saved in %s"
+"This is everything the report contains. User and computer names, the home "
+"folder, IP and MAC addresses and e-mail addresses are removed; other names, "
+"such as files, Wi-Fi networks and window titles, may remain: review the "
+"text. \"Open on GitHub\" sends this text to GitHub in the problem form as "
+"the page opens; describe what happened there. Saved in %s"
 msgstr ""
-"Isto é tudo o que o relatório contém: nomes, endereços e pastas pessoais já "
-"foram retirados. Nada é enviado daqui. \"Abrir no GitHub\" abre o formulário "
-"do problema com estas informações preenchidas; descreva lá o que aconteceu. "
+"Isto é tudo o que o relatório contém. Os nomes do usuário e do computador, a "
+"pasta pessoal, os endereços IP e MAC e os e-mails foram retirados; outros "
+"nomes, como os de arquivos, redes Wi-Fi e títulos de janelas, podem ter "
+"ficado: revise o texto. \"Abrir no GitHub\" envia este texto ao GitHub no "
+"formulário do problema assim que a página abre; descreva lá o que aconteceu. "
 "Salvo em %s"
 
-#: session/bin/big-wm-doctor:592
+#: session/bin/big-wm-doctor:610
 msgid "Open on GitHub"
 msgstr "Abrir no GitHub"
 
-#: session/bin/big-wm-doctor:610
+#: session/bin/big-wm-doctor:628
 msgid "Big WindowMaker — diagnosis"
 msgstr "Big WindowMaker — diagnóstico"
 
-#: session/bin/big-wm-doctor:619
+#: session/bin/big-wm-doctor:637
 #, python-format
 msgid "%d problem(s) found"
 msgstr "%d problema(s) encontrado(s)"
 
-#: session/bin/big-wm-doctor:619
+#: session/bin/big-wm-doctor:637
 msgid "No problems found"
 msgstr "Nenhum problema encontrado"
 
-#: session/bin/big-wm-doctor:630
+#: session/bin/big-wm-doctor:648
 msgid "usage: big-wm-doctor [--json] [--repair] | --report [--print]"
 msgstr "uso: big-wm-doctor [--json] [--repair] | --report [--print]"
 
-#: session/bin/big-wm-doctor:655
+#: session/bin/big-wm-doctor:673
 #, python-format
 msgid "Saved in %s"
 msgstr "Salvo em %s"
@@ -1335,10 +1354,10 @@ msgstr "Losangos ◆"
 msgid "Nothing (hide the length too)"
 msgstr "Nada (esconde também o tamanho)"
 
-#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:196
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:201
 #: session/lockscreen/big-wm-lockscreen.c:209
-#: session/lockscreen/gtklock-keyboard.c:225
-#: session/lockscreen/gtklock-keyboard.c:354
+#: session/lockscreen/gtklock-keyboard.c:231
+#: session/lockscreen/gtklock-keyboard.c:360
 msgid "On-screen keyboard"
 msgstr "Teclado na tela"
 
@@ -1402,47 +1421,47 @@ msgstr "Claro (OPENSTEP)"
 msgid "Dark"
 msgstr "Escuro"
 
-#: session/bin/big-wm-lock-settings:116
+#: session/bin/big-wm-lock-settings:121
 msgid "Lock screen"
 msgstr "Tela de bloqueio"
 
-#: session/bin/big-wm-lock-settings:137
+#: session/bin/big-wm-lock-settings:142
 msgid "Preview"
 msgstr "Prévia"
 
-#: session/bin/big-wm-lock-settings:142
+#: session/bin/big-wm-lock-settings:147
 msgid "Background"
 msgstr "Fundo"
 
-#: session/bin/big-wm-lock-settings:150
+#: session/bin/big-wm-lock-settings:155
 msgid "Background image"
 msgstr "Imagem de fundo"
 
-#: session/bin/big-wm-lock-settings:165
+#: session/bin/big-wm-lock-settings:170
 msgid "Background:"
 msgstr "Fundo:"
 
-#: session/bin/big-wm-lock-settings:165
+#: session/bin/big-wm-lock-settings:170
 msgid "Image:"
 msgstr "Imagem:"
 
-#: session/bin/big-wm-lock-settings:166
+#: session/bin/big-wm-lock-settings:171
 msgid "Blur:"
 msgstr "Desfoque:"
 
-#: session/bin/big-wm-lock-settings:166
+#: session/bin/big-wm-lock-settings:171
 msgid "Darkening (%):"
 msgstr "Escurecimento (%):"
 
-#: session/bin/big-wm-lock-settings:171
+#: session/bin/big-wm-lock-settings:176
 msgid "Locked session window"
 msgstr "Janela de sessão bloqueada"
 
-#: session/bin/big-wm-lock-settings:182
+#: session/bin/big-wm-lock-settings:187
 msgid "Password characters:"
 msgstr "Caracteres da senha:"
 
-#: session/bin/big-wm-lock-settings:219
+#: session/bin/big-wm-lock-settings:224
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1457,11 +1476,11 @@ msgstr ""
 "outros programas. A captura da área de trabalho é desfocada na memória e "
 "apagada ao desbloquear."
 
-#: session/bin/big-wm-lock-settings:227
+#: session/bin/big-wm-lock-settings:232
 msgid "Restore defaults"
 msgstr "Restaurar padrões"
 
-#: session/bin/big-wm-lock-settings:230
+#: session/bin/big-wm-lock-settings:235
 msgid "Lock now"
 msgstr "Bloquear agora"
 
@@ -1729,23 +1748,23 @@ msgstr "As sombras, a transparência e a ampliação da tela voltaram."
 msgid "Only in the X11 session: in Wayland the compositor is wlmaker itself."
 msgstr "Só na sessão X11: no Wayland o compositor é o próprio wlmaker."
 
-#: session/bin/big-wm-lock:154 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:161 session/lockscreen/big-wm-lockscreen.c:207
 msgid "Session locked"
 msgstr "Sessão bloqueada"
 
-#: session/bin/big-wm-lock:155 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:162 session/lockscreen/big-wm-lockscreen.c:207
 msgid "Password:"
 msgstr "Senha:"
 
-#: session/bin/big-wm-lock:156 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:163 session/lockscreen/big-wm-lockscreen.c:207
 msgid "Type your password"
 msgstr "Digite a senha"
 
-#: session/bin/big-wm-lock:157 session/lockscreen/big-wm-lockscreen.c:209
+#: session/bin/big-wm-lock:164 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Unlock"
 msgstr "Desbloquear"
 
-#: session/bin/big-wm-lock:158 session/lockscreen/big-wm-lockscreen.c:209
+#: session/bin/big-wm-lock:165 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Date"
 msgstr "Data"
 
@@ -1812,11 +1831,68 @@ msgstr ""
 "Nenhum terminal instalado. Instale um terminal (por exemplo, ashyterm) em "
 "Adicionar/remover programas."
 
-#: session/kill/big-wm-xkill.c:158
+#: data/libalpm/big-wm-blender-hip:46
+msgid ""
+"Big WindowMaker: Blender can render on the AMD GPU with the hip-runtime-amd "
+"package (about 1.4 GB to download). Install it with Add/Remove Software or "
+"with: sudo pacman -S --asdeps hip-runtime-amd"
+msgstr ""
+"Big WindowMaker: o Blender pode renderizar na GPU AMD com o pacote hip-"
+"runtime-amd (cerca de 1,4 GB para baixar). Instale pelo Adicionar/remover "
+"programas ou com: sudo pacman -S --asdeps hip-runtime-amd"
+
+#: data/libalpm/big-wm-blender-hip:49
+msgid "Blender can use the AMD GPU"
+msgstr "O Blender pode usar a GPU AMD"
+
+#: data/libalpm/big-wm-blender-hip:50
+msgid ""
+"Install hip-runtime-amd (about 1.4 GB) with Add/Remove Software, or in a "
+"terminal: sudo pacman -S --asdeps hip-runtime-amd. Then, in Blender: Edit > "
+"Preferences > System > HIP."
+msgstr ""
+"Instale o hip-runtime-amd (cerca de 1,4 GB) pelo Adicionar/remover "
+"programas, ou no terminal: sudo pacman -S --asdeps hip-runtime-amd. Depois, "
+"no Blender: Editar > Preferências > Sistema > HIP."
+
+#: data/libalpm/big-wm-display-manager:51
+#, c-format, sh-printf-format
+msgid ""
+"Big WindowMaker: WARNING: display-manager.service points to %s, which was "
+"removed; the next boot opens the console. Enable a login screen: systemctl "
+"enable --force NAME.service"
+msgstr ""
+"Big WindowMaker: AVISO: o display-manager.service aponta para %s, que foi "
+"removido; o próximo boot abre no console. Habilite uma tela de login: "
+"systemctl enable --force NOME.service"
+
+#: data/libalpm/big-wm-display-manager:62
+#, c-format, sh-printf-format
+msgid "Big WindowMaker: the removed login screen was replaced by %s."
+msgstr "Big WindowMaker: a tela de login removida foi trocada por %s."
+
+#: data/libalpm/big-wm-display-manager:67
+msgid ""
+"Big WindowMaker: WARNING: no login screen is installed; the next boot opens "
+"the console. Install wdm or lightdm and run: systemctl enable --force lightdm"
+msgstr ""
+"Big WindowMaker: AVISO: nenhuma tela de login instalada; o próximo boot abre "
+"no console. Instale o wdm ou o lightdm e rode: systemctl enable --force "
+"lightdm"
+
+#: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:57
+msgid "big-wm theme restored (another package tried to change it)"
+msgstr "tema big-wm restaurado (outro pacote tentou trocá-lo)"
+
+#: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:60
+msgid "rebuilding the initramfs with the updated theme"
+msgstr "refazendo o initramfs com o tema atualizado"
+
+#: session/kill/big-wm-xkill.c:159
 msgid "Force close"
 msgstr "Forçar o fechamento"
 
-#: session/kill/big-wm-xkill.c:289
+#: session/kill/big-wm-xkill.c:290
 msgid ""
 "This is not the window of an application. Press Ctrl+Alt+Escape and click on "
 "the window of the application to close."
@@ -1824,11 +1900,11 @@ msgstr ""
 "Isto não é a janela de um aplicativo. Tecle Ctrl+Alt+Esc e clique na janela "
 "do aplicativo que quer fechar."
 
-#: session/kill/big-wm-xkill.c:298
+#: session/kill/big-wm-xkill.c:299
 msgid "This is part of the session, and is not closed by force."
 msgstr "Isto faz parte da sessão e não é fechado à força."
 
-#: session/kill/big-wm-xkill.c:307
+#: session/kill/big-wm-xkill.c:308
 #, c-format
 msgid "“%s” is part of the session, and is not closed by force."
 msgstr "“%s” faz parte da sessão e não é fechado à força."
@@ -1931,17 +2007,17 @@ msgstr "Abrir configurações..."
 msgid "Start with the session"
 msgstr "Iniciar com a sessão"
 
-#: session/notifications/server.c:441 session/notifications/sni.c:170
-#: session/notifications/sni.c:183 session/notifications/ui-center.c:671
-#: session/notifications/ui-center.c:784
+#: session/notifications/server.c:429 session/notifications/sni.c:170
+#: session/notifications/sni.c:183 session/notifications/ui-center.c:688
+#: session/notifications/ui-center.c:820
 msgid "Notifications"
 msgstr "Notificações"
 
-#: session/notifications/server.c:443
+#: session/notifications/server.c:431
 msgid "Do not disturb is off"
 msgstr "Não perturbe desligado"
 
-#: session/notifications/server.c:444
+#: session/notifications/server.c:432
 #, c-format
 msgid "%d notification arrived meanwhile."
 msgid_plural "%d notifications arrived meanwhile."
@@ -1970,76 +2046,76 @@ msgstr[1] "%d notificações não lidas"
 msgid "No new notifications"
 msgstr "Nenhuma notificação nova"
 
-#: session/notifications/ui-center.c:69 session/notifications/ui-center.c:239
+#: session/notifications/ui-center.c:88 session/notifications/ui-center.c:256
 msgid "Show the whole text"
 msgstr "Mostrar o texto inteiro"
 
-#: session/notifications/ui-center.c:69 session/notifications/ui-center.c:310
+#: session/notifications/ui-center.c:90 session/notifications/ui-center.c:326
 msgid "Show less"
 msgstr "Mostrar menos"
 
-#: session/notifications/ui-center.c:201
+#: session/notifications/ui-center.c:220
 msgid "Show all"
 msgstr "Mostrar todas"
 
-#: session/notifications/ui-center.c:217
+#: session/notifications/ui-center.c:236
 msgid "Remove from the history"
 msgstr "Remover do histórico"
 
-#: session/notifications/ui-center.c:283
+#: session/notifications/ui-center.c:301
 msgid "Click to show all"
 msgstr "Clique para mostrar todas"
 
-#: session/notifications/ui-center.c:283 session/notifications/ui-toast.c:272
+#: session/notifications/ui-center.c:301 session/notifications/ui-toast.c:272
 msgid "Click to open"
 msgstr "Clique para abrir"
 
-#: session/notifications/ui-center.c:317
+#: session/notifications/ui-center.c:332
 msgid "Remove these notifications"
 msgstr "Remover estas notificações"
 
-#: session/notifications/ui-center.c:431
+#: session/notifications/ui-center.c:447
 #, c-format
 msgid "Show %d more"
 msgid_plural "Show %d more"
 msgstr[0] "Mostrar mais %d"
 msgstr[1] "Mostrar mais %d"
 
-#: session/notifications/ui-center.c:551
+#: session/notifications/ui-center.c:567
 #, c-format
 msgid "%d notification cleared"
 msgid_plural "%d notifications cleared"
 msgstr[0] "%d notificação limpa"
 msgstr[1] "%d notificações limpas"
 
-#: session/notifications/ui-center.c:675 session/notifications/ui-center.c:679
+#: session/notifications/ui-center.c:692 session/notifications/ui-center.c:696
 msgid "Do not disturb"
 msgstr "Não perturbe"
 
-#: session/notifications/ui-center.c:683
+#: session/notifications/ui-center.c:700
 msgid "Remove all notifications from the history"
 msgstr "Remover todas as notificações do histórico"
 
-#: session/notifications/ui-center.c:694
+#: session/notifications/ui-center.c:710
 msgid "Search notifications"
 msgstr "Buscar nas notificações"
 
-#: session/notifications/ui-center.c:707
+#: session/notifications/ui-center.c:723
 msgid "Undo"
 msgstr "Desfazer"
 
-#: session/notifications/ui-center.c:737
+#: session/notifications/ui-center.c:753
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: session/notifications/ui-common.c:376
+#: session/notifications/ui-common.c:441
 #, c-format
 msgid "%d notification"
 msgid_plural "%d notifications"
 msgstr[0] "%d notificação"
 msgstr[1] "%d notificações"
 
-#: session/notifications/ui-common.c:406
+#: session/notifications/ui-common.c:471
 msgid "Notification"
 msgstr "Notificação"
 
@@ -2047,42 +2123,42 @@ msgstr "Notificação"
 msgid "Close notification"
 msgstr "Fechar notificação"
 
-#: session/notifications/util.c:199
+#: session/notifications/util.c:219
 msgid "Now"
 msgstr "Agora"
 
-#: session/notifications/util.c:202
+#: session/notifications/util.c:222
 #, c-format
 msgid "%d minute ago"
 msgid_plural "%d minutes ago"
 msgstr[0] "Há %d minuto"
 msgstr[1] "Há %d minutos"
 
-#: session/notifications/util.c:215
+#: session/notifications/util.c:235
 #, c-format
 msgid "%d hour ago"
 msgid_plural "%d hours ago"
 msgstr[0] "Há %d hora"
 msgstr[1] "Há %d horas"
 
-#: session/notifications/util.c:217
+#: session/notifications/util.c:237
 msgid "Yesterday"
 msgstr "Ontem"
 
-#: session/notifications/util.c:219
+#: session/notifications/util.c:239
 #, c-format
 msgid "%d day ago"
 msgid_plural "%d days ago"
 msgstr[0] "Há %d dia"
 msgstr[1] "Há %d dias"
 
-#: session/notifications/util.c:222
+#: session/notifications/util.c:242
 #, c-format
 msgid "%d week ago"
 msgid_plural "%d weeks ago"
 msgstr[0] "Há %d semana"
 msgstr[1] "Há %d semanas"
 
-#: session/notifications/gtknotif.c:135
+#: session/notifications/gtknotif.c:132
 msgid "Open"
 msgstr "Abrir"

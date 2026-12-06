@@ -214,10 +214,16 @@ grreset() { # novo sistema falso; $1 = uefi|bios
 }
 cat >"$gr/mkconfig" <<'EOF'
 #!/bin/bash
+echo chamado >>"$RAIZ/../mkconfig.log"
 [ -n "${FALHAR:-}" ] && { echo "erro de teste" >&2; exit 1; }
 . "$RAIZ/etc/default/grub"
 for x in "$RAIZ"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
-printf 'set gfxmode=%s\nset gfxpayload=%s\n' "$GRUB_GFXMODE" "${GRUB_GFXPAYLOAD_LINUX:-}" >"$2"
+# como o 00_header: o gfxmode só com a saída gfxterm (a padrão)
+case " ${GRUB_TERMINAL:-${GRUB_TERMINAL_OUTPUT:-gfxterm}} " in
+*" gfxterm "*) printf 'set gfxmode=%s\n' "$GRUB_GFXMODE" >"$2" ;;
+*) : >"$2" ;;
+esac
+printf 'set gfxpayload=%s\n' "${GRUB_GFXPAYLOAD_LINUX:-}" >>"$2"
 EOF
 chmod +x "$gr/mkconfig"
 grrun() {
@@ -282,6 +288,46 @@ printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm
 FALHAR=1 grrun --auto
 [ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
 	fail "grub-resolucao: falha do grub-mkconfig não restaurou a configuração anterior"
+# Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
+# boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
+# volta a cada boot).
+for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"'; do
+	grreset uefi
+	monitor HDMI-A-1 1920x1080
+	echo "$grterm" >>"$gr/raiz/etc/default/grub"
+	rm -f "$gr/mkconfig.log"
+	grrun --primeiro-boot && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
+		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
+		fail "grub-resolucao: menu em texto ($grterm) no primeiro boot: $(tail -n1 "$gr/log")"
+done
+# O grub.cfg gerado sem o gfxmode esperado: a configuração anterior volta.
+grreset uefi
+monitor HDMI-A-1 1920x1080
+printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+# shellcheck disable=SC2016 # o $2 é do script gerado
+printf '#!/bin/bash\nprintf "set gfxmode=auto\\n" >"$2"\n' >"$gr/mkconfig-errado"
+chmod +x "$gr/mkconfig-errado"
+env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig-errado" \
+	bash "$grtool" --raiz "$gr/raiz" --auto 2>>"$gr/log"
+[ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
+	fail "grub-resolucao: grub.cfg sem o gfxmode gravado não restaurou a configuração anterior"
+# Primeiro boot: uma vez só, mesmo que o grub.d mude depois (o usuário apagou
+# a configuração).
+grreset uefi
+monitor HDMI-A-1 1920x1080
+grrun --primeiro-boot
+rm "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+grrun --primeiro-boot
+[ "$(nbackups)" = 1 ] && [ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] ||
+	fail "grub-resolucao --primeiro-boot gravou de novo depois da marca ($(nbackups) backups)"
+# Sem --raiz, só o root grava (saída 2, antes de tocar no sistema).
+if [ "$(id -u)" != 0 ]; then
+	grout=$(env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig" \
+		RAIZ="$gr/raiz" bash "$grtool" --auto 2>&1)
+	[ $? = 2 ] && [[ $grout == *root* ]] || fail "grub-resolucao sem root: $grout"
+else
+	echo "aviso: testes rodando como root, recusa do grub-resolucao sem root pulada" >&2
+fi
 # Sem GRUB: nada muda (saída 3).
 grreset uefi
 monitor HDMI-A-1 1920x1080
@@ -2492,6 +2538,64 @@ if python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
 else
 	echo "aviso: sem GTK 3 (gi), tests/apps.py pulado" >&2
 fi
+# Configurar rede... e Fechar as portas do AirPlay (big-wm-airplay-setup,
+# pelo pkexec): sem root recusa; como root (uid 0 num namespace de usuário),
+# recusa a palavra desconhecida antes de agir, libera o perfil UxPlay só para
+# as redes da interface com rota padrão (a ponte do Docker não) e apaga só as
+# regras do UxPlay. O systemctl, o ufw e o ip falsos anotam cada chamada.
+as=$(mktemp -d)
+mkdir "$as/bin"
+printf '#!/bin/sh\necho "systemctl $*" >>"%s/chamadas"\n' "$as" >"$as/bin/systemctl"
+cat >"$as/bin/ufw" <<EOF
+#!/bin/sh
+echo "ufw \$*" >>"$as/chamadas"
+[ "\$*" = "show added" ] && printf '%s\n' "Added user rules (see 'ufw status' for running firewall):" \
+	'ufw allow 22/tcp' 'ufw allow UxPlay' 'ufw allow from 192.168.0.0/24 to any app UxPlay'
+exit 0
+EOF
+cat >"$as/bin/ip" <<'EOF'
+#!/bin/sh
+case "$*" in
+"-o route show default") echo 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' ;;
+"-o -4 route show proto kernel scope link dev enp1s0") echo '192.168.0.0/24 proto kernel scope link src 192.168.0.5' ;;
+"-o -4 route show proto kernel scope link dev docker0") echo '172.17.0.0/16 proto kernel scope link src 172.17.0.1' ;;
+"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' ;;
+esac
+EOF
+chmod +x "$as/bin/systemctl" "$as/bin/ufw" "$as/bin/ip"
+echo IPV6=yes >"$as/ufw-default"
+setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
+words=(avahi firewall)
+setup env 2>/dev/null
+[ $? = 1 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu sem root"
+if unshare -r true 2>/dev/null; then
+	words=(avahi qualquer)
+	setup unshare -r 2>/dev/null
+	[ $? = 2 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu antes de recusar uma palavra desconhecida"
+	words=(avahi)
+	setup unshare -r
+	[ "$(cat "$as/chamadas")" = "systemctl enable --now avahi-daemon.service" ] ||
+		fail "big-wm-airplay-setup avahi: $(cat "$as/chamadas")"
+	rm "$as/chamadas"
+	words=(firewall)
+	setup unshare -r
+	[ "$(grep -v '^ufw app info' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw allow from 2804:14c:5b81:1::/64 to any app UxPlay' \
+		'ufw allow from fe80::/64 to any app UxPlay')" ] ||
+		fail "big-wm-airplay-setup firewall: $(cat "$as/chamadas")"
+	rm "$as/chamadas"
+	words=(firewall-off)
+	setup unshare -r
+	[ "$(grep -v '^ufw show added' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw --force delete allow UxPlay' \
+		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay')" ] ||
+		fail "big-wm-airplay-setup firewall-off: $(cat "$as/chamadas")"
+else
+	echo "aviso: sem namespace de usuário (unshare -r), big-wm-airplay-setup como root pulado" >&2
+fi
+rm -rf "$as"
+pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local, e fechadas"
 # O microfone na bandeja (big-wm-mic-tray, em C, do make install acima) com
 # CLI, wpctl e pactl falsos num dbus-daemon próprio: estado, item, menu.
 if out=$(env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY timeout -k 5 120 \
@@ -2504,9 +2608,11 @@ for f in data/applications/org.bigwindowmaker.*.desktop session/autostart/big-wm
 	grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' "$f" || fail "$f: só nas sessões Big WindowMaker"
 done
 
-# 6c. Autostarts cortados só nas sessões Big WindowMaker.
-cond() { env -i PATH="$PATH" XDG_CURRENT_DESKTOP="$1" XDG_SESSION_TYPE="${3:-x11}" \
-	bash session/lib/big-wm-autostart-condition "$2"; }
+# 6c. Autostarts cortados só nas sessões Big WindowMaker. Sem sessão do
+# logind: a de quem roda os testes não entra na conta.
+# shellcheck disable=SC2016 # expandido pelo bash -c
+cond() { env -i PATH="$PATH" XDG_CURRENT_DESKTOP="$1" XDG_SESSION_TYPE="${3:-x11}" bash -c \
+	'loginctl() { :; }; . session/lib/big-wm-autostart-condition "$1"' _ "$2"; }
 cond KDE plasma || fail "autostart: outro ambiente não pode ser afetado"
 cond XFCE bluetooth || fail "autostart: outro ambiente não pode ser afetado (bluetooth)"
 cond WindowMaker plasma && fail "autostart: big-preload-user deve ser pulado"
@@ -2524,6 +2630,9 @@ logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" bash -c \
 	. session/lib/big-wm-autostart-condition qt-theme-sync'; }
 logind_cond big-wm && fail "autostart: sync-gnome-theme-to-qt no login do big-wm"
 logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login do big-wm-wayland"
+# O wdm (o gerenciador da ISO) grava o primeiro DesktopNames da sessão.
+logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X11 pelo wdm"
+logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
@@ -3135,6 +3244,70 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		[ "$("$xk/xk" --protected wmaker wmclock big-wm-tray wlmdock Xwayland systemd dbus-daemon pipewire firefox xterm python3 | tr '\n' ' ')" = \
 			"wmaker protegido wmclock protegido big-wm-tray protegido wlmdock protegido Xwayland protegido systemd protegido dbus-daemon protegido pipewire protegido firefox livre xterm livre python3 livre " ] ||
 			fail "big-wm-xkill: nomes protegidos"
+		# A mesma recusa por PID, que a lista do Wayland (big-wm-kill) usa: o
+		# PID 1, um ancestral, um serviço da sessão (comm cortado em 15 bytes,
+		# como o do diálogo do portal), outro usuário; um aplicativo passa. O
+		# big-wm-kill não adivinha entre duas instâncias nem aceita o PID que o
+		# D-Bus der de outro usuário.
+		for xk_name in xdg-desktop-portal-gtk firefox bwkilltest; do
+			ln -s "$(command -v sleep)" "$xk/$xk_name"
+		done
+		ln -s xk "$xk/big-wm-xkill"
+		"$xk/xdg-desktop-portal-gtk" 30 &
+		xk_portal=$!
+		"$xk/firefox" 30 &
+		xk_app=$!
+		for _ in {1..50}; do
+			[ "$(<"/proc/$xk_portal/comm")" = xdg-desktop-por ] && [ "$(<"/proc/$xk_app/comm")" = firefox ] && break
+			sleep 0.1
+		done
+		[ "$("$xk/xk" --protected-pid 1 $$ "$xk_portal" "$xk_app" 0 abc | tr '\n' ' ')" = \
+			"1 protegido $$ protegido $xk_portal protegido $xk_app livre 0 protegido abc protegido " ] ||
+			fail "big-wm-xkill: recusa por PID (PID 1, ancestral, portal, firefox, inválidos)"
+		xk_root=$(python3 -I -c '
+import os
+up, p = set(), os.getpid()
+while p > 1:
+    up.add(p)
+    with open(f"/proc/{p}/stat") as f:
+        p = int(f.read().rpartition(")")[2].split()[1])
+for e in os.listdir("/proc"):
+    try:
+        if e.isdigit() and int(e) > 1 and int(e) not in up and os.stat(f"/proc/{e}").st_uid != os.getuid():
+            print(e)
+            break
+    except FileNotFoundError:
+        pass
+')
+		if [ -n "$xk_root" ]; then
+			[ "$("$xk/xk" --protected-pid "$xk_root")" = "$xk_root protegido" ] ||
+				fail "big-wm-xkill: aceitou o processo $xk_root de outro usuário"
+		else
+			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
+		fi
+		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/bwkilltest" <<'PY' ||
+import importlib.machinery, importlib.util, os, subprocess, sys
+loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
+kill = importlib.util.module_from_spec(importlib.util.spec_from_loader("big_wm_kill", loader))
+loader.exec_module(kill)
+portal, app = int(sys.argv[2]), int(sys.argv[3])
+assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
+kill.pid_from_dbus = lambda _app_id: 1
+assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
+one = subprocess.Popen([sys.argv[4], "30"])
+two = subprocess.Popen([sys.argv[4], "30"])
+assert kill.find_pid("bwkilltest") is None, "escolheu uma de duas instâncias"
+two.kill()
+two.wait()
+assert kill.find_pid("bwkilltest") == one.pid, "instância única não encontrada"
+one.kill()
+one.wait()
+os.environ["PATH"] = "/nonexistent"
+assert kill.protected(app), "sem o big-wm-xkill, encerrou mesmo assim"
+PY
+			fail "big-wm-kill: recusa e escolha do processo (Wayland)"
+		kill "$xk_portal" "$xk_app"
+		wait "$xk_portal" "$xk_app" 2>/dev/null
 	else
 		fail "big-wm-xkill não compila sem avisos"
 	fi
@@ -3281,7 +3454,7 @@ printf '#!/bin/sh\necho "$@"\n' >"$pt/picom"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\n[ -n "$PROVIDERS" ] || exit 1\nprintf "%%s\\n" "$PROVIDERS"\n' >"$pt/xrandr"
 chmod +x "$pt/picom" "$pt/xrandr"
-pt_run() { env -i PATH="$pt:/usr/bin:/bin" BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
+pt_run() { env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
 ms2d='Providers: number : 1
 Provider 0: id: 0x40 cap: 0x2, Sink Output crtcs: 1 outputs: 1 associated providers: 0 name:modesetting'
 msgl='Providers: number : 1
@@ -3299,12 +3472,15 @@ pt_ok=1
 [ "$(pt_run)" = "--config c" ] || pt_ok=0 # xrandr falhou: nada muda
 [ "$(pt_run PROVIDERS="$ms2d" BIG_WM_PICOM_USE_DAMAGE=on)" = "--use-damage --config c" ] || pt_ok=0
 [ "$(pt_run PROVIDERS="$msgl" BIG_WM_PICOM_USE_DAMAGE=off)" = "--no-use-damage --config c" ] || pt_ok=0
-[ "$(env -i PATH="$pt:/usr/bin:/bin" PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
+[ "$(env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
+# Outro desktop (o picom.desktop pelo autostart do systemd): o picom de
+# sempre, sem a ampliação e sem mexer no use-damage.
+[ "$(pt_run PROVIDERS="$ms2d" XDG_CURRENT_DESKTOP=XFCE BIG_WM_PICOM_ZOOM=session/zoom/zoom.conf)" = "--config c" ] || pt_ok=0
 rm -rf "$pt"
 if [ "$pt_ok" = 1 ]; then
 	pass "big-wm-picom: --no-use-damage só sem aceleração 2D no servidor X (modesetting sem glamor); escolha do usuário respeitada"
 else
-	fail "big-wm-picom: escolha do use-damage errada"
+	fail "big-wm-picom: escolha do use-damage errada, ou mexeu no picom de outro desktop"
 fi
 
 # big-wm-x11-repaint --picom-pid: depois de a raiz mudar de tamanho (ou de
@@ -3336,7 +3512,7 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		}
 		# shellcheck disable=SC2031
 		DISPLAY=":$(cat "$xr/dpy")"
-		export DISPLAY
+		export DISPLAY XDG_CURRENT_DESKTOP=WindowMaker
 		# "picom" e "outro" falsos: anotam cada SIGUSR1 (o nome do processo é
 		# o do script)
 		for name in picom outro; do
@@ -3365,6 +3541,14 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		sleep 2
 		[ "$(count picom)" = 1 ] || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
 		[ "$(count outro)" = 0 ] || fail "x11-repaint: SIGUSR1 a um processo que não é o picom"
+		# Em outro desktop (o mesmo drop-in do picom vale lá), nada: sai logo,
+		# sem vigiar a tela.
+		XDG_CURRENT_DESKTOP=XFCE "$xr_bin" --picom-pid "$xr_o" 2>>"$xr/repaint.log" &
+		xr_r3=$!
+		sleep 0.3
+		[ -e "/proc/$xr_r3" ] && [ "$(awk '{ print $3 }' "/proc/$xr_r3/stat" 2>/dev/null)" != Z ] &&
+			fail "x11-repaint: continuou rodando fora do Window Maker"
+		wait "$xr_r3" || fail "x11-repaint fora do Window Maker saiu com erro"
 		python3 -I tests/x11-root-configure.py 1280 800
 		sleep 2
 		[ "$(count picom)" = 2 ] || fail "x11-repaint: sem SIGUSR1 na segunda mudança de tamanho"
@@ -3531,6 +3715,8 @@ EOF
 ln -s ../usr/lib/os-release "$nr/etc/os-release"
 printf 'DISTRIB_ID="BigCommunity based in Manjaro Linux"\nDISTRIB_RELEASE="1.8.0"\nDISTRIB_DESCRIPTION="BigCommunity"\n' >"$nr/etc/lsb-release"
 printf 'Manjaro Linux \\r (\\l)\n\n' >"$nr/etc/issue"
+mkdir "$nr/base"
+cp "$nr/usr/lib/os-release" "$nr/etc/lsb-release" "$nr/etc/issue" "$nr/base/"
 for _ in 1 2; do # o hook roda a cada atualização: o resultado não pode acumular
 	BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou"
 done
@@ -3546,14 +3732,30 @@ grep -qx 'DISTRIB_DESCRIPTION="Big WindowMaker, based on BigLinux"' "$nr/etc/lsb
 	fail "big-wm-name: lsb-release $(tr '\n' ' ' <"$nr/etc/lsb-release")"
 [ "$(head -n1 "$nr/etc/issue")" = 'Big WindowMaker, based on BigLinux \r (\l)' ] ||
 	fail "big-wm-name: /etc/issue $(head -n1 "$nr/etc/issue")"
-grep -rqi 'bigcommunity, based\|communitybig' "$nr" && fail "big-wm-name: sobrou a marca BigCommunity"
+grep -rqi 'bigcommunity, based\|communitybig' "$nr" --exclude-dir=base --exclude-dir=var &&
+	fail "big-wm-name: sobrou a marca BigCommunity"
+# Remover o pacote (pre_remove: --restore) devolve as versões dos pacotes
+# donos; uma atualização do filesystem no meio troca a versão guardada.
+sed -i 's/^BUILD_ID=rolling$/BUILD_ID=26.0/' "$nr/base/os-release"
+cp "$nr/base/os-release" "$nr/usr/lib/os-release"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou depois do filesystem"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-name --restore falhou"
+cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
+	cmp -s "$nr/etc/issue" "$nr/base/issue" ||
+	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
+[ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
+[ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
+	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
+	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"
 rm -rf "$nr"
-pass "big-wm-name (os-release, lsb-release, /etc/issue)"
+pass "big-wm-name (os-release, lsb-release, /etc/issue; removido, devolve os da base)"
 
 # Tela de login de reserva (big-wm-display-manager): o estado de 2026-11-14,
 # display-manager.service apontando para o wdm que o pamac removeu, com o
 # lightdm ainda instalado. O hook tem de habilitar o lightdm; com a unidade no
-# lugar, ou sem gerenciador habilitado de propósito, não pode mexer em nada.
+# lugar, sem gerenciador habilitado de propósito ou com a tela de login de
+# outro desktop removida, não pode mexer em nada.
 dr=$(mktemp -d)
 mkdir -p "$dr/usr/lib/systemd/system" "$dr/etc/systemd/system"
 printf '[Service]\nExecStart=/usr/bin/lightdm\n[Install]\nAlias=display-manager.service\n' \
@@ -3567,6 +3769,13 @@ printf '[Service]\nExecStart=/usr/bin/wdm\n[Install]\nAlias=display-manager.serv
 BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 [ "$(readlink "$dr/etc/systemd/system/display-manager.service")" = /usr/lib/systemd/system/lightdm.service ] ||
 	fail "big-wm-display-manager: trocou uma tela de login que estava no lugar"
+# Em outro desktop (o sddm removido), a próxima tela de login é escolha de
+# quem removeu a dele: só o aviso.
+ln -sf /usr/lib/systemd/system/sddm.service "$dr/etc/systemd/system/display-manager.service"
+out=$(BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager 2>&1)
+[ "$(readlink "$dr/etc/systemd/system/display-manager.service")" = /usr/lib/systemd/system/sddm.service ] ||
+	fail "big-wm-display-manager: trocou a tela de login de outro desktop (sddm)"
+[[ $out == *sddm.service* ]] || fail "big-wm-display-manager: sem aviso do sddm removido ($out)"
 rm "$dr/etc/systemd/system/display-manager.service"
 BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 [ -e "$dr/etc/systemd/system/display-manager.service" ] &&
@@ -3574,26 +3783,83 @@ BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 rm -rf "$dr"
 pass "big-wm-display-manager: tela de login removida trocada pela instalada"
 
-# Blender com GPU AMD (big-wm-blender-hip): só pede o hip-runtime-amd com uma
-# GPU da AMD, nunca no modo live, e sem chamar o pacman dentro da transação.
+# Blender com GPU AMD (big-wm-blender-hip): só oferece o hip-runtime-amd com
+# uma GPU da AMD, nunca no modo live, e nunca chama o pacman: avisa na saída
+# do pacman e numa notificação para quem tem sessão aberta.
 hr=$(mktemp -d)
-hip() { BIG_WM_HIP_ROOT=$hr BIG_WM_HIP_RUN="echo AGENDADO" sh data/libalpm/big-wm-blender-hip 2>&1; }
+mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001"
+python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/1000/bus"
+# Duas sessões da ana (a dela e a do gerenciador de serviços, systemd 256);
+# a bia sem barramento.
+cat >"$hr/bin/loginctl" <<'EOF'
+#!/bin/sh
+case $1 in
+list-sessions) printf '3 1000 ana seat0 10 user tty7 no -\n4 1000 ana - 11 manager - no -\n5 1001 bia - 12 user tty2 no -\n' ;;
+list-users) printf '1000 ana no active\n1001 bia no active\n' ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/runuser.log"\n' "$hr" >"$hr/bin/runuser"
+printf '#!/bin/sh\ntouch "%s/pacman"\n' "$hr" >"$hr/bin/pacman"
+printf '#!/bin/sh\nexit 0\n' >"$hr/bin/notify-send"
+chmod +x "$hr/bin/loginctl" "$hr/bin/runuser" "$hr/bin/pacman" "$hr/bin/notify-send"
+hip() {
+	rm -f "$hr/runuser.log"
+	BIG_WM_HIP_ROOT=$hr PATH="$hr/bin:$PATH" LANG=C sh data/libalpm/big-wm-blender-hip 2>&1
+}
 mkdir -p "$hr/proc" "$hr/sys/class/drm/card0/device" "$hr/sys/class/drm/card0-DP-1"
 echo 'BOOT_IMAGE=/vmlinuz root=UUID=x rw' >"$hr/proc/cmdline"
 echo 0x8086 >"$hr/sys/class/drm/card0/device/vendor"; echo 0x030000 >"$hr/sys/class/drm/card0/device/class"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: agendou numa máquina só com GPU Intel" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou numa máquina só com GPU Intel"
 mkdir -p "$hr/sys/class/drm/card1/device"
 echo 0x1002 >"$hr/sys/class/drm/card1/device/vendor"; echo 0x040300 >"$hr/sys/class/drm/card1/device/class"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: tomou o áudio HDMI da AMD por GPU" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: tomou o áudio HDMI da AMD por GPU"
 echo 0x030000 >"$hr/sys/class/drm/card1/device/class"
-case $(hip) in *"AGENDADO /usr/share/libalpm/scripts/big-wm-blender-hip --instalar"*) ;;
-*) fail "big-wm-blender-hip: não agendou com GPU AMD ($(hip))" ;; esac
+case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
+*) fail "big-wm-blender-hip: não ofereceu o hip-runtime-amd com GPU AMD ($(hip))" ;; esac
+[ "$(grep -c '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
+	fail "big-wm-blender-hip: $(grep -c . "$hr/runuser.log") notificações para quem tem sessão aberta (esperada 1)"
+grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
+[ -e "$hr/pacman" ] && fail "big-wm-blender-hip: chamou o pacman"
 echo 'BOOT_IMAGE=/boot/vmlinuz misobasedir=bigcommunity' >"$hr/proc/cmdline"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: agendou no modo live" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou no modo live"
 grep -qx 'Target = blender' data/libalpm/big-wm-blender-hip.hook ||
 	fail "big-wm-blender-hip.hook sem Target = blender"
 rm -rf "$hr"
-pass "big-wm-blender-hip: hip-runtime-amd só com Blender + GPU AMD, fora do live"
+pass "big-wm-blender-hip: oferece o hip-runtime-amd só com Blender + GPU AMD, fora do live, sem chamar o pacman"
+
+# Tema do Plymouth (plymouth-theme-big-wm antes/depois): o big-wm volta quando
+# outro pacote o troca, o initramfs é refeito quando o próprio tema é
+# atualizado, e o tema que o usuário escolheu fica. O
+# plymouth-set-default-theme falso grava o tema e anota cada chamada.
+pr=$(mktemp -d)
+mkdir -p "$pr/bin" "$pr/etc/plymouth" "$pr/run"
+cat >"$pr/bin/plymouth-set-default-theme" <<EOF
+#!/bin/sh
+echo "\$*" >>"$pr/chamadas"
+printf '[Daemon]\nTheme=%s\n' "\$2" >"$pr/etc/plymouth/plymouthd.conf"
+EOF
+chmod +x "$pr/bin/plymouth-set-default-theme"
+ply() { # tema antes, tema que outro pacote põe, pacotes da transação
+	rm -f "$pr/chamadas"
+	printf '[Daemon]\nTheme=%s\n' "$1" >"$pr/etc/plymouth/plymouthd.conf"
+	BIG_WM_PLYMOUTH_ROOT=$pr PATH="$pr/bin:$PATH" bash themes/boot/plymouth/libalpm/plymouth-theme-big-wm antes
+	printf '[Daemon]\nTheme=%s\n' "$2" >"$pr/etc/plymouth/plymouthd.conf"
+	printf '%s\n' "$3" | BIG_WM_PLYMOUTH_ROOT=$pr PATH="$pr/bin:$PATH" \
+		bash themes/boot/plymouth/libalpm/plymouth-theme-big-wm depois >/dev/null
+	grep -h '^Theme=' "$pr/etc/plymouth/plymouthd.conf"
+	cat "$pr/chamadas" 2>/dev/null
+}
+[ "$(ply big-wm community plymouth-theme-community)" = "$(printf 'Theme=big-wm\n-R big-wm')" ] ||
+	fail "plymouth-theme-big-wm: o big-wm não voltou depois de outro pacote trocá-lo"
+[ "$(ply spinner community plymouth-theme-community)" = Theme=community ] ||
+	fail "plymouth-theme-big-wm: mexeu num tema que não era o big-wm"
+[ "$(ply big-wm big-wm plymouth-theme-big-wm)" = "$(printf 'Theme=big-wm\n-R big-wm')" ] ||
+	fail "plymouth-theme-big-wm: o initramfs não foi refeito com o tema atualizado"
+[ "$(ply big-wm big-wm plymouth)" = Theme=big-wm ] ||
+	fail "plymouth-theme-big-wm: refez o initramfs sem o tema mudar"
+[ -e "$pr/run/plymouth-theme-big-wm.ativo" ] && fail "plymouth-theme-big-wm: a marca ficou depois da transação"
+rm -rf "$pr"
+pass "plymouth-theme-big-wm: o big-wm volta, o tema escolhido pelo usuário fica"
 
 # Notificações (big-wm-notifications): funções puras (markup seguro, tempo
 # relativo, busca sem acentos); o servidor num barramento e num Xvfb
@@ -3639,6 +3905,9 @@ mkdir -p "$nt/home/.config/dunst" && : >"$nt/home/.config/dunst/dunstrc"
 nd=$(HOME=$nt/home XDG_CONFIG_HOME=$nt/home/.config PATH=$nt/bin:$PATH bash session/bin/big-wm-notifyd)
 [ "$nd" = "dunst " ] || fail "big-wm-notifyd: o dunstrc do usuário deveria manter o dunst ($nd)"
 rm "$nt/home/.config/dunst/dunstrc"
+# Sem sessão do logind: a de quem roda os testes não entra na conta.
+printf '#!/bin/sh\nexit 0\n' >"$nt/bin/loginctl"
+chmod +x "$nt/bin/loginctl"
 for d in WindowMaker wlmaker; do
 	HOME=$nt/home XDG_CONFIG_HOME=$nt/home/.config PATH=$nt/bin:$PATH XDG_CURRENT_DESKTOP=$d \
 		bash session/lib/big-wm-autostart-condition notifications &&
@@ -4185,6 +4454,10 @@ grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null 
 grep -qx 'KillMode=process' session/idle/big-wm-idle-restart.conf &&
 	grep -qx 'ExitType=main' session/idle/big-wm-idle-restart.conf ||
 	fail "app-big-wm-idle@autostart: sem KillMode=process e ExitType=main, religar o big-wm-idle desbloqueia o X11"
+grep -qx 'KillMode=process' session/autostart/big-wm-locker-restart.conf &&
+	grep -qx 'ExitType=main' session/autostart/big-wm-locker-restart.conf &&
+	[ -e "$destdir/usr/lib/systemd/user/app-big\x2dwm\x2dlocker@autostart.service.d/big-wm.conf" ] ||
+	fail "app-big-wm-locker@autostart: sem KillMode=process e ExitType=main, a queda do xss-lock desbloqueia o X11"
 if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
 	command -v wayland-scanner >/dev/null; then
 	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||

@@ -395,7 +395,8 @@ O `sync-gnome-theme-to-qt` (BigLinux, na lista da ISO) grava
 (`sync-gnome-theme-to-qt.service.d/big-wm.conf`) pula o serviço nas sessões
 Big WindowMaker (`big-wm-autostart-condition qt-theme-sync`), também no
 login, antes de a sessão exportar o `XDG_CURRENT_DESKTOP`: aí vale a sessão
-do logind (`Desktop=big-wm` ou `big-wm-wayland`, gravado pelo lightdm).
+do logind (`Desktop=big-wm` ou `big-wm-wayland`, gravado pelo lightdm;
+`WindowMaker` ou `wlmaker`, gravado pelo wdm).
 Plasma, GNOME, XFCE e Cinnamon continuam sincronizando.
 
 ### Processo extra do gtk-nocsd

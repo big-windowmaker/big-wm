@@ -300,6 +300,17 @@ main(int argc, char **argv)
         if (*argv[2] && !*end && v > 0)
             picom_pid = (pid_t)v;
     }
+    /* Só na sessão do Window Maker: o drop-in do picom vale em todo desktop
+     * que inicia o picom.desktop pelo autostart do systemd (Plasma, GNOME). */
+    const char *desktops = getenv("XDG_CURRENT_DESKTOP");
+    int windowmaker = 0;
+    for (const char *p = desktops; p && *p && !windowmaker;) {
+        size_t n = strcspn(p, ":");
+        windowmaker = n == strlen("WindowMaker") && !strncmp(p, "WindowMaker", n);
+        p += n + (p[n] == ':');
+    }
+    if (!windowmaker)
+        return 0;
     XSetErrorHandler(ignore_errors);
     Display *dpy = XOpenDisplay(NULL);
     if (!dpy)

@@ -1,6 +1,6 @@
 # Receptor AirPlay (UxPlay) do Big WindowMaker, com as portas fixas do
 # "uxplay -p" usadas pelo big-wm-airplay. Liberado sob pedido do usuário
-# (Configurar rede... no big-wm-airplay, "ufw allow UxPlay"), nunca sozinho.
+# (Configurar rede... no big-wm-airplay, só para a rede local), nunca sozinho.
 [UxPlay]
 title=AirPlay receiver (UxPlay)
 description=AirPlay mirroring and audio receiver (uxplay -p legacy ports)

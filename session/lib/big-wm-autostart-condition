@@ -15,14 +15,16 @@
 #
 # Saída 0 inicia o aplicativo; 1 pula (o systemd não conta como falha).
 
-# Sessão do logind aberta pelo gerenciador de login (lightdm) numa sessão
-# Big WindowMaker: Desktop=big-wm ou big-wm-wayland, o nome do .desktop.
+# Sessão do logind aberta pelo gerenciador de login numa sessão Big
+# WindowMaker: o lightdm grava o nome do .desktop (Desktop=big-wm ou
+# big-wm-wayland); o wdm, o gerenciador da ISO, o primeiro DesktopNames
+# (WindowMaker ou wlmaker, os nomes que o XDG_CURRENT_DESKTOP também traz).
 big_wm_logind_session() {
 	local session desktop
 	for session in $(loginctl show-user "$(id -u)" -p Sessions --value 2>/dev/null); do
 		desktop=$(loginctl show-session "$session" -p Desktop --value 2>/dev/null)
 		case $desktop in
-		big-wm | big-wm-*) return 0 ;;
+		big-wm | big-wm-* | WindowMaker | wlmaker) return 0 ;;
 		esac
 	done
 	return 1

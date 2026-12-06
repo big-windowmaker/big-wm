@@ -1,0 +1,6 @@
+# O big-wm-name edita os arquivos com o nome do sistema (os-release,
+# lsb-release, /etc/issue); removido, devolve as versões que os pacotes donos
+# trouxeram, e o sistema não fica com o nome do Big WindowMaker.
+pre_remove() {
+	/usr/share/libalpm/scripts/big-wm-name --restore
+}
