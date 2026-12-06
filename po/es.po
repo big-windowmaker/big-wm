@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-11-26 21:53-0300\n"
+"POT-Creation-Date: 2026-12-06 14:47-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Spanish\n"
@@ -53,12 +53,12 @@ msgstr ""
 msgid "Additional support for"
 msgstr ""
 
-#: session/bin/big-wm-about:63 session/bin/big-wm-doctor:502
+#: session/bin/big-wm-about:63 session/bin/big-wm-doctor:504
 msgid "Monitors"
 msgstr ""
 
 #. TRANSLATORS: XWayland state in the Info panel ("XWayland: running").
-#: session/bin/big-wm-about:66 session/bin/big-wm-doctor:274
+#: session/bin/big-wm-about:66 session/bin/big-wm-doctor:276
 msgid "running"
 msgstr ""
 
@@ -183,9 +183,9 @@ msgstr "Ciencia"
 msgid "Development"
 msgstr "Desarrollo"
 
-#: session/bin/big-wm-appmenu:85 session/bin/big-wm-doctor:413
-#: session/bin/big-wm-doctor:419 session/bin/big-wm-doctor:437
-#: session/bin/big-wm-doctor:442 session/bin/big-wm-doctor:495
+#: session/bin/big-wm-appmenu:85 session/bin/big-wm-doctor:415
+#: session/bin/big-wm-doctor:421 session/bin/big-wm-doctor:439
+#: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:497
 msgid "Graphics"
 msgstr "Gráficos"
 
@@ -206,7 +206,7 @@ msgid "Internet"
 msgstr "Internet"
 
 #: session/bin/big-wm-appmenu:90 session/bin/big-wm-appmenu:164
-#: session/bin/big-wm-doctor:488
+#: session/bin/big-wm-doctor:490
 msgid "System"
 msgstr "Sistema"
 
@@ -489,12 +489,12 @@ msgid "Preferences..."
 msgstr ""
 
 #: session/bin/big-wm-clipboard:598 session/bin/big-wm-clipboard:755
-#: session/bin/big-wm-doctor:579
+#: session/bin/big-wm-doctor:592
 msgid "Copy"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:580
-#: session/bin/big-wm-lock-settings:226 session/mic-tray/big-wm-mic-tray.c:546
+#: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:593
+#: session/bin/big-wm-lock-settings:233 session/mic-tray/big-wm-mic-tray.c:546
 #: session/notifications/ui-center.c:688 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr "Cerrar"
@@ -806,233 +806,233 @@ msgstr ""
 msgid "Save workspace state"
 msgstr "Guardar el estado de la sesión"
 
-#: session/bin/big-wm-doctor:102
+#: session/bin/big-wm-doctor:104
 msgid "dark"
 msgstr ""
 
-#: session/bin/big-wm-doctor:102
+#: session/bin/big-wm-doctor:104
 msgid "light"
 msgstr ""
 
-#: session/bin/big-wm-doctor:137 session/bin/big-wm-doctor:489
+#: session/bin/big-wm-doctor:139 session/bin/big-wm-doctor:491
 msgid "Session"
 msgstr "Sesión"
 
-#: session/bin/big-wm-doctor:155
+#: session/bin/big-wm-doctor:157
 #, python-format
 msgid "not installed: %s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:156
+#: session/bin/big-wm-doctor:158
 msgid "Big WindowMaker packages"
 msgstr ""
 
-#: session/bin/big-wm-doctor:166
+#: session/bin/big-wm-doctor:168
 msgid "Programs shadowed in the PATH"
 msgstr ""
 
-#: session/bin/big-wm-doctor:168
+#: session/bin/big-wm-doctor:170
 msgid "A copy outside /usr/bin runs instead of the installed one."
 msgstr ""
 
-#: session/bin/big-wm-doctor:170
+#: session/bin/big-wm-doctor:172
 msgid "Programs in the PATH"
 msgstr ""
 
-#: session/bin/big-wm-doctor:170
+#: session/bin/big-wm-doctor:172
 msgid "all from /usr/bin"
 msgstr ""
 
-#: session/bin/big-wm-doctor:177
+#: session/bin/big-wm-doctor:179
 msgid "Programs running an old binary"
 msgstr ""
 
-#: session/bin/big-wm-doctor:179
+#: session/bin/big-wm-doctor:181
 msgid ""
 "They were updated after starting: restart them (or the session) to use the "
 "new version."
 msgstr ""
 
-#: session/bin/big-wm-doctor:182
+#: session/bin/big-wm-doctor:184
 msgid "Running programs"
 msgstr ""
 
-#: session/bin/big-wm-doctor:182
+#: session/bin/big-wm-doctor:184
 msgid "none running a replaced binary"
 msgstr ""
 
-#: session/bin/big-wm-doctor:202 session/bin/big-wm-doctor:206
+#: session/bin/big-wm-doctor:204 session/bin/big-wm-doctor:208
 msgid "Window Maker icon size"
 msgstr ""
 
-#: session/bin/big-wm-doctor:202 session/bin/big-wm-doctor:206
+#: session/bin/big-wm-doctor:204 session/bin/big-wm-doctor:208
 #, python-format
 msgid "IconSize = %d"
 msgstr ""
 
-#: session/bin/big-wm-doctor:203
+#: session/bin/big-wm-doctor:205
 msgid ""
 "Dock-apps are drawn 64×64: below 64 the Dock cuts them. WPrefs > Icon "
 "Preferences > 64×64."
 msgstr ""
 
-#: session/bin/big-wm-doctor:219 session/bin/big-wm-doctor:222
-#: session/bin/big-wm-doctor:225
+#: session/bin/big-wm-doctor:221 session/bin/big-wm-doctor:224
+#: session/bin/big-wm-doctor:227
 msgid "Window Maker style"
 msgstr ""
 
-#: session/bin/big-wm-doctor:219
+#: session/bin/big-wm-doctor:221
 #, python-format
 msgid "follows the mode (%s)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:222
+#: session/bin/big-wm-doctor:224
 #, python-format
 msgid "style of the %(style)s mode, but the mode is %(mode)s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:223
+#: session/bin/big-wm-doctor:225
 msgid "big-wm-theme apply puts the style of the mode back."
 msgstr ""
 
-#: session/bin/big-wm-doctor:225
+#: session/bin/big-wm-doctor:227
 msgid "personal style, kept in either mode"
 msgstr ""
 
-#: session/bin/big-wm-doctor:232
+#: session/bin/big-wm-doctor:234
 msgid "Window Maker autostart script"
 msgstr ""
 
-#: session/bin/big-wm-doctor:233
+#: session/bin/big-wm-doctor:235
 msgid ""
 "It is not executable, so Window Maker never runs it (chmod +x, and #!/bin/sh "
 "on the first line)."
 msgstr ""
 
-#: session/bin/big-wm-doctor:249
+#: session/bin/big-wm-doctor:251
 msgid "Leftover temporary files of Window Maker"
 msgstr ""
 
-#: session/bin/big-wm-doctor:250
+#: session/bin/big-wm-doctor:252
 #, python-format
 msgid "%(n)d files, %(kb)d KB in %(dir)s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:252
+#: session/bin/big-wm-doctor:254
 msgid ""
 "Saves cut short (shutdown); harmless. --repair moves them to ~/.cache/big-wm/"
 "doctor."
 msgstr ""
 
-#: session/bin/big-wm-doctor:267 session/bin/big-wm-doctor:271
-#: session/bin/big-wm-doctor:274
+#: session/bin/big-wm-doctor:269 session/bin/big-wm-doctor:273
+#: session/bin/big-wm-doctor:276
 msgid "Tabbed Dock"
 msgstr ""
 
-#: session/bin/big-wm-doctor:267
+#: session/bin/big-wm-doctor:269
 msgid "its autostart unit uses ExitType=cgroup"
 msgstr ""
 
-#: session/bin/big-wm-doctor:268
+#: session/bin/big-wm-doctor:270
 msgid ""
 "A dock that dies is not started again while an application it opened runs "
 "(big-wm-tabbed-dock 1:0.2.0-3 or later fixes it)."
 msgstr ""
 
-#: session/bin/big-wm-doctor:271
+#: session/bin/big-wm-doctor:273
 msgid "not running"
 msgstr ""
 
-#: session/bin/big-wm-doctor:271
+#: session/bin/big-wm-doctor:273
 msgid "Start it: big-wm-tabbed-dock-dockapp --start"
 msgstr ""
 
-#: session/bin/big-wm-doctor:274
+#: session/bin/big-wm-doctor:276
 msgid "not started in this session"
 msgstr ""
 
-#: session/bin/big-wm-doctor:295 session/bin/big-wm-doctor:300
-#: session/bin/big-wm-doctor:304
+#: session/bin/big-wm-doctor:297 session/bin/big-wm-doctor:302
+#: session/bin/big-wm-doctor:306
 msgid "Dock and Clip (Wayland)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:296
+#: session/bin/big-wm-doctor:298
 #, python-format
 msgid "wlmdock without its name: %s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:297
+#: session/bin/big-wm-doctor:299
 msgid ""
 "They no longer get a new theme or new launchers (wlmaker "
 "1:0.8.r80.g7481afe-32 or later fixes it): systemctl --user restart the big-"
 "wm-wayland-dock and big-wm-wayland-clip units."
 msgstr ""
 
-#: session/bin/big-wm-doctor:301
+#: session/bin/big-wm-doctor:303
 msgid "the Tabbed Dock's controller is on the Dock but not running"
 msgstr ""
 
-#: session/bin/big-wm-doctor:302
+#: session/bin/big-wm-doctor:304
 msgid "big-wm-dockapps starts it (big-wm 26.11.10-2222 or later)."
 msgstr ""
 
-#: session/bin/big-wm-doctor:304
+#: session/bin/big-wm-doctor:306
 #, python-format
 msgid "%d wlmdock, they take the theme"
 msgstr ""
 
-#: session/bin/big-wm-doctor:320
+#: session/bin/big-wm-doctor:322
 msgid "Dock-apps running twice"
 msgstr ""
 
-#: session/bin/big-wm-doctor:321
+#: session/bin/big-wm-doctor:323
 msgid "Two copies draw over each other in the Dock."
 msgstr ""
 
-#: session/bin/big-wm-doctor:323
+#: session/bin/big-wm-doctor:325
 msgid "Dock-app processes"
 msgstr ""
 
-#: session/bin/big-wm-doctor:323
+#: session/bin/big-wm-doctor:325
 msgid "each one runs once"
 msgstr ""
 
-#: session/bin/big-wm-doctor:347 session/bin/big-wm-doctor:351
+#: session/bin/big-wm-doctor:349 session/bin/big-wm-doctor:353
 msgid "Light/dark mode"
 msgstr ""
 
-#: session/bin/big-wm-doctor:347
+#: session/bin/big-wm-doctor:349
 #, python-format
 msgid "mode %(mode)s, but not in: %(layers)s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:349
+#: session/bin/big-wm-doctor:351
 msgid "big-wm-theme apply sets every layer again."
 msgstr ""
 
-#: session/bin/big-wm-doctor:351
+#: session/bin/big-wm-doctor:353
 #, python-format
 msgid "mode %s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:371 session/bin/big-wm-doctor:375
+#: session/bin/big-wm-doctor:373 session/bin/big-wm-doctor:377
 msgid "Errors in the journal (last 2 hours)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:373
+#: session/bin/big-wm-doctor:375
 msgid "journalctl --user -b -p err shows them."
 msgstr ""
 
-#: session/bin/big-wm-doctor:375
+#: session/bin/big-wm-doctor:377
 msgid "none from the Big WindowMaker"
 msgstr ""
 
-#: session/bin/big-wm-doctor:401
+#: session/bin/big-wm-doctor:403
 #, python-format
 msgid "virtual machine (%s)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:402
+#: session/bin/big-wm-doctor:404
 msgid ""
 "For 3D in the virtual machine: virt-manager/QEMU, Video Virtio with 3D "
 "acceleration and OpenGL in the SPICE display; VirtualBox, VMSVGA with 3D "
@@ -1040,68 +1040,68 @@ msgid ""
 "correct."
 msgstr ""
 
-#: session/bin/big-wm-doctor:414
+#: session/bin/big-wm-doctor:416
 msgid "(drawn by the CPU)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:435
+#: session/bin/big-wm-doctor:437
 msgid "X server with 2D acceleration"
 msgstr ""
 
-#: session/bin/big-wm-doctor:435
+#: session/bin/big-wm-doctor:437
 msgid "X server without 2D acceleration"
 msgstr ""
 
-#: session/bin/big-wm-doctor:438
+#: session/bin/big-wm-doctor:440
 msgid ""
 "picom repaints only what changed, which leaves pieces of old windows on this "
 "server"
 msgstr ""
 
-#: session/bin/big-wm-doctor:440
+#: session/bin/big-wm-doctor:442
 #, python-format
 msgid "Log out and back in, or run: %s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:456
+#: session/bin/big-wm-doctor:458
 #, python-format
 msgid "%(n)d temporary files moved to %(dir)s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:488
+#: session/bin/big-wm-doctor:490
 msgid "Kernel"
 msgstr ""
 
-#: session/bin/big-wm-doctor:492
+#: session/bin/big-wm-doctor:494
 msgid "Packages"
 msgstr ""
 
-#: session/bin/big-wm-doctor:515
+#: session/bin/big-wm-doctor:522
 msgid "Crashes (7 days): not recorded on this system (coredump Storage=none)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:517
+#: session/bin/big-wm-doctor:524
 msgid "Crashes (7 days)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:518 session/bin/big-wm-doctor:521
-#: session/bin/big-wm-doctor:525
+#: session/bin/big-wm-doctor:525 session/bin/big-wm-doctor:528
+#: session/bin/big-wm-doctor:532
 msgid "none"
 msgstr ""
 
-#: session/bin/big-wm-doctor:520
+#: session/bin/big-wm-doctor:527
 msgid "Failed services"
 msgstr ""
 
-#: session/bin/big-wm-doctor:525
+#: session/bin/big-wm-doctor:532
 msgid "Errors in the journal (this boot, last 60)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:554
+#: session/bin/big-wm-doctor:565
 msgid "Report a problem"
 msgstr ""
 
-#: session/bin/big-wm-doctor:559
+#: session/bin/big-wm-doctor:572
 #, python-format
 msgid ""
 "This is everything the report contains: personal names, addresses and "
@@ -1110,29 +1110,29 @@ msgid ""
 "happened there. Saved in %s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:579
+#: session/bin/big-wm-doctor:592
 msgid "Open on GitHub"
 msgstr ""
 
-#: session/bin/big-wm-doctor:597
+#: session/bin/big-wm-doctor:610
 msgid "Big WindowMaker — diagnosis"
 msgstr ""
 
-#: session/bin/big-wm-doctor:606
+#: session/bin/big-wm-doctor:619
 #, python-format
 msgid "%d problem(s) found"
 msgstr ""
 
-#: session/bin/big-wm-doctor:606
+#: session/bin/big-wm-doctor:619
 #, fuzzy
 msgid "No problems found"
 msgstr "No se encontró ninguna aplicación"
 
-#: session/bin/big-wm-doctor:617
+#: session/bin/big-wm-doctor:630
 msgid "usage: big-wm-doctor [--json] [--repair] | --report [--print]"
 msgstr ""
 
-#: session/bin/big-wm-doctor:642
+#: session/bin/big-wm-doctor:655
 #, python-format
 msgid "Saved in %s"
 msgstr ""
@@ -1210,182 +1210,186 @@ msgid_plural "{n} applications"
 msgstr[0] "{n} aplicación"
 msgstr[1] "{n} aplicaciones"
 
-#: session/bin/big-wm-lock-settings:42
+#: session/bin/big-wm-lock-settings:43
 msgid "Blurred desktop"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:43
+#: session/bin/big-wm-lock-settings:44
 msgid "Classic black"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:44
+#: session/bin/big-wm-lock-settings:45
 msgid "OPENSTEP gray"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:45
+#: session/bin/big-wm-lock-settings:46
 msgid "Darkened wallpaper"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:46
+#: session/bin/big-wm-lock-settings:47
 msgid "Custom image"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:47
+#: session/bin/big-wm-lock-settings:48
 msgid "Show the logo"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:48
+#: session/bin/big-wm-lock-settings:49
 msgid "Show the user"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:49
+#: session/bin/big-wm-lock-settings:50
 msgid "Show the time"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:50
+#: session/bin/big-wm-lock-settings:51
 msgid "Show the date"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:51
+#: session/bin/big-wm-lock-settings:52
 msgid "Warn when Caps Lock is on"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:52
+#: session/bin/big-wm-lock-settings:53
 msgid "Show the keyboard layout (X11)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:55
+#: session/bin/big-wm-lock-settings:56
 msgid "Dots ● (default)"
 msgstr "Puntos ● (predeterminado)"
 
-#: session/bin/big-wm-lock-settings:56
+#: session/bin/big-wm-lock-settings:57
 msgid "Squares ■"
 msgstr "Cuadrados ■"
 
-#: session/bin/big-wm-lock-settings:57
+#: session/bin/big-wm-lock-settings:58
 msgid "Small dots •"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:58
+#: session/bin/big-wm-lock-settings:59
 msgid "Asterisks *"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:59
+#: session/bin/big-wm-lock-settings:60
 msgid "Question marks ?"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:60
+#: session/bin/big-wm-lock-settings:61
 msgid "Diamonds ◆"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:61
+#: session/bin/big-wm-lock-settings:62
 msgid "Nothing (hide the length too)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:63 session/bin/big-wm-lock-settings:189
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:196
 #: session/lockscreen/big-wm-lockscreen.c:209
 #: session/lockscreen/gtklock-keyboard.c:225
 #: session/lockscreen/gtklock-keyboard.c:354
 msgid "On-screen keyboard"
 msgstr "Teclado en pantalla"
 
-#: session/bin/big-wm-lock-settings:64
+#: session/bin/big-wm-lock-settings:65
 msgid "⌨ button in the password field"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:65
+#: session/bin/big-wm-lock-settings:66
 msgid "Open by itself on touchscreens"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:66
+#: session/bin/big-wm-lock-settings:67
 msgid "Layout:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:67
+#: session/bin/big-wm-lock-settings:68
 msgid "System layout"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:67
+#: session/bin/big-wm-lock-settings:68
 msgid "ABNT2 (Brazil)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:68
+#: session/bin/big-wm-lock-settings:69
 msgid "US"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:68
+#: session/bin/big-wm-lock-settings:69
 msgid "US international (dead keys)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:69
+#: session/bin/big-wm-lock-settings:70
 msgid "Size:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:70
+#: session/bin/big-wm-lock-settings:71
 msgid "Small"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:70
+#: session/bin/big-wm-lock-settings:71
 msgid "Medium"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:70
+#: session/bin/big-wm-lock-settings:71
 msgid "Large"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:71
+#: session/bin/big-wm-lock-settings:72
 msgid "Theme:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:72
+#: session/bin/big-wm-lock-settings:73
+msgid "Automatic (follow the session)"
+msgstr ""
+
+#: session/bin/big-wm-lock-settings:73
 msgid "Light (OPENSTEP)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:72
+#: session/bin/big-wm-lock-settings:74
 msgid "Dark"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:106
+#: session/bin/big-wm-lock-settings:116
 msgid "Lock screen"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:127
+#: session/bin/big-wm-lock-settings:137
 msgid "Preview"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:132
+#: session/bin/big-wm-lock-settings:142
 msgid "Background"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:135
-msgid "Background:"
-msgstr ""
-
-#: session/bin/big-wm-lock-settings:142
-msgid "Image:"
-msgstr ""
-
-#: session/bin/big-wm-lock-settings:143
+#: session/bin/big-wm-lock-settings:150
 msgid "Background image"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:151
+#: session/bin/big-wm-lock-settings:165
+msgid "Background:"
+msgstr ""
+
+#: session/bin/big-wm-lock-settings:165
+msgid "Image:"
+msgstr ""
+
+#: session/bin/big-wm-lock-settings:166
 msgid "Blur:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:157
+#: session/bin/big-wm-lock-settings:166
 msgid "Darkening (%):"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:164
+#: session/bin/big-wm-lock-settings:171
 msgid "Locked session window"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:175
+#: session/bin/big-wm-lock-settings:182
 msgid "Password characters:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:212
+#: session/bin/big-wm-lock-settings:219
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1394,11 +1398,11 @@ msgid ""
 "programs. The desktop capture is blurred in memory and deleted on unlock."
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:220
+#: session/bin/big-wm-lock-settings:227
 msgid "Restore defaults"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:223
+#: session/bin/big-wm-lock-settings:230
 msgid "Lock now"
 msgstr ""
 
@@ -1545,26 +1549,26 @@ msgid "_No"
 msgstr ""
 
 #. TRANSLATORS: Workspaces menu: add a new workspace.
-#: session/bin/big-wm-wprefs-sync:854
+#: session/bin/big-wm-wprefs-sync:864
 msgid "New"
 msgstr "Nueva"
 
 #. TRANSLATORS: Workspaces menu: remove the last workspace.
-#: session/bin/big-wm-wprefs-sync:856
+#: session/bin/big-wm-wprefs-sync:866
 msgid "Destroy last"
 msgstr "Eliminar la última"
 
 #. TRANSLATORS: Workspaces menu: go to the previous workspace.
-#: session/bin/big-wm-wprefs-sync:858
+#: session/bin/big-wm-wprefs-sync:868
 msgid "Previous"
 msgstr "Anterior"
 
 #. TRANSLATORS: Workspaces menu: go to the next workspace.
-#: session/bin/big-wm-wprefs-sync:860
+#: session/bin/big-wm-wprefs-sync:870
 msgid "Next"
 msgstr "Siguiente"
 
-#: session/bin/big-wm-wprefs-sync:861
+#: session/bin/big-wm-wprefs-sync:871
 msgid "Reload configuration"
 msgstr "Recargar la configuración"
 
@@ -1633,23 +1637,23 @@ msgstr ""
 msgid "Only in the X11 session: in Wayland the compositor is wlmaker itself."
 msgstr "Solo en la sesión X11: en Wayland el compositor es el propio wlmaker."
 
-#: session/bin/big-wm-lock:131 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:154 session/lockscreen/big-wm-lockscreen.c:207
 msgid "Session locked"
 msgstr "Sesión bloqueada"
 
-#: session/bin/big-wm-lock:132 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:155 session/lockscreen/big-wm-lockscreen.c:207
 msgid "Password:"
 msgstr "Contraseña:"
 
-#: session/bin/big-wm-lock:133 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:156 session/lockscreen/big-wm-lockscreen.c:207
 msgid "Type your password"
 msgstr "Escriba la contraseña"
 
-#: session/bin/big-wm-lock:134 session/lockscreen/big-wm-lockscreen.c:209
+#: session/bin/big-wm-lock:157 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Unlock"
 msgstr "Desbloquear"
 
-#: session/bin/big-wm-lock:135 session/lockscreen/big-wm-lockscreen.c:209
+#: session/bin/big-wm-lock:158 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Date"
 msgstr "Fecha"
 

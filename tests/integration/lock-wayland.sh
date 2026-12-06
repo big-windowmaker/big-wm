@@ -10,7 +10,10 @@
 #  3. teclas tocadas no 3.º e no 1.º monitor escrevem uma senha só, que
 #     aparece só no campo do monitor tocado por último (PasswordMask=dot);
 #  4. um clique no campo do 2.º monitor leva a senha para lá (os outros
-#     ficam vazios).
+#     ficam vazios);
+#  5. com o campo insensível, como enquanto o PAM confere a senha (o
+#     tests/lockscreen/busy-module.c faz isso no SIGUSR2), nem uma tecla da
+#     tela nem um clique noutro monitor mexem na senha.
 # Os cliques vêm do ponteiro virtual (wl-pointer.py); a tela, do grim. A
 # senha nunca é enviada (nada de Enter): o PAM não é chamado.
 #
@@ -75,7 +78,10 @@ lf() { LOCK_FRAMES_PPM=$dir/shot.ppm python3 -I "$frames" "$@"; }
 click() { python3 -I "$here/wl-pointer.py" "$W" "$H" click "${1%,*}" "${1#*,}" >>"$dir/pointer.log" 2>&1; sleep "${2:-0.3}"; }
 
 printf '[Lock]\nKeyboardLayout=us\nKeyboardTouch=false\nPasswordMask=dot\n' >"$dir/cfg/big-wm/lock.conf"
-BIG_WM_DATADIR=$repo/data BIG_WM_GTKLOCK_KEYBOARD=$module \
+# shellcheck disable=SC2046 # flags do pkg-config, uma por palavra
+cc -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -shared -o "$dir/busy-module.so" "$repo/tests/lockscreen/busy-module.c" \
+	$(pkg-config --cflags --libs gtk+-3.0) || { echo "lock-wayland: o busy-module.c não compila" >&2; exit 1; }
+GTK_MODULES=$dir/busy-module.so BIG_WM_DATADIR=$repo/data BIG_WM_GTKLOCK_KEYBOARD=$module \
 	timeout 20 "$repo/session/bin/big-wm-lock" >"$dir/lock.log" 2>&1
 pgrep -u "$(id -u)" -f "^gtklock .*$dir/" >/dev/null || { echo "lock-wayland: o gtklock não bloqueou: $(tail -n3 "$dir/lock.log")" >&2; exit 1; }
 sleep 1.5
@@ -133,6 +139,25 @@ if [ "$bad" = 0 ]; then
 	read -r _ s3 <<<"$(lf field "${mon[2]}")"
 	[ "$s2" -ge $((three - 30)) ] && [ "$s1" -lt 60 ] && [ "$s3" -lt 60 ] ||
 		fail "clique no 2.º monitor: sinais $s1, $s2, $s3 (a senha devia estar só no 2.º)"
+	# 5. O PAM conferindo (campo insensível): a tecla "d" do 2.º monitor e
+	# um clique no campo do 1.º não mexem na senha.
+	pkill -USR2 -u "$(id -u)" -f "^gtklock .*$dir/"
+	sleep 0.5
+	shot
+	read -r _ busy2 <<<"$(lf field "${mon[1]}")"
+	read -ra k2 <<<"$(lf find osk d "${mon[1]}")"
+	if [ "${k2[0]}" = none ]; then
+		fail "PAM conferindo: o teclado do 2.º monitor sumiu"
+	else
+		click "${k2[0]}" 0.4
+		IFS=, read -r fx0 fy0 fx1 fy1 <<<"${fields[0]}"
+		click "$((fx0 + 40)),$(((fy0 + fy1) / 2))" 0.4
+		shot
+		read -r _ s1 <<<"$(lf field "${mon[0]}")"
+		read -r _ s2 <<<"$(lf field "${mon[1]}")"
+		[ "$s2" = "$busy2" ] && [ "$s1" -lt 60 ] ||
+			fail "PAM conferindo: sinais $s1 (1.º) e $s2 (2.º, eram $busy2): a senha mudou"
+	fi
 fi
 cp "$dir/shot.ppm" "${BIG_WM_LOCK_WAYLAND_SHOT:-/dev/null}" 2>/dev/null
 

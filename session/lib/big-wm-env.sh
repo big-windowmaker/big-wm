@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Variáveis de ambiente comuns às sessões X11 e Wayland do Big WindowMaker.

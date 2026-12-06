@@ -233,6 +233,10 @@ surface_from_pixbuf(GdkPixbuf *pb)
     int nch = gdk_pixbuf_get_n_channels(pb), rs = gdk_pixbuf_get_rowstride(pb);
     const guchar *px = gdk_pixbuf_read_pixels(pb);
     cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(s);
+        return NULL;
+    }
     unsigned char *d = cairo_image_surface_get_data(s);
     int ds = cairo_image_surface_get_stride(s);
     for (int y = 0; y < h; y++)
@@ -265,7 +269,8 @@ static cairo_surface_t *
 load_ppm(FILE *f)
 {
     int w, h, maxv;
-    if (fscanf(f, "P6 %d %d %d", &w, &h, &maxv) != 3 || w <= 0 || h <= 0 || w > 32768 || h > 32768 ||
+    /* 32767: o maior lado de uma imagem do cairo. */
+    if (fscanf(f, "P6 %d %d %d", &w, &h, &maxv) != 3 || w <= 0 || h <= 0 || w > 32767 || h > 32767 ||
         maxv != 255)
         return NULL;
     fgetc(f);
@@ -273,7 +278,8 @@ load_ppm(FILE *f)
     unsigned char *d = cairo_image_surface_get_data(s);
     int ds = cairo_image_surface_get_stride(s);
     unsigned char *row = malloc((size_t)w * 3);
-    if (!row) {
+    if (!row || cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+        free(row);
         cairo_surface_destroy(s);
         return NULL;
     }
@@ -1516,6 +1522,9 @@ authproto_take(authproto *a, char *type, char *out, size_t outlen)
     if (sscanf(a->rbuf, "%c %zu", type, &len) != 2)
         return -1;
     size_t hdr = (size_t)(nl - a->rbuf) + 1;
+    /* Um pacote que não cabe no buffer nunca chega inteiro: erro do protocolo. */
+    if (hdr >= sizeof a->rbuf || len > sizeof a->rbuf - hdr - 1)
+        return -1;
     if (a->rlen < hdr + len + 1)
         return 0;
     size_t n = len < outlen - 1 ? len : outlen - 1;

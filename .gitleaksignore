@@ -1,0 +1,9 @@
+# gitleaks false positives: Window Maker key names (run.sh, WPrefs fixture), the public PIX
+# donation key shown in the welcome, and test activation tokens in result tables.
+4c93d7a4e6003f9bb7f1d9b52dceed2c2b076d31:tests/run.sh:generic-api-key:347
+4c93d7a4e6003f9bb7f1d9b52dceed2c2b076d31:tests/run.sh:generic-api-key:349
+1bc838cd55a53225d71cea4e527fb1f722f8356e:welcome/bigwmwelcome/pages.py:generic-api-key:20
+5704e44e868c5957d1b5026f88c39383ca54472d:tests/wprefs/fixtures/global/WindowMaker:generic-api-key:189
+7ef9c479d450b03bdfe57caa7b30dd24e03afcef:docs/tabbed-dock/resultados-sessoes.tsv:generic-api-key:84
+7bbe212881b8d8fe31e485d2ca7e3c0c6e73eaca:docs/tabbed-dock/resultados-2026-10-26.tsv:generic-api-key:39
+710c90e33cc00aa5fc89792ca830b6e0f5e531c4:docs/tabbed-dock/resultados-2026-10-26.tsv:generic-api-key:38
