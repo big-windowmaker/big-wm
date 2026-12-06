@@ -41,9 +41,12 @@ trap cleanup EXIT
 
 mkdir -p "$dir/helpers"
 cp "$auth" "$dir/helpers/auth_big_wm"
+# Cada pedido de senha vai para o LOCKC_AUTH_LOG: o ciclo só digita depois
+# dele.
 cat >"$dir/helpers/authproto_pam" <<'EOP'
 #!/bin/bash
 printf 'P 10\nPassword: \n'
+echo prompt >>"$LOCKC_AUTH_LOG"
 read -r hdr || exit 1
 type=${hdr%% *} len=${hdr#* }
 IFS= read -r -N "$len" pw
@@ -79,6 +82,18 @@ if [ "$conf" != none ]; then
 fi
 sleep 1
 
+# Espera até o comando dar certo, por até 30 s (só um travamento chega lá).
+until_ok() {
+	local _
+	for _ in $(seq 300); do
+		"$@" && return 0
+		sleep 0.1
+	done
+	return 1
+}
+prompts() { [ -e "$c/auth.log" ] && [ "$(grep -c prompt "$c/auth.log")" -ge "$1" ]; }
+exited() { ! kill -0 "$xs" 2>/dev/null; }
+
 bad=0
 for i in $(seq "$cycles"); do
 	c=$dir/c$i
@@ -90,28 +105,34 @@ for i in $(seq "$cycles"); do
 	((cycles < 5 && i == cycles)) && mode=attack
 	python3 "$here/lock-frames.py" capture "$c" "$W" "$H" &
 	cap=$!
-	XSECURELOCK_AUTH=$dir/helpers/auth_big_wm XSECURELOCK_SAVER=saver_blank \
+	# O xsecurelock roda o comando depois do -- quando a tela está bloqueada.
+	LOCKC_AUTH_LOG=$c/auth.log XSECURELOCK_AUTH=$dir/helpers/auth_big_wm XSECURELOCK_SAVER=saver_blank \
 		XSECURELOCK_DISCARD_FIRST_KEYPRESS=0 XSECURELOCK_AUTH_TIMEOUT=60 \
 		XSECURELOCK_BLANK_TIMEOUT=600 XSECURELOCK_SHOW_DATETIME=0 \
-		XSECURELOCK_BACKGROUND_COLOR=black xsecurelock >"$c.log" 2>&1 &
+		XSECURELOCK_BACKGROUND_COLOR=black xsecurelock -- touch "$c/locked" >"$c.log" 2>&1 &
 	xs=$!
-	sleep 1.2
+	until_ok [ -e "$c/locked" ]
 	attack_ok=yes
 	if [ "$mode" = attack ] && ! python3 "$here/lock-frames.py" attack 2; then
 		attack_ok=no
 	fi
+	# A primeira tecla abre o auth_big_wm (BackSpace: não escreve nada); cada
+	# senha vai depois do pedido do authproto, e uma errada termina num
+	# pedido novo.
+	xdotool key BackSpace
+	until_ok prompts 1
 	xdotool type --delay 20 errada && xdotool key Return
-	sleep 1
+	until_ok prompts 2
 	if [ "$mode" = wrong2 ]; then
 		xdotool type --delay 20 outra && xdotool key Return
-		sleep 1
+		until_ok prompts 3
 	fi
 	alive=no
 	kill -0 "$xs" 2>/dev/null && alive=yes
 	xdotool type --delay 20 certa
 	: >"$c/unlock"
 	xdotool key Return
-	for _ in $(seq 50); do kill -0 "$xs" 2>/dev/null || break; sleep 0.1; done
+	until_ok exited
 	if kill -0 "$xs" 2>/dev/null; then
 		kill "$xs"
 		status=timeout
@@ -119,7 +140,8 @@ for i in $(seq "$cycles"); do
 		wait "$xs"
 		status=$?
 	fi
-	sleep 0.8
+	# Os quadros seguem até a sessão voltar à tela.
+	until_ok [ -e "$c/session" ]
 	: >"$c/stop"
 	wait "$cap"
 	r=$(python3 "$here/lock-frames.py" classify "$c" "$W")
