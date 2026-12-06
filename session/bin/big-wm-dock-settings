@@ -235,7 +235,12 @@ def read_dockapps():
             text = f.read()
     except FileNotFoundError:
         return {}
-    return plist.loads(text, 'wlmaker') or {}
+    doc = plist.loads(text, 'wlmaker')
+    if doc is None:  # vazio ou só comentários
+        return {}
+    if not isinstance(doc, dict):
+        raise plist.PlistError('o documento não é um dicionário')
+    return doc
 
 
 def set_dockapp_autolaunch(name, enabled):

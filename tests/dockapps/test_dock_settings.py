@@ -87,14 +87,20 @@ class DockSettings(unittest.TestCase):
         self.assertEqual(doc, {"Order": ["wmclock", "wmusic"], "Removed": ["wmusic"],
                                "AfterLaunchers": {"Dock": {"wmclock": "2"}}})
 
-    def test_dockapp_autolaunch_new_file(self):
-        self.ds.set_dockapp_autolaunch("wmusic", False)
-        doc = self.ds.plist.loads(self.read(self.ds.DOCKAPPS), "wlmaker")
-        self.assertEqual(doc, {"Removed": ["wmusic"]})
+    def test_dockapp_autolaunch_new_or_empty_file(self):
+        for before in (None, "", "// só comentário\n"):
+            with self.subTest(before=before):
+                if before is not None:
+                    self.write(self.ds.DOCKAPPS, before)
+                self.ds.set_dockapp_autolaunch("wmusic", False)
+                doc = self.ds.plist.loads(self.read(self.ds.DOCKAPPS), "wlmaker")
+                self.assertEqual(doc, {"Removed": ["wmusic"]})
 
     def test_unreadable_dockapps_not_rewritten(self):
         """Guards: persisted data: the Dock and Clip order wlmaker keeps there."""
-        for before in (b'{\n  Order = (wmclock, "wmusic);\n}\n', b'{ Order = (\xff); }'):
+        for before in (b'{\n  Order = (wmclock, "wmusic);\n}\n', b'{ Order = (\xff); }',
+                       b'{\n  Order = (wmclock)\n  Dock = (wmnet);\n}\n', b'{ Order = (wmclock); } x',
+                       b'{ Order = (wmclock', b'(wmclock, wmnet)'):
             with self.subTest(text=before):
                 with open(self.ds.DOCKAPPS, "wb") as f:
                     f.write(before)
