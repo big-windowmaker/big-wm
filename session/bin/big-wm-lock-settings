@@ -275,7 +275,8 @@ class Settings(Gtk.Window):
         self.pending = GLib.timeout_add(200, self.refresh)
 
     def on_reset(self, *_):
-        self.conf.update(DEFAULTS)
+        # Inclusive as chaves que esta tela não mostra.
+        self.conf = dict(DEFAULTS)
         save(self.conf)
         self.bg.set_active_id("blur")
         self.blur.set_value(4)

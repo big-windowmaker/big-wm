@@ -57,6 +57,7 @@
 #include <fontconfig/fontconfig.h>
 #include <fcntl.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <glycin.h>
 #include <langinfo.h>
 #include <libintl.h>
 #include <libgen.h>
@@ -250,18 +251,34 @@ surface_from_pixbuf(GdkPixbuf *pb)
     return s;
 }
 
-/* Qualquer formato que o gdk-pixbuf leia (JPEG dos papéis de parede). */
+/* Maior imagem (papel de parede ou escolhida) que se decodifica: com a
+ * superfície do cairo, menos de 500 MiB. Uma foto de 20000 x 20000 passaria
+ * de 2,5 GiB e o OOM killer poderia levar o fundo do bloqueio; no lugar
+ * dela, o fundo liso. */
+#define MAX_IMAGE_PIXELS (8192 * 8192)
+
+/* Qualquer formato que o glycin leia (JPEG dos papéis de parede). Ele dá o
+ * tamanho antes de decodificar; o gdk-pixbuf decodifica a imagem inteira,
+ * seja qual for o tamanho pedido. */
 static cairo_surface_t *
 load_image(const char *path)
 {
     if (!path || !*path)
         return NULL;
-    GdkPixbuf *pb = gdk_pixbuf_new_from_file(path, NULL);
-    if (!pb)
+    g_autoptr(GFile) file = g_file_new_for_path(path);
+    g_autoptr(GlyLoader) loader = gly_loader_new(file);
+    gly_loader_set_accepted_memory_formats(loader, GLY_MEMORY_SELECTION_R8G8B8A8 | GLY_MEMORY_SELECTION_R8G8B8);
+    g_autoptr(GlyImage) image = gly_loader_load(loader, NULL);
+    if (!image || (guint64)gly_image_get_width(image) * gly_image_get_height(image) > MAX_IMAGE_PIXELS)
         return NULL;
-    cairo_surface_t *s = surface_from_pixbuf(pb);
-    g_object_unref(pb);
-    return s;
+    g_autoptr(GlyFrame) frame = gly_image_next_frame(image, NULL);
+    if (!frame)
+        return NULL;
+    g_autoptr(GdkPixbuf) pb = gdk_pixbuf_new_from_bytes(
+        gly_frame_get_buf_bytes(frame), GDK_COLORSPACE_RGB,
+        gly_memory_format_has_alpha(gly_frame_get_memory_format(frame)), 8, gly_frame_get_width(frame),
+        gly_frame_get_height(frame), gly_frame_get_stride(frame));
+    return surface_from_pixbuf(pb);
 }
 
 /* PPM binária (P6), como "grim -t ppm" escreve. */
