@@ -1690,6 +1690,62 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 else
 	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
+# Os comentários de um item que sai ficam, e um /* */ de várias linhas
+# guarda o recuo de dentro.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    /* do usuário
+       em duas linhas */
+    ("Meu item", ShellExecute, "meu"),
+    // a lupa antiga
+    ("Ampliar a tela", OutputMagnify),
+    ("Window Maker", ShellExecute, "WPrefs")))
+MENU
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+if out=$(diff - "$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    /* do usuário
+       em duas linhas */
+    ("Meu item", ShellExecute, "meu"),
+    // a lupa antiga
+    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))
+MENU
+); then
+	pass "big-wm-menu-migrate: comentários de um item tirado do Configurações ficam"
+else
+	fail "big-wm-menu-migrate: comentários de um item tirado do Configurações: $out"
+fi
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Outro", ShellExecute, "x"),
+    // ampliar
+    ("Aumentar Escala", ZoomIn),
+    ("Diminuir Escala", ZoomOut),
+    ("Fim", ShellExecute, "y"),
+    // por último
+    ("Restaurar", ZoomReset)),
+  ("Sair", Quit))
+MENU
+BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
+if out=$(diff - "$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Outro", ShellExecute, "x"),
+    // ampliar
+    ("Fim", ShellExecute, "y")
+    // por último
+),
+  ("Sair", Quit))
+MENU
+); then
+	pass "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados ficam"
+else
+	fail "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados: $out"
+fi
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
