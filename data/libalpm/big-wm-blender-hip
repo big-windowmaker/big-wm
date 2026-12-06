@@ -5,8 +5,8 @@
 # Blender deixa como opcional: sem ele, "HIP" nem aparece nas preferências e o
 # render cai na CPU. Ele puxa o rocm-llvm (1,4 GB para baixar, 7 GB
 # instalado), e pacote nenhum chama o pacman por conta própria: o hook só
-# avisa, na saída do pacman e numa notificação para cada sessão aberta, e a
-# pessoa decide instalar.
+# avisa, na saída do pacman e numa notificação para cada usuário com sessão
+# aberta, e a pessoa decide instalar.
 #
 # Chamado pelo big-wm-blender-hip.hook depois de instalar o blender.
 #
@@ -37,7 +37,9 @@ echo "Big WindowMaker: o Blender pode renderizar na GPU AMD com o pacote $pkg" \
 	"(cerca de 1,4 GB para baixar). Instale pelo Adicionar/remover programas ou com:" \
 	"sudo pacman -S --asdeps $pkg"
 command -v notify-send >/dev/null || exit 0
-loginctl list-sessions --no-legend 2>/dev/null | while read -r _ uid user _; do
+# Um aviso por usuário: a lista de sessões traz também a do gerenciador de
+# serviços de cada um (systemd 256).
+loginctl list-users --no-legend 2>/dev/null | while read -r uid user _; do
 	[ -S "$root/run/user/$uid/bus" ] || continue
 	runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 		notify-send -a "Big WindowMaker" -i blender "O Blender pode usar a GPU AMD" \

@@ -3486,8 +3486,8 @@ echo 0x1002 >"$hr/sys/class/drm/card1/device/vendor"; echo 0x040300 >"$hr/sys/cl
 echo 0x030000 >"$hr/sys/class/drm/card1/device/class"
 case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
 *) fail "big-wm-blender-hip: não ofereceu o hip-runtime-amd com GPU AMD ($(hip))" ;; esac
-grep -q '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log" ||
-	fail "big-wm-blender-hip: sem notificação para quem tem sessão aberta"
+[ "$(grep -c '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
+	fail "big-wm-blender-hip: $(grep -c . "$hr/runuser.log") notificações para quem tem sessão aberta (esperada 1)"
 grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
 [ -e "$hr/pacman" ] && fail "big-wm-blender-hip: chamou o pacman"
 echo 'BOOT_IMAGE=/boot/vmlinuz misobasedir=bigcommunity' >"$hr/proc/cmdline"
