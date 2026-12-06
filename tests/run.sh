@@ -3550,6 +3550,23 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 		{ printf 'P6 64 32 255\n'; head -c 10 /dev/zero; } >"$ls_dir/bad.ppm"
 		XDG_CONFIG_HOME=$ls_dir/cfg "$ls" background --ppm "$ls_dir/bad.ppm" "$ls_dir/bad.png" &&
 			[ -s "$ls_dir/bad.png" ] || fail "big-wm-lockscreen: captura curta não pode impedir o bloqueio (fundo de reserva)"
+		# 32768 px passa do maior lado de uma imagem do cairo (32767): na
+		# captura e numa imagem escolhida, fundo de reserva em vez de travar.
+		{ printf 'P6 32768 1 255\n'; head -c $((32768 * 3)) /dev/zero; } >"$ls_dir/wide.ppm"
+		XDG_CONFIG_HOME=$ls_dir/cfg "$ls" background --ppm "$ls_dir/wide.ppm" "$ls_dir/wide.png" &&
+			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: captura de 32768 px sem fundo de reserva"
+		python3 -I -c '
+import struct, sys, zlib
+w, h = 32768, 2
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = b"".join(b"\0" + bytes(3 * w) for _ in range(h))
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))' >"$ls_dir/wide-image.png"
+		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/wide-image.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/wide.png" &&
+			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: imagem de 32768 px sem fundo de reserva"
+		printf '[Lock]\nBackground=blur\nBlur=4\nDim=45\n' >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg HOME=$ls_dir "$ls" preview "$ls_dir/preview.png" 320x180 && [ -s "$ls_dir/preview.png" ] ||
 			fail "big-wm-lockscreen preview"
 		grep -q 'capture_x11\|load_ppm' session/lockscreen/big-wm-lockscreen.c && ! grep -q 'cairo_surface_write_to_png(shot' session/lockscreen/big-wm-lockscreen.c ||
