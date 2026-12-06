@@ -296,8 +296,7 @@ for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"'; d
 	monitor HDMI-A-1 1920x1080
 	echo "$grterm" >>"$gr/raiz/etc/default/grub"
 	rm -f "$gr/mkconfig.log"
-	grrun --primeiro-boot
-	[ $? = 0 ] && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
+	grrun --primeiro-boot && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
 		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
 		fail "grub-resolucao: menu em texto ($grterm) no primeiro boot: $(tail -n1 "$gr/log")"
 done
@@ -305,6 +304,7 @@ done
 grreset uefi
 monitor HDMI-A-1 1920x1080
 printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+# shellcheck disable=SC2016 # o $2 é do script gerado
 printf '#!/bin/bash\nprintf "set gfxmode=auto\\n" >"$2"\n' >"$gr/mkconfig-errado"
 chmod +x "$gr/mkconfig-errado"
 env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig-errado" \
