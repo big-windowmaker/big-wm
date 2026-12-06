@@ -2991,7 +2991,7 @@ for e in os.listdir("/proc"):
 		else
 			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
 		fi
-		env -u DISPLAY PATH="$xk:$PATH" python3 -I - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/bwkilltest" <<'PY' ||
+		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/bwkilltest" <<'PY' ||
 import importlib.machinery, importlib.util, os, subprocess, sys
 loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
 kill = importlib.util.module_from_spec(importlib.util.spec_from_loader("big_wm_kill", loader))
