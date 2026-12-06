@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Leitor de property lists (formato OpenStep em texto) dos programas do Big
+# WindowMaker. Não é um programa: cada um o carrega de BIGWM_LIBDIR
+# (/usr/lib/big-wm) ou do próprio diretório, sem gravar __pycache__.
+#
+# Um único analisador para os dois dialetos:
+#  - "wings" (Window Maker): escapes \n \t \ooo etc. (\ooo seguidos são os
+#    bytes de um texto UTF-8, como o Window Maker grava), <data> em
+#    hexadecimal;
+#  - "wlmaker" (libbase): "\x" vale o próprio x, vírgula final em arrays,
+#    ";" opcional após o último par de um dicionário.
+# Comentários /* */ e // são pulados, menos com comments=False: a WINGs não
+# os aceita nos arquivos de domínio do Window Maker (proplist.c), onde um
+# "//" no começo de um valor sem aspas é texto.
+# Os nós guardam a posição no texto, para editar um arquivo sem perder
+# comentários nem a formatação do resto.
+
+import re
+
+
+class PlistError(ValueError):
+    pass
+
+
+class Node:
+    __slots__ = ("end", "entries", "items", "kind", "start", "value")
+
+    def __init__(self, kind, start, end=None, value=None):
+        self.kind = kind          # "str", "data", "array", "dict"
+        self.value = value        # str ou bytes
+        self.start = start
+        self.end = end
+        self.entries = []         # dict: lista de Entry
+        self.items = []           # array: lista de Node
+
+
+class Entry:
+    __slots__ = ("end", "key", "start", "value")
+
+    def __init__(self, key, value, start, end):
+        self.key, self.value, self.start, self.end = key, value, start, end
+
+
+_WINGS_ESC = {"a": "\a", "b": "\b", "t": "\t", "n": "\n", "v": "\v",
+              "f": "\f", "r": "\r", "e": "\x1b"}
+_UNQUOTED = re.compile(r'[^\s{}()=;,"<>]+')
+_OCTAL = re.compile(r"\\([0-7]{1,3})")
+
+
+class _Parser:
+    def __init__(self, text, dialect, comments):
+        self.t, self.i, self.dialect, self.comments = text, 0, dialect, comments
+
+    def error(self, msg):
+        line = self.t.count("\n", 0, self.i) + 1
+        raise PlistError(f"linha {line}: {msg}")
+
+    def skip(self):
+        t = self.t
+        while self.i < len(t):
+            c = t[self.i]
+            if c.isspace():
+                self.i += 1
+            elif self.comments and t.startswith("//", self.i):
+                j = t.find("\n", self.i)
+                self.i = len(t) if j < 0 else j + 1
+            elif self.comments and t.startswith("/*", self.i):
+                j = t.find("*/", self.i + 2)
+                if j < 0:
+                    self.error("comentário /* sem fim")
+                self.i = j + 2
+            else:
+                break
+
+    def peek(self):
+        self.skip()
+        return self.t[self.i] if self.i < len(self.t) else ""
+
+    def expect(self, c):
+        if self.peek() != c:
+            self.error(f"esperado {c!r}, encontrado {self.peek() or 'fim'!r}")
+        self.i += 1
+
+    def value(self):
+        c = self.peek()
+        start = self.i
+        if c == "{":
+            return self.dict()
+        if c == "(":
+            return self.array()
+        if c == '"':
+            return Node("str", start, *self.quoted())
+        if c == "<":
+            j = self.t.find(">", self.i)
+            if j < 0:
+                self.error("<data> sem fim")
+            hexa = re.sub(r"\s", "", self.t[self.i + 1:j])
+            try:
+                data = bytes.fromhex(hexa)
+            except ValueError:
+                self.error("<data> inválido")
+            self.i = j + 1
+            return Node("data", start, self.i, data)
+        m = _UNQUOTED.match(self.t, self.i)
+        if not m:
+            self.error(f"valor inválido {c or 'fim'!r}")
+        self.i = m.end()
+        return Node("str", start, self.i, m.group())
+
+    def quoted(self):
+        t, i, out = self.t, self.i + 1, []
+        while True:
+            if i >= len(t):
+                self.error("string sem aspas de fechamento")
+            c = t[i]
+            if c == '"':
+                self.i = i + 1
+                return self.i, "".join(out)
+            if c == "\\" and i + 1 < len(t):
+                n = t[i + 1]
+                if self.dialect == "wings":
+                    if n in "01234567":
+                        # Escapes seguidos são os bytes de um texto UTF-8
+                        # ("Sess\303\243o"); se não formam UTF-8, Latin-1
+                        # (menus antigos).
+                        raw = bytearray()
+                        for m in _OCTAL.finditer(t, i):
+                            if m.start() != i:
+                                break
+                            raw.append(int(m.group(1), 8) & 0xFF)
+                            i = m.end()
+                        try:
+                            out.append(raw.decode("utf-8"))
+                        except UnicodeDecodeError:
+                            out.append(raw.decode("latin-1"))
+                        continue
+                    out.append(_WINGS_ESC.get(n, n))
+                else:
+                    out.append(n)
+                i += 2
+                continue
+            out.append(c)
+            i += 1
+
+    def dict(self):
+        node = Node("dict", self.i)
+        self.i += 1
+        while self.peek() != "}":
+            if not self.peek():
+                self.error("dicionário sem }")
+            key = self.value()
+            if key.kind != "str":
+                self.error("chave de dicionário inválida")
+            self.expect("=")
+            val = self.value()
+            end = val.end
+            if self.peek() == ";":
+                self.i += 1
+                end = self.i
+            elif self.peek() != "}":
+                self.error(f"esperado ';' após {key.value!r}")
+            node.entries.append(Entry(key, val, key.start, end))
+        self.i += 1
+        node.end = self.i
+        return node
+
+    def array(self):
+        node = Node("array", self.i)
+        self.i += 1
+        while self.peek() != ")":
+            if not self.peek():
+                self.error("array sem )")
+            node.items.append(self.value())
+            if self.peek() == ",":
+                self.i += 1
+            elif self.peek() != ")":
+                self.error("esperado ',' ou ')'")
+        self.i += 1
+        node.end = self.i
+        return node
+
+    def document(self):
+        if not self.peek():
+            return None
+        node = self.value()
+        if self.peek():
+            self.error("conteúdo depois do fim do documento")
+        return node
+
+
+def parse_node(text, dialect="wings", comments=True):
+    """Árvore de Node do documento, ou None num texto vazio."""
+    return _Parser(text, dialect, comments).document()
+
+
+def to_py(node):
+    """Nó -> str, bytes, list ou dict (a última chave repetida vence)."""
+    if node is None:
+        return None
+    if node.kind in ("str", "data"):
+        return node.value
+    if node.kind == "array":
+        return [to_py(n) for n in node.items]
+    return {e.key.value: to_py(e.value) for e in node.entries}
+
+
+def loads(text, dialect="wings", comments=True):
+    return to_py(parse_node(text, dialect, comments))

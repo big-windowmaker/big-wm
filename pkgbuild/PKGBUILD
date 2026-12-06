@@ -306,7 +306,10 @@ package_big-wm-welcome() {
 	pkgdesc="Big WindowMaker: boas-vindas do primeiro login (Apresentando o Big WindowMaker), X11 e Wayland"
 	# Só Python e dados, nenhum binário
 	arch=('any')
-	depends=('python' 'python-gobject' 'python-cairo' 'gtk3' 'glib2' 'gdk-pixbuf2' 'librsvg' 'xdg-utils')
+	# big-wm-session: o leitor de property lists (/usr/lib/big-wm/big-wm-plist)
+	# dos atalhos configurados.
+	depends=('python' 'python-gobject' 'python-cairo' 'gtk3' 'glib2' 'gdk-pixbuf2' 'librsvg' 'xdg-utils'
+	         'big-wm-session')
 	optdepends=(
 		'big-wm-themes: o ícone e os ícones clássicos do Window Maker'
 		'windowmaker: o WPrefs'
