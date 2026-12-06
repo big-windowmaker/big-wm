@@ -4637,6 +4637,8 @@ bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
 cp /usr/bin/sleep "$bl_dir/i3lock"
 DISPLAY=:bl "$bl_dir/i3lock" 30 &
 bl_held=$!
+# Até o exec, o processo de fundo ainda é o bash: o big-wm-lock não o veria.
+while kill -0 "$bl_held" 2>/dev/null && [ "$(cat "/proc/$bl_held/comm" 2>/dev/null)" != i3lock ]; do sleep 0.01; done
 bl_run não "X11, tela já bloqueada" x11 true --
 kill "$bl_held"
 wait "$bl_held" 2>/dev/null
