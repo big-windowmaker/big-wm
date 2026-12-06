@@ -233,7 +233,9 @@ package_big-wm-wayland() {
 	pkgdesc="Big WindowMaker: sessão Wayland experimental com o compositor wlmaker"
 	# x86_64 (o padrão): o big-wm-kwin-screenshot é um binário (C, GIO).
 	depends=(
-		'big-wm-session'
+		# A mesma versão: o wprefs-sync e o dock-settings carregam o
+		# /usr/lib/big-wm/big-wm-plist dela.
+		"big-wm-session=${epoch}:${pkgver}-${pkgrel}"
 		# 16: a ação Zones dos atalhos e do menu (wmake-zones); um wlmaker
 		# mais antigo não abre com o Config.plist desta sessão.
 		# 18: o mosaico acompanha a área útil e as saídas; algorithm next/prev
@@ -306,10 +308,10 @@ package_big-wm-welcome() {
 	pkgdesc="Big WindowMaker: boas-vindas do primeiro login (Apresentando o Big WindowMaker), X11 e Wayland"
 	# Só Python e dados, nenhum binário
 	arch=('any')
-	# big-wm-session: o leitor de property lists (/usr/lib/big-wm/big-wm-plist)
-	# dos atalhos configurados.
+	# big-wm-session da mesma versão: o leitor de property lists
+	# (/usr/lib/big-wm/big-wm-plist) dos atalhos configurados.
 	depends=('python' 'python-gobject' 'python-cairo' 'gtk3' 'glib2' 'gdk-pixbuf2' 'librsvg' 'xdg-utils'
-	         'big-wm-session')
+	         "big-wm-session=${epoch}:${pkgver}-${pkgrel}")
 	optdepends=(
 		'big-wm-themes: o ícone e os ícones clássicos do Window Maker'
 		'windowmaker: o WPrefs'
