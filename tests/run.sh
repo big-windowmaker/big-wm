@@ -3350,6 +3350,25 @@ two.wait()
 assert kill.find_pid("bwkilltest") == one.pid, "instância única não encontrada"
 one.kill()
 one.wait()
+# Encerrar pelo pidfd: SIGTERM, e SIGKILL para quem o ignora; um pidfd de
+# processo que já saiu não sinaliza ninguém (o PID pode ter outro dono).
+term = subprocess.Popen([sys.argv[4], "30"])
+fd = os.pidfd_open(term.pid)
+kill.terminate(fd)
+os.close(fd)
+assert term.wait(timeout=1) == -15, "SIGTERM não encerrou"
+stubborn = subprocess.Popen([sys.executable, "-c", "import signal, time; signal.signal(signal.SIGTERM, "
+                             "signal.SIG_IGN); print(flush=True); time.sleep(30)"], stdout=subprocess.PIPE)
+stubborn.stdout.readline()
+fd = os.pidfd_open(stubborn.pid)
+kill.terminate(fd)
+os.close(fd)
+assert stubborn.wait(timeout=1) == -9, "quem ignora o SIGTERM não levou o SIGKILL"
+gone = subprocess.Popen(["true"])
+fd = os.pidfd_open(gone.pid)
+gone.wait()
+kill.terminate(fd)
+os.close(fd)
 os.environ["PATH"] = "/nonexistent"
 assert kill.protected(app), "sem o big-wm-xkill, encerrou mesmo assim"
 PY
