@@ -47,6 +47,9 @@ status)
   rc=0; [ -f "$T/status.rc" ] && read -r rc <"$T/status.rc"
   while IFS= read -r l || [ -n "$l" ]; do printf '%s\n' "$l"; done <"$T/status.json"
   exit "$rc" ;;
+set)
+  rc=0; [ -f "$T/set.rc" ] && read -r rc <"$T/set.rc"
+  exit "$rc" ;;
 esac
 exit 0
 """
@@ -431,6 +434,26 @@ class Tray(Base):
         # Abrir configurações...
         self.click("Open settings...")
         self.assertTrue(self.pump(lambda: self.log("app.log") == ["aberto"]))
+
+    def test_set_failure_notice(self):
+        """Guards: regression: o código do "set" aparece no menu e no balão."""
+        self.start()
+        cases = ((16, "The change is saved, but the microphones do not follow it yet."),
+                 (1, "The change could not be applied. Your previous choices have been kept where "
+                     "possible. Open settings for details."))
+        for rc, text in cases:
+            with open(self.path("set.rc"), "w") as f:
+                f.write("%d\n" % rc)
+            self.click("Microphone filter")
+            self.assertTrue(self.pump(lambda: self.layout()[0].get("label") == text), (rc, self.layout()[0]))
+            self.assertEqual(self.prop("Status"), "NeedsAttention")
+            self.assertEqual(self.prop("ToolTip")[3].split("\n")[-1], text)
+        # um "set" que dá certo apaga o aviso
+        with open(self.path("set.rc"), "w") as f:
+            f.write("0\n")
+        self.click("Microphone filter")
+        self.assertTrue(self.pump(lambda: self.prop("Status") == "Active"))
+        self.assertEqual(self.layout()[0].get("visible"), False)
 
     def test_close_from_menu(self):
         p = self.start()

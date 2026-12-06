@@ -180,8 +180,9 @@ event_matters(const char *line)
     return strstr(line, " on sink ") && !g_str_has_prefix(line, "Event 'change'");
 }
 
+/* error: o que o último "set" não conseguiu, ou NULL. */
 static void
-describe(const mic_status_t *st, muted_t muted, sni_t *out)
+describe(const mic_status_t *st, muted_t muted, const char *error, sni_t *out)
 {
     out->title = g_strdup(_("Microphone"));
     if (!st) {
@@ -198,8 +199,11 @@ describe(const mic_status_t *st, muted_t muted, sni_t *out)
     g_string_append_printf(b, "%s%s\n", _("Microphone filter: "), st->mic_enabled ? _("on") : _("off"));
     g_string_append_printf(b, "%s%s", _("System sound filter: "), st->output_enabled ? _("on") : _("off"));
     gboolean attention = !st->audio_available || st->mic_fault || (st->output_enabled && !st->output_running);
-    if (attention) {
+    if (attention)
         g_string_append_printf(b, "\n%s", _("Some filters are not ready: open the settings."));
+    if (error)
+        g_string_append_printf(b, "\n%s", error);
+    if (attention || error) {
         out->status = "NeedsAttention";
         out->icon = ICON_ATTENTION;
     } else {
@@ -320,6 +324,7 @@ static mic_status_t status;
 static muted_t muted = MUTED_UNKNOWN;
 static sni_t sni;
 static int fast, pending;
+static const char *set_error;
 static guint refresh_id;
 static GSubprocess *subscribe;
 static GCancellable *subscribe_cancel;
@@ -465,11 +470,21 @@ update_menu(void)
     dbusmenu_menuitem_property_set_bool(notice_sep, DBUSMENU_MENUITEM_PROP_VISIBLE, *text != '\0');
 }
 
+/* Os códigos do "biglinux-microphone-cli set", com os textos do plasmoide:
+ * 16 é a escolha gravada que os microfones ainda não seguem. O aviso fica
+ * até o próximo "set" que dá certo. */
 static void
 filter_done(int code, const char *out, gpointer data)
 {
-    (void)code, (void)out, (void)data;
+    (void)out, (void)data;
     busy = FALSE;
+    if (code == 0)
+        set_error = NULL;
+    else if (code == 16)
+        set_error = _("The change is saved, but the microphones do not follow it yet.");
+    else
+        set_error = _("The change could not be applied. Your previous choices have been kept where possible. "
+                      "Open settings for details.");
     fast = 3;
     refresh();
 }
@@ -564,7 +579,7 @@ finish(void)
         return;
     sni_t old = sni;
     sni = (sni_t){0};
-    describe(have_status ? &status : NULL, muted, &sni);
+    describe(have_status ? &status : NULL, muted, set_error, &sni);
     if (strcmp(sni.status, old.status))
         emit("NewStatus", g_variant_new("(s)", sni.status));
     if (strcmp(sni.icon, old.icon))
@@ -805,7 +820,7 @@ print_state(void)
         m = code == 0 ? parse_muted(vol) : MUTED_UNKNOWN;
     }
     sni_t s = {0};
-    describe(ok ? &st : NULL, m, &s);
+    describe(ok ? &st : NULL, m, NULL, &s);
     printf("status=%s icon=%s autostart=%s\n%s\n", s.status, s.icon, autostart_enabled() ? "True" : "False",
            s.body);
     sni_clear(&s);

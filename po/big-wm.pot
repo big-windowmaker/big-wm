@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 19:26-0300\n"
+"POT-Creation-Date: 2026-12-06 19:53-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -64,8 +64,8 @@ msgid "running"
 msgstr ""
 
 #. TRANSLATORS: XWayland state in the Info panel ("XWayland: off").
-#: session/bin/big-wm-about:68 session/mic-tray/big-wm-mic-tray.c:194
-#: session/mic-tray/big-wm-mic-tray.c:195
+#: session/bin/big-wm-about:68 session/mic-tray/big-wm-mic-tray.c:199
+#: session/mic-tray/big-wm-mic-tray.c:200
 msgid "off"
 msgstr ""
 
@@ -509,7 +509,7 @@ msgid "Copy"
 msgstr ""
 
 #: session/bin/big-wm-clipboard:615 session/bin/big-wm-doctor:611
-#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:546
+#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:564
 #: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr ""
@@ -597,7 +597,7 @@ msgid "Delete the whole history and all favorites?"
 msgstr ""
 
 #: session/bin/big-wm-clipboard:850 session/bin/big-wm-clipboard:863
-#: session/bin/big-wm-dock-settings:275 session/bin/big-wm-exit:63
+#: session/bin/big-wm-dock-settings:280 session/bin/big-wm-exit:63
 #: session/bin/big-wm-launcher:76 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Cancel"
 msgstr ""
@@ -638,90 +638,90 @@ msgid ""
 "database lives in ~/.local/share/big-wm (readable only by your user)."
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:263
+#: session/bin/big-wm-dock-settings:268
 msgid "Docked Application Settings"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:264
+#: session/bin/big-wm-dock-settings:269
 msgid "Application path and arguments"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:265
+#: session/bin/big-wm-dock-settings:270
 msgid "Application ID (of its windows)"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:266
+#: session/bin/big-wm-dock-settings:271
 msgid "Icon Image"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:267
+#: session/bin/big-wm-dock-settings:272
 msgid "Browse..."
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:268
+#: session/bin/big-wm-dock-settings:273
 msgid "Start when the session starts"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:269
+#: session/bin/big-wm-dock-settings:274
 msgid "Lock (prevent accidental removal)"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:270
+#: session/bin/big-wm-dock-settings:275
 msgid "Command for middle-click launch"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:271
+#: session/bin/big-wm-dock-settings:276
 #, python-format
 msgid "%s will be replaced with current selection"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:272
+#: session/bin/big-wm-dock-settings:277
 msgid "Command for dragged and dropped files"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:273
+#: session/bin/big-wm-dock-settings:278
 #, python-format
 msgid "%d will be replaced with the file name"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:274
+#: session/bin/big-wm-dock-settings:279
 msgid "OK"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:276
+#: session/bin/big-wm-dock-settings:281
 msgid "PNG images"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:277
+#: session/bin/big-wm-dock-settings:282
 msgid "Images"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:278
+#: session/bin/big-wm-dock-settings:283
 msgid "Icon Chooser"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:279
+#: session/bin/big-wm-dock-settings:284
 #, python-format
 msgid "Icon not found: %s"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:280
+#: session/bin/big-wm-dock-settings:285
 msgid ""
 "This launcher was changed or removed while the window was open. Nothing was "
 "saved."
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:281
+#: session/bin/big-wm-dock-settings:286
 #, python-format
 msgid "Could not read %(path)s: %(error)s"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:282
+#: session/bin/big-wm-dock-settings:287
 #, python-format
 msgid "Could not update %(path)s: %(error)s"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:283
+#: session/bin/big-wm-dock-settings:288
 msgid "Error"
 msgstr ""
 
@@ -1230,7 +1230,7 @@ msgstr ""
 msgid "Could not run: {err}"
 msgstr ""
 
-#: session/bin/big-wm-launcher:528
+#: session/bin/big-wm-launcher:534
 #, python-brace-format
 msgid "{n} application"
 msgid_plural "{n} applications"
@@ -1433,7 +1433,7 @@ msgstr ""
 msgid "Lock now"
 msgstr ""
 
-#: session/bin/big-wm-scrcpy:97 session/bin/big-wm-tray:205
+#: session/bin/big-wm-scrcpy:97 session/bin/big-wm-tray:207
 msgid "_Close"
 msgstr ""
 
@@ -1534,44 +1534,44 @@ msgstr ""
 msgid "Install the <b>scrcpy</b> and <b>android-tools</b> packages."
 msgstr ""
 
-#: session/bin/big-wm-tray:200
+#: session/bin/big-wm-tray:202
 msgid ""
 "System tray\n"
 "(big-wm-tray)"
 msgstr ""
 
-#: session/bin/big-wm-tray:201
+#: session/bin/big-wm-tray:203
 msgid "Settings..."
 msgstr ""
 
-#: session/bin/big-wm-tray:202
+#: session/bin/big-wm-tray:204
 msgid "Kill"
 msgstr ""
 
-#: session/bin/big-wm-tray:203
+#: session/bin/big-wm-tray:205
 msgid "Tray settings"
 msgstr ""
 
-#: session/bin/big-wm-tray:204
+#: session/bin/big-wm-tray:206
 msgid "Small icons (16×16, nine per page, like wmsystemtray -s)"
 msgstr ""
 
-#: session/bin/big-wm-tray:206
+#: session/bin/big-wm-tray:208
 msgid "Kill Application"
 msgstr ""
 
-#: session/bin/big-wm-tray:207
+#: session/bin/big-wm-tray:209
 msgid ""
 "big-wm-tray will be forcibly closed.\n"
 "Any unsaved changes will be lost.\n"
 "Please confirm."
 msgstr ""
 
-#: session/bin/big-wm-tray:208
+#: session/bin/big-wm-tray:210
 msgid "_Yes"
 msgstr ""
 
-#: session/bin/big-wm-tray:209
+#: session/bin/big-wm-tray:211
 msgid "_No"
 msgstr ""
 
@@ -1611,13 +1611,13 @@ msgstr ""
 msgid "screen zoom is not running (it needs picom with big-wm-zoom)."
 msgstr ""
 
-#: session/lib/big-wm-dock-audio:549
+#: session/lib/big-wm-dock-audio:553
 msgid ""
 "Volume and music will be back in their default place in the Dock at the next "
 "login."
 msgstr ""
 
-#: session/lib/big-wm-dock-audio:554
+#: session/lib/big-wm-dock-audio:558
 msgid "Volume and music in the Dock"
 msgstr ""
 
@@ -1735,7 +1735,7 @@ msgstr ""
 msgid "no access to the folder: %s"
 msgstr ""
 
-#: session/bin/big-wm-terminal:120
+#: session/bin/big-wm-terminal:122
 msgid ""
 "No terminal installed. Install a terminal (for example, ashyterm) in Add/"
 "Remove Software."
@@ -1805,19 +1805,19 @@ msgstr ""
 msgid "“%s” is part of the session, and is not closed by force."
 msgstr ""
 
-#: session/locate-pointer/big-wm-locate-pointer.c:1494
+#: session/locate-pointer/big-wm-locate-pointer.c:1504
 msgid "Shake the mouse to see the big pointer."
 msgstr ""
 
-#: session/locate-pointer/big-wm-locate-pointer.c:1495
+#: session/locate-pointer/big-wm-locate-pointer.c:1505
 msgid "The pointer no longer grows when the mouse is shaken."
 msgstr ""
 
-#: session/locate-pointer/big-wm-locate-pointer.c:1496
+#: session/locate-pointer/big-wm-locate-pointer.c:1506
 msgid "Locate pointer: on"
 msgstr ""
 
-#: session/locate-pointer/big-wm-locate-pointer.c:1496
+#: session/locate-pointer/big-wm-locate-pointer.c:1506
 msgid "Locate pointer: off"
 msgstr ""
 
@@ -1841,65 +1841,75 @@ msgstr ""
 msgid "Please wait..."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:182
-#: session/mic-tray/big-wm-mic-tray.c:861
+#: session/mic-tray/big-wm-mic-tray.c:187
+#: session/mic-tray/big-wm-mic-tray.c:879
 msgid "Microphone"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:186
+#: session/mic-tray/big-wm-mic-tray.c:191
 msgid "Could not read the audio status. Open the settings."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:191
+#: session/mic-tray/big-wm-mic-tray.c:196
 msgid "Microphone muted"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:193
+#: session/mic-tray/big-wm-mic-tray.c:198
 msgid "Microphone active"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:194
+#: session/mic-tray/big-wm-mic-tray.c:199
 msgid "Microphone filter: "
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:194
-#: session/mic-tray/big-wm-mic-tray.c:195
+#: session/mic-tray/big-wm-mic-tray.c:199
+#: session/mic-tray/big-wm-mic-tray.c:200
 msgid "on"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:195
+#: session/mic-tray/big-wm-mic-tray.c:200
 msgid "System sound filter: "
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:199
+#: session/mic-tray/big-wm-mic-tray.c:203
 msgid "Some filters are not ready: open the settings."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:346
+#: session/mic-tray/big-wm-mic-tray.c:354
 msgid "Microphone (noise filter)"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:455
+#: session/mic-tray/big-wm-mic-tray.c:463
 msgid "Applying..."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:534
+#: session/mic-tray/big-wm-mic-tray.c:484
+msgid "The change is saved, but the microphones do not follow it yet."
+msgstr ""
+
+#: session/mic-tray/big-wm-mic-tray.c:486
+msgid ""
+"The change could not be applied. Your previous choices have been kept where "
+"possible. Open settings for details."
+msgstr ""
+
+#: session/mic-tray/big-wm-mic-tray.c:552
 msgid "Microphone filter"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:536
+#: session/mic-tray/big-wm-mic-tray.c:554
 msgid "System sound filter"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:539
+#: session/mic-tray/big-wm-mic-tray.c:557
 msgid "Mute microphone"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:542
+#: session/mic-tray/big-wm-mic-tray.c:560
 msgid "Open settings..."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:544
+#: session/mic-tray/big-wm-mic-tray.c:562
 msgid "Start with the session"
 msgstr ""
 
