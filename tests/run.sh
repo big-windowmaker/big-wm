@@ -1426,7 +1426,7 @@ printf '[Desktop Entry]\nType=Application\nName=AshyTerm\nExec=ashyterm\nStartup
 	>"$bx/share/applications/com.fsmarques.ashyterm.desktop"
 bexit() {
 	env PATH="$bx/bin:$PATH" XDG_DATA_HOME="$bx/none" XDG_DATA_DIRS="$bx/share" XDG_STATE_HOME="$bx/state" \
-		GNUSTEP_USER_ROOT="$bx/gnustep" BIG_WM_EXIT_DRYRUN=1 python3 -I session/bin/big-wm-exit "$@"
+		WMAKER_USER_ROOT="$bx/gnustep" BIG_WM_EXIT_DRYRUN=1 python3 -I session/bin/big-wm-exit "$@"
 }
 saved=$(bexit --save | tr '\n' ,)
 want="org.gnome.Calculator.desktop,firefox.desktop,com.fsmarques.ashyterm.desktop,"
@@ -1449,7 +1449,7 @@ else
 fi
 # A caixa começa como o SaveSessionOnExit do Window Maker (X11).
 # shellcheck disable=SC2016 # o código Python entre aspas simples
-default_of() { env GNUSTEP_USER_ROOT="$bx/gnustep" python3 -I -c '
+default_of() { env WMAKER_USER_ROOT="$bx/gnustep" python3 -I -c '
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("bwe", "session/bin/big-wm-exit")

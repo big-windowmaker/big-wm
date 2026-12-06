@@ -65,7 +65,7 @@ CANCEL_TEXT = N_("Cancel")
 HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"),
                      "big-wm", "wayland-session")
-WMPREFS = os.path.join(os.environ.get("GNUSTEP_USER_ROOT") or os.path.join(HOME, "GNUstep"),
+WMPREFS = os.path.join(os.environ.get("WMAKER_USER_ROOT") or os.path.join(HOME, "GNUstep"),
                        "Defaults", "WindowMaker")
 
 # Programas da própria sessão: nunca entram na sessão salva.

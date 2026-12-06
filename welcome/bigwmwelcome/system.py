@@ -136,7 +136,7 @@ def _wlmaker_bindings(env):
 
 def _wmaker_files(env):
     home = _home(env)
-    root = env.get("GNUSTEP_USER_ROOT") or os.path.join(home, "GNUstep")
+    root = env.get("WMAKER_USER_ROOT") or os.path.join(home, "GNUstep")
     return (os.path.join(root, "Defaults"),
             ["/etc/WindowMaker", "/usr/share/WindowMaker"])
 

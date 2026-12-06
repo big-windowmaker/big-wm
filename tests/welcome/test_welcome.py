@@ -101,6 +101,12 @@ class ShortcutsTest(unittest.TestCase):
         self.assertEqual(found["clipboard"], "Super+V")
         self.assertNotIn("maximize", found)
 
+    def test_x11_follows_wmaker_user_root(self):
+        # The variable wmaker itself reads (WINGs userdefaults.c).
+        self.write("Outro/Defaults/WindowMaker", '{ CloseKey = "Mod4+q"; }')
+        self.env["WMAKER_USER_ROOT"] = os.path.join(self.home.name, "Outro")
+        self.assertEqual(dict(system.shortcuts(system.X11, self.env))["close"], "Super+Q")
+
     def test_pretty_combo(self):
         self.assertEqual(system.pretty_combo("Shift+Alt+ISO_Left_Tab"), "Alt+Shift+Tab")
         self.assertEqual(system.pretty_combo("Logo+Ctrl+Return"), "Ctrl+Super+Enter")
