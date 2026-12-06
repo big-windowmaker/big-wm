@@ -55,7 +55,7 @@ def N_(text):
     return text
 
 
-CACHE_VERSION = "5"
+CACHE_VERSION = "6"
 
 # Categorias principais da especificação (e as dos webapps do BigLinux), na
 # ordem em que desempatam: um aplicativo com "Settings;System;" vai para
@@ -847,7 +847,8 @@ def render(apps, labels, action="EXEC"):
             # distinguíveis pelo ID.
             label = name if name not in seen else f"{name} ({app_id})"
             seen.add(name)
-            items.append(f"    ({quote(label)}, {action}, {quote('gtk-launch ' + launch_id(app_id))})")
+            command = "gtk-launch " + shlex.quote(launch_id(app_id))
+            items.append(f"    ({quote(label)}, {action}, {quote(command)})")
         submenus.append((labels.get(category, category), items))
     # "Outros" sempre por último; o resto em ordem alfabética.
     submenus.sort(key=lambda s: (s[0] == labels["Other"], key(s[0].casefold())))

@@ -213,7 +213,7 @@ def main():
         did = find_desktop(instance, wm_class, program)
         if not did:
             return entry
-        new = "gtk-launch " + did
+        new = "gtk-launch " + shlex.quote(did)
         for key, suffix in (("Command", ""), ("PasteCommand", " %s"), ("DropCommand", " %d")):
             m = re.search(r"(?<![A-Za-z])" + key + VALUE, entry)
             if not m:

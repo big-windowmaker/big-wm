@@ -1365,6 +1365,10 @@ printf '[Desktop Entry]\nType=Application\nName=TTS\nExec=python3 /usr/share/tts
 	>"$dock/data/applications/br.com.biglinux.tts.desktop"
 printf '[Desktop Entry]\nType=Application\nName=Telegram\nExec=Telegram\nStartupWMClass=TelegramDesktop\n' \
 	>"$dock/data/applications/org.telegram.desktop.desktop"
+# Atalho do Steam: o nome do .desktop tem espaços, e o Window Maker roda o
+# comando pelo sh -c.
+printf '[Desktop Entry]\nType=Application\nName=SoR4\nExec=steam steam://rungameid/985890\nStartupWMClass=steam_app_985890\n' \
+	>"$dock/data/applications/Streets of Rage 4.desktop"
 printf '#!/bin/sh\n' >"$dock/bin/gtk-launch"
 chmod +x "$dock/bin/gtk-launch"
 cat >"$dock/WMState" <<'PLIST'
@@ -1381,6 +1385,10 @@ cat >"$dock/WMState" <<'PLIST'
       {
         Name = "Telegram.TelegramDesktop";
         Command = "Telegram-que-nao-existe";
+      },
+      {
+        Name = steam_app_985890.steam_app_985890;
+        Command = "steam-que-nao-existe";
       },
       {
         Name = "sem\\.desktop.Sem";
@@ -1407,6 +1415,7 @@ if grep -q 'Command = "gtk-launch br.com.biglinux.tts.desktop";' "$dock/WMState"
 	grep -q 'PasteCommand = "gtk-launch br.com.biglinux.tts.desktop %s";' "$dock/WMState" &&
 	grep -q 'DropCommand = "meu-comando %d";' "$dock/WMState" &&
 	grep -q 'Command = "gtk-launch org.telegram.desktop.desktop";' "$dock/WMState" &&
+	grep -qF "Command = \"gtk-launch 'Streets of Rage 4.desktop'\";" "$dock/WMState" &&
 	grep -q 'Command = "programa-que-nao-existe";' "$dock/WMState" &&
 	grep -q 'Command = "sh";' "$dock/WMState" &&
 	grep -q 'Command = "wmfoo-que-nao-existe";' "$dock/WMState" &&
@@ -1983,10 +1992,32 @@ desktop sys org.telegram.desktop 'Name=Telegram\nExec=x\nCategories=Network;'
 # Já no menu raiz (Configurações > Preferências do Dock com Abas): não se repete
 # em Aplicativos; o Buscar aplicativos continua mostrando.
 desktop sys btdprefs 'Name=Preferências do Dock com Abas\nExec=x\nCategories=Settings;\nX-BigWM-RootMenu=true'
+# IDs com espaço (atalhos do Steam), aspas e ";": os dois gerenciadores
+# rodam o comando do menu pelo sh -c.
+desktop home 'Streets of Rage 4' 'Name=Streets of Rage 4\nExec=x\nCategories=Game;'
+desktop home "Tom's;touch x" 'Name=Aspas\nExec=x\nCategories=Game;'
 menu=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME=$apps/home \
 	XDG_DATA_DIRS=$apps/sys python3 -I session/bin/big-wm-appmenu --no-cache)
 printf '%s\n' "$menu" >"$apps/menu.plist"
 python3 -I tests/plistcheck.py --wings "$apps/menu.plist" || fail "big-wm-appmenu: plist inválido"
+python3 -I - "$apps/menu.plist" <<'PY' || fail "big-wm-appmenu: ID do .desktop sem aspas de shell no gtk-launch"
+import shlex, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+commands = []
+def walk(node):
+    if isinstance(node, list):
+        if len(node) == 3 and node[1] == "EXEC":
+            commands.append(shlex.split(node[2]))
+        for n in node:
+            walk(n)
+walk(plist.loads(open(sys.argv[1], encoding="utf-8").read()))
+want = [["gtk-launch", "Streets of Rage 4"], ["gtk-launch", "Tom's;touch x"]]
+sys.exit(0 if all(w in commands for w in want) else f"comandos: {commands}")
+PY
 expect() { grep -qF -- "$1" <<<"$menu" || fail "big-wm-appmenu: falta $1"; }
 reject() { grep -qF -- "$1" <<<"$menu" && fail "big-wm-appmenu: não devia ter $1"; }
 expect '"Aplicativos",'
