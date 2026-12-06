@@ -225,13 +225,26 @@ def yes(v):
     return str(v or '').lower() in ('yes', 'true', '1', 'on')
 
 
-def removed_dockapps():
+def read_dockapps():
+    """O Dockapps.plist ({} sem o arquivo). O wlmaker guarda nele a ordem
+    do Dock, do Clip e das gavetas: um arquivo que não se lê nunca é
+    regravado, o erro sobe."""
     try:
         with open(DOCKAPPS, encoding='utf-8') as f:
-            d = plist.loads(f.read(), 'wlmaker')
-    except (OSError, plist.PlistError):
-        return {}, []
-    return d, list(d.get('Removed') or [])
+            text = f.read()
+    except FileNotFoundError:
+        return {}
+    return plist.loads(text, 'wlmaker') or {}
+
+
+def set_dockapp_autolaunch(name, enabled):
+    """Tira name da lista Removed do Dockapps.plist, ou põe nela."""
+    doc = read_dockapps()
+    removed = [r for r in doc.get('Removed') or [] if r != name]
+    if not enabled:
+        removed.append(name)
+    doc['Removed'] = removed
+    write_atomic(DOCKAPPS, dumps(doc) + '\n')
 
 
 def notify_wlmdock():
@@ -264,6 +277,8 @@ T = {
     'chooser': _('Icon Chooser'),
     'noicon': _('Icon not found: %s'),
     'gone': _('This launcher was changed or removed while the window was open. Nothing was saved.'),
+    'unreadable': _('Could not read %(path)s: %(error)s'),
+    'unsaved': _('Could not update %(path)s: %(error)s'),
     'error': _('Error'),
 }
 
@@ -389,7 +404,11 @@ def run_dialog(kind, args):
         box.pack_start(autolaunch, False, False, 0)
         box.pack_start(lock, False, False, 0)
     else:
-        doc, removed = removed_dockapps()
+        try:
+            removed = read_dockapps().get('Removed') or []
+        except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+            show_error(T['unreadable'] % {'path': DOCKAPPS, 'error': e})
+            return 1
         autolaunch.set_active(name not in removed)
         box.pack_start(autolaunch, False, False, 0)
 
@@ -423,12 +442,11 @@ def run_dialog(kind, args):
                 return 1
             notify_wlmdock()
         else:
-            doc, removed = removed_dockapps()
-            removed = [r for r in removed if r != name]
-            if not autolaunch.get_active():
-                removed.append(name)
-            doc['Removed'] = removed
-            write_atomic(DOCKAPPS, dumps(doc) + '\n')
+            try:
+                set_dockapp_autolaunch(name, autolaunch.get_active())
+            except (OSError, ValueError) as e:
+                show_error(T['unsaved'] % {'path': DOCKAPPS, 'error': e})
+                return 1
         return 0
 
 

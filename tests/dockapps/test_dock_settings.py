@@ -70,6 +70,31 @@ class DockSettings(unittest.TestCase):
         self.assertFalse(self.ds.save_launcher("Clip", 0, thunar, dict(thunar, CommandLine="x")))
         self.assertEqual(self.read(self.ds.STATE), before)
 
+    def test_dockapp_autolaunch_keeps_other_keys(self):
+        self.write(self.ds.DOCKAPPS, '{\n  Order = (wmclock, wmusic);\n  Removed = (wmnet);\n'
+                   '  AfterLaunchers = {\n    Dock = {\n      wmclock = 2;\n    };\n  };\n}\n')
+        self.ds.set_dockapp_autolaunch("wmusic", False)
+        self.ds.set_dockapp_autolaunch("wmnet", True)
+        doc = self.ds.plist.loads(self.read(self.ds.DOCKAPPS), "wlmaker")
+        self.assertEqual(doc, {"Order": ["wmclock", "wmusic"], "Removed": ["wmusic"],
+                               "AfterLaunchers": {"Dock": {"wmclock": "2"}}})
+
+    def test_dockapp_autolaunch_new_file(self):
+        self.ds.set_dockapp_autolaunch("wmusic", False)
+        doc = self.ds.plist.loads(self.read(self.ds.DOCKAPPS), "wlmaker")
+        self.assertEqual(doc, {"Removed": ["wmusic"]})
+
+    def test_unreadable_dockapps_not_rewritten(self):
+        """Guards: persisted data: the Dock and Clip order wlmaker keeps there."""
+        for before in (b'{\n  Order = (wmclock, "wmusic);\n}\n', b'{ Order = (\xff); }'):
+            with self.subTest(text=before):
+                with open(self.ds.DOCKAPPS, "wb") as f:
+                    f.write(before)
+                with self.assertRaises(ValueError):
+                    self.ds.set_dockapp_autolaunch("wmusic", False)
+                with open(self.ds.DOCKAPPS, "rb") as f:
+                    self.assertEqual(f.read(), before)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
