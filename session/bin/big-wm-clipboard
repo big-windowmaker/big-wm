@@ -132,13 +132,18 @@ def connect(conf):
         except NewerDatabase:
             print("big-wm-clipboard: o banco é de uma versão mais nova; nada foi alterado", file=sys.stderr)
             return None
-        except sqlite3.DatabaseError:
-            # Corrompido ou de outro programa: guardado ao lado e começa vazio.
-            os.replace(path, f"{path}.corrompido-{int(time.time())}")
+        except sqlite3.DatabaseError as e:
+            # Corrompido ou de outro programa: guardado ao lado, com o -wal e
+            # o -shm, e começa vazio. Outro erro (disco cheio, banco travado
+            # por outro processo, E/S) não diz nada do arquivo: segue adiante.
+            if e.sqlite_errorcode & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+                raise
+            aside = f"{path}.corrompido-{int(time.time())}"
+            os.replace(path, aside)
             for suffix in ("-wal", "-shm"):
                 try:
-                    os.unlink(path + suffix)
-                except OSError:
+                    os.replace(path + suffix, aside + suffix)
+                except FileNotFoundError:
                     pass
             db = _open(path)
     finally:

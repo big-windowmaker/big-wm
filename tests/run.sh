@@ -1745,6 +1745,15 @@ printf 'lixo' >"$cbt/data/big-wm/clipboard.db" && rm -f "$cbt/data/big-wm/clipbo
 printf 'depois' | cb --store
 [ "$(cbdump)" = Hdepois ] && compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" >/dev/null ||
 	fail "big-wm-clipboard: banco corrompido guardado ao lado e um novo criado"
+# Um erro que não é de corrupção (aqui, o banco sem permissão de leitura;
+# também disco cheio ou banco travado) deixa o banco no lugar.
+if [ "$(id -u)" != 0 ]; then
+	chmod 000 "$cbt/data/big-wm/clipboard.db"
+	printf 'agora não' | cb --store 2>/dev/null
+	chmod 600 "$cbt/data/big-wm/clipboard.db"
+	[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 1 ] ||
+		fail "big-wm-clipboard: banco ilegível por um momento foi trocado por um vazio"
+fi
 python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("PRAGMA user_version=9"); d.commit()' \
 	"$cbt/data/big-wm/clipboard.db"
 printf 'x' | cb --store 2>/dev/null
