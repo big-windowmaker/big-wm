@@ -19,6 +19,7 @@ import os
 import sys
 
 CLIENT_MESSAGE = 33
+XA_WINDOW = 33
 SUBSTRUCTURE_REDIRECT = 1 << 20
 SUBSTRUCTURE_NOTIFY = 1 << 19
 
@@ -41,6 +42,26 @@ def fail(msg):
     return 1
 
 
+def window_property(x, dpy, win, atom, prop_type):
+    """Valores (formato 32) ou bytes (8) da propriedade, ou None: sem ela,
+    de outro tipo ou numa janela que não existe (BadWindow)."""
+    actual, fmt = ctypes.c_ulong(), ctypes.c_int()
+    count, after = ctypes.c_ulong(), ctypes.c_ulong()
+    data = ctypes.POINTER(ctypes.c_ubyte)()
+    status = x.XGetWindowProperty(dpy, win, atom, 0, 64, 0, prop_type, ctypes.byref(actual),
+                                  ctypes.byref(fmt), ctypes.byref(count), ctypes.byref(after),
+                                  ctypes.byref(data))
+    try:
+        if status != 0 or actual.value != prop_type or not data:
+            return None
+        if fmt.value == 32:
+            return list(ctypes.cast(data, ctypes.POINTER(ctypes.c_ulong))[:count.value])
+        return ctypes.string_at(data, count.value)
+    finally:
+        if data:
+            x.XFree(data)
+
+
 def main():
     if not os.environ.get("DISPLAY"):
         return fail("sem DISPLAY: rode dentro da sessão X11 do Big WindowMaker")
@@ -58,13 +79,32 @@ def main():
                              ctypes.POINTER(XEvent)]
     x.XFlush.argtypes = [ctypes.c_void_p]
     x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+    x.XGetWindowProperty.argtypes = [
+        ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long, ctypes.c_int,
+        ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_ubyte))]
+    x.XFree.argtypes = [ctypes.c_void_p]
+    # A janela de verificação de um Window Maker que já saiu dá BadWindow:
+    # o tratador padrão do Xlib encerraria o programa sem a mensagem.
+    error_handler = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda _d, _e: 0)
+    x.XSetErrorHandler.argtypes = [ctypes.c_void_p]
+    x.XSetErrorHandler(ctypes.cast(error_handler, ctypes.c_void_p))
 
     dpy = x.XOpenDisplay(None)
     if not dpy:
         return fail("não foi possível abrir o display")
     root = x.XDefaultRootWindow(dpy)
-    # Window Maker em execução: a janela de verificação dele existe.
-    if not x.XInternAtom(dpy, b"_WINDOWMAKER_WM_PROTOCOLS", 1):
+    # Window Maker em execução: a janela de verificação que ele põe na raiz
+    # (_NET_SUPPORTING_WM_CHECK) existe, aponta para si mesma e se chama
+    # "WindowMaker <versão>" (wmspec.c). Os átomos dele sobrevivem a ele.
+    check_atom = x.XInternAtom(dpy, b"_NET_SUPPORTING_WM_CHECK", 0)
+    check = window_property(x, dpy, root, check_atom, XA_WINDOW)
+    name = None
+    if check and window_property(x, dpy, check[0], check_atom, XA_WINDOW) == check[:1]:
+        name = window_property(x, dpy, check[0], x.XInternAtom(dpy, b"_NET_WM_NAME", 0),
+                               x.XInternAtom(dpy, b"UTF8_STRING", 0))
+    if not name or not name.startswith(b"WindowMaker"):
         x.XCloseDisplay(dpy)
         return fail("o Window Maker não está em execução")
     ev = XEvent()

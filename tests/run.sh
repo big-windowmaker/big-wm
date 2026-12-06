@@ -1438,6 +1438,65 @@ else
 fi
 rm -rf "$dock"
 
+# 6a1a. big-wm-dock-reset: o ResetDock só vai a um Window Maker em execução,
+#       pela janela de verificação dele (_NET_SUPPORTING_WM_CHECK com o nome,
+#       como no wmspec.c). Saído o Window Maker, a raiz guarda a propriedade e
+#       os átomos dele (servidor sem reinício): o comando avisa e sai com 1.
+dr_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$dr_xvfb" ]; then
+	dr=$(mktemp -d)
+	"$dr_xvfb" -displayfd 3 -noreset -screen 0 640x480x24 -nolisten tcp 3>"$dr/dpy" >/dev/null 2>&1 &
+	dr_x=$!
+	for _ in $(seq 50); do [ -s "$dr/dpy" ] && break; sleep 0.1; done
+	dr_d=":$(cat "$dr/dpy")"
+	DISPLAY=$dr_d python3 -I - "$dr/pronto" <<'PY' &
+import ctypes, ctypes.util, sys, time
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XCreateSimpleWindow.restype = ctypes.c_ulong
+x.XCreateSimpleWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong] + [ctypes.c_int] * 4 + [ctypes.c_uint, ctypes.c_ulong, ctypes.c_ulong]
+x.XInternAtom.restype = ctypes.c_ulong
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int,
+                              ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+dpy = x.XOpenDisplay(None)
+root = x.XDefaultRootWindow(dpy)
+win = ctypes.c_ulong(x.XCreateSimpleWindow(dpy, root, 0, 0, 1, 1, 0, 0, 0))
+check = x.XInternAtom(dpy, b"_NET_SUPPORTING_WM_CHECK", 0)
+for target in (root, win.value):
+    x.XChangeProperty(dpy, target, check, 33, 32, 0, ctypes.byref(win), 1)   # XA_WINDOW, PropModeReplace
+name = b"WindowMaker 0.96.0"
+x.XChangeProperty(dpy, win.value, x.XInternAtom(dpy, b"_NET_WM_NAME", 0),
+                  x.XInternAtom(dpy, b"UTF8_STRING", 0), 8, 0, name, len(name))
+x.XInternAtom(dpy, b"_WINDOWMAKER_WM_PROTOCOLS", 0)
+x.XSync(dpy, 0)
+open(sys.argv[1], "w").close()
+time.sleep(60)
+PY
+	dr_wm=$!
+	for _ in $(seq 50); do [ -e "$dr/pronto" ] && break; sleep 0.1; done
+	DISPLAY=$dr_d python3 -I session/bin/big-wm-dock-reset 2>"$dr/err-up"
+	dr_up=$?
+	kill "$dr_wm"
+	wait "$dr_wm" 2>/dev/null
+	DISPLAY=$dr_d python3 -I session/bin/big-wm-dock-reset 2>"$dr/err-gone"
+	dr_gone=$?
+	kill "$dr_x"
+	wait "$dr_x" 2>/dev/null
+	if [ "$dr_up" = 0 ] && [ "$dr_gone" = 1 ] && grep -q 'não está em execução' "$dr/err-gone"; then
+		pass "big-wm-dock-reset: só com o Window Maker em execução; saído ele, avisa"
+	else
+		fail "big-wm-dock-reset: com o Window Maker $dr_up ($(cat "$dr/err-up")), sem ele $dr_gone ($(cat "$dr/err-gone"))"
+	fi
+	rm -rf "$dr"
+else
+	echo "aviso: big-wm-dock-reset não testado (sem Xvfb)" >&2
+fi
+
 # 6a1a. big-wm-exit (Wayland): "Salvar a sessão" guarda os aplicativos das
 #       janelas abertas (app_id ou WM_CLASS -> .desktop; os da própria
 #       sessão ficam de fora) e o login os abre de novo; desmarcado, esquece.
