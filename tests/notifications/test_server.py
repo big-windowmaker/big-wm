@@ -84,8 +84,8 @@ def start():
     raise SystemExit("server did not start: " + p.communicate(timeout=5)[1].decode(errors="replace")[-2000:])
 
 
-def closed(nid):
-    return [s for s in signals if s[0] == "NotificationClosed" and s[1][0] == nid]
+def closed(nid, since=0):
+    return [s for s in signals[since:] if s[0] == "NotificationClosed" and s[1][0] == nid]
 
 
 p = start()
@@ -110,6 +110,9 @@ b2 = notify(rid=b, summary="v2")
 check(b2 == b, "replaces_id keeps the id")
 c = notify(rid=424242, summary="unknown replace")
 check(c not in (0, 424242), f"unknown replaces_id gets a new id ({c})")
+mine = notify(app="Owner", summary="mine", timeout=0)
+taken = notify(app="Intruder", rid=mine, summary="taken", timeout=100, conn=new_sender())
+check(taken != mine, "replaces_id of another sender and application gets a new id")
 
 # 4. Expiry: NotificationClosed(id, 1) after the sender's timeout.
 d = notify(summary="expire", timeout=1500)
@@ -181,8 +184,13 @@ for i in range(80):
 pump(0.5)
 st = status()
 check(p.poll() is None and st["toasts"] <= 3, f"flood: {st}")
-# Beyond 20 in 10 s, this sender gets no balloon: still in the history.
 check(st["total"] >= 80, f"flood kept in the history: {st}")
+# Beyond 20 in 10 s, a sender gets no balloon: the rest expire at once for it.
+rater = new_sender()
+rated = [notify(app="Rate", summary=f"rate {i}", timeout=60000, conn=rater) for i in range(25)]
+pump(0.3)
+got = [[s[1][1] for s in closed(i)] for i in rated]
+check(got == [[]] * 20 + [[1]] * 5, f"balloons per sender: {got}")
 
 # 8. Do not disturb: no balloons, the history goes on, persisted; the
 #    user's own keys, edited by hand and not reloaded yet, stay.
@@ -214,7 +222,9 @@ os.unlink(conf_path)
 if shutil.which("xdotool"):
     # Another application (the flood above used up this sender's rate).
     clicker = new_sender()
-    g = notify(app="Clicker", summary="action", body="body", actions=["go", "Go"], timeout=0, conn=clicker)
+    # An invalid key is not offered: "Go" is the first button.
+    g = notify(app="Clicker", summary="action", body="body", actions=["bad\nkey", "Bad", "go", "Go"], timeout=0,
+               conn=clicker)
     pump(0.8)
     ids = subprocess.run(["xdotool", "search", "--name", "^big-wm-notification$"], capture_output=True,
                          text=True, env=env).stdout.split()
@@ -301,6 +311,14 @@ pump(0.3)
 check(status()["total"] == 0, "clear")
 got = [x[1][1] for x in signals[since:] if x[0] == "NotificationClosed" and x[1][0] == k]
 check(got == [2], f"clear tells the sender: {got}")
+
+# 13. At most 256 open: beyond that, the oldest open ones close (4).
+since = len(signals)
+capper = new_sender()
+capped = [notify(app="Cap", summary=f"open {i}", timeout=0, conn=capper) for i in range(260)]
+pump(0.3)
+got = [[s[1][1] for s in closed(i, since)] for i in capped]
+check(got == [[4]] * 4 + [[]] * 256, f"open cap: {[x for x in got if x]} closed of 260")
 
 p.send_signal(signal.SIGTERM)
 p.wait(timeout=10)
