@@ -62,6 +62,20 @@ parse_entity(const char *p, gsize avail, gunichar *out)
     return 0;
 }
 
+/* Bytes of in up to max_bytes, not ending inside a character: the rest of a
+ * huge string is never read. */
+gsize
+bwn_utf8_head(const char *in, gsize max_bytes)
+{
+    gsize len = strnlen(in, max_bytes + 1);
+    if (len > max_bytes) {
+        len = max_bytes;
+        while (len > 0 && ((guchar)in[len] & 0xc0) == 0x80)
+            len--;
+    }
+    return len;
+}
+
 /* The freedesktop body markup: <b> <i> <u> <a href> <img> and <br>.
  * Kept: b, i, u (balanced). <br> becomes a newline. Links and images keep
  * only their text (no hyperlinks capability: nothing is opened from a
@@ -73,15 +87,9 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
     if (!in)
         return g_strdup("");
     /* The output stops at max_chars * 8 bytes; markup dropped from it (links,
-     * images) may take as much again. The rest of a huge body is not read. */
-    gsize cap = max_chars * 16;
-    gsize in_len = strnlen(in, cap + 1);
-    gboolean cut = in_len > cap;
-    if (cut) {
-        in_len = cap;
-        while (in_len > cap - 3 && ((guchar)in[in_len] & 0xc0) == 0x80)
-            in_len--; /* not inside a character */
-    }
+     * images) may take as much again. */
+    gsize in_len = bwn_utf8_head(in, max_chars * 16);
+    gboolean cut = in[in_len] != '\0';
     char *valid = g_utf8_make_valid(in, in_len);
     const char *end = valid + strlen(valid);
     GString *out = g_string_new(NULL);
@@ -182,15 +190,13 @@ bwn_text_clean(const char *in, gsize max_chars)
 {
     if (!in)
         return g_strdup("");
-    char *valid = g_utf8_make_valid(in, -1);
+    gsize in_len = bwn_utf8_head(in, max_chars * 16);
+    char *valid = g_utf8_make_valid(in, in_len);
     GString *out = g_string_new(NULL);
     gsize chars = 0;
-    for (const char *p = valid; *p; p = g_utf8_next_char(p)) {
+    const char *p = valid;
+    for (; *p && chars < max_chars; p = g_utf8_next_char(p)) {
         gunichar c = g_utf8_get_char(p);
-        if (chars >= max_chars) {
-            g_string_append(out, "…");
-            break;
-        }
         if (c == '\n' || c == '\t')
             c = ' ';
         if (is_control(c))
@@ -198,6 +204,8 @@ bwn_text_clean(const char *in, gsize max_chars)
         g_string_append_unichar(out, c);
         chars++;
     }
+    if (*p || in[in_len])
+        g_string_append(out, "…");
     g_free(valid);
     return g_strstrip(g_string_free(out, FALSE));
 }

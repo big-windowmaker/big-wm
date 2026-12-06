@@ -86,6 +86,7 @@ typedef struct {
 /* util.c: pure helpers (unit tested) */
 char *bwn_markup_sanitize(const char *in, gsize max_chars);
 char *bwn_markup_to_plain(const char *markup);
+gsize bwn_utf8_head(const char *in, gsize max_bytes);
 char *bwn_text_clean(const char *in, gsize max_chars);
 char *bwn_reltime(gint64 then_us, gint64 now_us);
 char *bwn_fold(const char *s);

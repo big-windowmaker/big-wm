@@ -102,7 +102,7 @@ add_notification(const char *sender, const char *app_id, const char *id, GVarian
     if (g_variant_lookup(dict, "markup-body", "&s", &s))
         n->body = bwn_markup_sanitize(s, BWN_MAX_BODY);
     else if (g_variant_lookup(dict, "body", "&s", &s)) {
-        g_autofree char *escaped = g_markup_escape_text(s, -1);
+        g_autofree char *escaped = g_markup_escape_text(s, bwn_utf8_head(s, BWN_MAX_BODY * 16));
         n->body = bwn_markup_sanitize(escaped, BWN_MAX_BODY);
     } else
         n->body = g_strdup("");
