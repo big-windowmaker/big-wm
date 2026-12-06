@@ -328,22 +328,25 @@ def run_dialog(kind, args):
         msg.run()
         msg.destroy()
 
-    def frame(title, child):
+    def frame(title, child, field):
+        """child num quadro de título title; field (o campo de texto do
+        quadro) tem o título como nome acessível."""
         fr = Gtk.Frame(label=title)
         inner = Gtk.Box()
         inner.set_border_width(6)
         inner.pack_start(child, True, True, 0)
         fr.add(inner)
         box.pack_start(fr, False, False, 0)
+        field.get_accessible().set_name(title)
 
     autolaunch = Gtk.CheckButton(label=T['autolaunch'])
     if kind == 'launcher':
         cmd = Gtk.Entry(text=entry.get('CommandLine') or '')
         cmd.set_activates_default(True)
-        frame(T['command'], cmd)
+        frame(T['command'], cmd, cmd)
         appid = Gtk.Entry(text=entry.get('AppID') or '')
         appid.set_activates_default(True)
-        frame(T['appid'], appid)
+        frame(T['appid'], appid, appid)
 
         def hinted(text, hint):
             vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -356,9 +359,9 @@ def run_dialog(kind, args):
             vb.pack_start(lb, False, False, 0)
             return vb, e
         paste_box, paste = hinted(entry.get('PasteCommand'), T['paste_hint'])
-        frame(T['paste'], paste_box)
+        frame(T['paste'], paste_box, paste)
         drop_box, drop = hinted(entry.get('DropCommand'), T['drop_hint'])
-        frame(T['drop'], drop_box)
+        frame(T['drop'], drop_box, drop)
 
         ib = Gtk.Box(spacing=6)
         preview = Gtk.Image()
@@ -397,7 +400,7 @@ def run_dialog(kind, args):
         ib.pack_start(preview, False, False, 0)
         ib.pack_start(icon, True, True, 0)
         ib.pack_start(browse, False, False, 0)
-        frame(T['icon'], ib)
+        frame(T['icon'], ib, icon)
 
         autolaunch.set_active(yes(entry.get('AutoLaunch')))
         lock = Gtk.CheckButton(label=T['lock'])
