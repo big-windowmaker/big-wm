@@ -272,7 +272,7 @@ class Editor:
         """Comentários entre a vírgula que segue prev e node, cada um numa
         linha com o recuo indent ("" sem eles)."""
         between = self.text[self.comma_after(prev):node.start].strip()
-        return "".join(line.strip() + "\n" + indent for line in between.splitlines())
+        return "".join(line.strip() + "\n" + indent for line in between.splitlines() if line.strip())
 
     def replace_children(self, menu, texts, indent):
         """Filhos (menos o título) de menu passam a ser texts, que trazem os
