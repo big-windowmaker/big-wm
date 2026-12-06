@@ -181,7 +181,9 @@ if [ "$wayland" = 1 ]; then
 			cat "$css" "$datadir/lock/gtklock-dark.css" >"$lockdir/gtklock.css" 2>/dev/null; then
 			css=$lockdir/gtklock.css
 		fi
-		args=(-s "$css" -g Adwaita -L "touch $lockdir/locked")
+		# -U: a limpeza roda no desbloqueio, pelo próprio gtklock.
+		args=(-s "$css" -g Adwaita -L "touch $lockdir/locked"
+			-U "rm -f -- $lockdir/background.png $lockdir/layout.ui $lockdir/locked")
 		# Módulo do gtklock, no mesmo processo da tela de bloqueio: o campo
 		# de senha em todos os monitores (uma senha só), o sinal da senha
 		# (PasswordMask) e o teclado na tela (VirtualKeyboard=false no
@@ -203,8 +205,6 @@ if [ "$wayland" = 1 ]; then
 			sleep 0.05
 		done
 		if [ -e "$lockdir/locked" ]; then
-			# Limpa quando o gtklock sair (desbloqueio).
-			(while kill -0 "$pid" 2>/dev/null; do sleep 1; done; cleanup) &
 			disown -a
 			exit 0
 		fi
@@ -216,10 +216,10 @@ if [ "$wayland" = 1 ]; then
 		args+=(-i "$image" -s fill)
 	fi
 	# -f: volta assim que a tela está bloqueada (o swayidle -w espera por isso).
+	# O swaylock lê a imagem antes de bloquear: o arquivo já pode sair.
 	swaylock "${args[@]}"
 	status=$?
-	(sleep 2; while pgrep -u "$EUID" -x swaylock >/dev/null; do sleep 1; done; cleanup) &
-	disown -a
+	cleanup
 	exit "$status"
 fi
 
@@ -253,9 +253,10 @@ if [[ -e /dev/fd/${XSS_SLEEP_LOCK_FD:--1} ]]; then
 	# (a única cópia), o logind sabe que já pode suspender.
 	i3lock "${args[@]}" {XSS_SLEEP_LOCK_FD}<&-
 	exec {XSS_SLEEP_LOCK_FD}<&-
-	while pgrep -u "$EUID" -x i3lock >/dev/null; do
-		sleep 0.5
-	done
+	# O i3lock bloqueou e se soltou; o xss-lock espera este script até o
+	# desbloqueio.
+	mapfile -t pids < <(pgrep -u "$EUID" -x i3lock)
+	[ "${#pids[@]}" -gt 0 ] && waitpid -e "${pids[@]}"
 else
 	trap 'kill %% 2>/dev/null' TERM INT
 	i3lock -n "${args[@]}" &
