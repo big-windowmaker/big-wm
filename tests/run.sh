@@ -214,10 +214,16 @@ grreset() { # novo sistema falso; $1 = uefi|bios
 }
 cat >"$gr/mkconfig" <<'EOF'
 #!/bin/bash
+echo chamado >>"$RAIZ/../mkconfig.log"
 [ -n "${FALHAR:-}" ] && { echo "erro de teste" >&2; exit 1; }
 . "$RAIZ/etc/default/grub"
 for x in "$RAIZ"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
-printf 'set gfxmode=%s\nset gfxpayload=%s\n' "$GRUB_GFXMODE" "${GRUB_GFXPAYLOAD_LINUX:-}" >"$2"
+# como o 00_header: o gfxmode só com a saída gfxterm (a padrão)
+case " ${GRUB_TERMINAL:-${GRUB_TERMINAL_OUTPUT:-gfxterm}} " in
+*" gfxterm "*) printf 'set gfxmode=%s\n' "$GRUB_GFXMODE" >"$2" ;;
+*) : >"$2" ;;
+esac
+printf 'set gfxpayload=%s\n' "${GRUB_GFXPAYLOAD_LINUX:-}" >>"$2"
 EOF
 chmod +x "$gr/mkconfig"
 grrun() {
@@ -282,6 +288,19 @@ printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm
 FALHAR=1 grrun --auto
 [ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
 	fail "grub-resolucao: falha do grub-mkconfig não restaurou a configuração anterior"
+# Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
+# boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
+# volta a cada boot).
+for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"'; do
+	grreset uefi
+	monitor HDMI-A-1 1920x1080
+	echo "$grterm" >>"$gr/raiz/etc/default/grub"
+	rm -f "$gr/mkconfig.log"
+	grrun --primeiro-boot
+	[ $? = 0 ] && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
+		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
+		fail "grub-resolucao: menu em texto ($grterm) no primeiro boot: $(tail -n1 "$gr/log")"
+done
 # Sem GRUB: nada muda (saída 3).
 grreset uefi
 monitor HDMI-A-1 1920x1080
