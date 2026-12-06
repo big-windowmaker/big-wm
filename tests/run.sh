@@ -3550,6 +3550,23 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 		{ printf 'P6 64 32 255\n'; head -c 10 /dev/zero; } >"$ls_dir/bad.ppm"
 		XDG_CONFIG_HOME=$ls_dir/cfg "$ls" background --ppm "$ls_dir/bad.ppm" "$ls_dir/bad.png" &&
 			[ -s "$ls_dir/bad.png" ] || fail "big-wm-lockscreen: captura curta não pode impedir o bloqueio (fundo de reserva)"
+		# 32768 px passa do maior lado de uma imagem do cairo (32767): na
+		# captura e numa imagem escolhida, fundo de reserva em vez de travar.
+		{ printf 'P6 32768 1 255\n'; head -c $((32768 * 3)) /dev/zero; } >"$ls_dir/wide.ppm"
+		XDG_CONFIG_HOME=$ls_dir/cfg "$ls" background --ppm "$ls_dir/wide.ppm" "$ls_dir/wide.png" &&
+			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: captura de 32768 px sem fundo de reserva"
+		python3 -I -c '
+import struct, sys, zlib
+w, h = 32768, 2
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = b"".join(b"\0" + bytes(3 * w) for _ in range(h))
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))' >"$ls_dir/wide-image.png"
+		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/wide-image.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/wide.png" &&
+			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: imagem de 32768 px sem fundo de reserva"
+		printf '[Lock]\nBackground=blur\nBlur=4\nDim=45\n' >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg HOME=$ls_dir "$ls" preview "$ls_dir/preview.png" 320x180 && [ -s "$ls_dir/preview.png" ] ||
 			fail "big-wm-lockscreen preview"
 		grep -q 'capture_x11\|load_ppm' session/lockscreen/big-wm-lockscreen.c && ! grep -q 'cairo_surface_write_to_png(shot' session/lockscreen/big-wm-lockscreen.c ||
@@ -3645,6 +3662,70 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha certa (authproto que pede de novo)" >&2; exit 1; }
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
+				# Recusas da entrada: a senha para em 1023 bytes, um segundo
+				# Enter enquanto o authproto confere não manda outra senha,
+				# e um XSECURELOCK_AUTHPROTO com barra não troca o authproto.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					printf 'P 10\nPassword: \n'
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					read -r -t 1 _ && echo segunda >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					printf 'e 22\nAuthentication failure\n'
+					exit 1
+				EOP
+				export AUTH_LOG=$ls_dir/auth.log
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.5
+				head -c 1100 /dev/zero | tr '\0' x >&7
+				printf '\r' >&7
+				sleep 1.5
+				printf 'certa\r\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de uma senha longa e da certa" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "1023 5 " ] ||
+					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 1023 5)" >&2; exit 1; }
+				mkdir -p "$ls_dir/outro"
+				printf '#!/bin/sh\nexit 0\n' >"$ls_dir/outro/sim"
+				chmod +x "$ls_dir/outro/sim"
+				XSECURELOCK_AUTHPROTO=../outro/sim "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.5
+				printf 'errada\r' >&7
+				sleep 1.5
+				printf '\033' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
+				# A janela do xsecurelock some (o holder sai) e chega uma
+				# tecla: o auth sai com falha, nunca com 0.
+				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
+				python3 -c '
+import ctypes, ctypes.util, time
+X = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+X.XOpenDisplay.restype = ctypes.c_void_p
+X.XCreateSimpleWindow.restype = ctypes.c_ulong
+d = ctypes.c_void_p(X.XOpenDisplay(None))
+w = X.XCreateSimpleWindow(d, ctypes.c_ulong(X.XDefaultRootWindow(d)), 0, 0, 800, 600, 0, ctypes.c_ulong(0), ctypes.c_ulong(0))
+X.XFlush(d)
+print(w, flush=True)
+time.sleep(30)' >"$ls_dir/authwin2" &
+				holder2=$!
+				for _ in $(seq 50); do [ -s "$ls_dir/authwin2" ] && break; sleep 0.1; done
+				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.5
+				kill "$holder2"
+				wait "$holder2" 2>/dev/null
+				sleep 0.3
+				printf 'a' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" && { echo "FALHOU: auth_big_wm saiu com 0 quando a janela do xsecurelock sumiu" >&2; exit 1; }
 				# Só com um controle (uinput, onde o usuário pode criar um): o
 				# primeiro botão abre o teclado, o cursor vai a q e w, Start
 				# entrega "qw" ao authproto, que aceita.
@@ -3690,6 +3771,9 @@ done
 grep -q 'handler="window_pw_check"' data/lock/gtklock-layout.ui.in || fail "gtklock: Enter não confere a senha"
 grep -q '<property name="visibility">0</property>' data/lock/gtklock-layout.ui.in || fail "gtklock: a senha não pode aparecer"
 grep -q 'view-reveal' data/lock/gtklock-layout.ui.in && fail "gtklock: sem botão de mostrar a senha"
+# O leitor de tela lê o rótulo "Senha:" no campo (relação labelled-by).
+grep -q '<property name="mnemonic-widget">input-field</property>' data/lock/gtklock-layout.ui.in ||
+	fail "gtklock: o campo de senha sem o rótulo para o leitor de tela"
 # O GtkBuilder lê o invisible-char como texto e usa o primeiro caractere:
 # "9642" mostrava a senha como "999". Vai o próprio caractere.
 grep -q '<property name="invisible-char">●</property>' data/lock/gtklock-layout.ui.in ||
@@ -3731,6 +3815,50 @@ bl_run sim "X11, suspensão com LockOnSuspend=true" x11 true XSS_SLEEP_LOCK_FD=9
 bl_run não "X11, suspensão com LockOnSuspend=false" x11 false XSS_SLEEP_LOCK_FD=9 --
 bl_run não "Wayland, suspensão (swayidle) com LockOnSuspend=0" wayland 0 -- --before-sleep
 bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
+# Um bloqueador desta tela já rodando (o mesmo DISPLAY): nada de um segundo.
+cp /usr/bin/sleep "$bl_dir/i3lock"
+DISPLAY=:bl "$bl_dir/i3lock" 30 &
+bl_held=$!
+bl_run não "X11, tela já bloqueada" x11 true --
+kill "$bl_held"
+wait "$bl_held" 2>/dev/null
+# O layout do gtklock com & < > | e \ numa tradução e no nome do usuário e da
+# máquina: o XML continua válido e os textos saem sem esses caracteres.
+mkdir "$bl_dir/layout-bin"
+printf '#!/bin/sh\nprintf %%s %s\n' "'a&b<c>|d\\e'" >"$bl_dir/layout-bin/gettext"
+printf '#!/bin/sh\necho %s\n' "'ana<b>&c|d'" >"$bl_dir/layout-bin/id"
+printf '#!/bin/sh\necho %s\n' "'casa&|<x>'" >"$bl_dir/layout-bin/uname"
+chmod +x "$bl_dir/layout-bin/"*
+# shellcheck disable=SC2016 # o texto roda no bash de dentro
+got=$(PATH="$bl_dir/layout-bin:$PATH" XDG_CONFIG_HOME=$bl_dir/cfg bash -c '
+	source <(sed -n "/^_t() {/,/^}/p;/^_t_layout() {/,/^}/p;/^lock_opt() {/,/^}/p;/^gtklock_layout() {/,/^}/p" \
+		session/bin/big-wm-lock)
+	lockdir=$1 datadir=$PWD/data gtklock_layout' _ "$bl_dir" && python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+labels = {}
+for obj in ET.parse(sys.argv[1]).iter("object"):
+    props = {p.get("name"): p.text for p in obj.findall("property")}
+    labels[props.get("name")] = props.get("label")
+print(labels["os-user"], labels["os-host"], labels["input-label"])' "$bl_dir/layout.ui" 2>&1)
+[ "$got" = "anabcd casax abcde" ] || fail "big-wm-lock: layout do gtklock com caracteres do XML ou do sed: $got"
+# Booleanos do lock.conf pela regra dos outros leitores: false, 0 e no (em
+# qualquer caixa) desligam, e vale a última linha.
+printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDate=TRUE\n' >"$bl_dir/cfg/big-wm/lock.conf"
+# shellcheck disable=SC2016 # o laço roda no bash de dentro
+got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/p" session/bin/big-wm-lock)
+	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
+[ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
+# Wayland sem o swayidle: o "loginctl lock-session" pelo caminho que o logind
+# dá à sessão (o de um id "c2" não é "_3c2").
+printf '#!/bin/sh\nexit 1\n' >"$bl_dir/bin/swayidle"
+# shellcheck disable=SC2016 # o texto é o script
+printf '#!/bin/sh\ncase "$1 $*" in\ncall*" c2") echo "(objectpath '\''/org/freedesktop/login1/session/c2'\'',)" ;;\nmonitor*) echo "$*" >"%s/monitor" ;;\n*) exit 1 ;;\nesac\n' \
+	"$bl_dir" >"$bl_dir/bin/gdbus"
+chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus"
+env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_SESSION_TYPE=wayland XDG_SESSION_ID=c2 \
+	bash session/bin/big-wm-lock --watch >/dev/null 2>&1 </dev/null
+grep -qF -- "--object-path /org/freedesktop/login1/session/c2" "$bl_dir/monitor" 2>/dev/null ||
+	fail "big-wm-lock --watch: lock-session do logind num caminho errado"
 rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||
@@ -3776,6 +3904,30 @@ grep -q 'lock_opt VirtualKeyboard && args+=(-m' session/bin/big-wm-lock &&
 rm -rf "$ls_dir"
 pass "tela de bloqueio (fundo, prévia, layout do gtklock, conversa com o authproto, controle físico)"
 
+# Configurações > Tela de bloqueio: o lock.conf (tema automático sem chave,
+# chaves que a tela não mostra, inteiros e booleanos lidos como a tela de
+# bloqueio) e, num Xvfb, os rótulos que dão nome aos controles.
+lst=$(mktemp -d)
+lst_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+lst_x=
+if [ -n "$lst_xvfb" ]; then
+	"$lst_xvfb" -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$lst/dpy" >/dev/null 2>&1 &
+	lst_x=$!
+	for _ in $(seq 50); do [ -s "$lst/dpy" ] && break; sleep 0.1; done
+fi
+if DISPLAY=${lst_x:+:$(cat "$lst/dpy")} timeout 60 python3 tests/lockscreen/test_lock_settings.py \
+	"$PWD/session/bin/big-wm-lock-settings" >"$lst/log" 2>&1; then
+	pass "big-wm-lock-settings (lock.conf, rótulos dos controles${lst_x:+ com Xvfb})"
+else
+	grep -E '^(FAIL|Traceback)|Error' "$lst/log" >&2
+	fail "big-wm-lock-settings (tests/lockscreen/test_lock_settings.py)"
+fi
+if [ -n "$lst_x" ]; then
+	kill "$lst_x" 2>/dev/null
+	wait "$lst_x" 2>/dev/null
+fi
+rm -rf "$lst"
+
 # Inatividade (big-wm-idle): pedidos para manter a tela ligada e o controle
 # como atividade, nas duas sessões; o tempo do bloqueio pelo idle.conf.
 id_dir=$(mktemp -d)
@@ -3787,6 +3939,11 @@ grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' session/idle/big-wm-idle.desktop ||
 	fail "big-wm-idle.desktop: só nas sessões Big WindowMaker (o org.freedesktop.ScreenSaver é do Plasma, do XFCE...)"
 grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null &&
 	fail "big-wm-idle: sem ativação D-Bus do org.freedesktop.ScreenSaver (tomaria o nome nos outros desktops)"
+# O bloqueador iniciado pelo big-wm-idle fica no cgroup da unidade: uma queda
+# ou um Restart dele não pode encerrar a tela bloqueada.
+grep -qx 'KillMode=process' session/idle/big-wm-idle-restart.conf &&
+	grep -qx 'ExitType=main' session/idle/big-wm-idle-restart.conf ||
+	fail "app-big-wm-idle@autostart: sem KillMode=process e ExitType=main, religar o big-wm-idle desbloqueia o X11"
 if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
 	command -v wayland-scanner >/dev/null; then
 	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||

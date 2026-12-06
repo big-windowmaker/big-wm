@@ -121,11 +121,17 @@ static struct {
 	gunichar mask;
 } prefs = { TRUE, TRUE, TRUE, FALSE, TRUE, -1, 1, 0x25CF };
 
+// A regra do parse_bool do big-wm-lockscreen (X11): true, 1 e yes ligam,
+// false, 0 e no desligam (qualquer caixa); outro valor fica no padrão.
 static gboolean
 conf_bool(GKeyFile *kf, const char *key, gboolean def)
 {
 	gchar *v = g_key_file_get_string(kf, "Lock", key, NULL);
-	gboolean r = v ? g_strcmp0(v, "false") != 0 : def;
+	gboolean r = def;
+	if (v && (!g_ascii_strcasecmp(v, "true") || !strcmp(v, "1") || !g_ascii_strcasecmp(v, "yes")))
+		r = TRUE;
+	else if (v && (!g_ascii_strcasecmp(v, "false") || !strcmp(v, "0") || !g_ascii_strcasecmp(v, "no")))
+		r = FALSE;
 	g_free(v);
 	return r;
 }
