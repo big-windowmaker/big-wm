@@ -21,6 +21,7 @@
 #
 # Usa as funções do big-wm-dock-audio (listas do WMState, property list).
 
+import copy
 import os
 import sys
 from importlib.machinery import SourceFileLoader
@@ -100,7 +101,7 @@ def x11(state):
 
 def wayland_layout(doc):
     """Dockapps.plist novo (ou None) e uma descrição."""
-    doc = da.loads(da.dumps(doc))
+    doc = copy.deepcopy(doc)
     removed = doc.get("Removed") if isinstance(doc.get("Removed"), list) else []
     placed = {k: v for k, v in doc.items() if isinstance(v, list) and k != "Removed"}
     if W_CONTROLLER in removed or any(W_CONTROLLER in v for v in placed.values()):
@@ -117,8 +118,8 @@ def wayland_layout(doc):
 
 def state_plist_layout(text):
     try:
-        doc = da.loads(text)
-    except (ValueError, IndexError):
+        doc = da.plist.loads(text, "wlmaker")
+    except da.plist.PlistError:
         return None
     dock = doc.get("Dock") if isinstance(doc, dict) else None
     names = dock.get("Dockapps") if isinstance(dock, dict) else None
@@ -153,10 +154,10 @@ def wayland():
     dockapps = os.path.join(wl, "Dockapps.plist")
     try:
         with open(dockapps, encoding="utf-8") as f:
-            doc = da.loads(f.read())
+            doc = da.plist.loads(f.read(), "wlmaker")
     except OSError:
         doc = None
-    except (ValueError, IndexError):
+    except da.plist.PlistError:
         da.log(f"{dockapps} ilegível: fica como está")
         doc = None
     if isinstance(doc, dict):

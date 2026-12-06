@@ -30,6 +30,7 @@
 # Arquivos: WMAKER_USER_ROOT (~/GNUstep), XDG_CONFIG_HOME (~/.config).
 # BIG_WM_SCREEN_HEIGHT: altura da tela em vez do xwininfo (testes).
 
+import copy
 import gettext
 import os
 import re
@@ -37,6 +38,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
 GNUSTEP = os.environ.get("WMAKER_USER_ROOT") or os.path.expanduser("~/GNUstep")
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
@@ -323,80 +326,15 @@ W_MIXER = "wmpulsemixer"
 W_MUSIC = "wmusic"
 W_OLD = ("wmix",)
 
-# Property list (GNUstep, texto): o mesmo leitor do big-wm-dock-settings. O
-# Dockapps.plist tem as listas Dock, Order, Drawer.<Id> e Removed e o
-# dicionário AfterLaunchers (lançadores antes de cada dockapp): tudo fica,
-# só as listas mudam.
-_TOKEN = re.compile(r'\s+|//[^\n]*|/\*.*?\*/', re.S)
-_UNQUOTED = re.compile(r'[A-Za-z0-9_.$:/+\-]+')
-
-
-def loads(text):
-    pos = [0]
-
-    def skip():
-        while True:
-            m = _TOKEN.match(text, pos[0])
-            if not m or m.end() == pos[0]:
-                return
-            pos[0] = m.end()
-
-    def value():
-        skip()
-        if pos[0] >= len(text):
-            raise ValueError("fim inesperado")
-        c = text[pos[0]]
-        if c == '{':
-            pos[0] += 1
-            d = {}
-            while True:
-                skip()
-                if text[pos[0]] == '}':
-                    pos[0] += 1
-                    return d
-                k = value()
-                skip()
-                if text[pos[0]] != '=':
-                    raise ValueError("esperado '=' em %d" % pos[0])
-                pos[0] += 1
-                d[k] = value()
-                skip()
-                if text[pos[0]] == ';':
-                    pos[0] += 1
-        if c == '(':
-            pos[0] += 1
-            a = []
-            while True:
-                skip()
-                if text[pos[0]] == ')':
-                    pos[0] += 1
-                    return a
-                a.append(value())
-                skip()
-                if text[pos[0]] == ',':
-                    pos[0] += 1
-        if c == '"':
-            pos[0] += 1
-            out = []
-            while text[pos[0]] != '"':
-                if text[pos[0]] == '\\':
-                    pos[0] += 1
-                    out.append({'n': '\n', 't': '\t'}.get(text[pos[0]], text[pos[0]]))
-                else:
-                    out.append(text[pos[0]])
-                pos[0] += 1
-            pos[0] += 1
-            return ''.join(out)
-        m = _UNQUOTED.match(text, pos[0])
-        if not m:
-            raise ValueError("caractere inesperado %r em %d" % (c, pos[0]))
-        pos[0] = m.end()
-        return m.group(0)
-
-    v = value()
-    skip()
-    return v
-
+# Property list (GNUstep, texto): o leitor big-wm-plist (no mesmo diretório),
+# carregado sem gravar __pycache__. O Dockapps.plist tem as listas Dock,
+# Order, Drawer.<Id> e Removed e o dicionário AfterLaunchers (lançadores
+# antes de cada dockapp): tudo fica, só as listas mudam.
+sys.dont_write_bytecode = True
+_plist_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.path.dirname(os.path.realpath(__file__)), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _plist_loader))
+_plist_loader.exec_module(plist)
 
 _BARE = re.compile(r'[A-Za-z0-9_.]+')
 
@@ -424,7 +362,7 @@ def dumps(v, indent=0):
 
 def wayland_layout(doc, restore):
     """Dockapps.plist novo (ou None se nada muda) e uma descrição."""
-    doc = loads(dumps(doc))                     # cópia
+    doc = copy.deepcopy(doc)
     removed = doc.setdefault("Removed", [])
     after = doc.get("AfterLaunchers") if isinstance(doc.get("AfterLaunchers"), dict) else {}
     placed = {k: v for k, v in doc.items() if isinstance(v, list) and k != "Removed"}
@@ -524,8 +462,8 @@ def state_plist_layout(text, restore):
     # Regravado pelo wlmaker ou pelo big-wm-dock-settings (sem comentários):
     # pelo leitor de property list.
     try:
-        doc = loads(text)
-    except (ValueError, IndexError):
+        doc = plist.loads(text, "wlmaker")
+    except plist.PlistError:
         return None
     dock = doc.get("Dock") if isinstance(doc, dict) else None
     if not isinstance(dock, dict) or not isinstance(dock.get("Dockapps"), list):
@@ -555,10 +493,10 @@ def wayland(restore):
         pass
     try:
         with open(dockapps, encoding="utf-8") as f:
-            doc = loads(f.read())
+            doc = plist.loads(f.read(), "wlmaker")
     except OSError:
         doc = None
-    except (ValueError, IndexError):
+    except plist.PlistError:
         log(f"{dockapps} ilegível: fica como está")
         doc = None
     if isinstance(doc, dict):

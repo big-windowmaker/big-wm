@@ -64,92 +64,29 @@ import shlex
 import shutil
 import sys
 import tempfile
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+# Leitor de property lists comum (big-wm-plist, no mesmo diretório),
+# carregado sem gravar __pycache__. O WMRootMenu é do dialeto "wings" (o
+# Window Maker grava os acentos em escapes octais), o RootMenu.plist do
+# wlmaker do "wlmaker".
+sys.dont_write_bytecode = True
+_plist_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.path.dirname(os.path.realpath(__file__)), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _plist_loader))
+_plist_loader.exec_module(plist)
 
 
-class ParseError(Exception):
-    pass
+def dialect_of(flavor):
+    return "wings" if flavor == "x11" else "wlmaker"
 
 
-class Node:
-    """Um valor do property list com o trecho do texto que ocupa."""
-
-    def __init__(self, kind, start, end=None, value=None):
-        self.kind = kind          # "array" ou "str"
-        self.start = start
-        self.end = end
-        self.value = value
-        self.children = []
-
-
-def parse(text):
-    """Primeiro valor do texto (o menu), com comentários // e /* */."""
-    pos = 0
-    n = len(text)
-
-    def skip(i):
-        while i < n:
-            c = text[i]
-            if c.isspace():
-                i += 1
-            elif text.startswith("//", i):
-                j = text.find("\n", i)
-                i = n if j < 0 else j + 1
-            elif text.startswith("/*", i):
-                j = text.find("*/", i + 2)
-                if j < 0:
-                    raise ParseError("comentário sem fim")
-                i = j + 2
-            else:
-                break
-        return i
-
-    def value(i):
-        i = skip(i)
-        if i >= n:
-            raise ParseError("fim inesperado")
-        c = text[i]
-        if c == "(":
-            node = Node("array", i)
-            i = skip(i + 1)
-            if i < n and text[i] == ")":
-                node.end = i + 1
-                return node, i + 1
-            while True:
-                child, i = value(i)
-                node.children.append(child)
-                i = skip(i)
-                if i < n and text[i] == ",":
-                    i = skip(i + 1)
-                    if i < n and text[i] == ")":
-                        node.end = i + 1
-                        return node, i + 1
-                    continue
-                if i < n and text[i] == ")":
-                    node.end = i + 1
-                    return node, i + 1
-                raise ParseError(f"esperado ',' ou ')' na posição {i}")
-        if c == '"':
-            j, out = i + 1, []
-            while j < n and text[j] != '"':
-                if text[j] == "\\" and j + 1 < n:
-                    out.append(text[j + 1])
-                    j += 2
-                else:
-                    out.append(text[j])
-                    j += 1
-            if j >= n:
-                raise ParseError("texto sem aspas de fechamento")
-            return Node("str", i, j + 1, "".join(out)), j + 1
-        if c in "{}<>=;":
-            raise ParseError(f"'{c}' inesperado num menu na posição {i}")
-        m = re.compile(r"[^\s(),\"{}=;<>]+").match(text, i)
-        if not m:
-            raise ParseError(f"valor inválido na posição {i}")
-        return Node("str", i, m.end(), m.group(0)), m.end()
-
-    root, pos = value(pos)
-    if root.kind != "array":
-        raise ParseError("o menu não é uma lista")
+def parse(text, dialect):
+    """O menu (uma lista), com as posições no texto."""
+    root = plist.parse_node(text, dialect)
+    if root is None or root.kind != "array":
+        raise plist.PlistError("o menu não é uma lista")
     return root
 
 
@@ -160,21 +97,21 @@ def quote(s):
 # == Itens ===================================================================
 
 def label_of(node):
-    if node.kind == "array" and node.children and node.children[0].kind == "str":
-        return node.children[0].value
+    if node.kind == "array" and node.items and node.items[0].kind == "str":
+        return node.items[0].value
     return None
 
 
 def is_submenu(node):
-    return node.kind == "array" and len(node.children) > 1 and \
-        all(c.kind == "array" for c in node.children[1:])
+    return node.kind == "array" and len(node.items) > 1 and \
+        all(c.kind == "array" for c in node.items[1:])
 
 
 def command_of(node):
     """(ação, argumento) de um item comum; SHORTCUT tecla é pulado."""
     if node.kind != "array" or is_submenu(node):
         return None, None
-    rest = [c for c in node.children[1:]]
+    rest = [c for c in node.items[1:]]
     if len(rest) >= 3 and rest[0].kind == "str" and rest[0].value == "SHORTCUT":
         rest = rest[2:]
     if not rest or rest[0].kind != "str":
@@ -194,7 +131,7 @@ def program_of(arg):
 def all_args(node):
     """Todos os argumentos de comandos de um item ou submenu."""
     if is_submenu(node):
-        for c in node.children[1:]:
+        for c in node.items[1:]:
             yield from all_args(c)
         return
     action, arg = command_of(node)
@@ -316,18 +253,18 @@ class Editor:
         prefix = self.text[line_start:node.start]
         if prefix.strip() == "":
             return prefix
-        title = parent.children[0]
+        title = parent.items[0]
         ls = self.text.rfind("\n", 0, title.start) + 1
         return re.match(r"\s*", self.text[ls:]).group(0) + "  "
 
     def replace_children(self, menu, texts, indent):
         """Filhos (menos o título) de menu passam a ser texts."""
-        kids = menu.children[1:]
+        kids = menu.items[1:]
         sep = ",\n" + indent
         if kids:
             self.edits.append((kids[0].start, kids[-1].end, sep.join(texts)))
         else:
-            title = menu.children[0]
+            title = menu.items[0]
             self.edits.append((title.end, title.end, sep + sep.join(texts) if texts else ""))
 
     def replace_item(self, node, text):
@@ -351,7 +288,7 @@ def item_text(label, action, arg, flavor):
 
 
 def renamed(text, node, new_label):
-    t = node.children[0]
+    t = node.items[0]
     s, e = t.start - node.start, t.end - node.start
     return text[:s] + quote(new_label) + text[e:]
 
@@ -360,11 +297,11 @@ def settings_2026_11(path, flavor):
     with open(path, encoding="utf-8", errors="surrogateescape") as f:
         text = f.read()
     try:
-        root = parse(text)
-    except ParseError as e:
+        root = parse(text, dialect_of(flavor))
+    except plist.PlistError as e:
         print(f"{path}: ilegível ({e}); nada mudou", file=sys.stderr)
         return 1
-    top = root.children[1:]
+    top = root.items[1:]
     settings = next((n for n in top if is_submenu(n) and label_of(n) in ("Configurações", "Settings")), None)
     if settings is None:
         return 1
@@ -376,7 +313,7 @@ def settings_2026_11(path, flavor):
 
     # Configurações atual: [(id ou None, texto)].
     items = []
-    for n in settings.children[1:]:
+    for n in settings.items[1:]:
         key = classify(n)
         if flavor == "wlmaker" and not is_submenu(n):
             action, _arg = command_of(n)
@@ -392,7 +329,7 @@ def settings_2026_11(path, flavor):
     # Itens que saem de Aparência.
     if appearance is not None:
         keep, moved = [], False
-        for n in appearance.children[1:]:
+        for n in appearance.items[1:]:
             key = classify(n)
             if key in ("zones", "lock", "dockapps"):
                 moved = True
@@ -407,7 +344,7 @@ def settings_2026_11(path, flavor):
             keep.append(n)
         # Aumentar/Diminuir Escala, depois do papel de parede.
         has_zoom = any(program_of(a) == "big-wm-zoom" or act in ("ZoomIn", "ZoomOut")
-                       for n in appearance.children[1:] for act, a in all_args(n))
+                       for n in appearance.items[1:] for act, a in all_args(n))
         texts = [src(n) for n in keep]
         if not has_zoom and zoom:
             # Antes de Salvar tema.../Salvar conjunto de ícones... (ou no fim).
@@ -424,7 +361,7 @@ def settings_2026_11(path, flavor):
             texts[pos:pos] = new
             moved = True
         if moved:
-            first = appearance.children[1] if len(appearance.children) > 1 else None
+            first = appearance.items[1] if len(appearance.items) > 1 else None
             indent = ed.indent_of(first, appearance) if first is not None else "    "
             ed.replace_children(appearance, texts, indent)
 
@@ -452,15 +389,15 @@ def settings_2026_11(path, flavor):
         result.append(it)
         result.extend(followers.get(it[0], []))
     texts = [t for _k, t in result]
-    old = [src(n) for n in settings.children[1:]]
+    old = [src(n) for n in settings.items[1:]]
     if texts != old:
-        first = settings.children[1] if len(settings.children) > 1 else None
+        first = settings.items[1] if len(settings.items) > 1 else None
         indent = ed.indent_of(first, settings) if first is not None else "    "
         ed.replace_children(settings, texts, indent)
 
     new_text = ed.apply()
     if new_text != text:
-        parse(new_text)  # nunca grava um menu quebrado
+        parse(new_text, dialect_of(flavor))  # nunca grava um menu quebrado
         write(path, new_text)
         print(f"menu: Configurações reorganizado em {path}", file=sys.stderr)
     return 0
@@ -470,14 +407,14 @@ def add_tabbed(path, flavor):
     with open(path, encoding="utf-8", errors="surrogateescape") as f:
         text = f.read()
     try:
-        root = parse(text)
-    except ParseError:
+        root = parse(text, dialect_of(flavor))
+    except plist.PlistError:
         return 1
-    settings = next((n for n in root.children[1:]
+    settings = next((n for n in root.items[1:]
                      if is_submenu(n) and label_of(n) in ("Configurações", "Settings")), None)
     if settings is None:
         return 1
-    kids = settings.children[1:]
+    kids = settings.items[1:]
     if any(classify(n) == "tabbed" for n in kids):
         return 0
     pt = label_of(settings) == "Configurações"
@@ -493,7 +430,7 @@ def add_tabbed(path, flavor):
     ed = Editor(text)
     ed.replace_children(settings, texts, ed.indent_of(kids[0], settings) if kids else "    ")
     new_text = ed.apply()
-    parse(new_text)
+    parse(new_text, dialect_of(flavor))
     write(path, new_text)
     print(f"menu: Preferências do Dock com Abas em {path}", file=sys.stderr)
     return 0
@@ -566,15 +503,15 @@ def wlmaker_compat(path):
     with open(path, encoding="utf-8", errors="surrogateescape") as f:
         text = f.read()
     try:
-        root = parse(text)
-    except ParseError:
+        root = parse(text, "wlmaker")
+    except plist.PlistError:
         return 1
     zoom = wlmaker_has_zoom()
     force = wlmaker_knows("ForceCloseSelect")
     ed = Editor(text)
 
     def walk(menu):
-        kids = menu.children[1:]
+        kids = menu.items[1:]
         texts, changed = [], False
         for n in kids:
             action = None if is_submenu(n) else command_of(n)[0]
@@ -595,7 +532,7 @@ def wlmaker_compat(path):
     walk(root)
     new_text = ed.apply()
     if new_text != text:
-        parse(new_text)
+        parse(new_text, "wlmaker")
         write(path, new_text)
         print(f"menu: ações que o wlmaker instalado não conhece trocadas em {path}", file=sys.stderr)
     return 0
@@ -608,13 +545,13 @@ def force_close(path):
     with open(path, encoding="utf-8", errors="surrogateescape") as f:
         text = f.read()
     try:
-        root = parse(text)
-    except ParseError:
+        root = parse(text, "wlmaker")
+    except plist.PlistError:
         return 1
     ed = Editor(text)
 
     def walk(menu):
-        kids = menu.children[1:]
+        kids = menu.items[1:]
         hit = [n for n in kids if not is_submenu(n) and label_of(n) in KILL_LABELS
                and command_of(n) == ("ShellExecute", "big-wm-kill")]
         for n in hit:
@@ -626,7 +563,7 @@ def force_close(path):
     walk(root)
     new_text = ed.apply()
     if new_text != text:
-        parse(new_text)
+        parse(new_text, "wlmaker")
         write(path, new_text)
         print(f"menu: Forçar o fechamento pela caveira do wlmaker em {path}", file=sys.stderr)
     return 0
@@ -646,13 +583,13 @@ def exit_confirm(path):
     with open(path, encoding="utf-8", errors="surrogateescape") as f:
         text = f.read()
     try:
-        root = parse(text)
-    except ParseError:
+        root = parse(text, "wlmaker")
+    except plist.PlistError:
         return 1
     ed = Editor(text)
 
     def walk(menu):
-        kids = menu.children[1:]
+        kids = menu.items[1:]
         hit = [n for n in kids if not is_submenu(n) and command_of(n) in EXIT_COMMANDS]
         for n in hit:
             ed.replace_item(n, item_text(label_of(n), "ShellExecute", EXIT_COMMANDS[command_of(n)],
@@ -664,7 +601,7 @@ def exit_confirm(path):
     walk(root)
     new_text = ed.apply()
     if new_text != text:
-        parse(new_text)
+        parse(new_text, "wlmaker")
         write(path, new_text)
         print(f"menu: Sair, Reiniciar e Desligar com confirmação em {path}", file=sys.stderr)
     return 0

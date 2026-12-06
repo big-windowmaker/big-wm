@@ -8,6 +8,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "welcome"))
+# The property-list reader of this tree, not the installed one.
+os.environ["BIGWM_LIBDIR"] = os.path.join(HERE, "..", "..", "session", "lib")
 
 from bigwmwelcome import art, pages, system  # noqa: E402
 
@@ -37,7 +39,7 @@ class SessionTest(unittest.TestCase):
 
 class PlistTest(unittest.TestCase):
     def test_comments_and_nesting(self):
-        data = system.plist_loads('''{
+        data = system.plist.loads('''{
             // a comment
             KeyBindings = {
                 "Logo+V" = (ShellExecute, "big-wm-open clipboard");

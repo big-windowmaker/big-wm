@@ -33,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FIXTURES = os.path.join(HERE, "fixtures")
 SCRIPT = os.path.join(ROOT, "session", "bin", "big-wm-wprefs-sync")
+# O leitor de property lists (big-wm-plist) deste repositório, não o instalado.
+os.environ["BIGWM_LIBDIR"] = os.path.join(ROOT, "session", "lib")
 
 
 def load_module():
@@ -61,7 +63,7 @@ class ParserTest(unittest.TestCase):
           Repetida = 1;
           Repetida = 2;
         }'''
-        v = ws.loads(text)
+        v = ws.plist.loads(text)
         self.assertEqual(v["Chave"], "valor.sem/aspas+")
         self.assertEqual(v["Com espaço"], 'texto "citado"\nA')
         self.assertEqual(v["Lista"], ["a", "b c", ["d", "e"], {"X": "1"}])
@@ -72,20 +74,20 @@ class ParserTest(unittest.TestCase):
     def test_wings_octal_escapes_are_utf8_bytes(self):
         # O Window Maker grava o menu com os bytes do UTF-8 em octal
         # ("Sess\303\243o"); cada byte virar um caractere dava "SessÃ£o".
-        v = ws.loads('("Sess\\303\\243o", "Organiza\\303\\247\\303\\243o", "\\101\\351")')
+        v = ws.plist.loads('("Sess\\303\\243o", "Organiza\\303\\247\\303\\243o", "\\101\\351")')
         self.assertEqual(v, ["Sessão", "Organização", "Aé"])
 
     def test_wlmaker_dialect(self):
         # No wlmaker "\x" vale x; vírgula final e ";" opcional no fim.
-        v = ws.loads('{ A = "x\\ny"; B = (1, 2,); C = { D = E } }', "wlmaker")
+        v = ws.plist.loads('{ A = "x\\ny"; B = (1, 2,); C = { D = E } }', "wlmaker")
         self.assertEqual(v, {"A": "xny", "B": ["1", "2"], "C": {"D": "E"}})
 
     def test_errors(self):
         for bad in ('{ A = 1 B = 2; }', '(a, b', '{ A = "x; }', '/* x', '{ = 1; }',
                     '(a) b', '<zz>'):
-            with self.assertRaises(ws.PlistError, msg=bad):
-                ws.loads(bad)
-        self.assertIsNone(ws.loads("  // nada\n"))
+            with self.assertRaises(ws.plist.PlistError, msg=bad):
+                ws.plist.loads(bad)
+        self.assertIsNone(ws.plist.loads("  // nada\n"))
 
     def test_shipped_files_parse(self):
         for d, dialect in (("data/GNUstep/Defaults", "wings"), ("data/wlmaker", "wlmaker")):
@@ -95,7 +97,7 @@ class ParserTest(unittest.TestCase):
                         text = f.read()
                     if name.endswith(".plist.in"):
                         text = text.replace("@", "")
-                    self.assertIsNotNone(ws.loads(text, dialect))
+                    self.assertIsNotNone(ws.plist.loads(text, dialect))
 
     def test_dumps_round_trip_and_quoting(self):
         value = {"Neg": "-0.5", "Key": "Ctrl+Alt+T", "Bare": "argb32", "Empty": "",
@@ -105,14 +107,14 @@ class ParserTest(unittest.TestCase):
         self.assertIn('Key = "Ctrl+Alt+T";', text)
         self.assertIn("Bare = argb32;", text)
         ws.check_wlmaker(text)
-        self.assertEqual(ws.loads(text, "wlmaker"), value)
-        with self.assertRaises(ws.PlistError):
+        self.assertEqual(ws.plist.loads(text, "wlmaker"), value)
+        with self.assertRaises(ws.plist.PlistError):
             ws.dumps({"B": b"\x00"})
 
     def test_check_wlmaker(self):
         ws.check_wlmaker('{ A = "/* não é comentário */"; }')
         for bad in ("{ A = Ctrl+T; }", "{ /* x */ A = 1; }", "{ A = <00>; }"):
-            with self.assertRaises(ws.PlistError, msg=bad):
+            with self.assertRaises(ws.plist.PlistError, msg=bad):
                 ws.check_wlmaker(bad)
 
 
@@ -149,7 +151,7 @@ class PlistDocTest(unittest.TestCase):
         doc.delete(("KeyBindings", "Alt+F4"))
         doc.set(("Mouse", "AccelSpeed"), "-0.25")
         doc.set(("Theme", "Window", "TitleBar", "Justify"), "Center")
-        v = ws.loads(doc.text, "wlmaker")
+        v = ws.plist.loads(doc.text, "wlmaker")
         self.assertEqual(v["KeyBindings"], {"F12": "RootMenu", "Logo+Q": "WindowClose"})
         self.assertEqual(v["Mouse"], {"AccelSpeed": "-0.25"})
         self.assertEqual(v["Theme"]["Window"]["TitleBar"]["Justify"], "Center")
@@ -160,10 +162,10 @@ class PlistDocTest(unittest.TestCase):
     def test_empty_dict_and_document(self):
         doc = ws.PlistDoc("{\n  A = {};\n}\n")
         doc.set(("A", "B"), "C")
-        self.assertEqual(ws.loads(doc.text, "wlmaker"), {"A": {"B": "C"}})
+        self.assertEqual(ws.plist.loads(doc.text, "wlmaker"), {"A": {"B": "C"}})
         doc = ws.PlistDoc("")
         doc.set(("X",), ["1", "2"])
-        self.assertEqual(ws.loads(doc.text, "wlmaker"), {"X": ["1", "2"]})
+        self.assertEqual(ws.plist.loads(doc.text, "wlmaker"), {"X": ["1", "2"]})
 
 
 class ConversionTest(unittest.TestCase):
@@ -480,7 +482,7 @@ class SyncTest(unittest.TestCase):
     def wl(self, name):
         text = self.read(f".config/wlmaker/{name}")
         ws.check_wlmaker(text)
-        return ws.loads(text, "wlmaker")
+        return ws.plist.loads(text, "wlmaker")
 
     def edit_wm(self, **changes):
         p = os.path.join(self.defaults, "WindowMaker")
@@ -753,7 +755,7 @@ class SyncTest(unittest.TestCase):
 
     def test_menu_edit_backup_and_restore(self):
         self.sync()
-        menu = ws.loads(open(os.path.join(self.defaults, "WMRootMenu"), encoding="utf-8").read())
+        menu = ws.plist.loads(open(os.path.join(self.defaults, "WMRootMenu"), encoding="utf-8").read())
         menu.insert(2, ["Meu editor", "SHORTCUT", "Mod4+F2", "EXEC", "featherpad"])
         with open(os.path.join(self.defaults, "WMRootMenu"), "w", encoding="utf-8") as f:
             f.write(ws.dumps(menu))
@@ -778,7 +780,7 @@ class SyncTest(unittest.TestCase):
         self.sync()
         self.edit_wm(WorkspaceBack=["tpixmap", "/usr/share/backgrounds/x.png", "black"],
                      DisableDock="YES")
-        state = ws.loads(open(os.path.join(self.defaults, "WMState"), encoding="utf-8").read())
+        state = ws.plist.loads(open(os.path.join(self.defaults, "WMState"), encoding="utf-8").read())
         state["Workspaces"][0]["Name"] = "Trabalho"
         with open(os.path.join(self.defaults, "WMState"), "w", encoding="utf-8") as f:
             f.write(ws.dumps(state))
