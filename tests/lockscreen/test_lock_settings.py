@@ -63,6 +63,17 @@ if os.environ.get("DISPLAY"):
     win = ls.Settings()
     check((win.blur.get_value(), win.dim.get_value()) == (4, 0),
           f"Blur=4.5 Dim=abc shown as {win.blur.get_value()} {win.dim.get_value()}, expected 4 0")
+    pending = [win]
+    labels = []
+    while pending:
+        widget = pending.pop()
+        if isinstance(widget, Gtk.Label) and widget.get_text().endswith(":"):
+            labels.append(widget)
+        if isinstance(widget, Gtk.Container):
+            pending.extend(widget.get_children())
+    check(len(labels) >= 8, f"expected the 8 row labels, found {len(labels)}")
+    for label in labels:
+        check(label.get_mnemonic_widget() is not None, f"label {label.get_text()!r} names no control")
     theme = win.combos["KeyboardTheme"]
     check(theme.get_active_id() == "auto", f"theme combo shows {theme.get_active_id()!r} without a key")
     win.checks["ShowDate"].set_active(False)

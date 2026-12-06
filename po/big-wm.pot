@@ -495,7 +495,7 @@ msgid "Copy"
 msgstr ""
 
 #: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:593
-#: session/bin/big-wm-lock-settings:236 session/mic-tray/big-wm-mic-tray.c:546
+#: session/bin/big-wm-lock-settings:233 session/mic-tray/big-wm-mic-tray.c:546
 #: session/notifications/ui-center.c:688 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr ""
@@ -1278,7 +1278,7 @@ msgstr ""
 msgid "Nothing (hide the length too)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:199
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:196
 #: session/lockscreen/big-wm-lockscreen.c:209
 #: session/lockscreen/gtklock-keyboard.c:225
 #: session/lockscreen/gtklock-keyboard.c:354
@@ -1357,35 +1357,35 @@ msgstr ""
 msgid "Background"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:145
-msgid "Background:"
-msgstr ""
-
-#: session/bin/big-wm-lock-settings:152
-msgid "Image:"
-msgstr ""
-
-#: session/bin/big-wm-lock-settings:153
+#: session/bin/big-wm-lock-settings:150
 msgid "Background image"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:161
+#: session/bin/big-wm-lock-settings:165
+msgid "Background:"
+msgstr ""
+
+#: session/bin/big-wm-lock-settings:165
+msgid "Image:"
+msgstr ""
+
+#: session/bin/big-wm-lock-settings:166
 msgid "Blur:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:167
+#: session/bin/big-wm-lock-settings:166
 msgid "Darkening (%):"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:174
+#: session/bin/big-wm-lock-settings:171
 msgid "Locked session window"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:185
+#: session/bin/big-wm-lock-settings:182
 msgid "Password characters:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:222
+#: session/bin/big-wm-lock-settings:219
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1394,11 +1394,11 @@ msgid ""
 "programs. The desktop capture is blurred in memory and deleted on unlock."
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:230
+#: session/bin/big-wm-lock-settings:227
 msgid "Restore defaults"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:233
+#: session/bin/big-wm-lock-settings:230
 msgid "Lock now"
 msgstr ""
 
