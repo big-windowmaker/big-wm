@@ -1757,8 +1757,10 @@ fi
 python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("PRAGMA user_version=9"); d.commit()' \
 	"$cbt/data/big-wm/clipboard.db"
 printf 'x' | cb --store 2>/dev/null
-[ "$(python3 -I -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("PRAGMA user_version").fetchone()[0])' \
-	"$cbt/data/big-wm/clipboard.db")" = 9 ] || fail "big-wm-clipboard: banco de versão mais nova ficou intocado"
+[ "$(python3 -I -c 'import sqlite3, sys
+d = sqlite3.connect(sys.argv[1])
+print(d.execute("PRAGMA user_version").fetchone()[0], d.execute("SELECT count(*) FROM items WHERE text = ?", ("x",)).fetchone()[0])' \
+	"$cbt/data/big-wm/clipboard.db")" = "9 0" ] || fail "big-wm-clipboard: banco de versão mais nova ficou intocado"
 printf 'persist=false\n' >"$cbt/cfg/big-wm/clipboard.conf"
 printf 'só na memória' | cb --store
 [ -s "$cbt/rt/big-wm/clipboard.db" ] && ! cbdump | grep -q x ||
