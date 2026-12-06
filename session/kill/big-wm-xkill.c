@@ -49,7 +49,8 @@ static const char *protected_names[] = {
     "wmaker", "WindowMaker", "Xorg", "X", "Xwayland", "init", "dbus-daemon", "dbus-broker",
     "dbus-broker-lau", "pipewire", "pipewire-pulse", "wireplumber", "pulseaudio", "lightdm",
     "sddm", "gdm", "login", "polkitd", "gnome-keyring-d", "xsettingsd", "dunst", "picom",
-    "xss-lock", "xsecurelock", "startbigwm", "wlmaker", NULL,
+    "xss-lock", "xsecurelock", "startbigwm", "wlmaker", "swaybg", "swayidle", "swaylock", "gtklock",
+    "i3lock", NULL,
 };
 
 /* Pelo começo: componentes, serviços, dockapps. */
@@ -328,6 +329,18 @@ int main(int argc, char **argv)
         /* para os testes: big-wm-xkill --protected NOME... */
         for (int i = 2; i < argc; i++)
             printf("%s %s\n", argv[i], protected_name(argv[i]) ? "protegido" : "livre");
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "--protected-pid")) {
+        /* big-wm-xkill --protected-pid PID...: a mesma recusa para a lista
+         * do Wayland (big-wm-kill) e para os testes */
+        for (int i = 2; i < argc; i++) {
+            char *end;
+            errno = 0;
+            long pid = strtol(argv[i], &end, 10);
+            bool valid = errno == 0 && end != argv[i] && !*end && pid > 0 && pid <= INT_MAX;
+            printf("%s %s\n", argv[i], !valid || protected_pid((pid_t)pid) ? "protegido" : "livre");
+        }
         return 0;
     }
     dpy = XOpenDisplay(NULL);

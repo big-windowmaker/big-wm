@@ -2950,6 +2950,46 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		[ "$("$xk/xk" --protected wmaker wmclock big-wm-tray wlmdock Xwayland systemd dbus-daemon pipewire firefox xterm python3 | tr '\n' ' ')" = \
 			"wmaker protegido wmclock protegido big-wm-tray protegido wlmdock protegido Xwayland protegido systemd protegido dbus-daemon protegido pipewire protegido firefox livre xterm livre python3 livre " ] ||
 			fail "big-wm-xkill: nomes protegidos"
+		# A recusa por PID: o PID 1, um ancestral, um serviço da sessão (comm
+		# cortado em 15 bytes, como o do diálogo do portal), outro usuário; um
+		# aplicativo passa.
+		for xk_name in xdg-desktop-portal-gtk firefox; do
+			ln -s "$(command -v sleep)" "$xk/$xk_name"
+		done
+		"$xk/xdg-desktop-portal-gtk" 30 &
+		xk_portal=$!
+		"$xk/firefox" 30 &
+		xk_app=$!
+		for _ in {1..50}; do
+			[ "$(<"/proc/$xk_portal/comm")" = xdg-desktop-por ] && [ "$(<"/proc/$xk_app/comm")" = firefox ] && break
+			sleep 0.1
+		done
+		[ "$("$xk/xk" --protected-pid 1 $$ "$xk_portal" "$xk_app" 0 abc | tr '\n' ' ')" = \
+			"1 protegido $$ protegido $xk_portal protegido $xk_app livre 0 protegido abc protegido " ] ||
+			fail "big-wm-xkill: recusa por PID (PID 1, ancestral, portal, firefox, inválidos)"
+		xk_root=$(python3 -I -c '
+import os
+up, p = set(), os.getpid()
+while p > 1:
+    up.add(p)
+    with open(f"/proc/{p}/stat") as f:
+        p = int(f.read().rpartition(")")[2].split()[1])
+for e in os.listdir("/proc"):
+    try:
+        if e.isdigit() and int(e) > 1 and int(e) not in up and os.stat(f"/proc/{e}").st_uid != os.getuid():
+            print(e)
+            break
+    except FileNotFoundError:
+        pass
+')
+		if [ -n "$xk_root" ]; then
+			[ "$("$xk/xk" --protected-pid "$xk_root")" = "$xk_root protegido" ] ||
+				fail "big-wm-xkill: aceitou o processo $xk_root de outro usuário"
+		else
+			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
+		fi
+		kill "$xk_portal" "$xk_app"
+		wait "$xk_portal" "$xk_app" 2>/dev/null
 	else
 		fail "big-wm-xkill não compila sem avisos"
 	fi
