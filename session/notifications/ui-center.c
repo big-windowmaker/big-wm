@@ -21,7 +21,8 @@
 static GtkWidget *win, *catcher, *list, *empty, *search, *undo_bar, *undo_label, *dnd_switch,
     *scroll, *clear_btn;
 static GList *undo_items;
-static guint undo_id, read_id, rebuild_id, clock_id;
+static guint undo_id, read_id, rebuild_id, clock_id, grab_id;
+static int grab_tries;
 static gboolean building;
 
 gboolean
@@ -58,6 +59,24 @@ on_row_action(GtkButton *b, gpointer data)
     bwn_server_invoke(bwn_store_lookup(id), key, GTK_WIDGET(b));
 }
 
+/* A button showing a symbol: its tooltip is its accessible name too (a
+ * screen reader would read the glyph). */
+static void
+symbol_button_set(GtkWidget *b, const char *symbol, const char *name)
+{
+    gtk_button_set_label(GTK_BUTTON(b), symbol);
+    gtk_widget_set_tooltip_text(b, name);
+    atk_object_set_name(gtk_widget_get_accessible(b), name);
+}
+
+static GtkWidget *
+symbol_button(const char *symbol, const char *name)
+{
+    GtkWidget *b = gtk_button_new();
+    symbol_button_set(b, symbol, name);
+    return b;
+}
+
 static void
 on_expand_text(GtkButton *b, gpointer data)
 {
@@ -65,8 +84,10 @@ on_expand_text(GtkButton *b, gpointer data)
     gboolean full = gtk_label_get_lines(body) == -1;
     gtk_label_set_lines(body, full ? 3 : -1);
     gtk_label_set_ellipsize(body, full ? PANGO_ELLIPSIZE_END : PANGO_ELLIPSIZE_NONE);
-    gtk_button_set_label(b, full ? "⌄" : "⌃");
-    gtk_widget_set_tooltip_text(GTK_WIDGET(b), full ? _("Show the whole text") : _("Show less"));
+    if (full)
+        symbol_button_set(GTK_WIDGET(b), "⌄", _("Show the whole text"));
+    else
+        symbol_button_set(GTK_WIDGET(b), "⌃", _("Show less"));
 }
 
 static void
@@ -196,9 +217,8 @@ make_row(BwnNotif *n, gint64 now, int stacked, const char *group)
     gtk_box_pack_start(GTK_BOX(top), bwn_title_label(n), TRUE, TRUE, 0);
     if (stacked > 1) {
         gtk_box_pack_start(GTK_BOX(top), bwn_count_tag(stacked), FALSE, FALSE, 0);
-        GtkWidget *open = gtk_button_new_with_label("⌄");
+        GtkWidget *open = symbol_button("⌄", _("Show all"));
         gtk_style_context_add_class(gtk_widget_get_style_context(open), "bwn-chevron");
-        gtk_widget_set_tooltip_text(open, _("Show all"));
         g_object_set_data_full(G_OBJECT(open), "bwn-group", g_strdup(group), g_free);
         g_signal_connect(open, "clicked", G_CALLBACK(on_group_toggle), NULL);
         gtk_box_pack_start(GTK_BOX(top), open, FALSE, FALSE, 0);
@@ -213,8 +233,7 @@ make_row(BwnNotif *n, gint64 now, int stacked, const char *group)
     g_object_set_data(G_OBJECT(row), "bwn-time", time_l);
     g_object_set_data_full(G_OBJECT(row), "bwn-when", g_memdup2(&n->time, sizeof n->time), g_free);
     gtk_box_pack_start(GTK_BOX(top), time_l, FALSE, FALSE, 0);
-    GtkWidget *del = gtk_button_new_with_label("×");
-    gtk_widget_set_tooltip_text(del, _("Remove from the history"));
+    GtkWidget *del = symbol_button("×", _("Remove from the history"));
     gtk_style_context_add_class(gtk_widget_get_style_context(del), "bwn-close");
     gtk_widget_set_focus_on_click(del, FALSE);
     g_signal_connect(del, "clicked", G_CALLBACK(on_row_delete), GUINT_TO_POINTER(n->id));
@@ -234,9 +253,8 @@ make_row(BwnNotif *n, gint64 now, int stacked, const char *group)
             /* Long text: a button shows all of it (the click on the entry
              * is for going to the application). */
             if (more_than_three_lines(b, n->body, avatar != NULL)) {
-                GtkWidget *more = gtk_button_new_with_label("⌄");
+                GtkWidget *more = symbol_button("⌄", _("Show the whole text"));
                 gtk_style_context_add_class(gtk_widget_get_style_context(more), "bwn-chevron");
-                gtk_widget_set_tooltip_text(more, _("Show the whole text"));
                 gtk_widget_set_halign(more, GTK_ALIGN_START);
                 g_signal_connect(more, "clicked", G_CALLBACK(on_expand_text), b);
                 gtk_box_pack_start(GTK_BOX(texts), more, FALSE, FALSE, 0);
@@ -305,16 +323,14 @@ make_group_header(BwnNotif *n, int count, const char *group, gboolean searching)
     gtk_box_pack_start(GTK_BOX(h), l, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(h), bwn_count_tag(count), FALSE, FALSE, 0);
     if (!searching) { /* a search shows every match: nothing to fold */
-        GtkWidget *fold = gtk_button_new_with_label("⌃");
+        GtkWidget *fold = symbol_button("⌃", _("Show less"));
         gtk_style_context_add_class(gtk_widget_get_style_context(fold), "bwn-chevron");
-        gtk_widget_set_tooltip_text(fold, _("Show less"));
         g_object_set_data_full(G_OBJECT(fold), "bwn-group", g_strdup(group), g_free);
         g_signal_connect(fold, "clicked", G_CALLBACK(on_group_toggle), NULL);
         gtk_box_pack_start(GTK_BOX(h), fold, FALSE, FALSE, 0);
     }
-    GtkWidget *clear = gtk_button_new_with_label("×");
+    GtkWidget *clear = symbol_button("×", _("Remove these notifications"));
     gtk_style_context_add_class(gtk_widget_get_style_context(clear), "bwn-close");
-    gtk_widget_set_tooltip_text(clear, _("Remove these notifications"));
     g_object_set_data_full(G_OBJECT(clear), "bwn-group", g_strdup(group), g_free);
     g_signal_connect(clear, "clicked", G_CALLBACK(on_group_clear), NULL);
     gtk_box_pack_start(GTK_BOX(h), clear, FALSE, FALSE, 0);
@@ -646,6 +662,7 @@ center_close(void)
     g_clear_handle_id(&read_id, g_source_remove);
     g_clear_handle_id(&rebuild_id, g_source_remove);
     g_clear_handle_id(&clock_id, g_source_remove);
+    g_clear_handle_id(&grab_id, g_source_remove);
     undo_drop();
     if (!bwn_wayland())
         gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default()));
@@ -683,9 +700,8 @@ build(void)
     gtk_widget_set_tooltip_text(clear_btn, _("Remove all notifications from the history"));
     g_signal_connect(clear_btn, "clicked", G_CALLBACK(on_clear), NULL);
     gtk_box_pack_start(GTK_BOX(header), clear_btn, FALSE, FALSE, 0);
-    GtkWidget *close = gtk_button_new_with_label("×");
+    GtkWidget *close = symbol_button("×", _("Close"));
     gtk_style_context_add_class(gtk_widget_get_style_context(close), "bwn-close");
-    gtk_widget_set_tooltip_text(close, _("Close"));
     g_signal_connect_swapped(close, "clicked", G_CALLBACK(center_close), NULL);
     gtk_box_pack_start(GTK_BOX(header), close, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), header, FALSE, FALSE, 0);
@@ -738,6 +754,26 @@ build(void)
     gtk_widget_set_no_show_all(empty, TRUE);
     gtk_box_pack_start(GTK_BOX(box), empty, FALSE, FALSE, 0);
     return box;
+}
+
+/* X11: another client's grab (a shortcut key still held, an open menu)
+ * refuses ours, and the popup would have no keyboard and no click outside.
+ * Tries again for half a second, then closes. */
+static gboolean
+center_grab(gpointer data)
+{
+    (void)data;
+    GdkSeat *seat = gdk_display_get_default_seat(gdk_display_get_default());
+    if (gdk_seat_grab(seat, gtk_widget_get_window(win), GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL,
+                      NULL) == GDK_GRAB_SUCCESS) {
+        grab_id = 0;
+        return G_SOURCE_REMOVE;
+    }
+    if (++grab_tries < 10)
+        return G_SOURCE_CONTINUE;
+    grab_id = 0;
+    center_close();
+    return G_SOURCE_REMOVE;
 }
 
 static void
@@ -808,8 +844,9 @@ center_open(void)
         gtk_widget_add_events(win, GDK_BUTTON_PRESS_MASK);
         g_signal_connect(win, "button-press-event", G_CALLBACK(on_press), NULL);
         g_signal_connect(win, "grab-broken-event", G_CALLBACK(on_grab_broken), NULL);
-        gdk_seat_grab(gdk_display_get_default_seat(d), gtk_widget_get_window(win), GDK_SEAT_CAPABILITY_ALL,
-                      TRUE, NULL, NULL, NULL, NULL);
+        grab_tries = 0;
+        if (center_grab(NULL) == G_SOURCE_CONTINUE)
+            grab_id = g_timeout_add(50, center_grab, NULL);
     }
     /* Seen: the unread marks go after a moment with the panel open. */
     read_id = g_timeout_add(1500, mark_read, NULL);

@@ -30,16 +30,17 @@ append_escaped_char(GString *out, gunichar c)
     }
 }
 
-/* Decodes an entity at p ('&'). Returns its length, or 0 if not valid. */
+/* Decodes an entity at p ('&'), avail bytes before the end. Returns its
+ * length, or 0 if not valid. */
 static gsize
-parse_entity(const char *p, gunichar *out)
+parse_entity(const char *p, gsize avail, gunichar *out)
 {
     static const struct { const char *name; gunichar c; } named[] = {
         { "amp", '&' }, { "lt", '<' }, { "gt", '>' }, { "quot", '"' },
         { "apos", '\'' }, { "nbsp", 0xa0 },
     };
-    const char *semi = strchr(p, ';');
-    if (!semi || semi - p > 10 || semi - p < 3)
+    const char *semi = memchr(p, ';', MIN(avail, 11));
+    if (!semi || semi - p < 3)
         return 0;
     gsize len = semi - p + 1;
     if (p[1] == '#') {
@@ -71,7 +72,18 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
 {
     if (!in)
         return g_strdup("");
-    char *valid = g_utf8_make_valid(in, -1);
+    /* The output stops at max_chars * 8 bytes; markup dropped from it (links,
+     * images) may take as much again. The rest of a huge body is not read. */
+    gsize cap = max_chars * 16;
+    gsize in_len = strnlen(in, cap + 1);
+    gboolean cut = in_len > cap;
+    if (cut) {
+        in_len = cap;
+        while (in_len > cap - 3 && ((guchar)in[in_len] & 0xc0) == 0x80)
+            in_len--; /* not inside a character */
+    }
+    char *valid = g_utf8_make_valid(in, in_len);
+    const char *end = valid + strlen(valid);
     GString *out = g_string_new(NULL);
     char stack[64];
     int depth = 0;
@@ -83,8 +95,8 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
         gboolean tag_start = *p == '<' && (g_ascii_isalpha(p[1]) || p[1] == '!' ||
                                            (p[1] == '/' && g_ascii_isalpha(p[2])));
         if (tag_start) {
-            const char *gt = strchr(p, '>');
-            if (gt && gt - p <= 256) {
+            const char *gt = memchr(p, '>', MIN((gsize)(end - p), 257));
+            if (gt) {
                 gboolean closing = p[1] == '/';
                 const char *name = p + 1 + (closing ? 1 : 0);
                 gsize nlen = 0;
@@ -125,7 +137,7 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
         gsize step = g_utf8_next_char(p) - p;
         if (c == '&') {
             gunichar e;
-            gsize elen = parse_entity(p, &e);
+            gsize elen = parse_entity(p, end - p, &e);
             if (elen) {
                 if (!is_control(e))
                     append_escaped_char(out, e), chars++;
@@ -139,7 +151,7 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
         }
         p += step;
     }
-    if (*p)
+    if (*p || cut)
         g_string_append(out, "…");
     while (depth > 0)
         g_string_append_printf(out, "</%c>", stack[--depth]);

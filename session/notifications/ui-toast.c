@@ -29,7 +29,7 @@ typedef struct {
     gint64 remaining;  /* while paused */
     gboolean hover;
     guint fade;
-    int count;         /* notifications of the application stacked here */
+    GArray *ids;       /* guint32: the notifications of the application stacked here */
     char *group;       /* bwn_group_key() */
 } Toast;
 
@@ -195,8 +195,8 @@ build_content(Toast *t)
     gtk_widget_set_tooltip_text(icon, app);
     gtk_box_pack_start(GTK_BOX(header), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(header), bwn_title_label(n), TRUE, TRUE, 0);
-    if (t->count > 1)
-        gtk_box_pack_start(GTK_BOX(header), bwn_count_tag(t->count), FALSE, FALSE, 0);
+    if (t->ids->len > 1)
+        gtk_box_pack_start(GTK_BOX(header), bwn_count_tag((int)t->ids->len), FALSE, FALSE, 0);
     g_autofree char *rel = bwn_reltime(n->time, g_get_real_time());
     t->time_label = gtk_label_new(rel);
     gtk_style_context_add_class(gtk_widget_get_style_context(t->time_label), "bwn-time");
@@ -402,7 +402,8 @@ present(BwnNotif *n)
 {
     Toast *t = g_new0(Toast, 1);
     t->n = bwn_notif_ref(n);
-    t->count = 1;
+    t->ids = g_array_new(FALSE, FALSE, sizeof(guint32));
+    g_array_append_val(t->ids, n->id);
     t->group = bwn_group_key(n);
     t->win = new_window(t);
     gtk_container_add(GTK_CONTAINER(t->win), build_content(t));
@@ -444,7 +445,11 @@ bwn_toast_show(BwnNotif *n)
             if (t->group && g_str_equal(t->group, group) && t->n->urgency != BWN_URGENCY_CRITICAL) {
                 BwnNotif *old = t->n;
                 expire_later(old, duration_ms(old));
-                t->count++;
+                guint i = 0;
+                while (i < t->ids->len && g_array_index(t->ids, guint32, i) != n->id)
+                    i++;
+                if (i == t->ids->len) /* an update of one already counted adds none */
+                    g_array_append_val(t->ids, n->id);
                 t->n = bwn_notif_ref(n);
                 bwn_notif_unref(old);
                 gtk_widget_destroy(gtk_bin_get_child(GTK_BIN(t->win)));
@@ -478,6 +483,7 @@ toast_free(Toast *t)
     g_clear_handle_id(&t->timer, g_source_remove);
     gtk_widget_destroy(t->win);
     bwn_notif_unref(t->n);
+    g_array_unref(t->ids);
     g_free(t->group);
     g_free(t);
 }

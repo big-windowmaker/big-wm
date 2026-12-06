@@ -79,6 +79,15 @@ main(void)
     g_free(m);
     g_string_free(empty, TRUE);
 
+    /* Past 16 bytes per character the body is not read: cut, with the ellipsis. */
+    GString *dropped = g_string_new(NULL);
+    for (int i = 0; i < 100; i++)
+        g_string_append(dropped, "<img>"); /* 5 bytes: the cut falls between tags */
+    g_string_append(dropped, "tail");
+    CHECK_STR(bwn_markup_sanitize(dropped->str, 10), "…");
+    CHECK_STR(bwn_markup_sanitize(dropped->str, 100), "tail");
+    g_string_free(dropped, TRUE);
+
     CHECK_STR(bwn_markup_to_plain("<b>a</b> &amp; b"), "a & b");
 
     /* Summary: plain, newlines as spaces, controls dropped, limit. */
