@@ -1522,6 +1522,9 @@ authproto_take(authproto *a, char *type, char *out, size_t outlen)
     if (sscanf(a->rbuf, "%c %zu", type, &len) != 2)
         return -1;
     size_t hdr = (size_t)(nl - a->rbuf) + 1;
+    /* Um pacote que não cabe no buffer nunca chega inteiro: erro do protocolo. */
+    if (hdr >= sizeof a->rbuf || len > sizeof a->rbuf - hdr - 1)
+        return -1;
     if (a->rlen < hdr + len + 1)
         return 0;
     size_t n = len < outlen - 1 ? len : outlen - 1;
