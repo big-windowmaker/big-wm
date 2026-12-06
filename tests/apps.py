@@ -9,6 +9,7 @@
 #   big-wm-hp        PyQt5 ausente pelo python do HPLIP (python falso)
 """Testes dos wrappers big-wm-scrcpy, big-wm-airplay e big-wm-hp."""
 
+import ipaddress
 import os
 import socket
 import stat
@@ -98,6 +99,16 @@ def test_airplay(tmp):
     check(m.firewall_blocks() is False, "big-wm-airplay: perfil UxPlay liberado")
     rules(True, base + ["-A ufw-user-input -p tcp --dport 7000:7001 -j ACCEPT"])
     check(m.firewall_blocks() is False, "big-wm-airplay: faixa 7000:7001 liberada")
+    check(m.airplay_rules_present() is False, "big-wm-airplay: Fechar as portas sem regra do UxPlay")
+    # Configurar rede... libera só a rede local: vale na rede de casa, não em outra.
+    lan = ["-A ufw-user-input -p tcp -m multiport --dports 7000,7001,7100 -s 192.168.0.0/24 -j ACCEPT "
+           "-m comment --comment 'dapp_UxPlay'"]
+    rules(True, base + lan)
+    m.local_networks = lambda: [ipaddress.ip_network("192.168.0.0/24")]
+    check(m.firewall_blocks() is False, "big-wm-airplay: perfil UxPlay liberado para a rede local")
+    m.local_networks = lambda: [ipaddress.ip_network("10.1.0.0/16")]
+    check(m.firewall_blocks() is True, "big-wm-airplay: regra de outra rede tomada como liberada")
+    check(m.airplay_rules_present() is True, "big-wm-airplay: sem Fechar as portas com o UxPlay liberado")
     os.unlink(os.path.join(ufw, "user.rules"))
     check(m.firewall_blocks() is False, "big-wm-airplay: regras ilegíveis não viram aviso inventado")
     # Sem o pacote avahi, Configurar rede... (que só liga o serviço) não aparece.

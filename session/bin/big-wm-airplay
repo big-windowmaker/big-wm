@@ -21,7 +21,8 @@
 # - Firewall: o ufw do Big WindowMaker só deixa entrar o mDNS (5353/udp); o
 #   iPhone acha o receptor mas não conecta. O uxplay roda com -p (portas fixas
 #   7000, 7001, 7100/TCP e 6000, 6001, 7011/UDP) e o mesmo Configurar rede...
-#   libera essas portas no ufw (perfil "UxPlay").
+#   libera essas portas no ufw (perfil "UxPlay") só para a rede local de
+#   agora; Fechar as portas apaga essas regras.
 # - GStreamer: os "gst_value_collect_int_range: assertion ... failed" e
 #   "range start is not smaller than end for GstIntRange" vêm do
 #   xvimagesink, que o autovideosink escolhe pelo DISPLAY do XWayland: o
@@ -39,6 +40,8 @@
 
 import ctypes
 import gettext
+import ipaddress
+import json
 import os
 import re
 import shutil
@@ -118,10 +121,25 @@ def avahi_running():
         return False
 
 
+def local_networks():
+    """As redes IPv4 das interfaces com rota padrão: de onde o iPhone conecta
+    (as mesmas que o big-wm-airplay-setup libera)."""
+    def routes(*args):
+        out = subprocess.run(["ip", "-j", "-4", "route", "show", *args], capture_output=True, text=True,
+                             timeout=5, check=False).stdout
+        return json.loads(out or "[]")
+    try:
+        devs = {r.get("dev") for r in routes("default")}
+        return [ipaddress.ip_network(r["dst"]) for r in routes("proto", "kernel", "scope", "link")
+                if r.get("dev") in devs and "/" in r.get("dst", "")]
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError):
+        return []
+
+
 def firewall_blocks():
     """True só quando dá para saber: ufw ligado (ufw.conf) e regras do
-    usuário legíveis sem a porta 7000/tcp. Sem ufw ou sem como ler, False:
-    nada inventado."""
+    usuário legíveis sem a porta 7000/tcp aberta para a rede local. Sem ufw
+    ou sem como ler, False: nada inventado."""
     try:
         with open(os.path.join(UFW_CONF, "ufw.conf"), encoding="utf-8") as f:
             if not re.search(r"^\s*ENABLED\s*=\s*yes\s*$", f.read(), re.M):
@@ -130,21 +148,43 @@ def firewall_blocks():
             rules = f.read()
     except OSError:
         return False
+    networks = None
     for line in rules.splitlines():
         if not line.startswith("-A ufw-user-input") or "ACCEPT" not in line or "-p udp" in line:
             continue
-        if "-s " in line or "-i " in line:
+        if "-i " in line:
             continue
         m = re.search(r"--dports? (\S+)", line)
-        if m is None:
-            if "--dport" not in line:
-                return False  # tudo liberado
+        if m is None and "--dport" in line:
             continue
-        for part in m.group(1).split(","):
-            lo, _, hi = part.partition(":")
-            if lo.isdigit() and int(lo) <= 7000 <= int(hi or lo):
-                return False
+        if m is not None:
+            ranges = (part.partition(":") for part in m.group(1).split(","))
+            if not any(lo.isdigit() and int(lo) <= 7000 <= int(hi or lo) for lo, _, hi in ranges):
+                continue
+        source = re.search(r"-s (\S+)", line)
+        if source is None:
+            return False  # de qualquer origem
+        if networks is None:
+            networks = local_networks()
+        try:
+            allowed = ipaddress.ip_network(source.group(1), strict=False)
+        except ValueError:
+            continue
+        if any(net.version == allowed.version and net.subnet_of(allowed) for net in networks):
+            return False
     return True
+
+
+def airplay_rules_present():
+    """O ufw tem regras do perfil UxPlay (as que Fechar as portas apaga)?"""
+    for name in ("user.rules", "user6.rules"):
+        try:
+            with open(os.path.join(UFW_CONF, name), encoding="utf-8") as f:
+                if "'dapp_UxPlay'" in f.read():
+                    return True
+        except OSError:
+            continue
+    return False
 
 
 def socket_inodes(pid):
@@ -238,8 +278,13 @@ class Window(Gtk.ApplicationWindow):
         self.setup = Gtk.Button(label=_("Set up network..."))
         self.setup.set_no_show_all(True)
         self.setup.connect("clicked", self.on_setup)
+        self.close_ports = Gtk.Button(label=_("Close the ports"))
+        self.close_ports.set_tooltip_text(_("Removes the firewall rules that let AirPlay in."))
+        self.close_ports.set_no_show_all(True)
+        self.close_ports.connect("clicked", self.on_close_ports)
         self.toggle = Gtk.Button(label=_("Start"))
         self.toggle.connect("clicked", self.on_toggle)
+        buttons.pack_start(self.close_ports, False, False, 0)
         buttons.pack_start(self.setup, False, False, 0)
         buttons.pack_start(self.toggle, False, False, 0)
         grid.attach(buttons, 1, 2, 3, 1)
@@ -274,6 +319,7 @@ class Window(Gtk.ApplicationWindow):
     def refresh_idle(self, extra=""):
         lines, need = self.problems()
         self.setup.set_visible(need)
+        self.close_ports.set_visible(airplay_rules_present())
         self.toggle.set_sensitive(shutil.which("uxplay") is not None)
         text = "○ " + _("Stopped.")
         if extra:
@@ -397,23 +443,33 @@ class Window(Gtk.ApplicationWindow):
     # -- rede -------------------------------------------------------------
 
     def on_setup(self, _button):
-        self.setup.set_sensitive(False)
-        self.set_state("◌ " + _("Asking for the administrator password..."))
-        args = ["pkexec", SETUP]
+        words = []
         if shutil.which("avahi-daemon") is not None and not avahi_running():
-            args.append("avahi")
+            words.append("avahi")
         if firewall_blocks():
-            args.append("firewall")
+            words.append("firewall")
+        self.run_setup(words)
+
+    def on_close_ports(self, _button):
+        self.run_setup(["firewall-off"])
+
+    def run_setup(self, words):
+        self.setup.set_sensitive(False)
+        self.close_ports.set_sensitive(False)
+        self.set_state("◌ " + _("Asking for the administrator password..."))
         try:
-            proc = Gio.Subprocess.new(args, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
+            proc = Gio.Subprocess.new(["pkexec", SETUP, *words],
+                                      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
         except GLib.Error as exc:
             self.setup.set_sensitive(True)
+            self.close_ports.set_sensitive(True)
             self.refresh_idle(GLib.markup_escape_text(exc.message))
             return
         proc.communicate_utf8_async(None, None, self.on_setup_done, None)
 
     def on_setup_done(self, proc, result, _data):
         self.setup.set_sensitive(True)
+        self.close_ports.set_sensitive(True)
         try:
             _ok, out, _err = proc.communicate_utf8_finish(result)
         except GLib.Error as exc:

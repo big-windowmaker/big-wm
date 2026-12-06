@@ -185,15 +185,23 @@ Detalhes:
   (<modelo>)` do uxplay.
 - O uxplay morre com a janela (fechar = parar), com SIGTERM/SIGINT/SIGHUP no
   controle e até com `kill -9` dele (`PR_SET_PDEATHSIG`).
-- Diagnóstico sem root e sem inventar: Avahi por `avahi-daemon --check`;
-  firewall só quando `/etc/ufw/ufw.conf` diz `ENABLED=yes` **e** o
-  `user.rules` é legível sem regra para 7000/tcp.
+- Diagnóstico sem root e sem inventar: Avahi por `avahi-daemon --check`
+  (sem o pacote `avahi`, a janela diz que falta instalá-lo); firewall só
+  quando `/etc/ufw/ufw.conf` diz `ENABLED=yes` **e** o `user.rules` é
+  legível sem regra para 7000/tcp que valha para a rede local (a das
+  interfaces com rota padrão).
 - **Configurar rede...** roda `pkexec /usr/lib/big-wm/big-wm-airplay-setup
   [avahi] [firewall]` (senha de administrador, só por clique):
-  `systemctl enable --now avahi-daemon.service` e `ufw allow UxPlay`
-  (perfil `/etc/ufw/applications.d/big-wm-uxplay`, com as portas do `-p`).
-  **Nada roda sozinho**: nem no login, nem na instalação. (Não executado
-  nos testes: o laboratório bloqueia systemctl e o barramento do sistema.)
+  `systemctl enable --now avahi-daemon.service` e, para cada rede local,
+  `ufw allow from <rede> to any app UxPlay` (perfil
+  `/etc/ufw/applications.d/big-wm-uxplay`, com as portas do `-p`): numa
+  rede pública, as portas não ficam abertas para qualquer origem.
+- **Fechar as portas** (aparece quando o ufw tem regras do UxPlay) roda o
+  mesmo auxiliar com `firewall-off`, que apaga todas as regras do perfil
+  UxPlay (as que o `ufw show added` lista).
+  **Nada roda sozinho**: nem no login, nem na instalação. Os testes rodam o
+  auxiliar como root num namespace de usuário (`unshare -r`), com
+  `systemctl`, `ufw` e `ip` falsos.
 
 Entrada: `org.bigwindowmaker.AirPlay.desktop` ("Receptor AirPlay",
 `Exec=big-wm-airplay`, `TryExec=uxplay`).
@@ -210,10 +218,11 @@ Entrada: `org.bigwindowmaker.AirPlay.desktop` ("Receptor AirPlay",
 - X11 (Xvfb + startbigwm): mesma janela, sem `-vs` (autovideosink).
 - Host (sem janela): `uxplay -vs waylandsink` 0 avisos × 24 com o padrão.
 - `tests/apps.py`: ufw da ISO bloqueia; desligado, perfil UxPlay ou faixa
-  7000:7001 liberam; regras ilegíveis não viram aviso; conexão TCP
-  estabelecida × só LISTEN.
+  7000:7001 liberam; a regra da rede local vale nela e não em outra;
+  regras ilegíveis não viram aviso; sem o `avahi`, nada de Configurar
+  rede...; conexão TCP estabelecida × só LISTEN.
 - **Não testado**: espelhamento com iPhone/iPad real (sem aparelho Apple) e
-  o `big-wm-airplay-setup` com root.
+  o `big-wm-airplay-setup` com o ufw e o systemctl de verdade.
 
 ## Entradas de menu para o integrador
 

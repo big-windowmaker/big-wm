@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 17:12-0300\n"
+"POT-Creation-Date: 2026-12-06 17:16-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -76,93 +76,101 @@ msgid_plural "%d monitors found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: session/bin/big-wm-airplay:208 session/bin/big-wm-airplay:470
+#: session/bin/big-wm-airplay:248 session/bin/big-wm-airplay:526
 msgid "AirPlay receiver"
 msgstr ""
 
-#: session/bin/big-wm-airplay:226
+#: session/bin/big-wm-airplay:266
 msgid "Network name:"
 msgstr ""
 
-#: session/bin/big-wm-airplay:231
+#: session/bin/big-wm-airplay:271
 msgid "Status:"
 msgstr ""
 
-#: session/bin/big-wm-airplay:238
+#: session/bin/big-wm-airplay:278
 msgid "Set up network..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:241 session/bin/big-wm-airplay:386
+#: session/bin/big-wm-airplay:281
+msgid "Close the ports"
+msgstr ""
+
+#: session/bin/big-wm-airplay:282
+msgid "Removes the firewall rules that let AirPlay in."
+msgstr ""
+
+#: session/bin/big-wm-airplay:285 session/bin/big-wm-airplay:432
 msgid "Start"
 msgstr ""
 
-#: session/bin/big-wm-airplay:259
+#: session/bin/big-wm-airplay:304
 msgid "The <b>uxplay</b> package is not installed."
 msgstr ""
 
-#: session/bin/big-wm-airplay:262
+#: session/bin/big-wm-airplay:307
 msgid ""
 "Discovery is off: the <b>avahi</b> package is not installed, so the iPhone "
 "cannot find this computer."
 msgstr ""
 
-#: session/bin/big-wm-airplay:266
+#: session/bin/big-wm-airplay:311
 msgid ""
 "Discovery is off: the <b>Avahi</b> service (avahi-daemon) is not running, so "
 "the iPhone cannot find this computer."
 msgstr ""
 
-#: session/bin/big-wm-airplay:270
+#: session/bin/big-wm-airplay:315
 msgid ""
 "The firewall (ufw) blocks the AirPlay ports (7000, 7001, 7100/TCP and 6000, "
 "6001, 7011/UDP)."
 msgstr ""
 
-#: session/bin/big-wm-airplay:278
+#: session/bin/big-wm-airplay:324
 msgid "Stopped."
 msgstr ""
 
-#: session/bin/big-wm-airplay:307
+#: session/bin/big-wm-airplay:353
 msgid "Stop"
 msgstr ""
 
-#: session/bin/big-wm-airplay:308
+#: session/bin/big-wm-airplay:354
 msgid "Starting..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:350
+#: session/bin/big-wm-airplay:396
 msgid "a device"
 msgstr ""
 
-#: session/bin/big-wm-airplay:351
+#: session/bin/big-wm-airplay:397
 #, python-format
 msgid "Connected: <b>%s</b> is mirroring."
 msgstr ""
 
-#: session/bin/big-wm-airplay:353
+#: session/bin/big-wm-airplay:399
 #, python-format
 msgid ""
 "Visible on the network as <b>%s</b>; waiting for a connection.\n"
 "On the iPhone or iPad: Control Center › Screen Mirroring."
 msgstr ""
 
-#: session/bin/big-wm-airplay:361
+#: session/bin/big-wm-airplay:407
 msgid "Stopping..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:389
+#: session/bin/big-wm-airplay:435
 msgid "The receiver could not announce itself on the network (DNS-SD)."
 msgstr ""
 
-#: session/bin/big-wm-airplay:392
+#: session/bin/big-wm-airplay:438
 msgid "uxplay stopped:"
 msgstr ""
 
-#: session/bin/big-wm-airplay:401
+#: session/bin/big-wm-airplay:459
 msgid "Asking for the administrator password..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:424
+#: session/bin/big-wm-airplay:480
 msgid "Setup cancelled."
 msgstr ""
 

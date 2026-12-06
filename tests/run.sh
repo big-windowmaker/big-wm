@@ -2409,28 +2409,64 @@ if python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
 else
 	echo "aviso: sem GTK 3 (gi), tests/apps.py pulado" >&2
 fi
-# Configurar rede... do AirPlay (big-wm-airplay-setup, pelo pkexec): sem root
-# recusa; como root (uid 0 num namespace de usuário), recusa a palavra
-# desconhecida. O systemctl, o ufw e o ip falsos anotam cada chamada.
+# Configurar rede... e Fechar as portas do AirPlay (big-wm-airplay-setup,
+# pelo pkexec): sem root recusa; como root (uid 0 num namespace de usuário),
+# recusa a palavra desconhecida antes de agir, libera o perfil UxPlay só para
+# as redes da interface com rota padrão (a ponte do Docker não) e apaga só as
+# regras do UxPlay. O systemctl, o ufw e o ip falsos anotam cada chamada.
 as=$(mktemp -d)
 mkdir "$as/bin"
-for c in systemctl ufw ip; do
-	printf '#!/bin/sh\necho "%s $*" >>"%s/chamadas"\n' "$c" "$as" >"$as/bin/$c"
-	chmod +x "$as/bin/$c"
-done
-PATH="$as/bin:$PATH" bash session/lib/big-wm-airplay-setup avahi firewall 2>/dev/null
+printf '#!/bin/sh\necho "systemctl $*" >>"%s/chamadas"\n' "$as" >"$as/bin/systemctl"
+cat >"$as/bin/ufw" <<EOF
+#!/bin/sh
+echo "ufw \$*" >>"$as/chamadas"
+[ "\$*" = "show added" ] && printf '%s\n' "Added user rules (see 'ufw status' for running firewall):" \
+	'ufw allow 22/tcp' 'ufw allow UxPlay' 'ufw allow from 192.168.0.0/24 to any app UxPlay'
+exit 0
+EOF
+cat >"$as/bin/ip" <<'EOF'
+#!/bin/sh
+case "$*" in
+"-o route show default") echo 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' ;;
+"-o -4 route show proto kernel scope link dev enp1s0") echo '192.168.0.0/24 proto kernel scope link src 192.168.0.5' ;;
+"-o -4 route show proto kernel scope link dev docker0") echo '172.17.0.0/16 proto kernel scope link src 172.17.0.1' ;;
+"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' ;;
+esac
+EOF
+chmod +x "$as/bin/systemctl" "$as/bin/ufw" "$as/bin/ip"
+echo IPV6=yes >"$as/ufw-default"
+setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
+words=(avahi firewall)
+setup env 2>/dev/null
 [ $? = 1 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu sem root"
 if unshare -r true 2>/dev/null; then
-	PATH="$as/bin:$PATH" unshare -r bash session/lib/big-wm-airplay-setup qualquer 2>/dev/null
-	[ $? = 2 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: aceitou uma palavra desconhecida"
-	PATH="$as/bin:$PATH" unshare -r bash session/lib/big-wm-airplay-setup avahi
+	words=(avahi qualquer)
+	setup unshare -r 2>/dev/null
+	[ $? = 2 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu antes de recusar uma palavra desconhecida"
+	words=(avahi)
+	setup unshare -r
 	[ "$(cat "$as/chamadas")" = "systemctl enable --now avahi-daemon.service" ] ||
 		fail "big-wm-airplay-setup avahi: $(cat "$as/chamadas")"
+	rm "$as/chamadas"
+	words=(firewall)
+	setup unshare -r
+	[ "$(grep -v '^ufw app info' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw allow from 2804:14c:5b81:1::/64 to any app UxPlay' \
+		'ufw allow from fe80::/64 to any app UxPlay')" ] ||
+		fail "big-wm-airplay-setup firewall: $(cat "$as/chamadas")"
+	rm "$as/chamadas"
+	words=(firewall-off)
+	setup unshare -r
+	[ "$(grep -v '^ufw show added' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw --force delete allow UxPlay' \
+		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay')" ] ||
+		fail "big-wm-airplay-setup firewall-off: $(cat "$as/chamadas")"
 else
 	echo "aviso: sem namespace de usuário (unshare -r), big-wm-airplay-setup como root pulado" >&2
 fi
 rm -rf "$as"
-pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas"
+pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local, e fechadas"
 # O microfone na bandeja (big-wm-mic-tray, em C, do make install acima) com
 # CLI, wpctl e pactl falsos num dbus-daemon próprio: estado, item, menu.
 if out=$(env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY timeout -k 5 120 \
