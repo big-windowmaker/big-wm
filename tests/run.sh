@@ -3153,6 +3153,18 @@ env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$i
 	grep -qx 'gtk-icon-theme-name=Papirus' "$it/cfg/gtk-3.0/settings.ini" &&
 	grep -qx 'gtk-icon-theme-name=Papirus' "$it/cfg/gtk-4.0/settings.ini" ||
 	fail "big-wm-theme icons não gravou o tema nos settings.ini"
+# Nome com & e \ (especiais na substituição do sed), inserido num
+# settings.ini sem a chave e depois trocado no lugar.
+ith "$it/sys/icons/A&B\\c" $'Name=AB\nDirectories=a'
+printf '[Settings]\n' >"$it/cfg/gtk-4.0/settings.ini"
+for _ in 1 2; do
+	env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$it/sys" XDG_CONFIG_HOME="$it/cfg" \
+		BIGWM_ICONSDIR="$it/none" BIGWM_LIBDIR="$PWD/session/lib" bash session/bin/big-wm-theme icons 'A&B\c' 2>/dev/null
+	grep -qxF 'gtk-icon-theme-name=A&B\c' "$it/cfg/gtk-4.0/settings.ini" ||
+		fail "big-wm-theme icons 'A&B\\c': $(cat "$it/cfg/gtk-4.0/settings.ini")"
+done
+env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$it/sys" XDG_CONFIG_HOME="$it/cfg" \
+	BIGWM_ICONSDIR="$it/none" BIGWM_LIBDIR="$PWD/session/lib" bash session/bin/big-wm-theme icons Papirus 2>/dev/null
 # XSETTINGS (sessão X11 com xsettingsd): tema GTK do modo e ícones em uso.
 grep -qx 'Net/IconThemeName "Papirus"' "$it/cfg/big-wm/xsettingsd.conf" &&
 	grep -qx 'Net/ThemeName "OneStepBack"' "$it/cfg/big-wm/xsettingsd.conf" ||
