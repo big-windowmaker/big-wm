@@ -3741,6 +3741,17 @@ printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDat
 got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/p" session/bin/big-wm-lock)
 	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
 [ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
+# Wayland sem o swayidle: o "loginctl lock-session" pelo caminho que o logind
+# dá à sessão (o de um id "c2" não é "_3c2").
+printf '#!/bin/sh\nexit 1\n' >"$bl_dir/bin/swayidle"
+# shellcheck disable=SC2016 # o texto é o script
+printf '#!/bin/sh\ncase "$1 $*" in\ncall*" c2") echo "(objectpath '\''/org/freedesktop/login1/session/c2'\'',)" ;;\nmonitor*) echo "$*" >"%s/monitor" ;;\n*) exit 1 ;;\nesac\n' \
+	"$bl_dir" >"$bl_dir/bin/gdbus"
+chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus"
+env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_SESSION_TYPE=wayland XDG_SESSION_ID=c2 \
+	bash session/bin/big-wm-lock --watch >/dev/null 2>&1 </dev/null
+grep -qF -- "--object-path /org/freedesktop/login1/session/c2" "$bl_dir/monitor" 2>/dev/null ||
+	fail "big-wm-lock --watch: lock-session do logind num caminho errado"
 rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||

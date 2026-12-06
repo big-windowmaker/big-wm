@@ -53,9 +53,12 @@ if [ "${1:-}" = --watch ]; then
 	# libera a suspensão depois que a tela está bloqueada.
 	swayidle -w before-sleep "$0 --before-sleep" lock "$0"
 	# Sem o protocolo de inatividade (ext-idle-notify) no compositor o
-	# swayidle não sobe: atende só o "loginctl lock-session".
-	exec gdbus monitor --system --dest org.freedesktop.login1 \
-		--object-path "/org/freedesktop/login1/session/_3${XDG_SESSION_ID:-auto}" |
+	# swayidle não sobe: atende só o "loginctl lock-session". O caminho da
+	# sessão vem do logind (o de um id como "c1" não é "_3" + id).
+	session=$(gdbus call --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 \
+		--method org.freedesktop.login1.Manager.GetSession "${XDG_SESSION_ID:-auto}") || exit 1
+	session=${session#*\'}
+	exec gdbus monitor --system --dest org.freedesktop.login1 --object-path "${session%%\'*}" |
 		while read -r line; do
 			case $line in *".Session.Lock ()"*) "$0" ;; esac
 		done
