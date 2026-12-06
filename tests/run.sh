@@ -2950,12 +2950,15 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		[ "$("$xk/xk" --protected wmaker wmclock big-wm-tray wlmdock Xwayland systemd dbus-daemon pipewire firefox xterm python3 | tr '\n' ' ')" = \
 			"wmaker protegido wmclock protegido big-wm-tray protegido wlmdock protegido Xwayland protegido systemd protegido dbus-daemon protegido pipewire protegido firefox livre xterm livre python3 livre " ] ||
 			fail "big-wm-xkill: nomes protegidos"
-		# A recusa por PID: o PID 1, um ancestral, um serviço da sessão (comm
-		# cortado em 15 bytes, como o do diálogo do portal), outro usuário; um
-		# aplicativo passa.
-		for xk_name in xdg-desktop-portal-gtk firefox; do
+		# A mesma recusa por PID, que a lista do Wayland (big-wm-kill) usa: o
+		# PID 1, um ancestral, um serviço da sessão (comm cortado em 15 bytes,
+		# como o do diálogo do portal), outro usuário; um aplicativo passa. O
+		# big-wm-kill não adivinha entre duas instâncias nem aceita o PID que o
+		# D-Bus der de outro usuário.
+		for xk_name in xdg-desktop-portal-gtk firefox bwkilltest; do
 			ln -s "$(command -v sleep)" "$xk/$xk_name"
 		done
+		ln -s xk "$xk/big-wm-xkill"
 		"$xk/xdg-desktop-portal-gtk" 30 &
 		xk_portal=$!
 		"$xk/firefox" 30 &
@@ -2988,6 +2991,27 @@ for e in os.listdir("/proc"):
 		else
 			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
 		fi
+		env -u DISPLAY PATH="$xk:$PATH" python3 -I - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/bwkilltest" <<'PY' ||
+import importlib.machinery, importlib.util, os, subprocess, sys
+loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
+kill = importlib.util.module_from_spec(importlib.util.spec_from_loader("big_wm_kill", loader))
+loader.exec_module(kill)
+portal, app = int(sys.argv[2]), int(sys.argv[3])
+assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
+kill.pid_from_dbus = lambda _app_id: 1
+assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
+one = subprocess.Popen([sys.argv[4], "30"])
+two = subprocess.Popen([sys.argv[4], "30"])
+assert kill.find_pid("bwkilltest") is None, "escolheu uma de duas instâncias"
+two.kill()
+two.wait()
+assert kill.find_pid("bwkilltest") == one.pid, "instância única não encontrada"
+one.kill()
+one.wait()
+os.environ["PATH"] = "/nonexistent"
+assert kill.protected(app), "sem o big-wm-xkill, encerrou mesmo assim"
+PY
+			fail "big-wm-kill: recusa e escolha do processo (Wayland)"
 		kill "$xk_portal" "$xk_app"
 		wait "$xk_portal" "$xk_app" 2>/dev/null
 	else
