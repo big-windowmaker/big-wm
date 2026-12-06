@@ -3905,6 +3905,9 @@ mkdir -p "$nt/home/.config/dunst" && : >"$nt/home/.config/dunst/dunstrc"
 nd=$(HOME=$nt/home XDG_CONFIG_HOME=$nt/home/.config PATH=$nt/bin:$PATH bash session/bin/big-wm-notifyd)
 [ "$nd" = "dunst " ] || fail "big-wm-notifyd: o dunstrc do usuário deveria manter o dunst ($nd)"
 rm "$nt/home/.config/dunst/dunstrc"
+# Sem sessão do logind: a de quem roda os testes não entra na conta.
+printf '#!/bin/sh\nexit 0\n' >"$nt/bin/loginctl"
+chmod +x "$nt/bin/loginctl"
 for d in WindowMaker wlmaker; do
 	HOME=$nt/home XDG_CONFIG_HOME=$nt/home/.config PATH=$nt/bin:$PATH XDG_CURRENT_DESKTOP=$d \
 		bash session/lib/big-wm-autostart-condition notifications &&
