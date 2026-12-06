@@ -65,8 +65,9 @@
 # do Dock) e o número da página preto ou cinza-claro.
 #
 # Preferências em ~/.config/big-wm/tray (chave=valor, as opções do
-# wmsystemtray): small=true (ícones de 16×16) e fgcolor=#rrggbb (cor do
-# número da página; padrão: a do modo).
+# wmsystemtray): small=true (ícones de 16×16), icons=auto|symbolic|
+# monochrome|original (estilo dos ícones) e fgcolor=#rrggbb (cor do número da
+# página; padrão: a do modo).
 
 import gettext
 import math
