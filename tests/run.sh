@@ -3410,6 +3410,8 @@ EOF
 ln -s ../usr/lib/os-release "$nr/etc/os-release"
 printf 'DISTRIB_ID="BigCommunity based in Manjaro Linux"\nDISTRIB_RELEASE="1.8.0"\nDISTRIB_DESCRIPTION="BigCommunity"\n' >"$nr/etc/lsb-release"
 printf 'Manjaro Linux \\r (\\l)\n\n' >"$nr/etc/issue"
+mkdir "$nr/base"
+cp "$nr/usr/lib/os-release" "$nr/etc/lsb-release" "$nr/etc/issue" "$nr/base/"
 for _ in 1 2; do # o hook roda a cada atualização: o resultado não pode acumular
 	BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou"
 done
@@ -3425,9 +3427,24 @@ grep -qx 'DISTRIB_DESCRIPTION="Big WindowMaker, based on BigLinux"' "$nr/etc/lsb
 	fail "big-wm-name: lsb-release $(tr '\n' ' ' <"$nr/etc/lsb-release")"
 [ "$(head -n1 "$nr/etc/issue")" = 'Big WindowMaker, based on BigLinux \r (\l)' ] ||
 	fail "big-wm-name: /etc/issue $(head -n1 "$nr/etc/issue")"
-grep -rqi 'bigcommunity, based\|communitybig' "$nr" && fail "big-wm-name: sobrou a marca BigCommunity"
+grep -rqi 'bigcommunity, based\|communitybig' "$nr" --exclude-dir=base --exclude-dir=var &&
+	fail "big-wm-name: sobrou a marca BigCommunity"
+# Remover o pacote (pre_remove: --restore) devolve as versões dos pacotes
+# donos; uma atualização do filesystem no meio troca a versão guardada.
+sed -i 's/^BUILD_ID=rolling$/BUILD_ID=26.0/' "$nr/base/os-release"
+cp "$nr/base/os-release" "$nr/usr/lib/os-release"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou depois do filesystem"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-name --restore falhou"
+cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
+	cmp -s "$nr/etc/issue" "$nr/base/issue" ||
+	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
+[ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
+[ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
+	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
+	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"
 rm -rf "$nr"
-pass "big-wm-name (os-release, lsb-release, /etc/issue)"
+pass "big-wm-name (os-release, lsb-release, /etc/issue; removido, devolve os da base)"
 
 # Tela de login de reserva (big-wm-display-manager): o estado de 2026-11-14,
 # display-manager.service apontando para o wdm que o pamac removeu, com o

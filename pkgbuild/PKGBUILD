@@ -389,9 +389,11 @@ package_big-wm-name() {
 	arch=('any')
 	depends=('bash' 'sed' 'grep')
 	# Faz o mesmo papel do bigcommunity-name, com o nome do Big WindowMaker.
+	# Sem replaces: só entra instalado de propósito (pela ISO), não por um
+	# -Syu de um sistema de outra edição com o repositório [big-wm].
 	provides=('bigcommunity-name')
 	conflicts=('bigcommunity-name')
-	replaces=('bigcommunity-name')
+	install=big-wm-name.install
 
 	cd big-wm
 	make DESTDIR="$pkgdir" install-name
