@@ -199,6 +199,19 @@ class X11(Base):
         # O pedido vale uma vez por sessão; o Wayland ainda tem o dele.
         self.assertEqual(self.read(os.path.join(self.config, "big-wm", "dock-audio-restore")), "wayland\n")
 
+    def test_restore_waits_for_room(self):
+        """Guards: regression: a restore that does not fit stays requested."""
+        default = self.read(os.path.join(ROOT, "data", "GNUstep", "Defaults", "WMState"))
+        self.write(self.state, default)
+        self.run_helper("--restore")
+        r = self.run_helper("x11", height="600")      # 10 ladrilhos = 650
+        self.assertIn("não cabe", r.stderr)
+        self.assertEqual(self.read(self.state), default)
+        restore = os.path.join(self.config, "big-wm", "dock-audio-restore")
+        self.assertEqual(self.read(restore), "x11\nwayland\n")
+        self.run_helper("x11")
+        self.assertEqual(self.read(restore), "wayland\n")
+
     def test_restore_default_is_default(self):
         """Guards: persisted data: restore gives the shipped X11 Dock order."""
         default = self.read(os.path.join(ROOT, "data", "GNUstep", "Defaults", "WMState"))

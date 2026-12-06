@@ -25,7 +25,8 @@
 # abaixo da bandeja; Wayland: State.plist, acima do desligar e da bandeja):
 # logo depois do ladrilho que os precede no padrão e que o usuário ainda
 # tem no Dock (senão, logo antes do que os segue); wmix trocado, duplicatas
-# tiradas. Sem o padrão, o pedido fica para o próximo login.
+# tiradas. Sem lugar no Dock (X11, tela baixa) ou sem o padrão, o pedido
+# fica para o próximo login.
 #
 #   big-wm-dock-audio x11 [WMState]          migração do X11 (startbigwm)
 #   big-wm-dock-audio wayland                migração do Wayland
@@ -214,7 +215,7 @@ def array_edits(text, entries, restore, height, has_mixer, has_music):
         keep = [e for e in entries if e not in drop and e.pos and e.pos[0] == x and e.pos[1] > y]
         last = y + 2 + len(keep)
         if height and (last + 1) * TILE > height:
-            return [], f"o Dock não cabe na tela ({height} linhas)", True
+            return [], f"o Dock não cabe na tela ({height} linhas)", False
         edits = [(e.start, e.end, "\x00") for e in drop]   # tirados (vírgula abaixo)
         for i, e in enumerate(sorted(keep, key=lambda e: e.pos[1])):
             edits.append((e.start, e.end, with_position(e.text, (x, y + 3 + i))))
@@ -318,15 +319,21 @@ def x11(state, restore):
         with open(state, encoding="utf-8") as f:
             text = f.read()
     except OSError:
-        return 0                        # conta nova: o padrão já vem assim
+        # conta nova: o padrão já vem assim
+        if restore:
+            clear_restore("x11")
+        return 0
     new, what, done = x11_layout(text, restore, screen_height())
     if new is not None and new != text:
         write_atomic(state, new)
     log(f"Dock do X11: {what}")
     # Sem lugar no Dock (tela baixa) ou sem Dock ainda: tenta no próximo
-    # login. O resto (feito, já tinha, tirado pelo usuário) não volta.
+    # login, a migração e o pedido de restaurar. O resto (feito, já tinha,
+    # tirado pelo usuário) não volta.
     if done:
         set_mark(name)
+        if restore:
+            clear_restore("x11")
     return 0
 
 
@@ -530,6 +537,8 @@ def wayland(restore):
             write_atomic(dockapps, dumps(new_doc) + "\n")
         log(f"Dock do wlmaker: {what}")
     set_mark(name)
+    if restore:
+        clear_restore("wayland")
     return 0
 
 
@@ -548,20 +557,21 @@ def request_restore():
     return 0
 
 
-def pending_restore(session):
+def restore_requests():
     try:
         with open(RESTORE, encoding="utf-8") as f:
-            pending = [line.strip() for line in f if line.strip()]
-    except OSError:
-        return False
-    if session not in pending:
-        return False
-    rest = [s for s in pending if s != session]
+            return [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def clear_restore(session):
+    """O pedido de restaurar da sessão foi atendido."""
+    rest = [s for s in restore_requests() if s != session]
     if rest:
         write_atomic(RESTORE, "\n".join(rest) + "\n")
     else:
         os.unlink(RESTORE)
-    return True
 
 
 def default_dock_order(session):
@@ -596,9 +606,9 @@ def main(argv):
         return request_restore()
     if argv[1] == "x11":
         state = argv[2] if len(argv) > 2 else os.path.join(GNUSTEP, "Defaults", "WMState")
-        return x11(state, default_dock_order("x11") if pending_restore("x11") else None)
+        return x11(state, default_dock_order("x11") if "x11" in restore_requests() else None)
     if argv[1] == "wayland":
-        return wayland(default_dock_order("wayland") if pending_restore("wayland") else None)
+        return wayland(default_dock_order("wayland") if "wayland" in restore_requests() else None)
     print(f"big-wm-dock-audio: comando desconhecido: {argv[1]}", file=sys.stderr)
     return 2
 
