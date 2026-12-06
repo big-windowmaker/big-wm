@@ -291,10 +291,13 @@ FALHAR=1 grrun --auto
 # Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
 # boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
 # volta a cada boot).
-for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"'; do
+for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"' \
+	'GRUB_TERMINAL_OUTPUT="console" # menu em texto'; do
 	grreset uefi
 	monitor HDMI-A-1 1920x1080
 	echo "$grterm" >>"$gr/raiz/etc/default/grub"
+	# shellcheck disable=SC2016 # o $ é do arquivo do grub.d
+	printf 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX quiet"\n' >"$gr/raiz/etc/default/grub.d/50-outro.cfg"
 	rm -f "$gr/mkconfig.log"
 	grrun --primeiro-boot && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
 		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
