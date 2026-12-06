@@ -189,18 +189,6 @@ pixbuf_from_image_data(GVariant *v)
     return pb;
 }
 
-static GdkPixbuf *
-pixbuf_from_path(const char *path)
-{
-    if (!path || !*path)
-        return NULL;
-    g_autofree char *file = g_str_has_prefix(path, "file://") ? g_filename_from_uri(path, NULL, NULL)
-                                                              : g_strdup(path);
-    if (!file || !g_path_is_absolute(file))
-        return NULL;
-    return gdk_pixbuf_new_from_file_at_size(file, BWN_IMAGE_LOAD, BWN_IMAGE_LOAD, NULL);
-}
-
 static gboolean
 desktop_entry_valid(const char *s)
 {
@@ -345,7 +333,7 @@ handle_notify(GVariant *params, const char *sender)
     for (gsize i = 0; i < G_N_ELEMENTS(path_keys) && !n->image; i++)
         if ((v = g_variant_lookup_value(hints, path_keys[i], G_VARIANT_TYPE_STRING))) {
             const char *p = g_variant_get_string(v, NULL);
-            n->image = pixbuf_from_path(p);
+            n->image = bwn_pixbuf_from_file(p, BWN_IMAGE_LOAD);
             if (!n->image && !n->app_icon && *p && !strchr(p, '/'))
                 n->app_icon = g_strdup(p); /* an icon name given as image-path */
             g_variant_unref(v);

@@ -19,6 +19,7 @@
 #define BWN_MAX_IMAGE_SIDE 2048 /* pixels, image-data */
 #define BWN_MAX_ACTIVE 256      /* notifications still open in the protocol */
 #define BWN_IMAGE_LOAD 400      /* pixels, image-path and GNotification files */
+#define BWN_MAX_IMAGE_FILE (64 << 20) /* bytes, an image or icon file a sender names */
 
 typedef enum {
     BWN_URGENCY_LOW = 0,
@@ -155,6 +156,7 @@ gboolean bwn_center_visible(void);
 gboolean bwn_wayland(void);
 gboolean bwn_dark(void);
 void bwn_style_init(void);
+GdkPixbuf *bwn_pixbuf_from_file(const char *name, int px);
 GdkPixbuf *bwn_icon_for(BwnNotif *n, int size, int scale);
 GdkPixbuf *bwn_app_icon_for(BwnNotif *n, int size, int scale);
 GtkWidget *bwn_icon_widget(BwnNotif *n, int size);

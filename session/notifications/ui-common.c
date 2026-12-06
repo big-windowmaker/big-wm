@@ -4,8 +4,12 @@
  * ~/.config/big-wm/theme as big-wm-theme writes it), icons, sound.
  */
 #include "bwn.h"
+#include <fcntl.h>
 #include <gio/gdesktopappinfo.h>
+#include <gio/gunixinputstream.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
 #endif
@@ -185,16 +189,37 @@ fit(GdkPixbuf *pb, int px)
     return r;
 }
 
+/* An image file a sender names (absolute path or file:// URI), scaled while
+ * loading to fit px. Only a regular file, opened without blocking: a FIFO or
+ * a device would hang the main loop. */
+GdkPixbuf *
+bwn_pixbuf_from_file(const char *name, int px)
+{
+    if (!name || !*name)
+        return NULL;
+    g_autofree char *path = g_str_has_prefix(name, "file://") ? g_filename_from_uri(name, NULL, NULL)
+                                                              : g_strdup(name);
+    if (!path || !g_path_is_absolute(path))
+        return NULL;
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return NULL;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > BWN_MAX_IMAGE_FILE) {
+        close(fd);
+        return NULL;
+    }
+    g_autoptr(GInputStream) in = g_unix_input_stream_new(fd, TRUE);
+    return gdk_pixbuf_new_from_stream_at_scale(in, px, px, TRUE, NULL, NULL);
+}
+
 static GdkPixbuf *
 load_named(const char *name, int px)
 {
     if (!name || !*name)
         return NULL;
-    if (g_path_is_absolute(name) || g_str_has_prefix(name, "file://")) {
-        g_autofree char *file = g_str_has_prefix(name, "file://") ? g_filename_from_uri(name, NULL, NULL)
-                                                                  : g_strdup(name);
-        return file ? fit(gdk_pixbuf_new_from_file_at_size(file, px, px, NULL), px) : NULL;
-    }
+    if (g_path_is_absolute(name) || g_str_has_prefix(name, "file://"))
+        return fit(bwn_pixbuf_from_file(name, px), px);
     if (strchr(name, '/'))
         return NULL;
     return fit(gtk_icon_theme_load_icon(gtk_icon_theme_get_default(), name, px,

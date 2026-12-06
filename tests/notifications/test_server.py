@@ -20,6 +20,7 @@ from gi.repository import Gio, GLib
 BIN = sys.argv[1]
 FDO = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
 CTL = ("org.bigwindowmaker.Notifications", "/org/bigwindowmaker/Notifications", "org.bigwindowmaker.Notifications")
+GTK = ("org.gtk.Notifications", "/org/gtk/Notifications", "org.gtk.Notifications")
 failures = []
 
 
@@ -133,6 +134,21 @@ notify(summary="path", hints={"image-path": GLib.Variant("s", "/nonexistent/x.pn
                               "urgency": GLib.Variant("u", 99)}, timeout=100)
 check(p.poll() is None, "server survives hostile input")
 
+# 6a. A FIFO named as an image or an icon is refused unopened: open() would
+#     block the server until a writer comes.
+fifo = tmp + "/fifo.png"
+os.mkfifo(fifo)
+try:
+    notify(summary="fifo image", hints={"image-path": GLib.Variant("s", fifo)}, timeout=100)
+    notify(summary="fifo uri", hints={"image-path": GLib.Variant("s", "file://" + fifo)}, timeout=100)
+    notify(icon=fifo, summary="fifo icon", timeout=100)
+    call(GTK, "AddNotification", GLib.Variant("(ssa{sv})", ("org.test.Fifo", "f1", {
+        "title": GLib.Variant("s", "fifo"), "icon": Gio.FileIcon.new(Gio.File.new_for_path(fifo)).serialize()})))
+    status()
+except GLib.Error as err:
+    p.kill()
+    raise SystemExit(f"FAIL: a FIFO image blocks the server ({err.message})") from err
+
 # 6b. A replacement after the balloon is gone pops nothing up; its old
 #     (hidden) expiry never closes the replacement.
 h = notify(app="Repl", summary="first", timeout=1200)
@@ -234,7 +250,6 @@ check(st["total"] == 3, f"history read back: {st} (before restart {total})")
 
 # 11b. org.gtk.Notifications (GNotification): added, replaced by id,
 #      removed; invalid application ids refused.
-GTK = ("org.gtk.Notifications", "/org/gtk/Notifications", "org.gtk.Notifications")
 before = status()["total"]
 note = {"title": GLib.Variant("s", "Mensagem"), "body": GLib.Variant("s", "<b>oi</b> & tchau"),
         "default-action": GLib.Variant("s", "app.open"),
