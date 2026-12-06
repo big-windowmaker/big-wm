@@ -445,6 +445,28 @@ class SessionTest(unittest.TestCase):
                     os.environ[k] = v
 
 
+    def test_reload_only_session_wlmaker_that_reloads(self):
+        # SIGHUP só ao wlmaker da sessão que recarrega a configuração:
+        # qualquer outro processo terminaria com ele.
+        sent = []
+        saved = (ws.session_compositor, ws.wlmaker_pids, ws.wlmaker_can_reload, ws.os.kill)
+        try:
+            ws.os.kill = lambda pid, sig: sent.append((pid, sig))
+            ws.session_compositor = lambda: 4242
+            ws.wlmaker_can_reload = lambda pid: True
+            ws.wlmaker_pids = lambda: [7]
+            self.assertFalse(ws.reload_wlmaker())
+            ws.wlmaker_pids = lambda: [4242]
+            ws.wlmaker_can_reload = lambda pid: False
+            self.assertFalse(ws.reload_wlmaker())
+            self.assertEqual(sent, [])
+            ws.wlmaker_can_reload = lambda pid: True
+            self.assertTrue(ws.reload_wlmaker())
+        finally:
+            ws.session_compositor, ws.wlmaker_pids, ws.wlmaker_can_reload, ws.os.kill = saved
+        self.assertEqual(sent, [(4242, ws.signal.SIGHUP)])
+
+
 class SyncTest(unittest.TestCase):
     """Sincronização completa numa conta temporária."""
 
@@ -684,6 +706,51 @@ class SyncTest(unittest.TestCase):
         self.sync()
         self.assertEqual(self.read(".config/wlmaker/Theme.plist"), "// meu tema\n{ Name = Meu; }\n")
         self.assertEqual(self.wl("Config.plist")["ThemeFile"], "/usr/share/big-wm/wlmaker/Theme.plist")
+
+    def test_user_theme_file_untouched(self):
+        self.sync()
+        doc = ws.PlistDoc(self.read(".config/wlmaker/Config.plist"))
+        doc.set(("ThemeFile",), "/home/x/meu.plist")
+        self.write(".config/wlmaker/Config.plist", doc.text)
+        self.edit_wm(FTitleBack=["solid", "#ff0000"])
+        self.sync()
+        self.assertEqual(self.wl("Config.plist")["ThemeFile"], "/home/x/meu.plist")
+        self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
+
+    def test_invalid_result_not_written(self):
+        # Um Config.plist que o wlmaker recusaria (aqui, com <data>) não é
+        # gravado: o wlmaker não abriria.
+        self.sync()
+        before = self.read(".config/wlmaker/Config.plist")
+        self.edit_wm(CloseKey="Mod4+Q")
+        saved = ws.dumps
+        ws.dumps = lambda v, indent=0, step=2: "<00>"
+        try:
+            self.sync()
+        finally:
+            ws.dumps = saved
+        self.assertEqual(self.read(".config/wlmaker/Config.plist"), before)
+
+    def test_hand_set_values_kept_when_key_goes(self):
+        # Quando a chave do Window Maker some, sai do Config.plist só o valor
+        # que a sincronização pôs; um mudado à mão fica.
+        self.write("GNUstep/Defaults/WMWindowAttributes",
+                   '{ "Meu.App" = { NoCloseButton = Yes; }; "Outro.App" = { NoCloseButton = Yes; }; }\n')
+        self.edit_wm(CloseKey="Mod4+Q")
+        self.sync()
+        doc = ws.PlistDoc(self.read(".config/wlmaker/Config.plist"))
+        self.assertEqual(doc.get(("WindowAttributes", "Meu.App", "NoCloseButton")), "Yes")
+        doc.set(("WindowAttributes", "Meu.App", "NoCloseButton"), "No")
+        doc.set(("KeyBindings", "Logo+Q"), ["ShellExecute", "meu-programa"])
+        self.write(".config/wlmaker/Config.plist", doc.text)
+        self.write("GNUstep/Defaults/WMWindowAttributes", "{}\n")
+        self.edit_wm(CloseKey="Mod1+F4")
+        self.sync()
+        cfg = self.wl("Config.plist")
+        self.assertEqual(cfg["WindowAttributes"]["Meu.App"], {"NoCloseButton": "No"})
+        self.assertEqual(cfg["WindowAttributes"]["Outro.App"], {})
+        self.assertEqual(cfg["KeyBindings"]["Logo+Q"], ["ShellExecute", "meu-programa"])
+        self.assertEqual(cfg["KeyBindings"]["Alt+F4"], "WindowClose")
 
     def test_keybinding_change_and_user_bindings(self):
         self.sync()
