@@ -2409,6 +2409,28 @@ if python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
 else
 	echo "aviso: sem GTK 3 (gi), tests/apps.py pulado" >&2
 fi
+# Configurar rede... do AirPlay (big-wm-airplay-setup, pelo pkexec): sem root
+# recusa; como root (uid 0 num namespace de usuário), recusa a palavra
+# desconhecida. O systemctl, o ufw e o ip falsos anotam cada chamada.
+as=$(mktemp -d)
+mkdir "$as/bin"
+for c in systemctl ufw ip; do
+	printf '#!/bin/sh\necho "%s $*" >>"%s/chamadas"\n' "$c" "$as" >"$as/bin/$c"
+	chmod +x "$as/bin/$c"
+done
+PATH="$as/bin:$PATH" bash session/lib/big-wm-airplay-setup avahi firewall 2>/dev/null
+[ $? = 1 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu sem root"
+if unshare -r true 2>/dev/null; then
+	PATH="$as/bin:$PATH" unshare -r bash session/lib/big-wm-airplay-setup qualquer 2>/dev/null
+	[ $? = 2 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: aceitou uma palavra desconhecida"
+	PATH="$as/bin:$PATH" unshare -r bash session/lib/big-wm-airplay-setup avahi
+	[ "$(cat "$as/chamadas")" = "systemctl enable --now avahi-daemon.service" ] ||
+		fail "big-wm-airplay-setup avahi: $(cat "$as/chamadas")"
+else
+	echo "aviso: sem namespace de usuário (unshare -r), big-wm-airplay-setup como root pulado" >&2
+fi
+rm -rf "$as"
+pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas"
 # O microfone na bandeja (big-wm-mic-tray, em C, do make install acima) com
 # CLI, wpctl e pactl falsos num dbus-daemon próprio: estado, item, menu.
 if out=$(env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY timeout -k 5 120 \
