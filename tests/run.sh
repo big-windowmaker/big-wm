@@ -3662,6 +3662,45 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha certa (authproto que pede de novo)" >&2; exit 1; }
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
+				# Recusas da entrada: a senha para em 1023 bytes, um segundo
+				# Enter enquanto o authproto confere não manda outra senha,
+				# e um XSECURELOCK_AUTHPROTO com barra não troca o authproto.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					printf 'P 10\nPassword: \n'
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					read -r -t 1 _ && echo segunda >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					printf 'e 22\nAuthentication failure\n'
+					exit 1
+				EOP
+				export AUTH_LOG=$ls_dir/auth.log
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.5
+				head -c 1100 /dev/zero | tr '\0' x >&7
+				printf '\r' >&7
+				sleep 1.5
+				printf 'certa\r\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de uma senha longa e da certa" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "1023 5 " ] ||
+					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 1023 5)" >&2; exit 1; }
+				mkdir -p "$ls_dir/outro"
+				printf '#!/bin/sh\nexit 0\n' >"$ls_dir/outro/sim"
+				chmod +x "$ls_dir/outro/sim"
+				XSECURELOCK_AUTHPROTO=../outro/sim "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.5
+				printf 'errada\r' >&7
+				sleep 1.5
+				printf '\033' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
 				# Só com um controle (uinput, onde o usuário pode criar um): o
 				# primeiro botão abre o teclado, o cursor vai a q e w, Start
 				# entrega "qw" ao authproto, que aceita.
