@@ -15,12 +15,9 @@
 #   big-wm-wmstyle apply DEFAULTS ESTILO.style
 #        grava no DEFAULTS as chaves do estilo; as outras ficam como estão
 #
-# O Window Maker em execução relê o arquivo sozinho, mas só com um evento
-# IN_MODIFY do inotify no diretório Defaults (src/event.c): uma troca por
-# rename() não basta. Por isso o arquivo é gravado por inteiro num
-# temporário, trocado com rename() (nunca fica pela metade) e só então
-# recebe a quebra de linha final, um append que gera o IN_MODIFY com o
-# conteúdo já completo.
+# O arquivo é gravado por inteiro num temporário e trocado com rename():
+# nunca fica pela metade, e o IN_MOVED_TO no diretório Defaults faz o
+# Window Maker em execução relê-lo (src/event.c).
 
 import os
 import re
@@ -147,14 +144,12 @@ def apply(defaults, style_path):
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".WindowMaker.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(dump(current))
+            f.write(dump(current) + "\n")
         os.chmod(tmp, mode)
         os.replace(tmp, defaults)
     except BaseException:
         os.unlink(tmp)
         raise
-    with open(defaults, "a", encoding="utf-8") as f:
-        f.write("\n")
 
 
 def main(argv):
