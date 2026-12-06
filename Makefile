@@ -405,7 +405,8 @@ install-session: $(MIC_TRAY)
 	# removido, o hook habilita outra instalada (wdm, lightdm...).
 	$(INSTALL_BIN) data/libalpm/big-wm-display-manager $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-display-manager
 	$(INSTALL_DATA) data/libalpm/big-wm-display-manager.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-display-manager.hook
-	# Blender numa máquina com GPU AMD: instala o hip-runtime-amd (render na GPU).
+	# Blender numa máquina com GPU AMD: avisa que o hip-runtime-amd (render na GPU)
+	# pode ser instalado.
 	$(INSTALL_BIN) data/libalpm/big-wm-blender-hip $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-blender-hip
 	$(INSTALL_DATA) data/libalpm/big-wm-blender-hip.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-blender-hip.hook
 	# Drop-ins que cortam, só nas sessões Big WindowMaker, autostarts de outros

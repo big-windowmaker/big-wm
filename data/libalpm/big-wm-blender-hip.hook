@@ -1,5 +1,5 @@
-# Big WindowMaker: o Blender instalado numa máquina com GPU AMD ganha o
-# hip-runtime-amd (render do Cycles na GPU), que o pacote só sugere.
+# Big WindowMaker: o Blender instalado numa máquina com GPU AMD traz o aviso
+# de que o hip-runtime-amd (render do Cycles na GPU) pode ser instalado.
 [Trigger]
 Type = Package
 Operation = Install

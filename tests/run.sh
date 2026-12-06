@@ -3453,26 +3453,49 @@ BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 rm -rf "$dr"
 pass "big-wm-display-manager: tela de login removida trocada pela instalada"
 
-# Blender com GPU AMD (big-wm-blender-hip): só pede o hip-runtime-amd com uma
-# GPU da AMD, nunca no modo live, e sem chamar o pacman dentro da transação.
+# Blender com GPU AMD (big-wm-blender-hip): só oferece o hip-runtime-amd com
+# uma GPU da AMD, nunca no modo live, e nunca chama o pacman: avisa na saída
+# do pacman e numa notificação para quem tem sessão aberta.
 hr=$(mktemp -d)
-hip() { BIG_WM_HIP_ROOT=$hr BIG_WM_HIP_RUN="echo AGENDADO" sh data/libalpm/big-wm-blender-hip 2>&1; }
+mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001"
+python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/1000/bus"
+# Duas sessões da ana (a dela e a do gerenciador de serviços, systemd 256);
+# a bia sem barramento.
+cat >"$hr/bin/loginctl" <<'EOF'
+#!/bin/sh
+case $1 in
+list-sessions) printf '3 1000 ana seat0 10 user tty7 no -\n4 1000 ana - 11 manager - no -\n5 1001 bia - 12 user tty2 no -\n' ;;
+list-users) printf '1000 ana no active\n1001 bia no active\n' ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/runuser.log"\n' "$hr" >"$hr/bin/runuser"
+printf '#!/bin/sh\ntouch "%s/pacman"\n' "$hr" >"$hr/bin/pacman"
+printf '#!/bin/sh\nexit 0\n' >"$hr/bin/notify-send"
+chmod +x "$hr/bin/loginctl" "$hr/bin/runuser" "$hr/bin/pacman" "$hr/bin/notify-send"
+hip() {
+	rm -f "$hr/runuser.log"
+	BIG_WM_HIP_ROOT=$hr PATH="$hr/bin:$PATH" LANG=C sh data/libalpm/big-wm-blender-hip 2>&1
+}
 mkdir -p "$hr/proc" "$hr/sys/class/drm/card0/device" "$hr/sys/class/drm/card0-DP-1"
 echo 'BOOT_IMAGE=/vmlinuz root=UUID=x rw' >"$hr/proc/cmdline"
 echo 0x8086 >"$hr/sys/class/drm/card0/device/vendor"; echo 0x030000 >"$hr/sys/class/drm/card0/device/class"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: agendou numa máquina só com GPU Intel" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou numa máquina só com GPU Intel"
 mkdir -p "$hr/sys/class/drm/card1/device"
 echo 0x1002 >"$hr/sys/class/drm/card1/device/vendor"; echo 0x040300 >"$hr/sys/class/drm/card1/device/class"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: tomou o áudio HDMI da AMD por GPU" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: tomou o áudio HDMI da AMD por GPU"
 echo 0x030000 >"$hr/sys/class/drm/card1/device/class"
-case $(hip) in *"AGENDADO /usr/share/libalpm/scripts/big-wm-blender-hip --instalar"*) ;;
-*) fail "big-wm-blender-hip: não agendou com GPU AMD ($(hip))" ;; esac
+case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
+*) fail "big-wm-blender-hip: não ofereceu o hip-runtime-amd com GPU AMD ($(hip))" ;; esac
+grep -q '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log" ||
+	fail "big-wm-blender-hip: sem notificação para quem tem sessão aberta"
+grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
+[ -e "$hr/pacman" ] && fail "big-wm-blender-hip: chamou o pacman"
 echo 'BOOT_IMAGE=/boot/vmlinuz misobasedir=bigcommunity' >"$hr/proc/cmdline"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: agendou no modo live" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou no modo live"
 grep -qx 'Target = blender' data/libalpm/big-wm-blender-hip.hook ||
 	fail "big-wm-blender-hip.hook sem Target = blender"
 rm -rf "$hr"
-pass "big-wm-blender-hip: hip-runtime-amd só com Blender + GPU AMD, fora do live"
+pass "big-wm-blender-hip: oferece o hip-runtime-amd só com Blender + GPU AMD, fora do live, sem chamar o pacman"
 
 # Notificações (big-wm-notifications): funções puras (markup seguro, tempo
 # relativo, busca sem acentos); o servidor num barramento e num Xvfb
