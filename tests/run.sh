@@ -3734,6 +3734,32 @@ bl_run sim "X11, suspensão com LockOnSuspend=true" x11 true XSS_SLEEP_LOCK_FD=9
 bl_run não "X11, suspensão com LockOnSuspend=false" x11 false XSS_SLEEP_LOCK_FD=9 --
 bl_run não "Wayland, suspensão (swayidle) com LockOnSuspend=0" wayland 0 -- --before-sleep
 bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
+# Um bloqueador desta tela já rodando (o mesmo DISPLAY): nada de um segundo.
+cp /usr/bin/sleep "$bl_dir/i3lock"
+DISPLAY=:bl "$bl_dir/i3lock" 30 &
+bl_held=$!
+bl_run não "X11, tela já bloqueada" x11 true --
+kill "$bl_held"
+wait "$bl_held" 2>/dev/null
+# O layout do gtklock com & < > | e \ numa tradução e no nome do usuário e da
+# máquina: o XML continua válido e os textos saem sem esses caracteres.
+mkdir "$bl_dir/layout-bin"
+printf '#!/bin/sh\nprintf %%s %s\n' "'a&b<c>|d\\e'" >"$bl_dir/layout-bin/gettext"
+printf '#!/bin/sh\necho %s\n' "'ana<b>&c|d'" >"$bl_dir/layout-bin/id"
+printf '#!/bin/sh\necho %s\n' "'casa&|<x>'" >"$bl_dir/layout-bin/uname"
+chmod +x "$bl_dir/layout-bin/"*
+# shellcheck disable=SC2016 # o texto roda no bash de dentro
+got=$(PATH="$bl_dir/layout-bin:$PATH" XDG_CONFIG_HOME=$bl_dir/cfg bash -c '
+	source <(sed -n "/^_t() {/,/^}/p;/^_t_layout() {/,/^}/p;/^lock_opt() {/,/^}/p;/^gtklock_layout() {/,/^}/p" \
+		session/bin/big-wm-lock)
+	lockdir=$1 datadir=$PWD/data gtklock_layout' _ "$bl_dir" && python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+labels = {}
+for obj in ET.parse(sys.argv[1]).iter("object"):
+    props = {p.get("name"): p.text for p in obj.findall("property")}
+    labels[props.get("name")] = props.get("label")
+print(labels["os-user"], labels["os-host"], labels["input-label"])' "$bl_dir/layout.ui" 2>&1)
+[ "$got" = "anabcd casax abcde" ] || fail "big-wm-lock: layout do gtklock com caracteres do XML ou do sed: $got"
 # Booleanos do lock.conf pela regra dos outros leitores: false, 0 e no (em
 # qualquer caixa) desligam, e vale a última linha.
 printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDate=TRUE\n' >"$bl_dir/cfg/big-wm/lock.conf"
