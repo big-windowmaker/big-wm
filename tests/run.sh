@@ -3868,15 +3868,17 @@ pass "big-wm-display-manager: tela de login removida trocada pela instalada"
 # uma GPU da AMD, nunca no modo live, e nunca chama o pacman: avisa na saída
 # do pacman e numa notificação para quem tem sessão aberta.
 hr=$(mktemp -d)
-mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001"
-python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/1000/bus"
+mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001" "$hr/run/user/969"
+for hr_uid in 1000 969; do
+	python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/$hr_uid/bus"
+done
 # Duas sessões da ana (a dela e a do gerenciador de serviços, systemd 256);
-# a bia sem barramento.
+# a bia sem barramento; o lightdm (a tela de login) com barramento.
 cat >"$hr/bin/loginctl" <<'EOF'
 #!/bin/sh
 case $1 in
 list-sessions) printf '3 1000 ana seat0 10 user tty7 no -\n4 1000 ana - 11 manager - no -\n5 1001 bia - 12 user tty2 no -\n' ;;
-list-users) printf '1000 ana no active\n1001 bia no active\n' ;;
+list-users) printf '969 lightdm no active\n1000 ana no active\n1001 bia no active\n' ;;
 esac
 EOF
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/runuser.log"\n' "$hr" >"$hr/bin/runuser"
@@ -3900,6 +3902,7 @@ case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
 [ "$(grep -c '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
 	fail "big-wm-blender-hip: $(grep -c . "$hr/runuser.log") notificações para quem tem sessão aberta (esperada 1)"
 grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
+grep -q -- '-u lightdm' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou a conta da tela de login"
 [ -e "$hr/pacman" ] && fail "big-wm-blender-hip: chamou o pacman"
 echo 'BOOT_IMAGE=/boot/vmlinuz misobasedir=bigcommunity' >"$hr/proc/cmdline"
 [ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou no modo live"
