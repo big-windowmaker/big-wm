@@ -3,10 +3,11 @@
  * Notifications in memory, the history on disk and the settings.
  *
  * History: $XDG_STATE_HOME/big-wm/notifications-history, a GVariant written
- * atomically with mode 0600 (directory 0700). Images and actions are not
- * written (actions cannot be invoked once the sender is gone). Settings:
- * $XDG_CONFIG_HOME/big-wm/notifications.conf ([Notifications] group); only
- * keys that differ from the defaults are written.
+ * atomically with mode 0600 (its directory, when created here, 0700). Images
+ * and actions are not written (actions cannot be invoked once the sender is
+ * gone). Settings: $XDG_CONFIG_HOME/big-wm/notifications.conf
+ * ([Notifications] group), edited by hand; the server writes DoNotDisturb
+ * only.
  */
 #include "bwn.h"
 #include <glib/gstdio.h>
