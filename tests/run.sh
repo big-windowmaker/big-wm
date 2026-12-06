@@ -1645,6 +1645,37 @@ case $started in
 *) fail "big-wm-dockapps: lista do usuário com #: iniciou '$started'" ;;
 esac
 rm "$wld/cfg/big-wm/dockapps"
+# Os dockapps do X11 e os de GTK do big-wm-dockapps são os do catálogo do
+# menu: um que faltasse iniciaria como nativo, sem o XWayland garantido nem
+# a reabertura depois de uma queda dele.
+dl_bad=$(
+	x11_programs='' gtk_programs=''
+	eval "$(grep -E '^(x11_programs|gtk_programs)\+?=' session/bin/big-wm-dockapps)"
+	read -ra dl_x <<<"$x11_programs"
+	read -ra dl_g <<<"$gtk_programs"
+	n_x=0 n_g=0
+	while read -r kind p; do
+		case $kind in
+		X) n_x=$((n_x + 1)) list=$x11_programs ;;
+		*) n_g=$((n_g + 1)) list=$gtk_programs ;;
+		esac
+		case $list in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
+	done < <(python3 -I - <<'PY'
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
+menu = module_from_spec(spec_from_loader("menu", loader))
+loader.exec_module(menu)
+for p in sorted(menu.XWAYLAND_DOCKAPP_PROGRAMS):
+    print("X", p)
+for p in sorted(menu.GTK_DOCKAPPS):
+    print("G", p)
+PY
+	)
+	[ "${#dl_x[@]}" = "$n_x" ] && [ "${#dl_g[@]}" = "$n_g" ] || printf 'contagem %s/%s %s/%s' "${#dl_x[@]}" "$n_x" "${#dl_g[@]}" "$n_g"
+)
+[ -z "$dl_bad" ] && pass "big-wm-dockapps: dockapps do X11 e de GTK como no catálogo do menu" ||
+	fail "big-wm-dockapps: listas diferentes do big-wm-appmenu: $dl_bad"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
