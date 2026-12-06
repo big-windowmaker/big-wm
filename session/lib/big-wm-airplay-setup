@@ -11,7 +11,8 @@
 #                 big-wm-uxplay: 7000, 7001, 7100/TCP e 6000, 6001, 7011/UDP)
 #                 só para as redes locais privadas de agora (as das interfaces
 #                 Ethernet e Wi-Fi com rota padrão), nunca para qualquer origem
-#   firewall-off  apaga do ufw todas as regras do perfil UxPlay
+#   firewall-off  apaga do ufw todas as regras do perfil UxPlay e as das
+#                 portas com o comentário UxPlay
 #
 # Só faz o que foi pedido e o usuário confirmou com a senha de
 # administrador; nada roda no login nem na instalação do pacote.
@@ -96,11 +97,15 @@ for what in "$@"; do
 		;;
 	firewall-off)
 		command -v ufw >/dev/null || continue
-		# "ufw show added" lista cada regra como o comando que a criou.
+		# "ufw show added" lista cada regra como o comando que a criou: as do
+		# perfil e as das portas com o comentário UxPlay (a reserva de
+		# versões anteriores, sem o perfil). O ufw apaga a regra sem o
+		# comentário, que ele não aceita entre aspas.
 		while read -r regra; do
+			regra=${regra% comment \'UxPlay\'}
 			read -ra args <<<"${regra#ufw }"
 			ufw --force delete "${args[@]}" || status=1
-		done < <(ufw show added | grep -E '^ufw allow (.* app )?UxPlay$')
+		done < <(ufw show added | grep -E "^ufw allow ((.* app )?UxPlay|.* comment 'UxPlay')\$")
 		;;
 	esac
 done

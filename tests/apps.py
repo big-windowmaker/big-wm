@@ -102,6 +102,11 @@ def test_airplay(tmp):
     rules(True, base + ["-A ufw-user-input -p tcp --dport 7000:7001 -j ACCEPT"])
     check(m.firewall_blocks() is False, "big-wm-airplay: faixa 7000:7001 liberada")
     check(m.airplay_rules_present() is False, "big-wm-airplay: Fechar as portas sem regra do UxPlay")
+    # As portas com o comentário UxPlay, de versões anteriores (o ufw grava o
+    # comentário em hexadecimal: 5578506c6179).
+    rules(True, base + ["### tuple ### allow tcp 7000:7001 0.0.0.0/0 any 0.0.0.0/0 in comment=5578506c6179",
+                        "-A ufw-user-input -p tcp -m multiport --dports 7000:7001 -j ACCEPT"])
+    check(m.airplay_rules_present() is True, "big-wm-airplay: sem Fechar as portas com o comentário UxPlay")
     # Configurar rede... libera só a rede local: vale na rede de casa, não em outra.
     lan = ["-A ufw-user-input -p tcp -m multiport --dports 7000,7001,7100 -s 192.168.0.0/24 -j ACCEPT "
            "-m comment --comment 'dapp_UxPlay'"]

@@ -191,12 +191,15 @@ def firewall_blocks():
 
 
 def airplay_rules_present():
-    """O ufw tem regras do perfil UxPlay (as que Fechar as portas apaga)?"""
+    """O ufw tem regras do perfil UxPlay ou de portas com o comentário UxPlay
+    (as que Fechar as portas apaga)? O ufw grava o comentário em hexadecimal."""
+    comment = " comment=" + "UxPlay".encode().hex()
     for name in ("user.rules", "user6.rules"):
         try:
             with open(os.path.join(UFW_CONF, name), encoding="utf-8") as f:
-                if "'dapp_UxPlay'" in f.read():
-                    return True
+                for line in f:
+                    if "'dapp_UxPlay'" in line or line.rstrip("\n").endswith(comment):
+                        return True
         except OSError:
             continue
     return False
