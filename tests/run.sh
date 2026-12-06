@@ -301,6 +301,33 @@ for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"'; d
 		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
 		fail "grub-resolucao: menu em texto ($grterm) no primeiro boot: $(tail -n1 "$gr/log")"
 done
+# O grub.cfg gerado sem o gfxmode esperado: a configuração anterior volta.
+grreset uefi
+monitor HDMI-A-1 1920x1080
+printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+printf '#!/bin/bash\nprintf "set gfxmode=auto\\n" >"$2"\n' >"$gr/mkconfig-errado"
+chmod +x "$gr/mkconfig-errado"
+env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig-errado" \
+	bash "$grtool" --raiz "$gr/raiz" --auto 2>>"$gr/log"
+[ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
+	fail "grub-resolucao: grub.cfg sem o gfxmode gravado não restaurou a configuração anterior"
+# Primeiro boot: uma vez só, mesmo que o grub.d mude depois (o usuário apagou
+# a configuração).
+grreset uefi
+monitor HDMI-A-1 1920x1080
+grrun --primeiro-boot
+rm "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+grrun --primeiro-boot
+[ "$(nbackups)" = 1 ] && [ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] ||
+	fail "grub-resolucao --primeiro-boot gravou de novo depois da marca ($(nbackups) backups)"
+# Sem --raiz, só o root grava (saída 2, antes de tocar no sistema).
+if [ "$(id -u)" != 0 ]; then
+	grout=$(env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig" \
+		RAIZ="$gr/raiz" bash "$grtool" --auto 2>&1)
+	[ $? = 2 ] && [[ $grout == *root* ]] || fail "grub-resolucao sem root: $grout"
+else
+	echo "aviso: testes rodando como root, recusa do grub-resolucao sem root pulada" >&2
+fi
 # Sem GRUB: nada muda (saída 3).
 grreset uefi
 monitor HDMI-A-1 1920x1080
