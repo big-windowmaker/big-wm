@@ -9,15 +9,15 @@
 #                 vê o receptor ("No DNS-SD Server found")
 #   firewall      libera no ufw o perfil UxPlay (/etc/ufw/applications.d/
 #                 big-wm-uxplay: 7000, 7001, 7100/TCP e 6000, 6001, 7011/UDP)
-#                 só para as redes locais de agora (as das interfaces com rota
-#                 padrão), nunca para qualquer origem
+#                 só para as redes locais privadas de agora (as das interfaces
+#                 Ethernet e Wi-Fi com rota padrão), nunca para qualquer origem
 #   firewall-off  apaga do ufw todas as regras do perfil UxPlay
 #
 # Só faz o que foi pedido e o usuário confirmou com a senha de
 # administrador; nada roda no login nem na instalação do pacote.
 #
-# BIG_WM_UFW_DEFAULT: o /etc/default/ufw, para os testes (o pkexec limpa o
-# ambiente).
+# BIG_WM_UFW_DEFAULT e BIG_WM_SYS_NET: o /etc/default/ufw e o
+# /sys/class/net, para os testes (o pkexec limpa o ambiente).
 set -u
 [ "$(id -u)" = 0 ] || {
 	echo "big-wm-airplay-setup: precisa de root (pkexec)" >&2
@@ -50,24 +50,47 @@ for what in "$@"; do
 			continue
 		fi
 		# As redes das interfaces com rota padrão (a rede de casa, não as
-		# pontes de máquinas virtuais e contêineres); IPv6 só com o IPv6 do
-		# ufw ligado (sem ele, o ufw recusa a regra).
+		# pontes de máquinas virtuais e contêineres), só das Ethernet e Wi-Fi
+		# (tipo 1 do kernel; uma VPN com a rota padrão, tun, wg ou ppp, não);
+		# IPv6 só com o IPv6 do ufw ligado (sem ele, o ufw recusa a regra).
 		ipv6=0
 		grep -qx 'IPV6=yes' "${BIG_WM_UFW_DEFAULT:-/etc/default/ufw}" 2>/dev/null && ipv6=1
 		redes=
 		for dev in $(ip -o route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u); do
+			read -r tipo 2>/dev/null <"${BIG_WM_SYS_NET:-/sys/class/net}/$dev/type" || continue
+			[ "$tipo" = 1 ] || continue
 			redes+=$(ip -o -4 route show proto kernel scope link dev "$dev")$'\n'
 			if [ "$ipv6" = 1 ]; then
 				redes+=$(ip -o -6 route show proto kernel dev "$dev")$'\n'
 			fi
 		done
+		# Só redes privadas (RFC 1918, fc00::/7) ou de enlace local
+		# (169.254.0.0/16, fe80::/10), nunca maiores que o bloco: um modem
+		# em ponte ou um Wi-Fi público dão uma rede da internet.
 		n=0
 		while read -r rede; do
 			ufw allow from "$rede" to any app UxPlay || status=1
 			n=$((n + 1))
-		done < <(awk '$1 ~ /\// { print $1 }' <<<"$redes" | sort -u)
+		done < <(awk '
+			$1 ~ /\// {
+				split($1, rede, "/")
+				prefixo = rede[2] + 0
+				if (index(rede[1], ":")) {
+					split(rede[1], grupo, ":")
+					g = tolower(grupo[1])
+					if (length(g) == 4 && ((g ~ /^f[cd]/ && prefixo >= 7) || (g ~ /^fe[89ab]/ && prefixo >= 10)))
+						print $1
+				} else {
+					split(rede[1], o, ".")
+					if ((o[1] == 10 && prefixo >= 8) ||
+						(o[1] == 172 && o[2] >= 16 && o[2] <= 31 && prefixo >= 12) ||
+						(o[1] == 192 && o[2] == 168 && prefixo >= 16) ||
+						(o[1] == 169 && o[2] == 254 && prefixo >= 16))
+						print $1
+				}
+			}' <<<"$redes" | sort -u)
 		if [ "$n" = 0 ]; then
-			echo "nenhuma rede local (sem conexão?): nada liberado" >&2
+			echo "nenhuma rede local privada (sem conexão, ou só uma VPN ou uma rede pública?): nada liberado" >&2
 			status=1
 		fi
 		;;

@@ -2541,7 +2541,8 @@ fi
 # Configurar rede... e Fechar as portas do AirPlay (big-wm-airplay-setup,
 # pelo pkexec): sem root recusa; como root (uid 0 num namespace de usuário),
 # recusa a palavra desconhecida antes de agir, libera o perfil UxPlay só para
-# as redes da interface com rota padrão (a ponte do Docker não) e apaga só as
+# as redes privadas das interfaces Ethernet e Wi-Fi com rota padrão (a ponte do
+# Docker, a VPN com a rota padrão e uma rede pública não) e apaga só as
 # regras do UxPlay. O systemctl, o ufw e o ip falsos anotam cada chamada.
 as=$(mktemp -d)
 mkdir "$as/bin"
@@ -2556,15 +2557,23 @@ EOF
 cat >"$as/bin/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
-"-o route show default") echo 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' ;;
+"-o route show default") printf '%s\n' 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' \
+	'default dev tun0 scope link metric 50' 'default via 200.150.1.1 dev wlan0 proto dhcp metric 600' ;;
 "-o -4 route show proto kernel scope link dev enp1s0") echo '192.168.0.0/24 proto kernel scope link src 192.168.0.5' ;;
 "-o -4 route show proto kernel scope link dev docker0") echo '172.17.0.0/16 proto kernel scope link src 172.17.0.1' ;;
-"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' ;;
+"-o -4 route show proto kernel scope link dev tun0") echo '10.8.0.0/24 proto kernel scope link src 10.8.0.6' ;;
+"-o -4 route show proto kernel scope link dev wlan0") echo '200.150.1.0/24 proto kernel scope link src 200.150.1.7' ;;
+"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' \
+	'fd12:3456:789a:1::/64 metric 100' ;;
 esac
 EOF
+for dev_tipo in enp1s0:1 docker0:1 wlan0:1 tun0:65534; do
+	mkdir -p "$as/net/${dev_tipo%:*}"
+	echo "${dev_tipo#*:}" >"$as/net/${dev_tipo%:*}/type"
+done
 chmod +x "$as/bin/systemctl" "$as/bin/ufw" "$as/bin/ip"
 echo IPV6=yes >"$as/ufw-default"
-setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
+setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" BIG_WM_SYS_NET="$as/net" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
 words=(avahi firewall)
 setup env 2>/dev/null
 [ $? = 1 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu sem root"
@@ -2581,7 +2590,7 @@ if unshare -r true 2>/dev/null; then
 	setup unshare -r
 	[ "$(grep -v '^ufw app info' "$as/chamadas")" = "$(printf '%s\n' \
 		'ufw allow from 192.168.0.0/24 to any app UxPlay' \
-		'ufw allow from 2804:14c:5b81:1::/64 to any app UxPlay' \
+		'ufw allow from fd12:3456:789a:1::/64 to any app UxPlay' \
 		'ufw allow from fe80::/64 to any app UxPlay')" ] ||
 		fail "big-wm-airplay-setup firewall: $(cat "$as/chamadas")"
 	rm "$as/chamadas"
@@ -2595,7 +2604,7 @@ else
 	echo "aviso: sem namespace de usuário (unshare -r), big-wm-airplay-setup como root pulado" >&2
 fi
 rm -rf "$as"
-pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local, e fechadas"
+pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local privada, e fechadas"
 # O microfone na bandeja (big-wm-mic-tray, em C, do make install acima) com
 # CLI, wpctl e pactl falsos num dbus-daemon próprio: estado, item, menu.
 if out=$(env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY timeout -k 5 120 \
