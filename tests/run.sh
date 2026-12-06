@@ -3552,8 +3552,8 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		# PID 1, um ancestral, um serviço da sessão (comm cortado em 15 bytes,
 		# como o do diálogo do portal), outro usuário; um aplicativo passa. O
 		# big-wm-kill não adivinha entre duas instâncias nem aceita o PID que o
-		# D-Bus der de outro usuário.
-		for xk_name in xdg-desktop-portal-gtk firefox bwkilltest; do
+		# D-Bus der de outro usuário ou de um proxy do Flatpak.
+		for xk_name in xdg-desktop-portal-gtk firefox bwkilltest xdg-dbus-proxy bwrap; do
 			ln -s "$(command -v sleep)" "$xk/$xk_name"
 		done
 		ln -s xk "$xk/big-wm-xkill"
@@ -3590,7 +3590,7 @@ for e in os.listdir("/proc"):
 			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
 		fi
 		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/bwkilltest" <<'PY' ||
-import importlib.machinery, importlib.util, os, subprocess, sys
+import importlib.machinery, importlib.util, io, os, subprocess, sys
 loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
 kill = importlib.util.module_from_spec(importlib.util.spec_from_loader("big_wm_kill", loader))
 loader.exec_module(kill)
@@ -3598,13 +3598,32 @@ portal, app = int(sys.argv[2]), int(sys.argv[3])
 assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
 kill.pid_from_dbus = lambda _app_id: 1
 assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
-# Num Flatpak o dono do nome é o xdg-dbus-proxy: só o PID de um processo com
-# o nome do aplicativo vale.
 kill.pid_from_dbus = lambda _app_id: app
-assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro programa aceito"
 assert kill.find_pid("org.mozilla.firefox") == app, "PID do D-Bus do próprio aplicativo recusado"
-kill.pid_from_dbus = lambda _app_id: None
+# O servidor de um aplicativo pode ter outro nome (org.gnome.Terminal é o
+# gnome-terminal-server): o PID do D-Bus vale.
+assert kill.find_pid("org.example.BwKillProbe") == app, "PID do D-Bus de outro executável recusado"
+# Num Flatpak o dono do nome é um proxy: ele não vale e a busca pelo nome
+# acha o aplicativo.
 one = subprocess.Popen([sys.argv[4], "30"])
+bin_dir = os.path.dirname(sys.argv[4])
+for proxy_name in ("xdg-dbus-proxy", "bwrap"):
+    proxy = subprocess.Popen([os.path.join(bin_dir, proxy_name), "30"])
+    kill.pid_from_dbus = lambda _app_id, pid=proxy.pid: pid
+    assert kill.find_pid("org.example.bwkilltest") == one.pid, f"PID do D-Bus do {proxy_name} aceito"
+    proxy.kill()
+    proxy.wait()
+real_open = open
+def flatpak_open(path, *args, **kwargs):
+    if path == f"/proc/{app}/cgroup":
+        return io.StringIO("0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                           "app-flatpak-org.example.bwkilltest-12345.scope\n")
+    return real_open(path, *args, **kwargs)
+kill.open = flatpak_open
+kill.pid_from_dbus = lambda _app_id: app
+assert kill.find_pid("org.example.bwkilltest") == one.pid, "PID do D-Bus no cgroup app-flatpak-* aceito"
+del kill.open
+kill.pid_from_dbus = lambda _app_id: None
 two = subprocess.Popen([sys.argv[4], "30"])
 assert kill.find_pid("bwkilltest") is None, "escolheu uma de duas instâncias"
 two.kill()
