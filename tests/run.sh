@@ -3269,7 +3269,7 @@ printf '#!/bin/sh\necho "$@"\n' >"$pt/picom"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\n[ -n "$PROVIDERS" ] || exit 1\nprintf "%%s\\n" "$PROVIDERS"\n' >"$pt/xrandr"
 chmod +x "$pt/picom" "$pt/xrandr"
-pt_run() { env -i PATH="$pt:/usr/bin:/bin" BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
+pt_run() { env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
 ms2d='Providers: number : 1
 Provider 0: id: 0x40 cap: 0x2, Sink Output crtcs: 1 outputs: 1 associated providers: 0 name:modesetting'
 msgl='Providers: number : 1
@@ -3287,12 +3287,15 @@ pt_ok=1
 [ "$(pt_run)" = "--config c" ] || pt_ok=0 # xrandr falhou: nada muda
 [ "$(pt_run PROVIDERS="$ms2d" BIG_WM_PICOM_USE_DAMAGE=on)" = "--use-damage --config c" ] || pt_ok=0
 [ "$(pt_run PROVIDERS="$msgl" BIG_WM_PICOM_USE_DAMAGE=off)" = "--no-use-damage --config c" ] || pt_ok=0
-[ "$(env -i PATH="$pt:/usr/bin:/bin" PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
+[ "$(env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
+# Outro desktop (o picom.desktop pelo autostart do systemd): o picom de
+# sempre, sem a ampliação e sem mexer no use-damage.
+[ "$(pt_run PROVIDERS="$ms2d" XDG_CURRENT_DESKTOP=XFCE BIG_WM_PICOM_ZOOM=session/zoom/zoom.conf)" = "--config c" ] || pt_ok=0
 rm -rf "$pt"
 if [ "$pt_ok" = 1 ]; then
 	pass "big-wm-picom: --no-use-damage só sem aceleração 2D no servidor X (modesetting sem glamor); escolha do usuário respeitada"
 else
-	fail "big-wm-picom: escolha do use-damage errada"
+	fail "big-wm-picom: escolha do use-damage errada, ou mexeu no picom de outro desktop"
 fi
 
 # big-wm-x11-repaint --picom-pid: depois de a raiz mudar de tamanho (ou de
@@ -3324,7 +3327,7 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		}
 		# shellcheck disable=SC2031
 		DISPLAY=":$(cat "$xr/dpy")"
-		export DISPLAY
+		export DISPLAY XDG_CURRENT_DESKTOP=WindowMaker
 		# "picom" e "outro" falsos: anotam cada SIGUSR1 (o nome do processo é
 		# o do script)
 		for name in picom outro; do
@@ -3353,6 +3356,14 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		sleep 2
 		[ "$(count picom)" = 1 ] || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
 		[ "$(count outro)" = 0 ] || fail "x11-repaint: SIGUSR1 a um processo que não é o picom"
+		# Em outro desktop (o mesmo drop-in do picom vale lá), nada: sai logo,
+		# sem vigiar a tela.
+		XDG_CURRENT_DESKTOP=XFCE "$xr_bin" --picom-pid "$xr_o" 2>>"$xr/repaint.log" &
+		xr_r3=$!
+		sleep 0.3
+		[ -e "/proc/$xr_r3" ] && [ "$(awk '{ print $3 }' "/proc/$xr_r3/stat" 2>/dev/null)" != Z ] &&
+			fail "x11-repaint: continuou rodando fora do Window Maker"
+		wait "$xr_r3" || fail "x11-repaint fora do Window Maker saiu com erro"
 		python3 -I tests/x11-root-configure.py 1280 800
 		sleep 2
 		[ "$(count picom)" = 2 ] || fail "x11-repaint: sem SIGUSR1 na segunda mudança de tamanho"
