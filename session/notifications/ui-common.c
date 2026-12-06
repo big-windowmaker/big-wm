@@ -190,8 +190,9 @@ fit(GdkPixbuf *pb, int px)
 }
 
 /* An image file a sender names (absolute path or file:// URI), scaled while
- * loading to fit px. Only a regular file, opened without blocking: a FIFO or
- * a device would hang the main loop. */
+ * loading to fit px. Only a regular file, checked before the open (a FIFO
+ * would hang the main loop, opening a serial device resets what is attached
+ * to it) and again on the descriptor, opened without blocking. */
 GdkPixbuf *
 bwn_pixbuf_from_file(const char *name, int px)
 {
@@ -201,10 +202,12 @@ bwn_pixbuf_from_file(const char *name, int px)
                                                               : g_strdup(name);
     if (!path || !g_path_is_absolute(path))
         return NULL;
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+        return NULL;
     int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
         return NULL;
-    struct stat st;
     if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > BWN_MAX_IMAGE_FILE) {
         close(fd);
         return NULL;
