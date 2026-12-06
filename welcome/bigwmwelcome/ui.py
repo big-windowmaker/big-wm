@@ -675,11 +675,11 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         area.pack_start(Gtk.Label(label=_("Screen zoom: Ctrl+Alt+wheel zooms in and out, "
                                           "Ctrl+Alt+0 goes back to normal; also in the main "
                                           "menu: Appearance > Zoom in and Zoom out."),
-                                  xalign=0, wrap=True), False, False, 0)
+                                  xalign=0, wrap=True, max_width_chars=50), False, False, 0)
         if self.session == system.WAYLAND:
             area.pack_start(Gtk.Label(label=_("The magnifier window is available in the X11 "
                                               "session."),
-                                      xalign=0, wrap=True), False, False, 0)
+                                      xalign=0, wrap=True, max_width_chars=50), False, False, 0)
         d.show_all()
         d.run()
         d.destroy()
