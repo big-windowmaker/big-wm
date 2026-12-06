@@ -5,8 +5,8 @@ Missão de novembro de 2026, rodada 2 (agente "apps"). Ramo
 `docs/screenshots/aplicativos/microfone-*.png`.
 
 ## Problema
-O "BigLinux Microfone" — pacote `biglinux-noise-reduction-pipewire`
-26.11.01, aplicativo **"Filtrar ruídos"** (`br.com.biglinux.microphone.desktop`,
+O "BigLinux Microfone" — pacote `bigsound` (substitui o `biglinux-noise-reduction-pipewire`
+26.11.01), aplicativo **"Filtrar ruídos"** (`br.com.biglinux.microphone.desktop`,
 `Exec=biglinux-microphone`) — devia iniciar com a sessão Big WindowMaker e
 ficar na bandeja com ícone de microfone, menu, uma instância, X11 e Wayland.
 

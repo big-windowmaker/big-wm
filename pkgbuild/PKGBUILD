@@ -183,7 +183,7 @@ package_big-wm-session() {
 		'indicator-sound-switcher: trocar a saída e a entrada de som pela bandeja'
 		'ashyterm: terminal padrão (Ctrl+Alt+T, Abrir terminal aqui no Thunar)'
 		'network-manager-applet: rede na bandeja'
-		'biglinux-noise-reduction-pipewire: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
+		'bigsound: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
 		'wireplumber: Silenciar microfone pela bandeja (wpctl)'
 		'python-pyqt5: janelas do HP Device Manager e do HP Scan (HPLIP)'
 		'scrcpy: espelhar e controlar Android (big-wm-scrcpy)'
