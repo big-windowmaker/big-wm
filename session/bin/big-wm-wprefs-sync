@@ -71,6 +71,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -99,209 +101,24 @@ def log(msg):
 
 # == Property lists ==========================================================
 #
-# Um único analisador para os dois dialetos do formato OpenStep:
-#  - WINGs (Window Maker): comentários /* */ e //, escapes \n \t \ooo etc.,
-#    <data> em hexadecimal;
-#  - libbase (wlmaker): comentários //, "\x" vale o próprio x, vírgula final
-#    em arrays, ";" opcional após o último par de um dicionário.
-# Os nós guardam a posição no texto, para editar um arquivo do wlmaker sem
-# perder comentários nem a formatação do resto.
-
-
-class PlistError(Exception):
-    pass
-
-
-class Node:
-    __slots__ = ("kind", "value", "start", "end", "entries", "items")
-
-    def __init__(self, kind, start, end=None, value=None):
-        self.kind = kind          # "str", "data", "array", "dict"
-        self.value = value        # str ou bytes
-        self.start = start
-        self.end = end
-        self.entries = []         # dict: lista de Entry
-        self.items = []           # array: lista de Node
-
-
-class Entry:
-    __slots__ = ("key", "value", "start", "end")
-
-    def __init__(self, key, value, start, end):
-        self.key, self.value, self.start, self.end = key, value, start, end
-
-
-_WINGS_ESC = {"a": "\a", "b": "\b", "t": "\t", "n": "\n", "v": "\v",
-              "f": "\f", "r": "\r", "e": "\x1b"}
-
-
-class _Parser:
-    def __init__(self, text, dialect):
-        self.t, self.i, self.dialect = text, 0, dialect
-
-    def error(self, msg):
-        line = self.t.count("\n", 0, self.i) + 1
-        raise PlistError(f"linha {line}: {msg}")
-
-    def skip(self):
-        t = self.t
-        while self.i < len(t):
-            c = t[self.i]
-            if c.isspace():
-                self.i += 1
-            elif t.startswith("//", self.i):
-                j = t.find("\n", self.i)
-                self.i = len(t) if j < 0 else j + 1
-            elif t.startswith("/*", self.i):
-                j = t.find("*/", self.i + 2)
-                if j < 0:
-                    self.error("comentário /* sem fim")
-                self.i = j + 2
-            else:
-                break
-
-    def peek(self):
-        self.skip()
-        return self.t[self.i] if self.i < len(self.t) else ""
-
-    def expect(self, c):
-        if self.peek() != c:
-            self.error(f"esperado {c!r}, encontrado {self.peek() or 'fim'!r}")
-        self.i += 1
-
-    def value(self):
-        c = self.peek()
-        start = self.i
-        if c == "{":
-            return self.dict()
-        if c == "(":
-            return self.array()
-        if c == '"':
-            return Node("str", start, *self.quoted())
-        if c == "<":
-            j = self.t.find(">", self.i)
-            if j < 0:
-                self.error("<data> sem fim")
-            hexa = re.sub(r"\s", "", self.t[self.i + 1:j])
-            try:
-                data = bytes.fromhex(hexa)
-            except ValueError:
-                self.error("<data> inválido")
-            self.i = j + 1
-            return Node("data", start, self.i, data)
-        m = re.compile(r'[^\s{}()=;,"<>]+').match(self.t, self.i)
-        if not m:
-            self.error(f"valor inválido {c or 'fim'!r}")
-        self.i = m.end()
-        return Node("str", start, self.i, m.group())
-
-    def quoted(self):
-        t, i, out = self.t, self.i + 1, []
-        while True:
-            if i >= len(t):
-                self.error("string sem aspas de fechamento")
-            c = t[i]
-            if c == '"':
-                self.i = i + 1
-                return self.i, "".join(out)
-            if c == "\\" and i + 1 < len(t):
-                n = t[i + 1]
-                if self.dialect == "wings":
-                    if n in "01234567":
-                        # Escapes seguidos são os bytes de um texto UTF-8
-                        # ("Sess\303\243o", como o Window Maker grava);
-                        # se não formam UTF-8, Latin-1 (menus antigos).
-                        raw = bytearray()
-                        for m in re.compile(r"\\([0-7]{1,3})").finditer(t, i):
-                            if m.start() != i:
-                                break
-                            raw.append(int(m.group(1), 8) & 0xFF)
-                            i = m.end()
-                        try:
-                            out.append(raw.decode("utf-8"))
-                        except UnicodeDecodeError:
-                            out.append(raw.decode("latin-1"))
-                        continue
-                    out.append(_WINGS_ESC.get(n, n))
-                else:
-                    out.append(n)
-                i += 2
-                continue
-            out.append(c)
-            i += 1
-
-    def dict(self):
-        node = Node("dict", self.i)
-        self.i += 1
-        while self.peek() != "}":
-            if not self.peek():
-                self.error("dicionário sem }")
-            key = self.value()
-            if key.kind != "str":
-                self.error("chave de dicionário inválida")
-            self.expect("=")
-            val = self.value()
-            end = val.end
-            if self.peek() == ";":
-                self.i += 1
-                end = self.i
-            elif self.peek() != "}":
-                self.error(f"esperado ';' após {key.value!r}")
-            node.entries.append(Entry(key, val, key.start, end))
-        self.i += 1
-        node.end = self.i
-        return node
-
-    def array(self):
-        node = Node("array", self.i)
-        self.i += 1
-        while self.peek() != ")":
-            if not self.peek():
-                self.error("array sem )")
-            node.items.append(self.value())
-            if self.peek() == ",":
-                self.i += 1
-            elif self.peek() != ")":
-                self.error("esperado ',' ou ')'")
-        self.i += 1
-        node.end = self.i
-        return node
-
-    def document(self):
-        if not self.peek():
-            return None
-        node = self.value()
-        if self.peek():
-            self.error("conteúdo depois do fim do documento")
-        return node
-
-
-def parse_node(text, dialect="wings"):
-    return _Parser(text, dialect).document()
-
-
-def to_py(node):
-    """Nó -> str, bytes, list ou dict (a última chave repetida vence)."""
-    if node is None:
-        return None
-    if node.kind in ("str", "data"):
-        return node.value
-    if node.kind == "array":
-        return [to_py(n) for n in node.items]
-    return {e.key.value: to_py(e.value) for e in node.entries}
-
-
-def loads(text, dialect="wings"):
-    return to_py(parse_node(text, dialect))
+# O leitor é o big-wm-plist (BIGWM_LIBDIR, /usr/lib/big-wm): um script, não
+# um módulo, carregado sem gravar __pycache__ ao lado dele. Os nós guardam a
+# posição no texto, para editar um arquivo do wlmaker sem perder
+# comentários nem a formatação do resto.
+sys.dont_write_bytecode = True
+_plist_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _plist_loader))
+_plist_loader.exec_module(plist)
 
 
 def load_file(path, dialect="wings"):
     try:
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
-            return loads(f.read(), dialect)
+            return plist.loads(f.read(), dialect)
     except FileNotFoundError:
         return None
-    except (OSError, PlistError) as e:
+    except (OSError, plist.PlistError) as e:
         log(f"{path}: {e}")
         return None
 
@@ -322,7 +139,7 @@ def dumps(v, indent=0, step=2):
     if isinstance(v, str):
         return quote(v)
     if isinstance(v, (bytes, bytearray)):
-        raise PlistError("o wlmaker não aceita <data>")
+        raise plist.PlistError("o wlmaker não aceita <data>")
     if isinstance(v, dict):
         if not v:
             return "{}"
@@ -336,20 +153,20 @@ def dumps(v, indent=0, step=2):
                 return one
         body = ",\n".join(inner + dumps(x, indent + step, step) for x in v)
         return "(\n" + body + "\n" + pad + ")"
-    raise PlistError(f"tipo sem representação: {type(v).__name__}")
+    raise plist.PlistError(f"tipo sem representação: {type(v).__name__}")
 
 
 def check_wlmaker(text):
     """Confere o texto com as regras do analisador do wlmaker (libbase)."""
     if re.search(r"/\*", _strip_strings(text)):
-        raise PlistError("o wlmaker não aceita comentários /* */")
-    root = parse_node(text, "wlmaker")
+        raise plist.PlistError("o wlmaker não aceita comentários /* */")
+    root = plist.parse_node(text, "wlmaker")
 
     def walk(n):
         if n.kind == "data":
-            raise PlistError("o wlmaker não aceita <data>")
+            raise plist.PlistError("o wlmaker não aceita <data>")
         if n.kind == "str" and text[n.start] != '"' and not _BARE.fullmatch(n.value):
-            raise PlistError(f"{n.value!r} precisa de aspas no wlmaker")
+            raise plist.PlistError(f"{n.value!r} precisa de aspas no wlmaker")
         for e in n.entries:
             walk(e.key)
             walk(e.value)
@@ -370,10 +187,10 @@ class PlistDoc:
 
     def __init__(self, text):
         self.text = text
-        self.root = parse_node(text, "wlmaker") if text.strip() else None
+        self.root = plist.parse_node(text, "wlmaker") if text.strip() else None
 
     def _reparse(self):
-        self.root = parse_node(self.text, "wlmaker")
+        self.root = plist.parse_node(self.text, "wlmaker")
 
     def node(self, path):
         n = self.root
@@ -384,7 +201,7 @@ class PlistDoc:
         return n
 
     def get(self, path):
-        return to_py(self.node(path))
+        return plist.to_py(self.node(path))
 
     def _entry(self, parent, key):
         return next((e for e in reversed(parent.entries) if e.key.value == key), None)
@@ -408,7 +225,7 @@ class PlistDoc:
                 return self.set(path[:i + 1], rest)
             parent = n
         if parent.kind != "dict":
-            raise PlistError("a raiz do arquivo não é um dicionário")
+            raise plist.PlistError("a raiz do arquivo não é um dicionário")
         key = path[-1]
         entry = self._entry(parent, key)
         if entry is not None:
@@ -812,6 +629,15 @@ class Wlmaker:
 
 # == Comandos e menus =======================================================
 
+def command_words(command):
+    """Palavras de um comando como o sh as separa; com aspas sem par (que o
+    sh também recusa), pelos espaços, para o resto do menu seguir."""
+    try:
+        return shlex.split(command)
+    except ValueError:
+        return command.split()
+
+
 def wayland_command(cmd):
     """Comando de um item do Window Maker -> (ação, argumento) do wlmaker.
 
@@ -822,7 +648,7 @@ def wayland_command(cmd):
     c = cmd.strip()
     if re.search(r"%[aAwW]", c):
         return None
-    word = shlex.split(c)[0] if c else ""
+    word = command_words(c)[0] if c else ""
     base = os.path.basename(word)
     if c == "big-wm-lock" or base in ("xlock", "xscreensaver-command") and "-lock" in c:
         return ("LockScreen", None)
@@ -852,7 +678,7 @@ def wayland_command(cmd):
             return None
         if base == "wmagnify":
             return ("ZoomIn", None)
-        arg = (shlex.split(c)[1:] or [""])[0]
+        arg = (command_words(c)[1:] or [""])[0]
         action = {"in": "ZoomIn", "out": "ZoomOut", "reset": "ZoomReset"}.get(arg)
         return (action, None) if action else None
     return ("ShellExecute", c)
@@ -1022,10 +848,10 @@ def _menu_from_path(path):
     except OSError:
         return None
     try:
-        v = loads(text)
+        v = plist.loads(text)
         if isinstance(v, list):
             return v
-    except PlistError:
+    except plist.PlistError:
         pass
     return parse_old_menu(text, os.path.dirname(path))
 
@@ -1040,8 +866,8 @@ def open_menu(spec):
         menu = None
         if out is not None:
             try:
-                menu = loads(out)
-            except PlistError:
+                menu = plist.loads(out)
+            except plist.PlistError:
                 menu = parse_old_menu(out)
         return conv.menu(menu) if isinstance(menu, list) else None
     noext = False
@@ -1049,7 +875,7 @@ def open_menu(spec):
     m = re.search(r"\s+WITH\s+(.*)$", s)
     if m:
         with_cmd, s = m.group(1).strip(), s[:m.start()]
-    words = shlex.split(s)
+    words = command_words(s)
     if words and words[0] == "-noext":
         noext, words = True, words[1:]
     paths = [os.path.expanduser(w) for w in words]
@@ -1785,6 +1611,14 @@ class Syncer:
         new = {"base": mode_theme, "overlay": {item_id(k): v for k, v in overlay.items()}, "sha256": None,
                "base_sha256": _sha(base_text) if base_text is not None else None}
 
+        def keep_hand_edit():
+            # O Theme.plist gerado e editado à mão vai para um .bak antes de
+            # ser refeito ou apagado (THEME_HEADER).
+            if _sha(cur) != prev.get("sha256"):
+                stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                shutil.copy2(user, f"{user}.bak-{stamp}")
+                log(f"tema do wlmaker editado à mão guardado em {user}.bak-{stamp}")
+
         def set_theme_file(path):
             # O mesmo tema padrão por outro caminho (BIGWM_DATADIR) já serve.
             if tf in shipped and path in shipped and os.path.basename(tf) == os.path.basename(path):
@@ -1801,6 +1635,7 @@ class Syncer:
                 if self.dry_run:
                     print(f"{user}: removido (tema padrão do modo)", file=self.out)
                 else:
+                    keep_hand_edit()
                     self.pending_files[user] = None
                     self.changed.add("Theme.plist")
             set_theme_file(mode_theme)
@@ -1821,10 +1656,8 @@ class Syncer:
                 for k, v in overlay.items():
                     print(f"{item_id(k)}: {json.dumps(base.get(k))} -> {json.dumps(v)}", file=self.out)
             else:
-                if ours and _sha(cur) != prev.get("sha256"):
-                    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-                    shutil.copy2(user, f"{user}.bak-{stamp}")
-                    log(f"tema do wlmaker editado à mão guardado em {user}.bak-{stamp}")
+                if ours:
+                    keep_hand_edit()
                 self.pending_files[user] = doc.text
                 self.changed.add("Theme.plist")
             new["sha256"] = _sha(doc.text)
@@ -1837,7 +1670,7 @@ class Syncer:
                 continue
             try:
                 check_wlmaker(doc.text)
-            except PlistError as e:
+            except plist.PlistError as e:
                 log(f"{name}: resultado inválido, nada gravado ({e})")
                 self.changed.discard(name)
                 continue
@@ -1852,14 +1685,14 @@ class Syncer:
             if path.endswith(".plist"):
                 try:
                     check_wlmaker(text)
-                except PlistError as e:
+                except plist.PlistError as e:
                     log(f"{os.path.basename(path)}: resultado inválido, nada gravado ({e})")
                     self.changed.discard(os.path.basename(path))
                     continue
             if path.endswith("RootMenu.plist"):
                 try:
                     check_wlmaker(text)
-                except PlistError as e:
+                except plist.PlistError as e:
                     log(f"RootMenu.plist: resultado inválido, nada gravado ({e})")
                     continue
                 cur = _read(path)
@@ -2167,8 +2000,8 @@ def main(argv):
             if s.startswith("||"):
                 out = _run_capture(s[2:])
                 try:
-                    menu = loads(out or "")
-                except PlistError:
+                    menu = plist.loads(out or "")
+                except plist.PlistError:
                     menu = None
             else:
                 menu = _menu_from_path(s)

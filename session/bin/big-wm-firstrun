@@ -37,7 +37,8 @@ log() {
 
 # Escolhe a variante traduzida de um arquivo: nome.pt_BR, nome.pt, nome.
 localized() {
-	local base=$1 lang=${LANG%%.*}
+	local base=$1 lang=${LANG:-}
+	lang=${lang%%.*}
 	for candidate in "$base.$lang" "$base.${lang%%_*}" "$base"; do
 		if [ -e "$candidate" ]; then
 			echo "$candidate"
@@ -64,14 +65,14 @@ backup() {
 # (caminho fixo no código). Esse diretório vira um link para Imagens/Capturas
 # de tela, que também é usado pela captura da sessão Wayland.
 setup_screenshots() {
-	local link=$gnustep/Library/WindowMaker/Screenshots pictures name
+	local link=$gnustep/Library/WindowMaker/Screenshots pictures name lang=${LANG:-}
 	[ -e "$link" ] || [ -L "$link" ] && return
 	# No primeiro login o autostart do xdg-user-dirs ainda não rodou: sem
 	# isto a pasta virava ~/Pictures ao lado de ~/Imagens.
 	[ -e "$config_home/user-dirs.dirs" ] || xdg-user-dirs-update 2>/dev/null
 	pictures=$(xdg-user-dir PICTURES 2>/dev/null)
 	[ -n "$pictures" ] && [ "$pictures" != "$HOME" ] || pictures=$HOME/Pictures
-	case "${LANG%%_*}" in
+	case ${lang%%_*} in
 	pt) name="Capturas de tela" ;;
 	es) name="Capturas de pantalla" ;;
 	*) name=Screenshots ;;
@@ -279,7 +280,7 @@ migrate_shortcuts_2026_11() {
 	if grep -q 'SHORTCUT, "Control+Mod1+Escape", EXEC, "big-wm-kill"),$' "$menu" &&
 		! grep -q 'big-wm-open taskmanager' "$menu" && key_free Control+Shift+Escape "$menu" "$prefs"; then
 		label="Task manager"
-		grep -q '"Forçar o fechamento"' "$menu" && label="Gerenciador de tarefas"
+		grep -q -e '"Forçar o fechamento"' -e '"For\\303\\247ar o fechamento"' "$menu" && label="Gerenciador de tarefas"
 		sed -i "0,/SHORTCUT, \"Control+Mod1+Escape\", EXEC, \"big-wm-kill\"),\$/s//&\\n    (\"$label\", SHORTCUT, \"Control+Shift+Escape\", EXEC, \"big-wm-open taskmanager\"),/" "$menu"
 		log "menu: Gerenciador de tarefas (Ctrl+Shift+Esc) em $menu"
 	fi
@@ -358,7 +359,7 @@ migrate_wallpaper_menu() {
 	[ -w "$menu" ] && grep -q 'WITH wmsetbg -u -s"),$' "$menu" || return 0
 	sed -i 's#WITH wmsetbg -u -s"),$#WITH big-wm-wallpaper"),#' "$menu"
 	if ! grep -q 'big-wm-wallpaper --mode' "$menu"; then
-		if grep -q '"Papéis de parede"' "$menu"; then
+		if grep -q -e '"Papéis de parede"' -e '"Pap\\303\\251is de parede"' "$menu"; then
 			block='    (\n      "Ajuste do papel de parede",\n      (Preencher, EXEC, "big-wm-wallpaper --mode fill"),\n      (Ajustar, EXEC, "big-wm-wallpaper --mode fit"),\n      ("Tamanho original", EXEC, "big-wm-wallpaper --mode center"),\n      (Esticar, EXEC, "big-wm-wallpaper --mode stretch"),\n      ("Lado a lado", EXEC, "big-wm-wallpaper --mode tile"),\n      ("Estender pelos monitores", EXEC, "big-wm-wallpaper --mode span")\n    ),'
 		else
 			block='    (\n      "Wallpaper fit",\n      (Fill, EXEC, "big-wm-wallpaper --mode fill"),\n      (Fit, EXEC, "big-wm-wallpaper --mode fit"),\n      ("Original size", EXEC, "big-wm-wallpaper --mode center"),\n      (Stretch, EXEC, "big-wm-wallpaper --mode stretch"),\n      (Tile, EXEC, "big-wm-wallpaper --mode tile"),\n      ("Span all monitors", EXEC, "big-wm-wallpaper --mode span")\n    ),'
@@ -390,7 +391,7 @@ migrate_reset_dock() {
 	local menu=$1 label="Restore Dock position"
 	[ -w "$menu" ] && grep -q ', ARRANGE_ICONS),$' "$menu" || return 0
 	grep -q 'RESET_DOCK' "$menu" && return 0
-	grep -q '"Organizar ícones"' "$menu" && label="Restaurar posição do Dock"
+	grep -q -e '"Organizar ícones"' -e '"Organizar \\303\\255cones"' "$menu" && label="Restaurar posição do Dock"
 	sed -i "0,/, ARRANGE_ICONS),\$/s//&\\n    (\"$label\", RESET_DOCK),/" "$menu"
 	log "menu: Restaurar posição do Dock em $menu"
 }
@@ -559,7 +560,7 @@ migrate_wmake_zones_menu() {
 	command -v wmake-zones >/dev/null || return 0
 	[ -w "$menu" ] && grep -q ', WORKSPACE_MENU),$' "$menu" || return 0
 	grep -q 'wmake-zones' "$menu" && return 0
-	if grep -q '"Áreas de trabalho"' "$menu"; then
+	if grep -q -e '"Áreas de trabalho"' -e '"\\303\\201reas de trabalho"' "$menu"; then
 		title='Organização de janelas'
 		items=('"Zonas: ligar/desligar", EXEC, "wmake-zones zones toggle"'
 			'"Mosaico automático: ligar/desligar", EXEC, "wmake-zones autotile toggle"'
@@ -604,7 +605,11 @@ migrate_lock_settings_menu() {
 	command -v big-wm-lock-settings >/dev/null || return 0
 	grep -q 'big-wm-lock-settings' "$menu" && return 0
 	grep -q 'big-wm-appmenu \(--wlmaker \)\?--dockapps"),$' "$menu" || return 0
-	if grep -q '"Aparência"' "$menu"; then label='"Tela de bloqueio..."'; else label='"Lock screen..."'; fi
+	if grep -q -e '"Aparência"' -e '"Apar\\303\\252ncia"' "$menu"; then
+		label='"Tela de bloqueio..."'
+	else
+		label='"Lock screen..."'
+	fi
 	tmp=$(mktemp "${menu}.XXXXXX") || return 0
 	L="$label" A="$action" awk '{ print }
 		/big-wm-appmenu (--wlmaker )?--dockapps"\),$/ && !d {
@@ -1119,7 +1124,7 @@ setup_webapps() {
 	local json=$data_home/biglinux-webapps/webapps.json
 	if [ -w "$json" ]; then
 		python3 -I - "$json" "${moved[@]}" <<-'PY' || log "WebApps: webapps.json não foi atualizado"
-			import json, os, sys
+			import json, os, sys, tempfile
 			path, pairs = sys.argv[1], dict(p.split("=", 1) for p in sys.argv[2:])
 			with open(path) as f:
 			    data = json.load(f)
@@ -1129,9 +1134,10 @@ setup_webapps() {
 			        it["app_file"] = pairs[it["app_file"]]
 			        it["browser"] = "firefox"
 			        it["app_profile"] = "Browser"
-			tmp = path + ".tmp"
-			with open(tmp, "w") as f:
+			fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".webapps.json.")
+			with os.fdopen(fd, "w", encoding="utf-8") as f:
 			    json.dump(data, f, ensure_ascii=False, indent=2)
+			os.chmod(tmp, os.stat(path).st_mode & 0o777)
 			os.replace(tmp, path)
 		PY
 	fi

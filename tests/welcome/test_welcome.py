@@ -8,6 +8,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "welcome"))
+# The property-list reader of this tree, not the installed one.
+os.environ["BIGWM_LIBDIR"] = os.path.join(HERE, "..", "..", "session", "lib")
 
 from bigwmwelcome import art, pages, system  # noqa: E402
 
@@ -37,7 +39,7 @@ class SessionTest(unittest.TestCase):
 
 class PlistTest(unittest.TestCase):
     def test_comments_and_nesting(self):
-        data = system.plist_loads('''{
+        data = system.plist.loads('''{
             // a comment
             KeyBindings = {
                 "Logo+V" = (ShellExecute, "big-wm-open clipboard");
@@ -98,6 +100,12 @@ class ShortcutsTest(unittest.TestCase):
         self.assertEqual(found["terminal"], "Ctrl+Alt+T")
         self.assertEqual(found["clipboard"], "Super+V")
         self.assertNotIn("maximize", found)
+
+    def test_x11_follows_wmaker_user_root(self):
+        # The variable wmaker itself reads (WINGs userdefaults.c).
+        self.write("Outro/Defaults/WindowMaker", '{ CloseKey = "Mod4+q"; }')
+        self.env["WMAKER_USER_ROOT"] = os.path.join(self.home.name, "Outro")
+        self.assertEqual(dict(system.shortcuts(system.X11, self.env))["close"], "Super+Q")
 
     def test_pretty_combo(self):
         self.assertEqual(system.pretty_combo("Shift+Alt+ISO_Left_Tab"), "Alt+Shift+Tab")

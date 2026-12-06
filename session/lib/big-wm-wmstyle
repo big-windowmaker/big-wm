@@ -15,44 +15,27 @@
 #   big-wm-wmstyle apply DEFAULTS ESTILO.style
 #        grava no DEFAULTS as chaves do estilo; as outras ficam como estão
 #
-# O Window Maker em execução relê o arquivo sozinho, mas só com um evento
-# IN_MODIFY do inotify no diretório Defaults (src/event.c): uma troca por
-# rename() não basta. Por isso o arquivo é gravado por inteiro num
-# temporário, trocado com rename() (nunca fica pela metade) e só então
-# recebe a quebra de linha final, um append que gera o IN_MODIFY com o
-# conteúdo já completo.
+# O arquivo é gravado por inteiro num temporário e trocado com rename():
+# nunca fica pela metade, e o IN_MOVED_TO no diretório Defaults faz o
+# Window Maker em execução relê-lo (src/event.c).
 
 import os
 import re
 import sys
 import tempfile
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
-TOKEN = re.compile(r'''
-    (?P<space>\s+)
-  | (?P<string>"(?:[^"\\]|\\.)*")
-  | (?P<data><[0-9a-fA-F\s]*>)
-  | (?P<word>[^\s{}()=;,"<>]+)
-  | (?P<punct>[{}()=;,])
-''', re.VERBOSE | re.DOTALL)
+# Leitor de property lists comum (big-wm-plist, no mesmo diretório),
+# carregado sem gravar __pycache__.
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.path.dirname(os.path.realpath(__file__)), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _loader))
+_loader.exec_module(plist)
 
 # Sem aspas, a WINGs só aceita letras, números e . _ / + (ISSTRINGABLE).
 PLAIN = re.compile(r'[A-Za-z0-9._/+]+')
-
-
-class PlistError(Exception):
-    pass
-
-
-def tokenize(text):
-    pos, tokens = 0, []
-    while pos < len(text):
-        m = TOKEN.match(text, pos)
-        if not m:
-            raise PlistError(f"caractere inesperado {text[pos]!r}")
-        if m.lastgroup != "space":
-            tokens.append((m.lastgroup, m.group()))
-        pos = m.end()
-    return tokens
 
 
 class Str(str):
@@ -60,63 +43,27 @@ class Str(str):
     raw = None
 
 
-class Parser:
-    def __init__(self, text):
-        self.tokens, self.i = tokenize(text), 0
-
-    def take(self, value=None):
-        if self.i >= len(self.tokens):
-            raise PlistError("fim inesperado")
-        tok = self.tokens[self.i]
-        if value is not None and tok[1] != value:
-            raise PlistError(f"esperado {value!r}, encontrado {tok[1]!r}")
-        self.i += 1
-        return tok
-
-    def value(self):
-        kind, text = self.take()
-        if text == "{":
-            d = {}
-            while self.tokens[self.i][1] != "}":
-                key = self.string(*self.take())
-                self.take("=")
-                d[key] = self.value()
-                self.take(";")
-            self.take("}")
-            return d
-        if text == "(":
-            items = []
-            while self.tokens[self.i][1] != ")":
-                items.append(self.value())
-                if self.tokens[self.i][1] == ",":
-                    self.take(",")
-            self.take(")")
-            return items
-        if kind in ("string", "word", "data"):
-            return self.string(kind, text)
-        raise PlistError(f"valor inválido {text!r}")
-
-    @staticmethod
-    def string(kind, text):
-        if kind not in ("string", "word", "data"):
-            raise PlistError(f"chave inválida {text!r}")
-        if kind == "string":
-            s = Str(re.sub(r'\\(.)', r'\1', text[1:-1]))
-        else:
-            s = Str(text)
-        s.raw = text
-        return s
-
-    def document(self):
-        v = self.value()
-        if self.i != len(self.tokens):
-            raise PlistError("conteúdo após o fim do documento")
-        return v
+def style_value(node, text):
+    """Nó -> dict, list ou Str; cada Str guarda o trecho original, regravado
+    como estava."""
+    if node.kind == "dict":
+        return {style_value(e.key, text): style_value(e.value, text) for e in node.entries}
+    if node.kind == "array":
+        return [style_value(n, text) for n in node.items]
+    raw = text[node.start:node.end]
+    s = Str(node.value if node.kind == "str" else raw)
+    s.raw = raw
+    return s
 
 
 def load(path):
+    """Arquivo de domínio do Window Maker: sem comentários, como na WINGs."""
     with open(path, encoding="utf-8") as f:
-        return Parser(f.read()).document()
+        text = f.read()
+    node = plist.parse_node(text, comments=False)
+    if node is None:
+        raise plist.PlistError(f"{path}: vazio")
+    return style_value(node, text)
 
 
 def norm(v):
@@ -150,7 +97,7 @@ def global_defaults():
     path = os.path.join(os.environ.get("BIGWM_WM_GLOBAL", "/etc/WindowMaker"), "WindowMaker")
     try:
         value = load(path)
-    except (FileNotFoundError, PlistError, UnicodeDecodeError):
+    except (FileNotFoundError, plist.PlistError, UnicodeDecodeError):
         return {}
     return value if isinstance(value, dict) else {}
 
@@ -184,7 +131,7 @@ def apply(defaults, style_path):
     except FileNotFoundError:
         current, mode = {}, 0o644
     if not isinstance(current, dict):
-        raise PlistError(f"{defaults}: não é um dicionário")
+        raise plist.PlistError(f"{defaults}: não é um dicionário")
     changed = False
     for key, value in style.items():
         if current.get(key) is None or norm(current[key]) != norm(value):
@@ -197,14 +144,12 @@ def apply(defaults, style_path):
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".WindowMaker.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(dump(current))
+            f.write(dump(current) + "\n")
         os.chmod(tmp, mode)
         os.replace(tmp, defaults)
     except BaseException:
         os.unlink(tmp)
         raise
-    with open(defaults, "a", encoding="utf-8") as f:
-        f.write("\n")
 
 
 def main(argv):
@@ -215,7 +160,7 @@ def main(argv):
         if len(argv) == 4 and argv[1] == "apply":
             apply(argv[2], argv[3])
             return 0
-    except (PlistError, OSError, UnicodeDecodeError) as e:
+    except (plist.PlistError, OSError, UnicodeDecodeError) as e:
         print(f"big-wm-wmstyle: {e}", file=sys.stderr)
         return 1
     print("uso: big-wm-wmstyle state DEFAULTS CLARO ESCURO | apply DEFAULTS ESTILO", file=sys.stderr)
