@@ -412,6 +412,9 @@ def run_apps():
     win.add(outer)
     entry = Gtk.SearchEntry(placeholder_text=t["hint_apps"])
     entry.set_hexpand(True)
+    # O GTK 3 esconde o texto de exemplo com o foco, e a busca abre com ele.
+    entry.get_accessible().set_name(t["apps"])
+    entry.get_accessible().set_description(t["hint_apps"])
     outer.pack_start(entry, False, False, 0)
 
     paned = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -430,6 +433,7 @@ def run_apps():
         box.pack_start(lab, True, True, 0)
         row = Gtk.ListBoxRow()
         row.add(box)
+        row.get_accessible().set_name(label)
         row.cat_id = cat_id
         cat_list.add(row)
         cat_rows.append(row)
@@ -465,6 +469,9 @@ def run_apps():
             grid.set_tooltip_text(desc)
         row = Gtk.ListBoxRow()
         row.add(grid)
+        row.get_accessible().set_name(name)
+        if desc:
+            row.get_accessible().set_description(desc)
         row.app = app
         row.order = len(app_rows)
         row.score = 1
@@ -622,6 +629,7 @@ def run_run():
     win.add(outer)
 
     entry = Gtk.Entry(placeholder_text=t["hint_run"])
+    entry.get_accessible().set_name(t["hint_run"])
     entry.set_activates_default(True)
     entry.set_input_purpose(Gtk.InputPurpose.FREE_FORM)
     outer.pack_start(entry, False, False, 0)
@@ -672,6 +680,7 @@ def run_run():
             lab.set_ellipsize(Pango.EllipsizeMode.END)
             row = Gtk.ListBoxRow()
             row.add(lab)
+            row.get_accessible().set_name(c)
             row.command = c
             recent_list.add(row)
         recent_frame.set_visible(bool(cmds))
