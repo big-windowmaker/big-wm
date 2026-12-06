@@ -167,7 +167,7 @@ install: install-session install-wayland install-themes install-grub-theme insta
 
 # Notificações (balões, central, sininho): substitui o dunst nas sessões
 # Big WindowMaker (big-wm-notifyd escolhe; o dunst configurado pelo usuário
-# continua). Pacote próprio: binário (o big-wm-session é arch=any).
+# continua). Pacote próprio.
 install-notifications: $(NOTIFY)
 	$(INSTALL_BIN) $(NOTIFY) $(DESTDIR)$(BINDIR)/big-wm-notifications
 
