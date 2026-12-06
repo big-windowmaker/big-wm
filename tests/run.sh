@@ -3763,6 +3763,15 @@ cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-rel
 	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
 [ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
 [ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+# Devolve só o que ainda tem o nome: um /etc/issue que o administrador
+# reescreveu fica, e a sobra de uma cópia interrompida não vai para o /etc.
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
+printf 'Meu servidor \\r\n' >"$nr/etc/issue"
+echo sobra >"$nr/var/lib/big-wm-name/etc/lsb-release.Ab12Cd"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-name --restore falhou"
+[ "$(cat "$nr/etc/issue")" = 'Meu servidor \r' ] && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
+	[ ! -e "$nr/etc/lsb-release.Ab12Cd" ] && [ ! -e "$nr/var/lib/big-wm-name" ] ||
+	fail "big-wm-name --restore: trocou um arquivo reescrito depois ou copiou uma sobra"
 grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
 	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
 	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"

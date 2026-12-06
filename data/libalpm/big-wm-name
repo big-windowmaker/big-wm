@@ -40,16 +40,21 @@ keep_base() { # arquivo
 	mv -f "$tmp" "$copy"
 }
 
+# Devolve só o que ainda tem o nome do Big WindowMaker: um arquivo que o
+# administrador ou o pacote dono reescreveu depois fica como está, e sobras
+# de uma cópia interrompida (keep_base) nunca vão para o sistema.
 restore() {
-	local copy file tmp
-	[ -d "$state" ] || return 0
-	while IFS= read -r -d '' copy; do
-		file=$root/${copy#"$state"/}
-		[ -L "$file" ] && continue
+	local rel file copy tmp
+	for rel in usr/lib/os-release etc/os-release etc/lsb-release etc/issue; do
+		file=$root/$rel copy=$state/$rel
+		if [ ! -f "$file" ] || [ -L "$file" ] || ! grep -qF "$pretty" "$file"; then
+			continue
+		fi
+		[ -f "$copy" ] && [ ! -L "$copy" ] || continue
 		tmp=$(mktemp "$file.XXXXXX")
 		cp -p "$copy" "$tmp"
 		mv -f "$tmp" "$file"
-	done < <(find "$state" -type f -print0)
+	done
 	rm -rf "$state"
 }
 
