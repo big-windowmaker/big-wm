@@ -3336,6 +3336,12 @@ portal, app = int(sys.argv[2]), int(sys.argv[3])
 assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
 kill.pid_from_dbus = lambda _app_id: 1
 assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
+# Num Flatpak o dono do nome é o xdg-dbus-proxy: só o PID de um processo com
+# o nome do aplicativo vale.
+kill.pid_from_dbus = lambda _app_id: app
+assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro programa aceito"
+assert kill.find_pid("org.mozilla.firefox") == app, "PID do D-Bus do próprio aplicativo recusado"
+kill.pid_from_dbus = lambda _app_id: None
 one = subprocess.Popen([sys.argv[4], "30"])
 two = subprocess.Popen([sys.argv[4], "30"])
 assert kill.find_pid("bwkilltest") is None, "escolheu uma de duas instâncias"

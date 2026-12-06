@@ -196,6 +196,14 @@ def comm(pid):
         return ""
 
 
+def executable(pid):
+    """Nome do executável, cortado como o comm."""
+    try:
+        return os.path.basename(os.readlink(f"/proc/{pid}/exe"))[:15]
+    except OSError:
+        return ""
+
+
 def parent(pid):
     try:
         with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
@@ -285,12 +293,14 @@ def pid_from_x11(app_id):
 def find_pid(app_id):
     if not app_id:
         return None
-    pid = pid_from_dbus(app_id)
-    if pid and own_process(pid):
-        return pid
     wanted = {n[:15] for n in desktop_executables(app_id)}
     last = app_id.rsplit(".", 1)[-1]
     wanted |= {app_id[:15], app_id.lower()[:15], last[:15], last.lower()[:15]}
+    # O dono do nome no D-Bus só vale com o nome do aplicativo: num Flatpak
+    # ele é o xdg-dbus-proxy, e encerrá-lo deixaria o aplicativo travado.
+    pid = pid_from_dbus(app_id)
+    if pid and own_process(pid) and wanted & {comm(pid), executable(pid)}:
+        return pid
     candidates = {p for p in processes() if comm(p) in wanted}
     if candidates:
         # O principal é o que não descende de outro com o mesmo nome. Com
