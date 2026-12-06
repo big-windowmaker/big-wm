@@ -139,9 +139,13 @@ _t_layout() {
 	_t "$1" | tr -d "&<>|\\\\"
 }
 
-# Valor de uma chave booleana do lock.conf (padrão: ligado).
+# Valor de uma chave booleana do lock.conf (padrão: ligado). Como nos outros
+# leitores: false, 0 e no (qualquer caixa) desligam; vale a última linha.
 lock_opt() {
-	! grep -qs "^$1=false\$" "${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/lock.conf"
+	local v
+	v=$(sed -n "s/^$1=//p" "${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/lock.conf" 2>/dev/null)
+	v=${v##*$'\n'}
+	case ${v,,} in false | 0 | no) return 1 ;; esac
 }
 
 # Layout do gtklock com os textos do idioma, o usuário e a máquina (só os

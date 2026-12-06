@@ -3734,6 +3734,13 @@ bl_run sim "X11, suspensão com LockOnSuspend=true" x11 true XSS_SLEEP_LOCK_FD=9
 bl_run não "X11, suspensão com LockOnSuspend=false" x11 false XSS_SLEEP_LOCK_FD=9 --
 bl_run não "Wayland, suspensão (swayidle) com LockOnSuspend=0" wayland 0 -- --before-sleep
 bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
+# Booleanos do lock.conf pela regra dos outros leitores: false, 0 e no (em
+# qualquer caixa) desligam, e vale a última linha.
+printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDate=TRUE\n' >"$bl_dir/cfg/big-wm/lock.conf"
+# shellcheck disable=SC2016 # o laço roda no bash de dentro
+got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/p" session/bin/big-wm-lock)
+	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
+[ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
 rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||

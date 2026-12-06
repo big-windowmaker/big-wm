@@ -40,6 +40,10 @@ for value, low, high, want in [("4.5", 1, 10, 4), ("abc", 1, 10, 1), (" 7", 0, 9
                                ("12345678901", 1, 10, 10), ("", 0, 90, 0)]:
     got = ls.conf_int(value, low, high)
     check(got == want, f"conf_int({value!r}, {low}, {high}) = {got}, expected {want}")
+# One boolean rule for the three readers: false, 0 and no (any case) turn off.
+for value, want in [("false", False), ("0", False), ("No", False), ("FALSE", False),
+                    ("true", True), ("1", True), ("yes", True), ("other", True)]:
+    check(ls.is_on(value) is want, f"is_on({value!r}) is not {want}")
 
 os.makedirs(ls.CONF_DIR)
 with open(ls.CONF, "w", encoding="utf-8") as f:

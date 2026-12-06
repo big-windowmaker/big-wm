@@ -79,6 +79,11 @@ DEFAULTS = {"Background": "blur", "Image": "", "Blur": "4", "Dim": "45", "ShowLo
             "KeyboardTheme": "auto", "PasswordMask": "dot"}
 
 
+def is_on(value):
+    """Booleano do lock.conf como nos outros leitores: false, 0 e no desligam."""
+    return value.lower() not in ("false", "0", "no")
+
+
 def conf_int(value, low, high):
     """Inteiro como o atoi do big-wm-lockscreen ("4.5" vale 4; sem número, 0), no limite."""
     match = re.match(r"\s*([+-]?\d{1,9})", value, re.ASCII)
@@ -174,7 +179,7 @@ class Settings(Gtk.Window):
         self.checks = {}
         for key, label in SHOW:
             c = Gtk.CheckButton(label=_(label))
-            c.set_active(self.conf[key] == "true")
+            c.set_active(is_on(self.conf[key]))
             c.connect("toggled", self.on_change)
             showbox.pack_start(c, False, False, 0)
             self.checks[key] = c
@@ -198,7 +203,7 @@ class Settings(Gtk.Window):
         right.pack_start(kframe, False, False, 0)
         for row, (key, label) in enumerate(KEYBOARD_CHECKS):
             c = Gtk.CheckButton(label=_(label))
-            c.set_active(self.conf[key] == "true")
+            c.set_active(is_on(self.conf[key]))
             c.connect("toggled", self.on_change)
             kbox.attach(c, 0, row, 2, 1)
             self.checks[key] = c
