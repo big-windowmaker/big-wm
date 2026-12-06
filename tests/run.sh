@@ -1502,6 +1502,27 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q 
 else
 	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
+# Comentários entre os itens do Configurações reorganizado vão junto com o
+# item que vem depois deles.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    // o volume
+    ("Volume", ShellExecute, "pavucontrol"),
+    /* do usuário */
+    ("Meu item", ShellExecute, "meu"),
+    ("Window Maker", ShellExecute, "WPrefs")))
+MENU
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
+	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
+	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&
+	grep -q '("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))' "$bx/menu.plist"; then
+	pass "big-wm-menu-migrate: comentários do usuário ficam no Configurações reorganizado"
+else
+	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
