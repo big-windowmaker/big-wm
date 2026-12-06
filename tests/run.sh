@@ -1739,6 +1739,11 @@ if out=$(python3 -I tests/dockapps/test_dock_controller.py 2>&1); then
 else
 	fail "big-wm-dock-controller: $out"
 fi
+if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
+	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
+else
+	fail "big-wm-dock-settings: $out"
+fi
 if out=$(python3 -I tests/doctor/test_doctor.py 2>&1); then
 	pass "big-wm-doctor: acha os problemas da auditoria (IconSize, estilo, autostart, temporários, binário antigo, dockapp em dobro); --repair só move"
 else

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 14:47-0300\n"
+"POT-Creation-Date: 2026-12-06 19:14-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -163,302 +163,302 @@ msgstr "Pedindo a senha de administrador..."
 msgid "Setup cancelled."
 msgstr "Configuração cancelada."
 
-#: session/bin/big-wm-appmenu:79
+#: session/bin/big-wm-appmenu:82
 msgid "Applications"
 msgstr "Aplicativos"
 
-#: session/bin/big-wm-appmenu:80
+#: session/bin/big-wm-appmenu:83
 msgid "Settings"
 msgstr "Configurações"
 
-#: session/bin/big-wm-appmenu:81
+#: session/bin/big-wm-appmenu:84
 msgid "Games"
 msgstr "Jogos"
 
-#: session/bin/big-wm-appmenu:82
+#: session/bin/big-wm-appmenu:85
 msgid "Education"
 msgstr "Educação"
 
-#: session/bin/big-wm-appmenu:83
+#: session/bin/big-wm-appmenu:86
 msgid "Science"
 msgstr "Ciência"
 
-#: session/bin/big-wm-appmenu:84
+#: session/bin/big-wm-appmenu:87
 msgid "Development"
 msgstr "Desenvolvimento"
 
-#: session/bin/big-wm-appmenu:85 session/bin/big-wm-doctor:415
+#: session/bin/big-wm-appmenu:88 session/bin/big-wm-doctor:415
 #: session/bin/big-wm-doctor:421 session/bin/big-wm-doctor:439
 #: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:497
 msgid "Graphics"
 msgstr "Gráficos"
 
-#: session/bin/big-wm-appmenu:86
+#: session/bin/big-wm-appmenu:89
 msgid "Multimedia"
 msgstr "Multimídia"
 
-#: session/bin/big-wm-appmenu:87
+#: session/bin/big-wm-appmenu:90
 msgid "Office"
 msgstr "Escritório"
 
-#: session/bin/big-wm-appmenu:88
+#: session/bin/big-wm-appmenu:91
 msgid "Web Apps"
 msgstr "Aplicativos web"
 
-#: session/bin/big-wm-appmenu:89
+#: session/bin/big-wm-appmenu:92
 msgid "Internet"
 msgstr "Internet"
 
-#: session/bin/big-wm-appmenu:90 session/bin/big-wm-appmenu:164
+#: session/bin/big-wm-appmenu:93 session/bin/big-wm-appmenu:167
 #: session/bin/big-wm-doctor:490
 msgid "System"
 msgstr "Sistema"
 
-#: session/bin/big-wm-appmenu:91
+#: session/bin/big-wm-appmenu:94
 msgid "Accessories"
 msgstr "Acessórios"
 
-#: session/bin/big-wm-appmenu:92
+#: session/bin/big-wm-appmenu:95
 msgid "Other"
 msgstr "Outros"
 
-#: session/bin/big-wm-appmenu:109
+#: session/bin/big-wm-appmenu:112
 msgid "Clock and calendar"
 msgstr "Relógio e calendário"
 
-#: session/bin/big-wm-appmenu:110
+#: session/bin/big-wm-appmenu:113
 msgid "Calendar and clock"
 msgstr "Calendário e relógio"
 
-#: session/bin/big-wm-appmenu:111
+#: session/bin/big-wm-appmenu:114
 msgid "Clock with date"
 msgstr "Relógio com data"
 
-#: session/bin/big-wm-appmenu:112
+#: session/bin/big-wm-appmenu:115
 msgid "Clock with alarms"
 msgstr "Relógio com alarmes"
 
-#: session/bin/big-wm-appmenu:113
+#: session/bin/big-wm-appmenu:116
 msgid "World clock"
 msgstr "Relógio mundial"
 
-#: session/bin/big-wm-appmenu:114
+#: session/bin/big-wm-appmenu:117
 msgid "Analog clock"
 msgstr "Relógio analógico"
 
-#: session/bin/big-wm-appmenu:115
+#: session/bin/big-wm-appmenu:118
 msgid "Clock, WPrefs and shutdown"
 msgstr "Relógio, WPrefs e desligar"
 
-#: session/bin/big-wm-appmenu:117 session/bin/big-wm-appmenu:202
+#: session/bin/big-wm-appmenu:120 session/bin/big-wm-appmenu:205
 msgid "CPU usage"
 msgstr "Uso da CPU"
 
-#: session/bin/big-wm-appmenu:118
+#: session/bin/big-wm-appmenu:121
 msgid "3D CPU cube"
 msgstr "Cubo 3D da CPU"
 
-#: session/bin/big-wm-appmenu:119
+#: session/bin/big-wm-appmenu:122
 msgid "CPU frequency"
 msgstr "Frequência da CPU"
 
-#: session/bin/big-wm-appmenu:120
+#: session/bin/big-wm-appmenu:123
 msgid "CPU, disk and memory"
 msgstr "CPU, disco e memória"
 
-#: session/bin/big-wm-appmenu:121
+#: session/bin/big-wm-appmenu:124
 msgid "Busiest processes"
 msgstr "Processos mais ativos"
 
-#: session/bin/big-wm-appmenu:122
+#: session/bin/big-wm-appmenu:125
 msgid "Memory and swap"
 msgstr "Memória e swap"
 
-#: session/bin/big-wm-appmenu:123
+#: session/bin/big-wm-appmenu:126
 msgid "Filesystem usage"
 msgstr "Uso dos discos"
 
-#: session/bin/big-wm-appmenu:124
+#: session/bin/big-wm-appmenu:127
 msgid "Temperature"
 msgstr "Temperatura"
 
-#: session/bin/big-wm-appmenu:126 session/bin/big-wm-appmenu:204
+#: session/bin/big-wm-appmenu:129 session/bin/big-wm-appmenu:207
 msgid "Network traffic"
 msgstr "Tráfego de rede"
 
-#: session/bin/big-wm-appmenu:127
+#: session/bin/big-wm-appmenu:130
 msgid "Wi-Fi signal"
 msgstr "Sinal do Wi-Fi"
 
-#: session/bin/big-wm-appmenu:128 session/bin/big-wm-appmenu:205
+#: session/bin/big-wm-appmenu:131 session/bin/big-wm-appmenu:208
 msgid "Battery"
 msgstr "Bateria"
 
-#: session/bin/big-wm-appmenu:129
+#: session/bin/big-wm-appmenu:132
 msgid "Battery (LCD display)"
 msgstr "Bateria (visor LCD)"
 
-#: session/bin/big-wm-appmenu:131
+#: session/bin/big-wm-appmenu:134
 msgid "Volume and microphone"
 msgstr "Volume e microfone"
 
-#: session/bin/big-wm-appmenu:132
+#: session/bin/big-wm-appmenu:135
 msgid "Volume"
 msgstr "Volume"
 
-#: session/bin/big-wm-appmenu:133
+#: session/bin/big-wm-appmenu:136
 msgid "Music player control"
 msgstr "Controle de música"
 
-#: session/bin/big-wm-appmenu:136
+#: session/bin/big-wm-appmenu:139
 msgid "Weather"
 msgstr "Clima"
 
-#: session/bin/big-wm-appmenu:138
+#: session/bin/big-wm-appmenu:141
 msgid "Sunrise and sunset"
 msgstr "Nascer e pôr do sol"
 
-#: session/bin/big-wm-appmenu:139
+#: session/bin/big-wm-appmenu:142
 msgid "Moon phase"
 msgstr "Fase da lua"
 
-#: session/bin/big-wm-appmenu:140
+#: session/bin/big-wm-appmenu:143
 msgid "Earth globe"
 msgstr "Globo terrestre"
 
-#: session/bin/big-wm-appmenu:142 session/bin/big-wm-appmenu:208
+#: session/bin/big-wm-appmenu:145 session/bin/big-wm-appmenu:211
 msgid "System tray"
 msgstr "Bandeja do sistema"
 
-#: session/bin/big-wm-appmenu:143
+#: session/bin/big-wm-appmenu:146
 msgid "Tabbed Dock controller"
 msgstr "Controlador do Dock com Abas"
 
-#: session/bin/big-wm-appmenu:144
+#: session/bin/big-wm-appmenu:147
 msgid "Clipboard history"
 msgstr "Histórico da área de transferência"
 
-#: session/bin/big-wm-appmenu:145
+#: session/bin/big-wm-appmenu:148
 msgid "Calculator"
 msgstr "Calculadora"
 
-#: session/bin/big-wm-appmenu:146
+#: session/bin/big-wm-appmenu:149
 msgid "Workspace pager"
 msgstr "Áreas de trabalho"
 
-#: session/bin/big-wm-appmenu:147
+#: session/bin/big-wm-appmenu:150
 msgid "4-button launcher"
 msgstr "Lançador de 4 botões"
 
-#: session/bin/big-wm-appmenu:148
+#: session/bin/big-wm-appmenu:151
 msgid "Disks and USB drives"
 msgstr "Discos e pendrives"
 
-#: session/bin/big-wm-appmenu:149
+#: session/bin/big-wm-appmenu:152
 msgid "Mount fstab partitions"
 msgstr "Montar partições do fstab"
 
-#: session/bin/big-wm-appmenu:150
+#: session/bin/big-wm-appmenu:153
 msgid "Shut down and restart"
 msgstr "Desligar e reiniciar"
 
-#: session/bin/big-wm-appmenu:151 session/bin/big-wm-appmenu:209
+#: session/bin/big-wm-appmenu:154 session/bin/big-wm-appmenu:212
 msgid "Window organization"
 msgstr "Organização de janelas"
 
-#: session/bin/big-wm-appmenu:154
+#: session/bin/big-wm-appmenu:157
 msgid "On-screen keyboard and gamepad"
 msgstr "Teclado e controle na tela"
 
-#: session/bin/big-wm-appmenu:157 session/bin/big-wm-appmenu:213
+#: session/bin/big-wm-appmenu:160 session/bin/big-wm-appmenu:216
 msgid "Eyes that follow the pointer"
 msgstr "Olhos que seguem o ponteiro"
 
-#: session/bin/big-wm-appmenu:163
+#: session/bin/big-wm-appmenu:166
 msgid "Clocks and calendar"
 msgstr "Relógios e calendário"
 
-#: session/bin/big-wm-appmenu:165
+#: session/bin/big-wm-appmenu:168
 msgid "Network and power"
 msgstr "Rede e energia"
 
-#: session/bin/big-wm-appmenu:166
+#: session/bin/big-wm-appmenu:169
 msgid "Sound and music"
 msgstr "Som e música"
 
-#: session/bin/big-wm-appmenu:167
+#: session/bin/big-wm-appmenu:170
 msgid "Weather and sky"
 msgstr "Clima e céu"
 
-#: session/bin/big-wm-appmenu:168
+#: session/bin/big-wm-appmenu:171
 msgid "Tools"
 msgstr "Ferramentas"
 
-#: session/bin/big-wm-appmenu:169
+#: session/bin/big-wm-appmenu:172
 msgid "Fun"
 msgstr "Diversão"
 
-#: session/bin/big-wm-appmenu:201
+#: session/bin/big-wm-appmenu:204
 msgid "Clock"
 msgstr "Relógio"
 
-#: session/bin/big-wm-appmenu:203
+#: session/bin/big-wm-appmenu:206
 msgid "Memory"
 msgstr "Memória"
 
-#: session/bin/big-wm-appmenu:288
+#: session/bin/big-wm-appmenu:291
 msgid "No dockapps installed"
 msgstr "Nenhum dockapp instalado"
 
-#: session/bin/big-wm-appmenu:293
+#: session/bin/big-wm-appmenu:296
 msgid "Restore volume and music in the Dock"
 msgstr "Restaurar volume e música no Dock"
 
-#: session/bin/big-wm-appmenu:297
+#: session/bin/big-wm-appmenu:300
 msgid "About X11 dockapps"
 msgstr "Sobre os dockapps do X11"
 
-#: session/bin/big-wm-appmenu:313
+#: session/bin/big-wm-appmenu:316
 #, python-format
 msgid ""
 "Without XWayland, X11 dockapps stay in the Window Maker (X11) session: %s."
 msgstr ""
 "Sem o XWayland, os dockapps do X11 ficam só na sessão Window Maker (X11): %s."
 
-#: session/bin/big-wm-appmenu:320
+#: session/bin/big-wm-appmenu:323
 msgid "wlmaker's workspaces do not reach X11 programs"
 msgstr "as áreas de trabalho do wlmaker não chegam aos programas do X11"
 
-#: session/bin/big-wm-appmenu:323
+#: session/bin/big-wm-appmenu:326
 #, python-format
 msgid "Here these have a Wayland equivalent, or stay on X11: %s."
 msgstr "Aqui, estes têm equivalente no Wayland ou ficam só no X11: %s."
 
-#: session/bin/big-wm-appmenu:324
+#: session/bin/big-wm-appmenu:327
 msgid "The other X11 ones run on XWayland."
 msgstr "Os outros do X11 rodam pelo XWayland."
 
-#: session/bin/big-wm-appmenu:428
+#: session/bin/big-wm-appmenu:431
 msgid "Icon sets"
 msgstr "Conjuntos de ícones"
 
-#: session/bin/big-wm-appmenu:436
+#: session/bin/big-wm-appmenu:439
 msgid "No icon themes installed"
 msgstr "Nenhum tema de ícones instalado"
 
-#: session/bin/big-wm-appmenu:447
+#: session/bin/big-wm-appmenu:450
 msgid "Wallpapers"
 msgstr "Papéis de parede"
 
-#: session/bin/big-wm-clipboard:507
+#: session/bin/big-wm-clipboard:521
 msgid "Clipboard"
 msgstr "Área de transferência"
 
-#: session/bin/big-wm-clipboard:524
+#: session/bin/big-wm-clipboard:538
 msgid "Copy history"
 msgstr "Histórico de cópias"
 
-#: session/bin/big-wm-clipboard:531
+#: session/bin/big-wm-clipboard:545
 msgid ""
 "Double-click an item to copy it. The right mouse button opens the options: "
 "add to or remove from the favorites, delete and copy. Favorites stay when "
@@ -468,58 +468,58 @@ msgstr ""
 "opções: adicionar aos favoritos ou remover deles, excluir e copiar. Os "
 "favoritos ficam quando o histórico é limpo."
 
-#: session/bin/big-wm-clipboard:541
+#: session/bin/big-wm-clipboard:555
 msgid "Search the history"
 msgstr "Buscar no histórico"
 
-#: session/bin/big-wm-clipboard:557
+#: session/bin/big-wm-clipboard:571
 msgid "Content"
 msgstr "Conteúdo"
 
-#: session/bin/big-wm-clipboard:560
+#: session/bin/big-wm-clipboard:574
 msgid "Copied on"
 msgstr "Copiado em"
 
-#: session/bin/big-wm-clipboard:585 session/notifications/ui-center.c:682
+#: session/bin/big-wm-clipboard:599 session/notifications/ui-center.c:699
 msgid "Clear"
 msgstr "Limpar"
 
-#: session/bin/big-wm-clipboard:587
+#: session/bin/big-wm-clipboard:601
 msgid "Clear the history (keep favorites)"
 msgstr "Limpar o histórico (manter os favoritos)"
 
-#: session/bin/big-wm-clipboard:588
+#: session/bin/big-wm-clipboard:602
 msgid "Clear the history and favorites"
 msgstr "Limpar o histórico e os favoritos"
 
-#: session/bin/big-wm-clipboard:595
+#: session/bin/big-wm-clipboard:609
 msgid "Preferences..."
 msgstr "Preferências..."
 
-#: session/bin/big-wm-clipboard:598 session/bin/big-wm-clipboard:755
+#: session/bin/big-wm-clipboard:612 session/bin/big-wm-clipboard:769
 #: session/bin/big-wm-doctor:592
 msgid "Copy"
 msgstr "Copiar"
 
-#: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:593
-#: session/bin/big-wm-lock-settings:233 session/mic-tray/big-wm-mic-tray.c:546
-#: session/notifications/ui-center.c:688 session/notifications/ui-toast.c:211
+#: session/bin/big-wm-clipboard:615 session/bin/big-wm-doctor:593
+#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:546
+#: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr "Fechar"
 
-#: session/bin/big-wm-clipboard:650
+#: session/bin/big-wm-clipboard:664
 msgid "History"
 msgstr "Histórico"
 
-#: session/bin/big-wm-clipboard:650
+#: session/bin/big-wm-clipboard:664
 msgid "Favorites"
 msgstr "Favoritos"
 
-#: session/bin/big-wm-clipboard:677
+#: session/bin/big-wm-clipboard:691
 msgid "Nothing found."
 msgstr "Nada encontrado."
 
-#: session/bin/big-wm-clipboard:679
+#: session/bin/big-wm-clipboard:693
 msgid ""
 "No favorites.\n"
 "Right-click an item and choose Add to favorites (Ctrl+D)."
@@ -528,11 +528,11 @@ msgstr ""
 "Clique com o botão direito num item e escolha Adicionar aos favoritos "
 "(Ctrl+D)."
 
-#: session/bin/big-wm-clipboard:682
+#: session/bin/big-wm-clipboard:696
 msgid "Recording is off (Preferences)."
 msgstr "A gravação está desligada (Preferências)."
 
-#: session/bin/big-wm-clipboard:684
+#: session/bin/big-wm-clipboard:698
 msgid ""
 "The history is empty.\n"
 "What you copy shows up here."
@@ -540,97 +540,97 @@ msgstr ""
 "O histórico está vazio.\n"
 "O que for copiado aparece aqui."
 
-#: session/bin/big-wm-clipboard:693
+#: session/bin/big-wm-clipboard:707
 msgid "saved on disk"
 msgstr "guardado no disco"
 
-#: session/bin/big-wm-clipboard:694
+#: session/bin/big-wm-clipboard:708
 msgid "this session only"
 msgstr "só nesta sessão"
 
-#: session/bin/big-wm-clipboard:695
+#: session/bin/big-wm-clipboard:709
 #, python-brace-format
 msgid "{n} item"
 msgid_plural "{n} items"
 msgstr[0] "{n} item"
 msgstr[1] "{n} itens"
 
-#: session/bin/big-wm-clipboard:696
+#: session/bin/big-wm-clipboard:710
 #, python-brace-format
 msgid "{n} favorite"
 msgid_plural "{n} favorites"
 msgstr[0] "{n} favorito"
 msgstr[1] "{n} favoritos"
 
-#: session/bin/big-wm-clipboard:699
+#: session/bin/big-wm-clipboard:713
 msgid "recording off"
 msgstr "gravação desligada"
 
-#: session/bin/big-wm-clipboard:702
+#: session/bin/big-wm-clipboard:716
 msgid "on X11 the wmcliphist dockapp records what is copied: it is not running"
 msgstr ""
 "no X11, o dockapp wmcliphist grava o que é copiado: ele não está aberto"
 
-#: session/bin/big-wm-clipboard:758
+#: session/bin/big-wm-clipboard:772
 msgid "Remove from favorites"
 msgstr "Remover dos favoritos"
 
-#: session/bin/big-wm-clipboard:760
+#: session/bin/big-wm-clipboard:774
 msgid "Add to favorites"
 msgstr "Adicionar aos favoritos"
 
-#: session/bin/big-wm-clipboard:762 session/bin/big-wm-clipboard:837
+#: session/bin/big-wm-clipboard:776 session/bin/big-wm-clipboard:851
 msgid "Delete"
 msgstr "Excluir"
 
-#: session/bin/big-wm-clipboard:788
+#: session/bin/big-wm-clipboard:802
 msgid "Could not copy: install wl-clipboard (Wayland) or xclip (X11)."
 msgstr ""
 "Não foi possível copiar: instale o wl-clipboard (Wayland) ou o xclip (X11)."
 
-#: session/bin/big-wm-clipboard:831
+#: session/bin/big-wm-clipboard:845
 msgid "Delete the whole history? Favorites stay."
 msgstr "Excluir todo o histórico? Os favoritos ficam."
 
-#: session/bin/big-wm-clipboard:833
+#: session/bin/big-wm-clipboard:847
 msgid "Delete the whole history and all favorites?"
 msgstr "Excluir todo o histórico e todos os favoritos?"
 
-#: session/bin/big-wm-clipboard:836 session/bin/big-wm-clipboard:849
-#: session/bin/big-wm-dock-settings:307 session/bin/big-wm-exit:62
-#: session/bin/big-wm-launcher:76 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-clipboard:850 session/bin/big-wm-clipboard:863
+#: session/bin/big-wm-dock-settings:261 session/bin/big-wm-exit:63
+#: session/bin/big-wm-launcher:76 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: session/bin/big-wm-clipboard:847
+#: session/bin/big-wm-clipboard:861
 msgid "Clipboard preferences"
 msgstr "Preferências da área de transferência"
 
-#: session/bin/big-wm-clipboard:850
+#: session/bin/big-wm-clipboard:864
 msgid "Save"
 msgstr "Salvar"
 
-#: session/bin/big-wm-clipboard:854
+#: session/bin/big-wm-clipboard:868
 msgid "Record what is copied"
 msgstr "Gravar o que é copiado"
 
-#: session/bin/big-wm-clipboard:856
+#: session/bin/big-wm-clipboard:870
 msgid "Keep the history after restarting the computer"
 msgstr "Manter o histórico depois de reiniciar o computador"
 
-#: session/bin/big-wm-clipboard:861
+#: session/bin/big-wm-clipboard:875
 msgid "Items in the history:"
 msgstr "Itens no histórico:"
 
-#: session/bin/big-wm-clipboard:862
+#: session/bin/big-wm-clipboard:876
 msgid "Delete items older than (days, 0 = never):"
 msgstr "Excluir itens com mais de (dias, 0 = nunca):"
 
-#: session/bin/big-wm-clipboard:863
+#: session/bin/big-wm-clipboard:877
 msgid "Do not record items larger than (KiB):"
 msgstr "Não gravar itens maiores que (KiB):"
 
-#: session/bin/big-wm-clipboard:871
+#: session/bin/big-wm-clipboard:885
 msgid ""
 "Passwords copied from managers that mark them (such as KeePassXC) are not "
 "recorded. Other passwords copied as plain text cannot be recognized: use "
@@ -643,74 +643,82 @@ msgstr ""
 "remover um item. O banco de dados fica em ~/.local/share/big-wm (só o seu "
 "usuário lê)."
 
-#: session/bin/big-wm-dock-settings:295
+#: session/bin/big-wm-dock-settings:249
 msgid "Docked Application Settings"
 msgstr "Configurações do aplicativo acoplado"
 
-#: session/bin/big-wm-dock-settings:296
+#: session/bin/big-wm-dock-settings:250
 msgid "Application path and arguments"
 msgstr "Caminho do aplicativo e argumentos"
 
-#: session/bin/big-wm-dock-settings:297
+#: session/bin/big-wm-dock-settings:251
 msgid "Application ID (of its windows)"
 msgstr "ID do aplicativo (das janelas dele)"
 
-#: session/bin/big-wm-dock-settings:298
+#: session/bin/big-wm-dock-settings:252
 msgid "Icon Image"
 msgstr "Imagem do ícone"
 
-#: session/bin/big-wm-dock-settings:299
+#: session/bin/big-wm-dock-settings:253
 msgid "Browse..."
 msgstr "Procurar..."
 
-#: session/bin/big-wm-dock-settings:300
+#: session/bin/big-wm-dock-settings:254
 msgid "Start when the session starts"
 msgstr "Iniciar com a sessão"
 
-#: session/bin/big-wm-dock-settings:301
+#: session/bin/big-wm-dock-settings:255
 msgid "Lock (prevent accidental removal)"
 msgstr "Travar (evita remoção acidental)"
 
-#: session/bin/big-wm-dock-settings:302
+#: session/bin/big-wm-dock-settings:256
 msgid "Command for middle-click launch"
 msgstr "Comando ao clicar com o botão do meio"
 
-#: session/bin/big-wm-dock-settings:303
+#: session/bin/big-wm-dock-settings:257
 #, python-format
 msgid "%s will be replaced with current selection"
 msgstr "%s será substituído pela seleção atual"
 
-#: session/bin/big-wm-dock-settings:304
+#: session/bin/big-wm-dock-settings:258
 msgid "Command for dragged and dropped files"
 msgstr "Comando para arquivos arrastados e soltos"
 
-#: session/bin/big-wm-dock-settings:305
+#: session/bin/big-wm-dock-settings:259
 #, python-format
 msgid "%d will be replaced with the file name"
 msgstr "%d será substituído pelo nome de arquivo"
 
-#: session/bin/big-wm-dock-settings:306
+#: session/bin/big-wm-dock-settings:260
 msgid "OK"
 msgstr "OK"
 
-#: session/bin/big-wm-dock-settings:308
+#: session/bin/big-wm-dock-settings:262
 msgid "PNG images"
 msgstr "Imagens PNG"
 
-#: session/bin/big-wm-dock-settings:309
+#: session/bin/big-wm-dock-settings:263
 msgid "Images"
 msgstr "Imagens"
 
-#: session/bin/big-wm-dock-settings:310
+#: session/bin/big-wm-dock-settings:264
 msgid "Icon Chooser"
 msgstr "Seletor de ícones"
 
-#: session/bin/big-wm-dock-settings:311
+#: session/bin/big-wm-dock-settings:265
 #, python-format
 msgid "Icon not found: %s"
 msgstr "Ícone não encontrado: %s"
 
-#: session/bin/big-wm-dock-settings:312
+#: session/bin/big-wm-dock-settings:266
+msgid ""
+"This launcher was changed or removed while the window was open. Nothing was "
+"saved."
+msgstr ""
+"Este lançador foi alterado ou removido enquanto a janela estava aberta. Nada "
+"foi gravado."
+
+#: session/bin/big-wm-dock-settings:267
 msgid "Error"
 msgstr "Erro"
 
@@ -799,19 +807,19 @@ msgstr "“%s” faz parte da sessão e não é encerrado por aqui."
 msgid "The compositor does not report the open windows (wlr-foreign-toplevel)."
 msgstr "O compositor não informa as janelas abertas (wlr-foreign-toplevel)."
 
-#: session/bin/big-wm-exit:40 session/bin/big-wm-exit:42
+#: session/bin/big-wm-exit:41 session/bin/big-wm-exit:43
 msgid "Exit"
 msgstr "Sair"
 
-#: session/bin/big-wm-exit:41
+#: session/bin/big-wm-exit:42
 msgid "Are you sure you want to end the session?"
 msgstr "Tem certeza de que deseja encerrar a sessão?"
 
-#: session/bin/big-wm-exit:46 session/bin/big-wm-exit:49
+#: session/bin/big-wm-exit:47 session/bin/big-wm-exit:50
 msgid "Restart"
 msgstr "Reiniciar"
 
-#: session/bin/big-wm-exit:47
+#: session/bin/big-wm-exit:48
 msgid ""
 "Are you sure you want to restart the computer?\n"
 "(all applications will be closed)"
@@ -819,11 +827,11 @@ msgstr ""
 "Tem certeza de que deseja reiniciar o computador?\n"
 "(todos os aplicativos serão fechados)"
 
-#: session/bin/big-wm-exit:53 session/bin/big-wm-exit:56
+#: session/bin/big-wm-exit:54 session/bin/big-wm-exit:57
 msgid "Shut down"
 msgstr "Desligar"
 
-#: session/bin/big-wm-exit:54
+#: session/bin/big-wm-exit:55
 msgid ""
 "Are you sure you want to shut down the computer?\n"
 "(all applications will be closed)"
@@ -832,7 +840,7 @@ msgstr ""
 "(todos os aplicativos serão fechados)"
 
 #. TRANSLATORS: the same check box of Window Maker's exit dialog.
-#: session/bin/big-wm-exit:61
+#: session/bin/big-wm-exit:62
 msgid "Save workspace state"
 msgstr "Salvar a sessão"
 
@@ -1335,10 +1343,10 @@ msgstr "Losangos ◆"
 msgid "Nothing (hide the length too)"
 msgstr "Nada (esconde também o tamanho)"
 
-#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:196
-#: session/lockscreen/big-wm-lockscreen.c:209
-#: session/lockscreen/gtklock-keyboard.c:225
-#: session/lockscreen/gtklock-keyboard.c:354
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:201
+#: session/lockscreen/big-wm-lockscreen.c:210
+#: session/lockscreen/gtklock-keyboard.c:231
+#: session/lockscreen/gtklock-keyboard.c:360
 msgid "On-screen keyboard"
 msgstr "Teclado na tela"
 
@@ -1402,47 +1410,47 @@ msgstr "Claro (OPENSTEP)"
 msgid "Dark"
 msgstr "Escuro"
 
-#: session/bin/big-wm-lock-settings:116
+#: session/bin/big-wm-lock-settings:121
 msgid "Lock screen"
 msgstr "Tela de bloqueio"
 
-#: session/bin/big-wm-lock-settings:137
+#: session/bin/big-wm-lock-settings:142
 msgid "Preview"
 msgstr "Prévia"
 
-#: session/bin/big-wm-lock-settings:142
+#: session/bin/big-wm-lock-settings:147
 msgid "Background"
 msgstr "Fundo"
 
-#: session/bin/big-wm-lock-settings:150
+#: session/bin/big-wm-lock-settings:155
 msgid "Background image"
 msgstr "Imagem de fundo"
 
-#: session/bin/big-wm-lock-settings:165
+#: session/bin/big-wm-lock-settings:170
 msgid "Background:"
 msgstr "Fundo:"
 
-#: session/bin/big-wm-lock-settings:165
+#: session/bin/big-wm-lock-settings:170
 msgid "Image:"
 msgstr "Imagem:"
 
-#: session/bin/big-wm-lock-settings:166
+#: session/bin/big-wm-lock-settings:171
 msgid "Blur:"
 msgstr "Desfoque:"
 
-#: session/bin/big-wm-lock-settings:166
+#: session/bin/big-wm-lock-settings:171
 msgid "Darkening (%):"
 msgstr "Escurecimento (%):"
 
-#: session/bin/big-wm-lock-settings:171
+#: session/bin/big-wm-lock-settings:176
 msgid "Locked session window"
 msgstr "Janela de sessão bloqueada"
 
-#: session/bin/big-wm-lock-settings:182
+#: session/bin/big-wm-lock-settings:187
 msgid "Password characters:"
 msgstr "Caracteres da senha:"
 
-#: session/bin/big-wm-lock-settings:219
+#: session/bin/big-wm-lock-settings:224
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1457,11 +1465,11 @@ msgstr ""
 "outros programas. A captura da área de trabalho é desfocada na memória e "
 "apagada ao desbloquear."
 
-#: session/bin/big-wm-lock-settings:227
+#: session/bin/big-wm-lock-settings:232
 msgid "Restore defaults"
 msgstr "Restaurar padrões"
 
-#: session/bin/big-wm-lock-settings:230
+#: session/bin/big-wm-lock-settings:235
 msgid "Lock now"
 msgstr "Bloquear agora"
 
@@ -1641,26 +1649,26 @@ msgid "_No"
 msgstr "_Não"
 
 #. TRANSLATORS: Workspaces menu: add a new workspace.
-#: session/bin/big-wm-wprefs-sync:864
+#: session/bin/big-wm-wprefs-sync:690
 msgid "New"
 msgstr "Nova"
 
 #. TRANSLATORS: Workspaces menu: remove the last workspace.
-#: session/bin/big-wm-wprefs-sync:866
+#: session/bin/big-wm-wprefs-sync:692
 msgid "Destroy last"
 msgstr "Remover a última"
 
 #. TRANSLATORS: Workspaces menu: go to the previous workspace.
-#: session/bin/big-wm-wprefs-sync:868
+#: session/bin/big-wm-wprefs-sync:694
 msgid "Previous"
 msgstr "Anterior"
 
 #. TRANSLATORS: Workspaces menu: go to the next workspace.
-#: session/bin/big-wm-wprefs-sync:870
+#: session/bin/big-wm-wprefs-sync:696
 msgid "Next"
 msgstr "Próxima"
 
-#: session/bin/big-wm-wprefs-sync:871
+#: session/bin/big-wm-wprefs-sync:697
 msgid "Reload configuration"
 msgstr "Recarregar a configuração"
 
@@ -1678,12 +1686,12 @@ msgid "screen zoom is not running (it needs picom with big-wm-zoom)."
 msgstr ""
 "a ampliação da tela não está ativa (precisa do picom com o big-wm-zoom)."
 
-#: session/lib/big-wm-dock-audio:577
+#: session/lib/big-wm-dock-audio:515
 msgid "Volume and music will be back right below the tray at the next login."
 msgstr ""
 "O volume e a música voltam para logo abaixo da bandeja na próxima sessão."
 
-#: session/lib/big-wm-dock-audio:582
+#: session/lib/big-wm-dock-audio:520
 msgid "Volume and music in the Dock"
 msgstr "Volume e música no Dock"
 
@@ -1729,23 +1737,23 @@ msgstr "As sombras, a transparência e a ampliação da tela voltaram."
 msgid "Only in the X11 session: in Wayland the compositor is wlmaker itself."
 msgstr "Só na sessão X11: no Wayland o compositor é o próprio wlmaker."
 
-#: session/bin/big-wm-lock:154 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:161 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Session locked"
 msgstr "Sessão bloqueada"
 
-#: session/bin/big-wm-lock:155 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:162 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Password:"
 msgstr "Senha:"
 
-#: session/bin/big-wm-lock:156 session/lockscreen/big-wm-lockscreen.c:207
+#: session/bin/big-wm-lock:163 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Type your password"
 msgstr "Digite a senha"
 
-#: session/bin/big-wm-lock:157 session/lockscreen/big-wm-lockscreen.c:209
+#: session/bin/big-wm-lock:164 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Unlock"
 msgstr "Desbloquear"
 
-#: session/bin/big-wm-lock:158 session/lockscreen/big-wm-lockscreen.c:209
+#: session/bin/big-wm-lock:165 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Date"
 msgstr "Data"
 
@@ -1849,23 +1857,23 @@ msgstr "Localizar o ponteiro: ligado"
 msgid "Locate pointer: off"
 msgstr "Localizar o ponteiro: desligado"
 
-#: session/lockscreen/big-wm-lockscreen.c:208
+#: session/lockscreen/big-wm-lockscreen.c:209
 msgid "Checking..."
 msgstr "Verificando..."
 
-#: session/lockscreen/big-wm-lockscreen.c:208
+#: session/lockscreen/big-wm-lockscreen.c:209
 msgid "Wrong password"
 msgstr "Senha incorreta"
 
-#: session/lockscreen/big-wm-lockscreen.c:208
+#: session/lockscreen/big-wm-lockscreen.c:209
 msgid "Caps Lock is on"
 msgstr "Caps Lock ligado"
 
-#: session/lockscreen/big-wm-lockscreen.c:208
+#: session/lockscreen/big-wm-lockscreen.c:209
 msgid "Keyboard"
 msgstr "Teclado"
 
-#: session/lockscreen/big-wm-lockscreen.c:209
+#: session/lockscreen/big-wm-lockscreen.c:210
 msgid "Please wait..."
 msgstr "Aguarde..."
 
@@ -1931,17 +1939,17 @@ msgstr "Abrir configurações..."
 msgid "Start with the session"
 msgstr "Iniciar com a sessão"
 
-#: session/notifications/server.c:441 session/notifications/sni.c:170
-#: session/notifications/sni.c:183 session/notifications/ui-center.c:671
-#: session/notifications/ui-center.c:784
+#: session/notifications/server.c:429 session/notifications/sni.c:170
+#: session/notifications/sni.c:183 session/notifications/ui-center.c:688
+#: session/notifications/ui-center.c:820
 msgid "Notifications"
 msgstr "Notificações"
 
-#: session/notifications/server.c:443
+#: session/notifications/server.c:431
 msgid "Do not disturb is off"
 msgstr "Não perturbe desligado"
 
-#: session/notifications/server.c:444
+#: session/notifications/server.c:432
 #, c-format
 msgid "%d notification arrived meanwhile."
 msgid_plural "%d notifications arrived meanwhile."
@@ -1970,76 +1978,76 @@ msgstr[1] "%d notificações não lidas"
 msgid "No new notifications"
 msgstr "Nenhuma notificação nova"
 
-#: session/notifications/ui-center.c:69 session/notifications/ui-center.c:239
+#: session/notifications/ui-center.c:88 session/notifications/ui-center.c:256
 msgid "Show the whole text"
 msgstr "Mostrar o texto inteiro"
 
-#: session/notifications/ui-center.c:69 session/notifications/ui-center.c:310
+#: session/notifications/ui-center.c:90 session/notifications/ui-center.c:326
 msgid "Show less"
 msgstr "Mostrar menos"
 
-#: session/notifications/ui-center.c:201
+#: session/notifications/ui-center.c:220
 msgid "Show all"
 msgstr "Mostrar todas"
 
-#: session/notifications/ui-center.c:217
+#: session/notifications/ui-center.c:236
 msgid "Remove from the history"
 msgstr "Remover do histórico"
 
-#: session/notifications/ui-center.c:283
+#: session/notifications/ui-center.c:301
 msgid "Click to show all"
 msgstr "Clique para mostrar todas"
 
-#: session/notifications/ui-center.c:283 session/notifications/ui-toast.c:272
+#: session/notifications/ui-center.c:301 session/notifications/ui-toast.c:272
 msgid "Click to open"
 msgstr "Clique para abrir"
 
-#: session/notifications/ui-center.c:317
+#: session/notifications/ui-center.c:332
 msgid "Remove these notifications"
 msgstr "Remover estas notificações"
 
-#: session/notifications/ui-center.c:431
+#: session/notifications/ui-center.c:447
 #, c-format
 msgid "Show %d more"
 msgid_plural "Show %d more"
 msgstr[0] "Mostrar mais %d"
 msgstr[1] "Mostrar mais %d"
 
-#: session/notifications/ui-center.c:551
+#: session/notifications/ui-center.c:567
 #, c-format
 msgid "%d notification cleared"
 msgid_plural "%d notifications cleared"
 msgstr[0] "%d notificação limpa"
 msgstr[1] "%d notificações limpas"
 
-#: session/notifications/ui-center.c:675 session/notifications/ui-center.c:679
+#: session/notifications/ui-center.c:692 session/notifications/ui-center.c:696
 msgid "Do not disturb"
 msgstr "Não perturbe"
 
-#: session/notifications/ui-center.c:683
+#: session/notifications/ui-center.c:700
 msgid "Remove all notifications from the history"
 msgstr "Remover todas as notificações do histórico"
 
-#: session/notifications/ui-center.c:694
+#: session/notifications/ui-center.c:710
 msgid "Search notifications"
 msgstr "Buscar nas notificações"
 
-#: session/notifications/ui-center.c:707
+#: session/notifications/ui-center.c:723
 msgid "Undo"
 msgstr "Desfazer"
 
-#: session/notifications/ui-center.c:737
+#: session/notifications/ui-center.c:753
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: session/notifications/ui-common.c:376
+#: session/notifications/ui-common.c:441
 #, c-format
 msgid "%d notification"
 msgid_plural "%d notifications"
 msgstr[0] "%d notificação"
 msgstr[1] "%d notificações"
 
-#: session/notifications/ui-common.c:406
+#: session/notifications/ui-common.c:471
 msgid "Notification"
 msgstr "Notificação"
 
@@ -2047,42 +2055,42 @@ msgstr "Notificação"
 msgid "Close notification"
 msgstr "Fechar notificação"
 
-#: session/notifications/util.c:199
+#: session/notifications/util.c:219
 msgid "Now"
 msgstr "Agora"
 
-#: session/notifications/util.c:202
+#: session/notifications/util.c:222
 #, c-format
 msgid "%d minute ago"
 msgid_plural "%d minutes ago"
 msgstr[0] "Há %d minuto"
 msgstr[1] "Há %d minutos"
 
-#: session/notifications/util.c:215
+#: session/notifications/util.c:235
 #, c-format
 msgid "%d hour ago"
 msgid_plural "%d hours ago"
 msgstr[0] "Há %d hora"
 msgstr[1] "Há %d horas"
 
-#: session/notifications/util.c:217
+#: session/notifications/util.c:237
 msgid "Yesterday"
 msgstr "Ontem"
 
-#: session/notifications/util.c:219
+#: session/notifications/util.c:239
 #, c-format
 msgid "%d day ago"
 msgid_plural "%d days ago"
 msgstr[0] "Há %d dia"
 msgstr[1] "Há %d dias"
 
-#: session/notifications/util.c:222
+#: session/notifications/util.c:242
 #, c-format
 msgid "%d week ago"
 msgid_plural "%d weeks ago"
 msgstr[0] "Há %d semana"
 msgstr[1] "Há %d semanas"
 
-#: session/notifications/gtknotif.c:135
+#: session/notifications/gtknotif.c:132
 msgid "Open"
 msgstr "Abrir"

@@ -35,6 +35,7 @@
 # O índice conta os lançadores que o wlmdock mostra: os com ícone
 # encontrado, como no wlmaker.
 
+import copy
 import gettext
 import os
 import re
@@ -202,6 +203,24 @@ def shown_launchers(section_dict):
     return out
 
 
+def save_launcher(section, index, loaded, edited):
+    """Grava edited no lugar do lançador loaded (como foi lido ao abrir) no
+    State.plist lido de novo: o wlmaker pode ter reordenado, acrescentado
+    ou tirado lançadores nesse meio tempo. False quando ele não existe mais
+    (nada é gravado)."""
+    state = load_state()
+    sect = launcher_section(state, section)
+    launchers = (sect or {}).get('Launchers') or []
+    same = [i for i, d in enumerate(launchers) if d == loaded]
+    if not same:
+        return False
+    shown = shown_launchers(sect)
+    at = shown[index] if index < len(shown) and shown[index] in same else same[0]
+    launchers[at] = edited
+    write_atomic(STATE, dumps(state) + '\n')
+    return True
+
+
 def yes(v):
     return str(v or '').lower() in ('yes', 'true', '1', 'on')
 
@@ -244,6 +263,7 @@ T = {
     'images': _('Images'),
     'chooser': _('Icon Chooser'),
     'noicon': _('Icon not found: %s'),
+    'gone': _('This launcher was changed or removed while the window was open. Nothing was saved.'),
     'error': _('Error'),
 }
 
@@ -266,6 +286,7 @@ def run_dialog(kind, args):
             print('big-wm-dock-settings: lançador %s %d não existe' % (section, index), file=sys.stderr)
             return 1
         entry = sect['Launchers'][shown[index]]
+        loaded = copy.deepcopy(entry)
         name = entry.get('AppID') or os.path.basename((entry.get('CommandLine') or '').split(' ')[0])
     else:
         name = args[0]
@@ -283,6 +304,13 @@ def run_dialog(kind, args):
     head.set_markup('<b>%s</b>' % GLib_escape(name))
     head.set_xalign(0)
     box.pack_start(head, False, False, 0)
+
+    def show_error(text):
+        msg = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
+                                buttons=Gtk.ButtonsType.OK, text=T['error'])
+        msg.format_secondary_text(text)
+        msg.run()
+        msg.destroy()
 
     def frame(title, child):
         fr = Gtk.Frame(label=title)
@@ -372,11 +400,7 @@ def run_dialog(kind, args):
         if kind == 'launcher':
             icon_value = icon.get_text().strip()
             if not icon_path(icon_value):
-                msg = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
-                                        buttons=Gtk.ButtonsType.OK, text=T['error'])
-                msg.format_secondary_text(T['noicon'] % icon_value)
-                msg.run()
-                msg.destroy()
+                show_error(T['noicon'] % icon_value)
                 continue
             entry['CommandLine'] = cmd.get_text().strip()
             if appid.get_text().strip():
@@ -394,13 +418,9 @@ def run_dialog(kind, args):
                     entry[key] = 'Yes'
                 else:
                     entry.pop(key, None)
-            # Relê o arquivo: o wlmaker pode ter gravado algo nesse meio tempo.
-            fresh = load_state()
-            fresh_sect = launcher_section(fresh, section)
-            fresh_shown = shown_launchers(fresh_sect or {})
-            if index < len(fresh_shown):
-                fresh_sect['Launchers'][fresh_shown[index]] = entry
-            write_atomic(STATE, dumps(fresh) + '\n')
+            if not save_launcher(section, index, loaded, entry):
+                show_error(T['gone'])
+                return 1
             notify_wlmdock()
         else:
             doc, removed = removed_dockapps()
