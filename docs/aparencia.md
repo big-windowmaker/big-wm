@@ -240,7 +240,8 @@ Preferências (*Aparência > Tela de bloqueio*, seção *Teclado na tela*, no
 `lock.conf`): `VirtualKeyboard` (o teclado existe), `VirtualKeyboardButton`
 (o botão ⌨), `KeyboardTouch` (abrir com tela de toque), `KeyboardLayout`
 (`auto`, `br`, `us`, `us-intl`), `KeyboardSize` (`small`, `medium`,
-`large`) e `KeyboardTheme` (`light` OPENSTEP ou `dark`). Segue o Xft.dpi
+`large`) e `KeyboardTheme` (`light` OPENSTEP ou `dark`; sem a chave, o
+padrão *Automático*, segue o modo claro ou escuro da sessão). Segue o Xft.dpi
 (2× em 192 dpi) e aparece em cada monitor, sob o diálogo daquele monitor.
 
 Testes sem hardware: `tests/lockscreen/test-osk.c` (o teclado sem tela),

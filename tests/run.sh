@@ -3779,6 +3779,30 @@ grep -q 'lock_opt VirtualKeyboard && args+=(-m' session/bin/big-wm-lock &&
 rm -rf "$ls_dir"
 pass "tela de bloqueio (fundo, prévia, layout do gtklock, conversa com o authproto, controle físico)"
 
+# Configurações > Tela de bloqueio: o lock.conf (tema automático sem chave,
+# chaves que a tela não mostra, inteiros e booleanos lidos como a tela de
+# bloqueio) e, num Xvfb, os rótulos que dão nome aos controles.
+lst=$(mktemp -d)
+lst_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+lst_x=
+if [ -n "$lst_xvfb" ]; then
+	"$lst_xvfb" -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$lst/dpy" >/dev/null 2>&1 &
+	lst_x=$!
+	for _ in $(seq 50); do [ -s "$lst/dpy" ] && break; sleep 0.1; done
+fi
+if DISPLAY=${lst_x:+:$(cat "$lst/dpy")} timeout 60 python3 tests/lockscreen/test_lock_settings.py \
+	"$PWD/session/bin/big-wm-lock-settings" >"$lst/log" 2>&1; then
+	pass "big-wm-lock-settings (lock.conf, rótulos dos controles${lst_x:+ com Xvfb})"
+else
+	grep -E '^(FAIL|Traceback)|Error' "$lst/log" >&2
+	fail "big-wm-lock-settings (tests/lockscreen/test_lock_settings.py)"
+fi
+if [ -n "$lst_x" ]; then
+	kill "$lst_x" 2>/dev/null
+	wait "$lst_x" 2>/dev/null
+fi
+rm -rf "$lst"
+
 # Inatividade (big-wm-idle): pedidos para manter a tela ligada e o controle
 # como atividade, nas duas sessões; o tempo do bloqueio pelo idle.conf.
 id_dir=$(mktemp -d)

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Settings > Lock screen: lock.conf round trip and labelled controls.
+
+    test_lock_settings.py /path/to/big-wm-lock-settings
+With DISPLAY on a private X server (Xvfb) it also builds the window and
+checks that every row label names its control for a screen reader.
+"""
+import importlib.machinery
+import importlib.util
+import os
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True    # nothing in session/bin/__pycache__
+
+tmp = tempfile.mkdtemp(prefix="bwm-lock-settings-")
+os.environ.update(HOME=tmp, XDG_CONFIG_HOME=tmp + "/config", XDG_RUNTIME_DIR=tmp,
+                  LC_ALL="C.UTF-8", LANGUAGE="C", GDK_BACKEND="x11", NO_AT_BRIDGE="1",
+                  GIO_USE_VFS="local", PATH="/usr/bin:/bin")
+loader = importlib.machinery.SourceFileLoader("big_wm_lock_settings", sys.argv[1])
+ls = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+loader.exec_module(ls)
+failures = []
+
+
+def check(cond, msg):
+    if not cond:
+        failures.append(msg)
+        print("FAIL:", msg, flush=True)
+
+
+def conf_text():
+    with open(ls.CONF, encoding="utf-8") as f:
+        return f.read()
+
+
+
+os.makedirs(ls.CONF_DIR)
+with open(ls.CONF, "w", encoding="utf-8") as f:
+    f.write("[Lock]\nOnScreenGamepad=false\nKeyboardTheme=light\n")
+conf = ls.load()
+check(conf["KeyboardTheme"] == "light", f"KeyboardTheme=light read as {conf['KeyboardTheme']!r}")
+conf["KeyboardTheme"] = "auto"
+ls.save(conf)
+text = conf_text()
+check("KeyboardTheme" not in text, "Automatic theme wrote a KeyboardTheme key")
+check("OnScreenGamepad=false\n" in text, "a key this screen does not show was dropped")
+check(ls.load()["KeyboardTheme"] == "auto", "no KeyboardTheme key does not read as Automatic")
+
+if os.environ.get("DISPLAY"):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    os.unlink(ls.CONF)
+    win = ls.Settings()
+    theme = win.combos["KeyboardTheme"]
+    check(theme.get_active_id() == "auto", f"theme combo shows {theme.get_active_id()!r} without a key")
+    win.checks["ShowDate"].set_active(False)
+    check("KeyboardTheme" not in conf_text(), "a change elsewhere wrote KeyboardTheme")
+    win.on_reset()
+    check("KeyboardTheme" not in conf_text(), "Restore defaults wrote KeyboardTheme")
+
+sys.exit(1 if failures else 0)

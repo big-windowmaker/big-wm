@@ -69,15 +69,17 @@ KEYBOARD_COMBOS = [("KeyboardLayout", N_("Layout:"),
                    ("KeyboardSize", N_("Size:"),
                     [("small", N_("Small")), ("medium", N_("Medium")), ("large", N_("Large"))]),
                    ("KeyboardTheme", N_("Theme:"),
-                    [("light", N_("Light (OPENSTEP)")), ("dark", N_("Dark"))])]
+                    [("auto", N_("Automatic (follow the session)")), ("light", N_("Light (OPENSTEP)")),
+                     ("dark", N_("Dark"))])]
 DEFAULTS = {"Background": "blur", "Image": "", "Blur": "4", "Dim": "45", "ShowLogo": "true",
             "ShowUser": "true", "ShowClock": "true", "ShowDate": "true", "ShowCapsLock": "true",
             "ShowKeyboardLayout": "true", "VirtualKeyboard": "true", "VirtualKeyboardButton": "true",
             "KeyboardTouch": "true", "KeyboardLayout": "auto", "KeyboardSize": "medium",
-            "KeyboardTheme": "light", "PasswordMask": "dot"}
+            "KeyboardTheme": "auto", "PasswordMask": "dot"}
 
 
 def load():
+    # Guarda também as chaves que esta tela não mostra (OnScreenGamepad).
     conf = dict(DEFAULTS)
     try:
         with open(CONF, encoding="utf-8") as f:
@@ -85,8 +87,7 @@ def load():
                 line = line.strip()
                 if "=" in line and not line.startswith(("#", "[")):
                     k, v = line.split("=", 1)
-                    if k in conf:
-                        conf[k] = v
+                    conf[k] = v
     except OSError:
         pass
     return conf
@@ -94,7 +95,9 @@ def load():
 
 def save(conf):
     os.makedirs(CONF_DIR, exist_ok=True)
-    text = "[Lock]\n" + "".join(f"{k}={conf[k]}\n" for k in DEFAULTS)
+    # Sem KeyboardTheme, o teclado segue o modo claro ou escuro da sessão.
+    text = "[Lock]\n" + "".join(f"{k}={v}\n" for k, v in conf.items()
+                                 if not (k == "KeyboardTheme" and v == "auto"))
     fd, tmp = tempfile.mkstemp(dir=CONF_DIR, prefix=".lock.conf.")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
@@ -263,7 +266,7 @@ class Settings(Gtk.Window):
         self.pending = GLib.timeout_add(200, self.refresh)
 
     def on_reset(self, *_):
-        self.conf = dict(DEFAULTS)
+        self.conf.update(DEFAULTS)
         save(self.conf)
         self.bg.set_active_id("blur")
         self.blur.set_value(4)
