@@ -19,6 +19,15 @@
 set -eu
 
 root=${BIG_WM_NAME_ROOT:-}
+
+# Textos: catálogo "big-wm", no idioma do pacman.
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
 state=$root/var/lib/big-wm-name
 name="Big WindowMaker"
 pretty="Big WindowMaker, based on BigLinux"
@@ -50,7 +59,14 @@ restore() {
 		if [ ! -f "$file" ] || [ -L "$file" ] || ! grep -qF "$pretty" "$file"; then
 			continue
 		fi
-		[ -f "$copy" ] && [ ! -L "$copy" ] || continue
+		if [ ! -f "$copy" ] || [ -L "$copy" ]; then
+			# Editado por uma versão que não guardava a cópia. O formato vem
+			# do catálogo (o %s é conferido pelo msgfmt --check).
+			# shellcheck disable=SC2059
+			# xgettext: c-format
+			printf "$(_t "Big WindowMaker: /%s keeps the Big WindowMaker name: no copy of the original was kept. The package that owns it (pacman -Qo /%s) has the original.")\n" "$rel" "$rel" >&2
+			continue
+		fi
 		tmp=$(mktemp "$file.XXXXXX")
 		cp -p "$copy" "$tmp"
 		mv -f "$tmp" "$file"

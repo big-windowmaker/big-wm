@@ -3772,6 +3772,15 @@ BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-nam
 [ "$(cat "$nr/etc/issue")" = 'Meu servidor \r' ] && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
 	[ ! -e "$nr/etc/lsb-release.Ab12Cd" ] && [ ! -e "$nr/var/lib/big-wm-name" ] ||
 	fail "big-wm-name --restore: trocou um arquivo reescrito depois ou copiou uma sobra"
+# Nome posto por uma versão que não guardava as cópias: o --restore avisa
+# qual arquivo continua com ele, em vez de sair calado.
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
+rm -rf "$nr/var/lib/big-wm-name"
+nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2>&1 >/dev/null) ||
+	fail "big-wm-name --restore falhou sem as cópias"
+[[ $nr_aviso == *"/usr/lib/os-release"* && $nr_aviso == *"/etc/lsb-release"* && $nr_aviso == *"/etc/issue"* ]] &&
+	grep -qF 'Big WindowMaker, based on BigLinux' "$nr/etc/issue" ||
+	fail "big-wm-name --restore sem as cópias não avisou: $nr_aviso"
 grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
 	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
 	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"

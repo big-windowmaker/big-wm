@@ -1760,6 +1760,13 @@ msgid ""
 "the console. Install wdm or lightdm and run: systemctl enable --force lightdm"
 msgstr ""
 
+#: data/libalpm/big-wm-name:67
+#, c-format, sh-printf-format
+msgid ""
+"Big WindowMaker: /%s keeps the Big WindowMaker name: no copy of the original "
+"was kept. The package that owns it (pacman -Qo /%s) has the original."
+msgstr ""
+
 #: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:57
 msgid "big-wm theme restored (another package tried to change it)"
 msgstr ""
