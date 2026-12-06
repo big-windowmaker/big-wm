@@ -325,7 +325,7 @@ static muted_t muted = MUTED_UNKNOWN;
 static sni_t sni;
 static int fast, pending;
 static const char *set_error;
-static guint refresh_id;
+static guint refresh_id, poll_id;
 static GSubprocess *subscribe;
 static GCancellable *subscribe_cancel;
 
@@ -334,6 +334,7 @@ static DbusmenuMenuitem *menu_root, *notice, *notice_sep, *mic_item, *out_item, 
 
 static void refresh(void);
 static void update_menu(void);
+static void ensure_poll(void);
 
 static void
 emit(const char *name, GVariant *args)
@@ -478,6 +479,8 @@ filter_done(int code, const char *out, gpointer data)
 {
     (void)out, (void)data;
     busy = FALSE;
+    fast = 3;
+    ensure_poll();
     if (code == 0)
         set_error = NULL;
     else if (code == 16)
@@ -485,7 +488,6 @@ filter_done(int code, const char *out, gpointer data)
     else
         set_error = _("The change could not be applied. Your previous choices have been kept where possible. "
                       "Open settings for details.");
-    fast = 3;
     refresh();
 }
 
@@ -588,6 +590,7 @@ finish(void)
         emit("NewToolTip", NULL);
     sni_clear(&old);
     update_menu();
+    ensure_poll();
 }
 
 static void
@@ -644,6 +647,7 @@ config_changed(GFileMonitor *m, GFile *file, GFile *other, GFileMonitorEvent ev,
     g_autofree char *name = g_file_get_basename(file);
     if (name && !strcmp(name, "settings.json")) {
         fast = 3;
+        ensure_poll();
         refresh_soon(300);
     }
 }
@@ -656,20 +660,36 @@ refresh_later(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
+/* A leitura a cada 7 s só existe sem o "pactl subscribe" (ou com ele
+ * morto), logo depois de uma mudança nas configurações (o filtro leva uns
+ * segundos para subir) ou enquanto a última leitura falhou (até voltar). */
+static gboolean
+poll_needed(void)
+{
+    return !subscribe || fast > 0 || !have_status;
+}
+
 static gboolean
 on_timer(gpointer data)
 {
     (void)data;
-    /* Só sem o "pactl subscribe" (ou com ele morto), logo depois de uma
-     * mudança nas configurações (o filtro leva uns segundos para subir) ou
-     * enquanto a última leitura falhou (até voltar). */
-    if (!subscribe || fast > 0 || !have_status)
+    if (poll_needed())
         refresh();
     if (fast > 0) {
         fast--;
         g_timeout_add(1500, refresh_later, NULL);
     }
-    return G_SOURCE_CONTINUE;
+    if (poll_needed())
+        return G_SOURCE_CONTINUE;
+    poll_id = 0;
+    return G_SOURCE_REMOVE;
+}
+
+static void
+ensure_poll(void)
+{
+    if (!poll_id && poll_needed())
+        poll_id = g_timeout_add_seconds(7, on_timer, NULL);
 }
 
 /* -- pactl subscribe ------------------------------------------------------ */
@@ -704,6 +724,7 @@ on_line(GObject *src, GAsyncResult *res, gpointer data)
         g_object_unref(s);
         g_clear_object(&subscribe);
         g_clear_object(&subscribe_cancel);
+        ensure_poll();
         g_timeout_add_seconds(10, resubscribe, NULL);
         return;
     }
@@ -892,8 +913,8 @@ main(int argc, char **argv)
     if (monitor)
         g_signal_connect(monitor, "changed", G_CALLBACK(config_changed), NULL);
     start_subscribe();
-    g_timeout_add_seconds(7, on_timer, NULL);
     refresh();
+    ensure_poll();
 
     g_unix_signal_add(SIGTERM, on_signal, NULL);
     g_unix_signal_add(SIGINT, on_signal, NULL);
