@@ -88,6 +88,13 @@ int bwg_timeout(const bwg *g, long long now_ms);
 /* A repetição vencida (no máximo uma ação). */
 int bwg_tick(bwg *g, long long now_ms, enum bwg_action *out, int max);
 
+/* Quem entra como controle: pelo udev, ID_INPUT_JOYSTICK=1 sem
+ * ID_INPUT_KEYBOARD=1; pelas teclas (o bitmap do EVIOCGBIT(EV_KEY), com
+ * KEY_MAX + 1 bits), um botão de gamepad e nenhuma de Q, A, Z e Enter. As
+ * duas recusas mantêm o bloqueio e o big-wm-idle longe de um teclado. */
+int bwg_udev_is_pad(const char *joystick, const char *keyboard);
+int bwg_keys_are_pad(const unsigned long *keys);
+
 /* Para testes: um descritor que fala o protocolo evdev (sem udev). */
 int bwg_add_fd(bwg *g, int fd, int ax_min, int ax_max);
 

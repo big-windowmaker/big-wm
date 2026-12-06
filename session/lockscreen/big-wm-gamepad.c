@@ -56,7 +56,19 @@ bwg_add_fd(bwg *g, int fd, int ax_min, int ax_max)
     return add_pad(g, fd, NULL, ax_min, ax_max);
 }
 
-/* Um gamepad de verdade: botões de gamepad e nenhuma tecla de letra. */
+int
+bwg_keys_are_pad(const unsigned long *keys)
+{
+    return (TEST_BIT(BTN_SOUTH, keys) || TEST_BIT(BTN_GAMEPAD, keys)) && !TEST_BIT(KEY_Q, keys) &&
+           !TEST_BIT(KEY_A, keys) && !TEST_BIT(KEY_Z, keys) && !TEST_BIT(KEY_ENTER, keys);
+}
+
+int
+bwg_udev_is_pad(const char *joystick, const char *keyboard)
+{
+    return joystick && !strcmp(joystick, "1") && !(keyboard && !strcmp(keyboard, "1"));
+}
+
 static int
 open_pad(bwg *g, const char *node)
 {
@@ -70,9 +82,7 @@ open_pad(bwg *g, const char *node)
         return -1;
     unsigned long keys[NBITS(KEY_MAX + 1)];
     memset(keys, 0, sizeof keys);
-    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 ||
-        !(TEST_BIT(BTN_SOUTH, keys) || TEST_BIT(BTN_GAMEPAD, keys)) ||
-        TEST_BIT(KEY_Q, keys) || TEST_BIT(KEY_A, keys) || TEST_BIT(KEY_Z, keys) || TEST_BIT(KEY_ENTER, keys)) {
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !bwg_keys_are_pad(keys)) {
         close(fd);
         return -1;
     }
@@ -117,9 +127,8 @@ remove_pad(bwg *g, int i)
 static int
 is_pad_device(struct udev_device *d)
 {
-    const char *js = udev_device_get_property_value(d, "ID_INPUT_JOYSTICK");
-    const char *kb = udev_device_get_property_value(d, "ID_INPUT_KEYBOARD");
-    return js && !strcmp(js, "1") && !(kb && !strcmp(kb, "1"));
+    return bwg_udev_is_pad(udev_device_get_property_value(d, "ID_INPUT_JOYSTICK"),
+                           udev_device_get_property_value(d, "ID_INPUT_KEYBOARD"));
 }
 
 int

@@ -172,6 +172,28 @@ main(void)
     CHECK(bwg_spatial(r, 5, 4, BWG_UP) == 2 || bwg_spatial(r, 5, 4, BWG_UP) == 1, "para cima");
     CHECK(bwg_spatial(r, 5, -1, BWG_RIGHT) == 0, "sem cursor: a primeira");
 
+    /* quem entra como controle: nunca um teclado, nem com botões de gamepad */
+    CHECK(bwg_udev_is_pad("1", NULL) && bwg_udev_is_pad("1", "0"), "udev: joystick");
+    CHECK(!bwg_udev_is_pad("1", "1"), "udev: joystick que também é teclado");
+    CHECK(!bwg_udev_is_pad(NULL, NULL) && !bwg_udev_is_pad("0", NULL), "udev: sem joystick");
+    struct {
+        int codes[4], pad;
+        const char *what;
+    } kinds[] = {
+        { { BTN_SOUTH, BTN_EAST, BTN_START, -1 }, 1, "gamepad" },
+        { { KEY_Q, KEY_A, KEY_Z, KEY_ENTER }, 0, "teclado" },
+        { { BTN_SOUTH, KEY_A, -1, -1 }, 0, "teclado com BTN_SOUTH" },
+        { { BTN_SOUTH, KEY_ENTER, -1, -1 }, 0, "controle com Enter" },
+        { { BTN_LEFT, BTN_RIGHT, -1, -1 }, 0, "mouse" },
+    };
+    for (size_t k = 0; k < sizeof kinds / sizeof *kinds; k++) {
+        enum { BITS = 8 * sizeof(unsigned long) };
+        unsigned long keys[KEY_MAX / BITS + 1] = { 0 };
+        for (int c = 0; c < 4 && kinds[k].codes[c] >= 0; c++)
+            keys[kinds[k].codes[c] / BITS] |= 1UL << (kinds[k].codes[c] % BITS);
+        CHECK(bwg_keys_are_pad(keys) == kinds[k].pad, "teclas de um %s", kinds[k].what);
+    }
+
     if (!fails)
         printf("big-wm-gamepad: todos os casos passaram\n");
     return fails ? 1 : 0;
