@@ -12,6 +12,9 @@
 #                             aplicativos que não informam o próprio ícone
 #   big-wm-appmenu --wallpapers
 #                             menu "Papéis de parede" da sessão Wayland
+#   big-wm-appmenu --icon-themes
+#                             menu "Conjuntos de ícones": os temas de ícones
+#                             instalados, o ativo marcado
 #   big-wm-appmenu --x11-dockapps-note
 #                             notificação: dockapps X11 só na sessão X11
 #
