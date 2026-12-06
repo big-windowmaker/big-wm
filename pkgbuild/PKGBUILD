@@ -48,7 +48,7 @@ pkgver() {
 	# Sem tag (clone raso, tag não enviada), parar com a causa, não com um
 	# pkgver vazio.
 	described=$(git describe --long --tags --match 'v[0-9]*') || {
-		error "sem tag vX.Y.Z no histórico: o pkgver vem do git describe"
+		printf '%s\n' "sem tag vX.Y.Z no histórico: o pkgver vem do git describe" >&2
 		return 1
 	}
 	sed 's/^v//; s/-0-g[0-9a-f]*$//; s/-\([0-9]*\)-g/.r\1.g/' <<<"$described"
