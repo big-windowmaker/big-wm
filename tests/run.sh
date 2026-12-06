@@ -4214,7 +4214,7 @@ for f in $(grep -v '^#' po/POTFILES); do
 	for l in pt_BR.UTF-8:Cancelar:Ampliação\ da\ tela en_US.UTF-8:Cancel:Screen\ zoom es_ES.UTF-8:Cancelar:Screen\ zoom; do
 		IFS=: read -r lang want1 want2 <<<"$l"
 		got=$(env -u DISPLAY -u WAYLAND_DISPLAY -u LANGUAGE -u LC_ALL -u LC_MESSAGES LANG="$lang" \
-			timeout 30 python3 -I - "$f" 2>/dev/null <<'EOF'
+			BIGWM_LIBDIR="$PWD/session/lib" timeout 30 python3 -I - "$f" 2>/dev/null <<'EOF'
 import runpy, sys
 _ = runpy.run_path(sys.argv[1], run_name="i18n_test")["_"]
 print(_("Cancel") + ":" + _("Screen zoom"))
