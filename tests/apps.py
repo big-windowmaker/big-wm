@@ -71,7 +71,13 @@ E
 def test_airplay(tmp):
     ufw = os.path.join(tmp, "ufw")
     os.makedirs(ufw)
-    m = load("session/bin/big-wm-airplay", {"BIG_WM_UFW_DIR": ufw})
+    config = os.path.join(tmp, "config")
+    m = load("session/bin/big-wm-airplay", {"BIG_WM_UFW_DIR": ufw, "XDG_CONFIG_HOME": config})
+    m.save_name("Sala")
+    m.save_name("Sala de estar")
+    check(m.read_name() == "Sala de estar", "big-wm-airplay: nome salvo não lido de volta")
+    check(os.listdir(os.path.join(config, "big-wm")) == ["airplay.conf"],
+          "big-wm-airplay: sobrou arquivo temporário: %r" % os.listdir(os.path.join(config, "big-wm")))
 
     def rules(enabled, lines):
         with open(os.path.join(ufw, "ufw.conf"), "w", encoding="utf-8") as f:

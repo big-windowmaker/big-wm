@@ -46,6 +46,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 
 import gi
 
@@ -95,10 +96,14 @@ def read_name():
 
 def save_name(name):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
-    tmp = CONF + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("# Receptor AirPlay do Big WindowMaker (big-wm-airplay)\nName=%s\n" % name)
-    os.replace(tmp, CONF)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(CONF), prefix=".airplay.conf.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("# Receptor AirPlay do Big WindowMaker (big-wm-airplay)\nName=%s\n" % name)
+        os.replace(tmp, CONF)
+    except OSError:
+        os.unlink(tmp)
+        raise
 
 
 def avahi_running():
