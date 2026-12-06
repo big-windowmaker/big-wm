@@ -401,7 +401,7 @@ install-session: $(MIC_TRAY)
 	# de login (o modesetting com glamor trava a GPU e derruba o Xorg).
 	$(INSTALL_BIN) session/lib/big-wm-intel-gen4 $(DESTDIR)$(LIBDIR)/big-wm/big-wm-intel-gen4
 	$(INSTALL_DATA) session/systemd/big-wm-intel-gen4.service $(DESTDIR)$(LIBDIR)/systemd/system/big-wm-intel-gen4.service
-	# Tela de login de reserva: se o pacote da tela de login habilitada for
+	# Tela de login de reserva: se o wdm ou o lightdm habilitado for
 	# removido, o hook habilita outra instalada (wdm, lightdm...).
 	$(INSTALL_BIN) data/libalpm/big-wm-display-manager $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-display-manager
 	$(INSTALL_DATA) data/libalpm/big-wm-display-manager.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-display-manager.hook

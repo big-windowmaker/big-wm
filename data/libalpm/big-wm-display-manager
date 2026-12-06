@@ -3,8 +3,10 @@
 #
 # Chamado pelo big-wm-display-manager.hook depois de uma transação que removeu
 # a unidade de um gerenciador de login. Se o display-manager.service ficou
-# apontando para uma unidade que não existe mais, habilita o primeiro
-# gerenciador instalado da lista (o wdm primeiro, o lightdm da ISO em seguida).
+# apontando para o wdm ou o lightdm (as telas de login do Big WindowMaker),
+# que não existem mais, habilita o primeiro gerenciador instalado da lista (o
+# wdm primeiro, o lightdm da ISO em seguida). Com outro gerenciador removido,
+# a escolha do próximo é de quem o removeu: só avisa.
 # Sem isto, o boot cai no console de texto (2026-11-14: o pamac 11.99 removeu
 # o wdm numa atualização e o display-manager.service ficou órfão).
 #
@@ -30,6 +32,16 @@ link_ok() {
 # lugar: nada a fazer.
 [ -L "$link" ] || exit 0
 link_ok && exit 0
+removed=${target##*/}
+case $removed in
+wdm.service | lightdm.service) ;;
+*)
+	echo "Big WindowMaker: AVISO: o display-manager.service aponta para $removed," \
+		"que foi removido; o próximo boot abre no console. Habilite uma tela de" \
+		"login: systemctl enable --force NOME.service" >&2
+	exit 0
+	;;
+esac
 
 for dm in wdm lightdm sddm gdm lxdm; do
 	[ -f "$units/$dm.service" ] || continue

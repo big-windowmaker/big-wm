@@ -3432,7 +3432,8 @@ pass "big-wm-name (os-release, lsb-release, /etc/issue)"
 # Tela de login de reserva (big-wm-display-manager): o estado de 2026-11-14,
 # display-manager.service apontando para o wdm que o pamac removeu, com o
 # lightdm ainda instalado. O hook tem de habilitar o lightdm; com a unidade no
-# lugar, ou sem gerenciador habilitado de propósito, não pode mexer em nada.
+# lugar, sem gerenciador habilitado de propósito ou com a tela de login de
+# outro desktop removida, não pode mexer em nada.
 dr=$(mktemp -d)
 mkdir -p "$dr/usr/lib/systemd/system" "$dr/etc/systemd/system"
 printf '[Service]\nExecStart=/usr/bin/lightdm\n[Install]\nAlias=display-manager.service\n' \
@@ -3446,6 +3447,13 @@ printf '[Service]\nExecStart=/usr/bin/wdm\n[Install]\nAlias=display-manager.serv
 BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 [ "$(readlink "$dr/etc/systemd/system/display-manager.service")" = /usr/lib/systemd/system/lightdm.service ] ||
 	fail "big-wm-display-manager: trocou uma tela de login que estava no lugar"
+# Em outro desktop (o sddm removido), a próxima tela de login é escolha de
+# quem removeu a dele: só o aviso.
+ln -sf /usr/lib/systemd/system/sddm.service "$dr/etc/systemd/system/display-manager.service"
+out=$(BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager 2>&1)
+[ "$(readlink "$dr/etc/systemd/system/display-manager.service")" = /usr/lib/systemd/system/sddm.service ] ||
+	fail "big-wm-display-manager: trocou a tela de login de outro desktop (sddm)"
+[[ $out == *sddm.service* ]] || fail "big-wm-display-manager: sem aviso do sddm removido ($out)"
 rm "$dr/etc/systemd/system/display-manager.service"
 BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 [ -e "$dr/etc/systemd/system/display-manager.service" ] &&
