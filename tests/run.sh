@@ -3690,7 +3690,7 @@ pass "big-wm-intel-gen4: SNA só na Intel Gen4, e só a configuração gerada sa
 # Xvfb, a conversa do módulo de autenticação com um authproto falso: senha
 # errada mantém o diálogo, a certa sai com 0 (o xsecurelock desbloqueia).
 ls_dir=$(mktemp -d)
-ls_libs=(x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 fontconfig libudev)
+ls_libs=(x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 glycin-2 fontconfig libudev)
 # O teclado na tela (X11 e Wayland): o do big-keyboard (bk/) com o desenho e
 # as funções de senha do lock-osk.c, e o controle físico.
 ls_osk=(session/lockscreen/lock-osk.c session/lockscreen/bk/bk-keys.c session/lockscreen/bk/bk-geom.c
@@ -3751,6 +3751,24 @@ sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBB
 		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/wide-image.png" >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/wide.png" &&
 			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: imagem de 32768 px sem fundo de reserva"
+		# Uma imagem de 9000 x 9000 (81 Mpx) passa do limite de 64 Mpx: o
+		# tamanho vem antes dos pixels, e o fundo liso sai sem decodificá-la
+		# (decodificada, o pico passaria de 500 MiB).
+		python3 -I -c '
+import struct, sys, zlib
+w = h = 9000
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = (b"\0" + bytes((w + 7) // 8)) * h
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 1, 0, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))' >"$ls_dir/huge.png"
+		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/huge.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' python3 -I -c '
+import os, sys
+pid = os.posix_spawn(sys.argv[1], sys.argv[1:], os.environ)
+_, status, usage = os.wait4(pid, 0)
+sys.exit(0 if status == 0 and usage.ru_maxrss < 256 * 1024 else 1)' "$ls" background "$ls_dir/huge-bg.png" &&
+			[ -s "$ls_dir/huge-bg.png" ] || fail "big-wm-lockscreen: imagem de 81 Mpx decodificada (pico acima de 256 MiB) ou sem fundo de reserva"
 		printf '[Lock]\nBackground=blur\nBlur=4\nDim=45\n' >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg HOME=$ls_dir "$ls" preview "$ls_dir/preview.png" 320x180 && [ -s "$ls_dir/preview.png" ] ||
 			fail "big-wm-lockscreen preview"
@@ -3886,8 +3904,37 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				kill "$au" 2>/dev/null
 				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
+				# O PAM demora a pedir a senha: um Enter antes do pedido não
+				# manda nada; a senha digitada fica para o Enter depois dele.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					sleep 1
+					printf 'P 10\nPassword: \n'
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					printf 'e 22\nAuthentication failure\n'
+					exit 1
+				EOP
+				: >"$AUTH_LOG"
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				sleep 0.3
+				printf 'certa\r' >&7
+				sleep 1.5
+				if ! kill -0 "$au" 2>/dev/null || [ -s "$AUTH_LOG" ]; then
+					kill "$au" 2>/dev/null
+					echo "FALHOU: o Enter antes do pedido do authproto mandou a senha" >&2
+					exit 1
+				fi
+				printf '\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 no Enter depois do pedido" >&2; exit 1; }
+				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
 				# A janela do xsecurelock some (o holder sai) e chega uma
-				# tecla: o auth sai com falha, nunca com 0.
+				# tecla: o auth sai sozinho com 1, sem o "X Error" do Xlib.
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
 				python3 -c '
 import ctypes, ctypes.util, time
@@ -3901,7 +3948,7 @@ print(w, flush=True)
 time.sleep(30)' >"$ls_dir/authwin2" &
 				holder2=$!
 				for _ in $(seq 50); do [ -s "$ls_dir/authwin2" ] && break; sleep 0.1; done
-				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" 2>"$ls_dir/gone.err" &
 				au=$!
 				sleep 0.5
 				kill "$holder2"
@@ -3909,8 +3956,17 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 				sleep 0.3
 				printf 'a' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
-				kill "$au" 2>/dev/null
-				wait "$au" && { echo "FALHOU: auth_big_wm saiu com 0 quando a janela do xsecurelock sumiu" >&2; exit 1; }
+				if kill -0 "$au" 2>/dev/null; then
+					kill -KILL "$au"
+					echo "FALHOU: auth_big_wm não saiu quando a janela do xsecurelock sumiu" >&2
+					exit 1
+				fi
+				wait "$au"
+				au_status=$?
+				[ "$au_status" = 1 ] ||
+					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
+				! grep -q 'X Error' "$ls_dir/gone.err" ||
+					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
 				# Só com um controle (uinput, onde o usuário pode criar um): o
 				# primeiro botão abre o teclado, o cursor vai a q e w, Start
 				# entrega "qw" ao authproto, que aceita.

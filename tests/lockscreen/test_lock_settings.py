@@ -63,7 +63,7 @@ if os.environ.get("DISPLAY"):
     from gi.repository import Gtk
 
     with open(ls.CONF, "w", encoding="utf-8") as f:
-        f.write("[Lock]\nBlur=4.5\nDim=abc\n")
+        f.write("[Lock]\nBlur=4.5\nDim=abc\nOnScreenGamepad=false\n")
     win = ls.Settings()
     check((win.blur.get_value(), win.dim.get_value()) == (4, 0),
           f"Blur=4.5 Dim=abc shown as {win.blur.get_value()} {win.dim.get_value()}, expected 4 0")
@@ -84,5 +84,6 @@ if os.environ.get("DISPLAY"):
     check("KeyboardTheme" not in conf_text(), "a change elsewhere wrote KeyboardTheme")
     win.on_reset()
     check("KeyboardTheme" not in conf_text(), "Restore defaults wrote KeyboardTheme")
+    check("OnScreenGamepad" not in conf_text(), "Restore defaults kept OnScreenGamepad=false")
 
 sys.exit(1 if failures else 0)
