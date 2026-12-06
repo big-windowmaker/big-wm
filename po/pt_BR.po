@@ -1712,8 +1712,8 @@ msgid "Visual effects"
 msgstr "Efeitos visuais"
 
 #: session/bin/big-wm-compositor:44
-msgid "~/.config/autostart/picom.desktop is yours: left as it is."
-msgstr "O ~/.config/autostart/picom.desktop é seu: ficou como está."
+msgid "~/.config/autostart/big-wm-picom.desktop is yours: left as it is."
+msgstr "O ~/.config/autostart/big-wm-picom.desktop é seu: ficou como está."
 
 #: session/bin/big-wm-compositor:59
 msgid "Could not turn the visual effects off."

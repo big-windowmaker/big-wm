@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Big WindowMaker: compositor (picom)
+Name[pt_BR]=Big WindowMaker: compositor (picom)
+Exec=/usr/lib/big-wm/big-wm-picom
+OnlyShowIn=WindowMaker;
+NoDisplay=true
+TryExec=picom

@@ -454,6 +454,23 @@ migrate_compositor_menu() {
 	log "menu: Efeitos visuais (compositor) em $menu"
 }
 
+# Efeitos visuais desligados em versões anteriores: o
+# ~/.config/autostart/picom.desktop marcado escondia o picom de todos os
+# desktops. O desligado passa a ser o big-wm-picom.desktop (big-wm-compositor),
+# antes de o big-wm-session-ctl iniciar o autostart; o daemon-reload refaz as
+# unidades do gerador com os dois arquivos.
+migrate_compositor_off() {
+	local old=$config_home/autostart/picom.desktop new=$config_home/autostart/big-wm-picom.desktop
+	[ ! -L "$old" ] && [ -f "$old" ] && grep -qx 'X-BigWM-Compositor=off' "$old" || return 0
+	if [ -e "$new" ] || [ -L "$new" ]; then
+		rm -f "$old"
+	else
+		mv "$old" "$new" || return 0
+	fi
+	systemctl --user daemon-reload 2>/dev/null
+	log "Efeitos visuais desligados: $old passou a $new"
+}
+
 # Configurações > "Leitor de tela (Orca)" (big-wm-screen-reader, Super+Alt+S)
 # no fim do submenu, em menus de versões anteriores e editados: no X11 depois
 # dos "Efeitos visuais", no wlmaker depois do "Localizar o ponteiro", só
@@ -1362,6 +1379,7 @@ setup_x11() {
 	# picom só lê um arquivo por vez; o padrão do sistema pertence ao pacote picom.
 	migrate_picom_conf "$config_home/picom/picom.conf"
 	install_default "$datadir/picom.conf" "$config_home/picom/picom.conf"
+	migrate_compositor_off
 }
 
 # State.plist de versões anteriores, sem alteração do usuário: dá lugar ao

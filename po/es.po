@@ -1615,7 +1615,9 @@ msgid "Visual effects"
 msgstr "Efectos visuales"
 
 #: session/bin/big-wm-compositor:44
-msgid "~/.config/autostart/picom.desktop is yours: left as it is."
+#, fuzzy
+#| msgid "~/.config/autostart/picom.desktop is yours: left as it is."
+msgid "~/.config/autostart/big-wm-picom.desktop is yours: left as it is."
 msgstr "El ~/.config/autostart/picom.desktop es suyo: quedó como está."
 
 #: session/bin/big-wm-compositor:59

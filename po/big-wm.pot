@@ -1609,7 +1609,7 @@ msgid "Visual effects"
 msgstr ""
 
 #: session/bin/big-wm-compositor:44
-msgid "~/.config/autostart/picom.desktop is yours: left as it is."
+msgid "~/.config/autostart/big-wm-picom.desktop is yours: left as it is."
 msgstr ""
 
 #: session/bin/big-wm-compositor:59

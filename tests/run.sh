@@ -2619,8 +2619,17 @@ cond WindowMaker plasma && fail "autostart: big-preload-user deve ser pulado"
 # O Sound Switcher Indicator fica na bandeja das duas sessões: sem drop-in.
 compgen -G 'session/systemd/autostart-conditions/*sound*' >/dev/null &&
 	fail "autostart: indicator-sound-switcher não pode ser cortado"
-cond wlmaker x11 wayland && fail "autostart: picom não pode subir na sessão Wayland"
-cond WindowMaker x11 x11 || fail "autostart: picom deve subir na sessão X11"
+# picom.desktop: nas sessões Big WindowMaker o picom é o big-wm-picom.desktop
+# (OnlyShowIn=WindowMaker); nos outros desktops, o do pacote, com os
+# argumentos dele (nenhum drop-in troca o ExecStart da unidade).
+cond WindowMaker picom && fail "autostart: picom.desktop em dobro na sessão X11"
+cond wlmaker picom wayland && fail "autostart: picom não pode subir na sessão Wayland"
+cond KDE picom || fail "autostart: o picom.desktop do Plasma não pode ser cortado"
+grep -qx 'OnlyShowIn=WindowMaker;' session/autostart/big-wm-picom.desktop &&
+	grep -qx 'Exec=/usr/lib/big-wm/big-wm-picom' session/autostart/big-wm-picom.desktop ||
+	fail "autostart: big-wm-picom.desktop fora da sessão X11 do Window Maker"
+grep -q '^ExecStart' session/autostart/app-picom-condition.conf &&
+	fail "autostart: o drop-in do picom.desktop troca o ExecStart dos outros desktops"
 cond WindowMaker qt-theme-sync && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep"
 cond wlmaker qt-theme-sync wayland && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep (Wayland)"
 # Antes da sessão (default.target): vale o Desktop da sessão do logind.
@@ -2644,7 +2653,7 @@ grep -q '^ExecStart=/usr/lib/big-wm/big-wm-pamac-tray$' session/systemd/user-dro
 	fail "pamac-tray.service: drop-in sem o atraso fora da fila de jobs"
 grep -q 'WindowMaker:\* | \*:wlmaker:\*) sleep' session/lib/big-wm-pamac-tray ||
 	fail "big-wm-pamac-tray: o atraso só vale nas sessões Big WindowMaker"
-for f in session/systemd/autostart-conditions/*.service; do
+for f in session/systemd/autostart-conditions/*.service session/autostart/app-picom-condition.conf; do
 	arg=$(sed -n 's|^ExecCondition=/usr/lib/big-wm/big-wm-autostart-condition ||p' "$f")
 	grep -q "^${arg})" session/lib/big-wm-autostart-condition || fail "$f: condição desconhecida '$arg'"
 done
@@ -3182,11 +3191,12 @@ for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR
 done
 pass "big-wm-locate-pointer (detector, liga/desliga, menu; com Xvfb: cursor do servidor, SIGTERM, SIGKILL)"
 
-# Efeitos visuais (big-wm-compositor): desligar grava o picom.desktop do
-# usuário com Hidden=true e a marca, e para o picom; ligar apaga só o
-# arquivo marcado; um picom.desktop do usuário nunca é tocado; no Wayland
-# só avisa. systemctl e notify-send falsos (anotam as chamadas). Os dois
-# menus têm o item, e a migração o põe uma vez num menu antigo.
+# Efeitos visuais (big-wm-compositor): desligar grava o big-wm-picom.desktop
+# do usuário com Hidden=true e a marca, e para o picom; ligar apaga só o
+# arquivo marcado; um big-wm-picom.desktop do usuário nunca é tocado, nem o
+# picom.desktop (o picom dos outros desktops); no Wayland só avisa.
+# systemctl e notify-send falsos (anotam as chamadas). Os dois menus têm o
+# item, e a migração o põe uma vez num menu antigo.
 cp=$(mktemp -d)
 mkdir -p "$cp/bin" "$cp/home"
 printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$cp" >"$cp/bin/systemctl"
@@ -3194,17 +3204,19 @@ printf '#!/bin/sh\nexit 0\n' >"$cp/bin/notify-send"
 chmod +x "$cp/bin/systemctl" "$cp/bin/notify-send"
 cp_run() { env -u WAYLAND_DISPLAY HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" XDG_SESSION_TYPE=x11 \
 	PATH="$cp/bin:$PATH" session/bin/big-wm-compositor "$@" >/dev/null 2>&1; }
-cp_file=$cp/home/.config/autostart/picom.desktop
+cp_file=$cp/home/.config/autostart/big-wm-picom.desktop
+cp_unit='app-big\x2dwm\x2dpicom@autostart.service'
 cp_run --disable && grep -qx 'Hidden=true' "$cp_file" && grep -qx 'X-BigWM-Compositor=off' "$cp_file" &&
-	grep -qx -- '--user stop app-picom@autostart.service' "$cp/systemctl.log" ||
+	[ ! -e "$cp/home/.config/autostart/picom.desktop" ] &&
+	grep -qxF -- "--user stop $cp_unit" "$cp/systemctl.log" ||
 	fail "big-wm-compositor --disable: $(cat "$cp_file" "$cp/systemctl.log" 2>&1)"
 [ "$(env -u WAYLAND_DISPLAY HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" XDG_SESSION_TYPE=x11 PATH="$cp/bin:$PATH" session/bin/big-wm-compositor --status 2>/dev/null)" = off ] ||
 	fail "big-wm-compositor --status não disse off"
-cp_run --toggle && [ ! -e "$cp_file" ] && grep -qx -- '--user start app-picom@autostart.service' "$cp/systemctl.log" ||
+cp_run --toggle && [ ! -e "$cp_file" ] && grep -qxF -- "--user start $cp_unit" "$cp/systemctl.log" ||
 	fail "big-wm-compositor --toggle não religou: $(cat "$cp/systemctl.log")"
 printf '[Desktop Entry]\nType=Application\nName=meu picom\nExec=picom --backend glx\n' >"$cp_file"
-cp_run --disable && fail "big-wm-compositor --disable aceitou um picom.desktop do usuário"
-grep -q 'meu picom' "$cp_file" || fail "big-wm-compositor sobrescreveu o picom.desktop do usuário"
+cp_run --disable && fail "big-wm-compositor --disable aceitou um big-wm-picom.desktop do usuário"
+grep -q 'meu picom' "$cp_file" || fail "big-wm-compositor sobrescreveu o big-wm-picom.desktop do usuário"
 rm -f "$cp_file"
 ln -s "$cp/nao-existe" "$cp_file"
 cp_run --disable && fail "big-wm-compositor --disable aceitou um link simbólico do usuário"
@@ -3216,7 +3228,7 @@ cp_run --enable && fail "big-wm-compositor --enable disse que religou com o syst
 rm -f "$cp_file"
 env WAYLAND_DISPLAY=wayland-0 HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" PATH="$cp/bin:$PATH" \
 	session/bin/big-wm-compositor --disable >/dev/null 2>&1 && fail "big-wm-compositor agiu no Wayland"
-[ ! -e "$cp_file" ] || fail "big-wm-compositor gravou o picom.desktop no Wayland"
+[ ! -e "$cp_file" ] || fail "big-wm-compositor gravou o big-wm-picom.desktop no Wayland"
 for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR; do
 	grep -q 'EXEC, "big-wm-compositor --toggle"),\?$' "$m" || fail "$m: falta Efeitos visuais (compositor)"
 done
@@ -3230,8 +3242,25 @@ bash -c 'log() { :; }; eval "$(sed -n "/^migrate_compositor_menu()/,/^}/p" sessi
 	grep -q '^    ("Efeitos visuais (compositor)", EXEC, "big-wm-compositor --toggle")$' "$cp/menu" &&
 	python3 -I tests/plistcheck.py --wings "$cp/menu" ||
 	fail "firstrun: migração de Efeitos visuais no menu antigo: $(grep -n -A1 'locate-pointer' "$cp/menu")"
+# Desligado por uma versão anterior (o picom.desktop marcado escondia o
+# picom de todos os desktops): o firstrun o passa ao big-wm-picom.desktop e
+# refaz as unidades; um picom.desktop do usuário fica.
+cp_old=$cp/home/.config/autostart/picom.desktop
+# shellcheck disable=SC2016 # expandido pelo bash -c
+cp_migrate() { env HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" PATH="$cp/bin:$PATH" bash -c \
+	'log() { :; }; config_home=$XDG_CONFIG_HOME; eval "$(sed -n "/^migrate_compositor_off()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_compositor_off'; }
+printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$cp" >"$cp/bin/systemctl"
+printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\nX-BigWM-Compositor=off\n' >"$cp_old"
+: >"$cp/systemctl.log"
+cp_migrate
+[ ! -e "$cp_old" ] && grep -qx 'Hidden=true' "$cp_file" && grep -qx 'X-BigWM-Compositor=off' "$cp_file" &&
+	grep -qx -- '--user daemon-reload' "$cp/systemctl.log" ||
+	fail "firstrun: Efeitos visuais desligados antes não passaram ao big-wm-picom.desktop"
+printf '[Desktop Entry]\nType=Application\nName=meu picom\nExec=picom --config x.conf\n' >"$cp_old"
+cp_migrate
+grep -q 'meu picom' "$cp_old" || fail "firstrun: mexeu no picom.desktop do usuário"
 rm -rf "$cp"
-pass "big-wm-compositor (desliga, liga, status, picom.desktop do usuário intocado, Wayland, menus, migração)"
+pass "big-wm-compositor (desliga, liga, status, arquivo do usuário intocado, Wayland, menus, migrações)"
 
 # Forçar o fechamento no X11 (big-wm-xkill, Ctrl+Alt+Esc): compila sem
 # avisos; recusa a sessão (gerenciador, serviços, componentes, dockapps) e
@@ -3454,7 +3483,7 @@ printf '#!/bin/sh\necho "$@"\n' >"$pt/picom"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\n[ -n "$PROVIDERS" ] || exit 1\nprintf "%%s\\n" "$PROVIDERS"\n' >"$pt/xrandr"
 chmod +x "$pt/picom" "$pt/xrandr"
-pt_run() { env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
+pt_run() { env -i PATH="$pt:/usr/bin:/bin" BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
 ms2d='Providers: number : 1
 Provider 0: id: 0x40 cap: 0x2, Sink Output crtcs: 1 outputs: 1 associated providers: 0 name:modesetting'
 msgl='Providers: number : 1
@@ -3472,15 +3501,12 @@ pt_ok=1
 [ "$(pt_run)" = "--config c" ] || pt_ok=0 # xrandr falhou: nada muda
 [ "$(pt_run PROVIDERS="$ms2d" BIG_WM_PICOM_USE_DAMAGE=on)" = "--use-damage --config c" ] || pt_ok=0
 [ "$(pt_run PROVIDERS="$msgl" BIG_WM_PICOM_USE_DAMAGE=off)" = "--no-use-damage --config c" ] || pt_ok=0
-[ "$(env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
-# Outro desktop (o picom.desktop pelo autostart do systemd): o picom de
-# sempre, sem a ampliação e sem mexer no use-damage.
-[ "$(pt_run PROVIDERS="$ms2d" XDG_CURRENT_DESKTOP=XFCE BIG_WM_PICOM_ZOOM=session/zoom/zoom.conf)" = "--config c" ] || pt_ok=0
+[ "$(env -i PATH="$pt:/usr/bin:/bin" PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
 rm -rf "$pt"
 if [ "$pt_ok" = 1 ]; then
 	pass "big-wm-picom: --no-use-damage só sem aceleração 2D no servidor X (modesetting sem glamor); escolha do usuário respeitada"
 else
-	fail "big-wm-picom: escolha do use-damage errada, ou mexeu no picom de outro desktop"
+	fail "big-wm-picom: escolha do use-damage errada"
 fi
 
 # big-wm-x11-repaint --picom-pid: depois de a raiz mudar de tamanho (ou de
@@ -3490,7 +3516,7 @@ fi
 # tamanho, o ConfigureNotify é sintético.
 # shellcheck disable=SC2016 # $MAINPID é do systemd, não do shell
 grep -qx 'ExecStartPost=-/usr/lib/big-wm/big-wm-x11-repaint --picom-pid $MAINPID' \
-	session/systemd/autostart-conditions/app-picom@autostart.service ||
+	session/autostart/big-wm-picom-repaint.conf ||
 	fail "drop-in do picom não passa o \$MAINPID ao big-wm-x11-repaint"
 xr=$(mktemp -d)
 xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
@@ -3512,7 +3538,7 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		}
 		# shellcheck disable=SC2031
 		DISPLAY=":$(cat "$xr/dpy")"
-		export DISPLAY XDG_CURRENT_DESKTOP=WindowMaker
+		export DISPLAY
 		# "picom" e "outro" falsos: anotam cada SIGUSR1 (o nome do processo é
 		# o do script)
 		for name in picom outro; do
@@ -3541,14 +3567,6 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		sleep 2
 		[ "$(count picom)" = 1 ] || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
 		[ "$(count outro)" = 0 ] || fail "x11-repaint: SIGUSR1 a um processo que não é o picom"
-		# Em outro desktop (o mesmo drop-in do picom vale lá), nada: sai logo,
-		# sem vigiar a tela.
-		XDG_CURRENT_DESKTOP=XFCE "$xr_bin" --picom-pid "$xr_o" 2>>"$xr/repaint.log" &
-		xr_r3=$!
-		sleep 0.3
-		[ -e "/proc/$xr_r3" ] && [ "$(awk '{ print $3 }' "/proc/$xr_r3/stat" 2>/dev/null)" != Z ] &&
-			fail "x11-repaint: continuou rodando fora do Window Maker"
-		wait "$xr_r3" || fail "x11-repaint fora do Window Maker saiu com erro"
 		python3 -I tests/x11-root-configure.py 1280 800
 		sleep 2
 		[ "$(count picom)" = 2 ] || fail "x11-repaint: sem SIGUSR1 na segunda mudança de tamanho"
