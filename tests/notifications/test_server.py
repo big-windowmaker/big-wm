@@ -49,14 +49,22 @@ def pump(seconds):
         time.sleep(0.01)
 
 
-def call(target, method, args=None, sig=None):
-    return bus.call_sync(target[0], target[1], target[2], method, args, None,
-                         Gio.DBusCallFlags.NO_AUTO_START, 5000, None).unpack()
+def call(target, method, args=None, conn=bus):
+    return conn.call_sync(target[0], target[1], target[2], method, args, None,
+                          Gio.DBusCallFlags.NO_AUTO_START, 5000, None).unpack()
 
 
-def notify(app="Test", rid=0, icon="", summary="s", body="b", actions=(), hints=None, timeout=-1):
+def notify(app="Test", rid=0, icon="", summary="s", body="b", actions=(), hints=None, timeout=-1, conn=bus):
     return call(FDO, "Notify", GLib.Variant("(susssasa{sv}i)",
-                (app, rid, icon, summary, body, list(actions), hints or {}, timeout)))[0]
+                (app, rid, icon, summary, body, list(actions), hints or {}, timeout)), conn)[0]
+
+
+def new_sender():
+    """A connection of its own: another sender, with its own balloon rate."""
+    return Gio.DBusConnection.new_for_address_sync(
+        Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, None),
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+        None, None)
 
 
 def status():
@@ -118,6 +126,8 @@ call(FDO, "CloseNotification", GLib.Variant("(u)", (e,)))
 bad_images = [
     GLib.Variant("(iiibiiay)", (100000, 100000, 400000, True, 8, 4, b"\x00" * 16)),
     GLib.Variant("(iiibiiay)", (10, 10, 40, True, 8, 4, b"\x00" * 10)),
+    # Enough bytes for w*h*channels (all GdkPixbuf checks), not for the stride.
+    GLib.Variant("(iiibiiay)", (512, 512, 64 << 20, True, 8, 4, b"\x00" * (512 * 512 * 4))),
     GLib.Variant("(iiibiiay)", (-1, 5, 0, False, 8, 3, b"")),
     GLib.Variant("(iiibiiay)", (4, 4, 16, True, 16, 4, b"\x00" * 64)),
     GLib.Variant("s", "not an image"),
@@ -150,13 +160,15 @@ except GLib.Error as err:
     raise SystemExit(f"FAIL: a FIFO image blocks the server ({err.message})") from err
 
 # 6b. A replacement after the balloon is gone pops nothing up; its old
-#     (hidden) expiry never closes the replacement.
-h = notify(app="Repl", summary="first", timeout=1200)
+#     (hidden) expiry never closes the replacement. A sender of its own:
+#     beyond its rate, the first would expire at once.
+repl = new_sender()
+h = notify(app="Repl", summary="first", timeout=1200, conn=repl)
 pump(0.2)
 call(CTL, "ToggleCenter")  # balloons go away, h expires later (hidden)
 pump(0.3)
 call(CTL, "ToggleCenter")
-h2 = notify(app="Repl", rid=h, summary="second", timeout=0)
+h2 = notify(app="Repl", rid=h, summary="second", timeout=0, conn=repl)
 check(h2 == h, "replacement keeps the id")
 pump(1.8)
 check(closed(h) == [], f"the superseded expiry did not close the replacement: {closed(h)}")
@@ -201,13 +213,8 @@ os.unlink(conf_path)
 # 9. Clicking an action button (X11, xdotool): ActionInvoked + closed(2).
 if shutil.which("xdotool"):
     # Another application (the flood above used up this sender's rate).
-    other = Gio.DBusConnection.new_for_address_sync(
-        Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, None),
-        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
-        None, None)
-    g = other.call_sync(FDO[0], FDO[1], FDO[2], "Notify", GLib.Variant(
-        "(susssasa{sv}i)", ("Clicker", 0, "", "action", "body", ["go", "Go"], {}, 0)),
-        None, Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+    clicker = new_sender()
+    g = notify(app="Clicker", summary="action", body="body", actions=["go", "Go"], timeout=0, conn=clicker)
     pump(0.8)
     ids = subprocess.run(["xdotool", "search", "--name", "^big-wm-notification$"], capture_output=True,
                          text=True, env=env).stdout.split()
