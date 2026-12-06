@@ -17,12 +17,14 @@
  *
  * O que aparece vem só de fontes confiáveis:
  *   - "biglinux-microphone-cli status" (o mesmo JSON do plasmoide):
- *     mic_enabled/mic_running, output_enabled/output_running,
- *     audio_available;
+ *     mic_enabled, mic_fault (o plugin que deixa o filtro do microfone de
+ *     fora, ou null; mic_running é falso sempre que nada grava, com o filtro
+ *     suspenso), output_enabled/output_running, audio_available;
  *   - "wpctl get-volume @DEFAULT_AUDIO_SOURCE@": [MUTED] no microfone padrão.
  * Ícone: microfone (audio-input-microphone-symbolic) ou microfone silenciado
- * (microphone-sensitivity-muted-symbolic); com um filtro ligado que não está
- * rodando, ou sem áudio, o item pede atenção (dialog-warning-symbolic). Sem
+ * (microphone-sensitivity-muted-symbolic); com uma falha no filtro do
+ * microfone, o do som do sistema ligado e parado, ou sem áudio, o item pede
+ * atenção (dialog-warning-symbolic), como o plasmoide. Sem
  * wpctl o estado de silêncio não é mostrado (nada inventado).
  *
  * Cliques, iguais nas duas bandejas: esquerdo abre as configurações
@@ -107,7 +109,7 @@ static const char item_xml[] =
 /* == Leitura do estado (sem D-Bus) ======================================== */
 
 typedef struct {
-    gboolean mic_enabled, output_enabled, mic_running, output_running, audio_available;
+    gboolean mic_enabled, output_enabled, mic_fault, output_running, audio_available;
 } mic_status_t;
 
 typedef enum { MUTED_UNKNOWN = -1, MUTED_NO = 0, MUTED_YES = 1 } muted_t;
@@ -146,7 +148,9 @@ parse_status(const char *text, mic_status_t *st)
     if (!json_bool(o, "mic_enabled", &s.mic_enabled) || !json_bool(o, "output_enabled", &s.output_enabled))
         return FALSE;
     gboolean v;
-    s.mic_running = json_bool(o, "mic_running", &v) && v;
+    JsonNode *fault = json_object_get_member(o, "mic_fault");
+    s.mic_fault = fault && JSON_NODE_HOLDS_VALUE(fault) && json_node_get_value_type(fault) == G_TYPE_STRING &&
+                  *json_node_get_string(fault);
     s.output_running = json_bool(o, "output_running", &v) && v;
     s.audio_available = json_bool(o, "audio_available", &v) && v;
     *st = s;
@@ -193,8 +197,7 @@ describe(const mic_status_t *st, muted_t muted, sni_t *out)
         g_string_append_printf(b, "%s\n", _("Microphone active"));
     g_string_append_printf(b, "%s%s\n", _("Microphone filter: "), st->mic_enabled ? _("on") : _("off"));
     g_string_append_printf(b, "%s%s", _("System sound filter: "), st->output_enabled ? _("on") : _("off"));
-    gboolean attention = !st->audio_available || (st->mic_enabled && !st->mic_running) ||
-                         (st->output_enabled && !st->output_running);
+    gboolean attention = !st->audio_available || st->mic_fault || (st->output_enabled && !st->output_running);
     if (attention) {
         g_string_append_printf(b, "\n%s", _("Some filters are not ready: open the settings."));
         out->status = "NeedsAttention";

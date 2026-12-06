@@ -6,8 +6,8 @@
 # biglinux-microphone falsos (só comandos embutidos do sh, PATH só com eles)
 # e, para o item, um dbus-daemon próprio:
 #   - --state: JSON do CLI (esquema inválido, código de saída), [MUTED] do
-#     wpctl, sem wpctl não inventa o silêncio, filtro parado pede atenção,
-#     Hidden=true do autostart;
+#     wpctl, sem wpctl não inventa o silêncio, filtro suspenso não pede
+#     atenção e a falha dele (mic_fault) pede, Hidden=true do autostart;
 #   - StatusNotifierItem: propriedades, registro no StatusNotifierWatcher
 #     (também quando a bandeja aparece depois), clique esquerdo abre as
 #     configurações, o do meio silencia;
@@ -69,8 +69,13 @@ APP = r"""#!/bin/sh
 printf 'aberto\n' >>"$T/app.log"
 """
 
-OK = {"audio_available": True, "mic_enabled": True, "mic_running": True,
-      "output_enabled": False, "output_running": False, "settings": {"a": [1.5, None, "x"]}}
+OK = {"audio_available": True, "mic_enabled": True, "mic_running": True, "mic_fault": None,
+      "mic_state": "running", "output_enabled": False, "output_running": False,
+      "settings": {"a": [1.5, None, "x"]}}
+# bigsound 5: o filtro do microfone fica suspenso enquanto nada grava, e o
+# problema dele vem em mic_fault (o plugin que o deixa de fora).
+SUSPENDED = dict(OK, mic_running=False, mic_state="suspended")
+FAULT = dict(SUSPENDED, mic_fault="deep_filter_ladspa")
 
 
 class Base(unittest.TestCase):
@@ -153,8 +158,14 @@ class State(Base):
         self.assertEqual(head, "status=Active icon=%s autostart=True" % ICON_LIVE)
         self.assertEqual(body[0], "Microphone filter: on")
 
-    def test_filter_not_running(self):
-        self.set_status(dict(OK, mic_running=False))
+    def test_suspended_filter_is_ready(self):
+        self.set_status(SUSPENDED)
+        head, body = self.state()
+        self.assertEqual(head, "status=Active icon=%s autostart=True" % ICON_LIVE)
+        self.assertEqual(body, ["Microphone active", "Microphone filter: on", "System sound filter: off"])
+
+    def test_filter_fault(self):
+        self.set_status(FAULT)
         head, body = self.state()
         self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION)
         self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
@@ -164,11 +175,15 @@ class State(Base):
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
         self.set_status(dict(OK, audio_available=False))
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
-        # running ausente ou não booleano: parado
-        data = dict(OK)
-        data["mic_running"] = "true"
+        # output_running ausente ou não booleano: parado
+        data = dict(OK, output_enabled=True)
+        data["output_running"] = "true"
         self.set_status(data)
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
+        # mic_fault só conta como texto não vazio, como no plasmoide
+        for fault in ("", 1, True):
+            self.set_status(dict(SUSPENDED, mic_fault=fault))
+            self.assertTrue(self.state()[0].startswith("status=Active "), fault)
 
     def test_invalid_status(self):
         for text, rc in (('{"mic_enabled":"sim","output_enabled":false}', 0), ("", 0),
@@ -423,7 +438,7 @@ class Tray(Base):
         self.assertEqual(p.wait(10), 0)
 
     def test_attention_notice_in_menu(self):
-        self.set_status(dict(OK, mic_running=False))
+        self.set_status(FAULT)
         self.start()
         self.assertEqual(self.prop("Status"), "NeedsAttention")
         self.assertEqual(self.prop("IconName"), ICON_ATTENTION)
@@ -447,7 +462,7 @@ class Tray(Base):
         self.pactl_event("Event 'remove' on client #30475")
         self.pump(lambda: False, 1.2)
         self.assertEqual(len(self.log("cli.log")), n, "volume de saída ou cliente acorda o item")
-        self.set_status(dict(OK, mic_running=False))
+        self.set_status(FAULT)
         self.signals.clear()
         self.pactl_event("Event 'remove' on source #29443")
         self.assertTrue(self.pump(lambda: self.prop("Status") == "NeedsAttention"), "evento de fonte relê")
