@@ -2961,6 +2961,8 @@ keyboard() { # saída do localectl falso, conteúdo do vconsole.conf
 }
 got=$(keyboard '   X11 Layout: (unset)\n' 'KEYMAP=br-abnt2')
 [ "$got" = "br|abnt2||terminate:ctrl_alt_bksp" ] || fail "teclado: X11 sem layout deve seguir o console (obtido: $got)"
+got=$(keyboard '' "KEYMAP='br-abnt2'")
+[ "$got" = "br|abnt2||terminate:ctrl_alt_bksp" ] || fail "teclado: KEYMAP entre aspas simples (obtido: $got)"
 got=$(keyboard '   X11 Layout: de\n   X11 Variant: nodeadkeys\n' 'KEYMAP=br-abnt2')
 [ "$got" = "de|pc105|nodeadkeys|" ] || fail "teclado: layout X11 do localectl deve prevalecer (obtido: $got)"
 got=$(keyboard '' '')
