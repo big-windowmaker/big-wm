@@ -90,7 +90,7 @@ ZOOM_PLUGIN = session/zoom/big-wm-picom-zoom.so
 ZOOM_LIBS   = xcb xcb-xinput xcb-randr xcb-keysyms pixman-1
 
 # Tela de bloqueio (X11 e fundo do Wayland): um arquivo C, Xlib + cairo +
-# gdk-pixbuf; os módulos do xsecurelock são links para ele.
+# gdk-pixbuf; os módulos do xsecurelock são cópias dele.
 LOCKSCREEN      = session/lockscreen/big-wm-lockscreen
 LOCKSCREEN_LIBS = x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 fontconfig libudev
 XSECURELOCK_DIR = $(LIBDIR)/xsecurelock
