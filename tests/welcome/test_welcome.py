@@ -187,24 +187,51 @@ class PagesTest(unittest.TestCase):
                         self.assertNotIn(argv[0], ("arandr", "wdisplays"))
 
 
+SCENE_CTX = {"logo": None, "files": "Files", "window": "Window", "workspace": "Workspace",
+             "menu_items": ["Terminal", "Files", "Web", "Settings", "Session", "Exit"],
+             "right_click": "x", "combos": [("Switch", "Alt+Tab")], "no_shortcuts": "-",
+             "light": "L", "dark": "D", "tabs": ["A", "B"], "zones": "z", "tiling": "t",
+             "clip_samples": ["a", "b", "c"], "editor": "E", "shutdown_q": "?",
+             "shutdown_buttons": ["a", "b", "c"], "shutdown_note": "n",
+             "dockapps": [(p, n) for p, n in pages.DOCKAPPS], "no_dockapps": "-",
+             "tribute": "x", "browser": None}
+
+
 class ArtTest(unittest.TestCase):
     def test_every_scene_draws(self):
         import cairo
-        ctx = {"logo": None, "files": "Files", "window": "Window",
-               "workspace": "Workspace", "menu_items": ["A", "B"], "right_click": "x",
-               "combos": [("Switch", "Alt+Tab")], "no_shortcuts": "-", "light": "L",
-               "dark": "D", "tabs": ["A", "B"], "zones": "z", "tiling": "t",
-               "clip_samples": ["a", "b", "c"], "editor": "E", "shutdown_q": "?",
-               "shutdown_buttons": ["a", "b", "c"], "shutdown_note": "n",
-               "dockapps": [(p, n) for p, n in pages.DOCKAPPS], "no_dockapps": "-",
-               "tribute": "x", "browser": None}
         for w, h in ((680, 220), (420, 160)):
             surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
             cr = cairo.Context(surface)
             for name in art.SCENES:
                 for t in (0.0, 0.2, 0.45, 0.7, 0.99):
-                    art.draw(cr, w, h, name, t, ctx, "Title", "Subtitle")
+                    art.draw(cr, w, h, name, t, SCENE_CTX, "Title", "Subtitle")
 
+    def test_scenes_stay_below_headline(self):
+        """Guards: regression: no scene covers the subtitle or runs past the bottom."""
+        import cairo
+
+        def ink_rows(paint, w, h):
+            # A taller surface than the area: what runs past h is still seen.
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h + 100)
+            paint(cairo.Context(surface))
+            surface.flush()
+            stride, data = surface.get_stride(), surface.get_data()
+            rows = [y for y in range(h + 100)
+                    if any(data[y * stride + 3:(y + 1) * stride:4])]
+            return (rows[0], rows[-1]) if rows else None
+
+        subtitle = "The classic is back. Discover a new way to use your desktop."
+        # 684 px wide: the 700 px window; 152 px high: a 1024x600 screen.
+        for w, h in ((684, 235), (684, 200), (684, 152), (420, 160)):
+            _top, below = ink_rows(lambda cr, w=w, h=h: art.headline(cr, w, h, "Introducing",
+                                                                     subtitle), w, h)
+            for name, scene in art.SCENES.items():
+                for t in (0.0, 0.2, 0.45, 0.7, 0.99):
+                    rows = ink_rows(lambda cr, scene=scene, w=w, h=h, t=t:
+                                    scene(cr, w, h, t, SCENE_CTX), w, h)
+                    self.assertGreater(rows[0], below, (name, w, h, t))
+                    self.assertLess(rows[1], h, (name, w, h, t))
 
 if __name__ == "__main__":
     unittest.main()
