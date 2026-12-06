@@ -2479,9 +2479,11 @@ for f in data/applications/org.bigwindowmaker.*.desktop session/autostart/big-wm
 	grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' "$f" || fail "$f: só nas sessões Big WindowMaker"
 done
 
-# 6c. Autostarts cortados só nas sessões Big WindowMaker.
-cond() { env -i PATH="$PATH" XDG_CURRENT_DESKTOP="$1" XDG_SESSION_TYPE="${3:-x11}" \
-	bash session/lib/big-wm-autostart-condition "$2"; }
+# 6c. Autostarts cortados só nas sessões Big WindowMaker. Sem sessão do
+# logind: a de quem roda os testes não entra na conta.
+# shellcheck disable=SC2016 # expandido pelo bash -c
+cond() { env -i PATH="$PATH" XDG_CURRENT_DESKTOP="$1" XDG_SESSION_TYPE="${3:-x11}" bash -c \
+	'loginctl() { :; }; . session/lib/big-wm-autostart-condition "$1"' _ "$2"; }
 cond KDE plasma || fail "autostart: outro ambiente não pode ser afetado"
 cond XFCE bluetooth || fail "autostart: outro ambiente não pode ser afetado (bluetooth)"
 cond WindowMaker plasma && fail "autostart: big-preload-user deve ser pulado"
@@ -2499,6 +2501,9 @@ logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" bash -c \
 	. session/lib/big-wm-autostart-condition qt-theme-sync'; }
 logind_cond big-wm && fail "autostart: sync-gnome-theme-to-qt no login do big-wm"
 logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login do big-wm-wayland"
+# O wdm (o gerenciador da ISO) grava o primeiro DesktopNames da sessão.
+logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X11 pelo wdm"
+logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
