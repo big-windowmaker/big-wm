@@ -141,7 +141,8 @@ def set_window_icon(key, icon, path=None):
         plist.loads(text)  # um arquivo que não se entende não é regravado
     line = 'Icon = %s; AlwaysUserIcon = YES;' % quote(icon)
     quoted = '"' + key.replace('\\', '\\\\').replace('"', '\\"') + '"'
-    m = re.search(r'(^|[\s{;])(%s|%s)\s*=\s*\{' % (re.escape(quoted), re.escape(key)), text)
+    # As chaves de dicionário da WINGs não distinguem maiúsculas (proplist.c).
+    m = re.search(r'(^|[\s{;])(%s|%s)\s*=\s*\{' % (re.escape(quoted), re.escape(key)), text, re.IGNORECASE)
     if m:
         start = m.end() - 1
         depth, i = 0, start
