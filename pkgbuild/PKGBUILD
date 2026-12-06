@@ -58,7 +58,7 @@ build() {
 	make -C big-wm kwin-screenshot
 	make -C big-wm mic-tray
 	make -C big-wm locate-pointer
-	make -C big-wm notifications
+	make -C big-wm notifications BWN_VERSION="$pkgver"
 	make -C big-wm zoom
 	make -C big-wm lockscreen
 }
