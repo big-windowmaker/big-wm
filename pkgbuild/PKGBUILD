@@ -359,7 +359,7 @@ package_big-wm-lockscreen() {
 	# escreve com o Pango no X11 também; libxext: big-wm-lockscreen;
 	# at-spi2-core (atk) e zlib: o módulo do gtklock; libxss e wayland: o
 	# big-wm-idle (inatividade).
-	depends=('glibc' 'libx11' 'libxext' 'libxi' 'libxrandr' 'cairo' 'pango' 'harfbuzz' 'gdk-pixbuf2' 'glib2'
+	depends=('glibc' 'libx11' 'libxext' 'libxi' 'libxrandr' 'cairo' 'pango' 'harfbuzz' 'gdk-pixbuf2' 'glycin' 'glib2'
 		'fontconfig' 'hicolor-icon-theme' 'gtk3' 'at-spi2-core' 'zlib' 'systemd-libs' 'libxss' 'wayland')
 	optdepends=('xsecurelock: a tela de bloqueio na sessão X11'
 		'gtklock>=5: a tela de bloqueio na sessão Wayland (o módulo do teclado é da versão 5)'

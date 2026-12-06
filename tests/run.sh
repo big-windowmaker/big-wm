@@ -3505,7 +3505,7 @@ pass "big-wm-intel-gen4: SNA só na Intel Gen4, e só a configuração gerada sa
 # Xvfb, a conversa do módulo de autenticação com um authproto falso: senha
 # errada mantém o diálogo, a certa sai com 0 (o xsecurelock desbloqueia).
 ls_dir=$(mktemp -d)
-ls_libs=(x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 fontconfig libudev)
+ls_libs=(x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 glycin-2 fontconfig libudev)
 # O teclado na tela (X11 e Wayland): o do big-keyboard (bk/) com o desenho e
 # as funções de senha do lock-osk.c, e o controle físico.
 ls_osk=(session/lockscreen/lock-osk.c session/lockscreen/bk/bk-keys.c session/lockscreen/bk/bk-geom.c
@@ -3566,6 +3566,24 @@ sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBB
 		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/wide-image.png" >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/wide.png" &&
 			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: imagem de 32768 px sem fundo de reserva"
+		# Uma imagem de 9000 x 9000 (81 Mpx) passa do limite de 64 Mpx: o
+		# tamanho vem antes dos pixels, e o fundo liso sai sem decodificá-la
+		# (decodificada, o pico passaria de 500 MiB).
+		python3 -I -c '
+import struct, sys, zlib
+w = h = 9000
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = (b"\0" + bytes((w + 7) // 8)) * h
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 1, 0, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))' >"$ls_dir/huge.png"
+		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/huge.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' python3 -I -c '
+import os, sys
+pid = os.posix_spawn(sys.argv[1], sys.argv[1:], os.environ)
+_, status, usage = os.wait4(pid, 0)
+sys.exit(0 if status == 0 and usage.ru_maxrss < 256 * 1024 else 1)' "$ls" background "$ls_dir/huge-bg.png" &&
+			[ -s "$ls_dir/huge-bg.png" ] || fail "big-wm-lockscreen: imagem de 81 Mpx decodificada (pico acima de 256 MiB) ou sem fundo de reserva"
 		printf '[Lock]\nBackground=blur\nBlur=4\nDim=45\n' >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg HOME=$ls_dir "$ls" preview "$ls_dir/preview.png" 320x180 && [ -s "$ls_dir/preview.png" ] ||
 			fail "big-wm-lockscreen preview"
