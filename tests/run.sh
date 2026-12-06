@@ -2010,55 +2010,49 @@ if [ -n "$cbw_xvfb" ] && python3 -c 'import gi; gi.require_version("Gtk", "3.0")
 	rm -rf "$cbw"
 fi
 
-# 6a2. big-wm-clip-add: no Clip da área 1, na linha abaixo do Thunar, uma vez.
+# 6a2. big-wm-clip-add --remove: o ícone do Dock com Abas que a sessão punha
+#      no Clip da área 1 sai uma vez (o controlador no Dock já abre e oculta
+#      o dock), e o de baixo sobe; posto de volta pelo usuário, fica.
 clipt=$(mktemp -d)
-# Ícone do dock com abas: o padrão já o traz; uma entrada sem ícone (a
-# instalação de novembro, com o cubo padrão no Clip) ganha o ícone mesmo
-# depois de "já adicionado", sem perder as outras chaves.
+# Ícone da janela do Dock com Abas: o padrão o traz (sem ele, o cubo).
 grep -A3 '"big-wm-tabbed-dock.Big-wm-tabbed-dock" = {' data/GNUstep/Defaults/WMWindowAttributes |
-	grep -q 'Icon = "big-wm-tabbed-dock.png";' || fail "WMWindowAttributes: o dock com abas sem ícone (cubo no Clip)"
-printf '{\n  "big-wm-tabbed-dock.Big-wm-tabbed-dock" = {\n    DontSaveSession = YES;\n  };\n}\n' >"$clipt/WMWindowAttributes"
-echo big-wm-tabbed-dock.Big-wm-tabbed-dock >"$clipt/added"
-: >"$clipt/WMState"
-BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add \
-	big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock data/GNUstep/Defaults/WMState
-grep -q 'Icon = "data/GNUstep/Defaults/WMState"; AlwaysUserIcon = YES;' "$clipt/WMWindowAttributes" &&
-	grep -q 'DontSaveSession = YES;' "$clipt/WMWindowAttributes" &&
-	python3 -I tests/plistcheck.py --wings "$clipt/WMWindowAttributes" ||
-	fail "big-wm-clip-add: ícone do dock com abas numa entrada sem ícone"
-rm -f "$clipt/WMWindowAttributes" "$clipt/added" "$clipt/WMState"
-cp data/GNUstep/Defaults/WMState "$clipt/WMState"
-clipadd() { BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" \
-	python3 -I session/lib/big-wm-clip-add big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock; }
-clipadd && clipadd
-if [ "$(grep -c 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState")" = 1 ] &&
-	grep -A8 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
-	python3 -I tests/plistcheck.py --wings "$clipt/WMState"; then
-	sed -i '/big-wm-tabbed-dock.Big-wm-tabbed-dock/,/}/d' "$clipt/WMState"
-	clipadd
-	if grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState"; then
-		fail "big-wm-clip-add devolveu ao Clip um ícone tirado pelo usuário"
-	else
-		pass "Big Tabbed Dock no Clip abaixo do Thunar"
-	fi
-else
-	fail "big-wm-clip-add: $(grep -n -A9 'Applications' "$clipt/WMState" | tr -d '\n' | head -c 600)"
-fi
-# --remove: o ícone do dock com abas que a sessão punha no Clip sai uma vez
-# (o controlador no Dock já abre e oculta o dock); posto de volta, fica.
-rm -f "$clipt/added"
-cp data/GNUstep/Defaults/WMState "$clipt/WMState"
-clipadd
-# Um ícone abaixo dele sobe para o lugar (sem buraco no Clip).
-BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add outro.Outro outro
+	grep -q 'Icon = "big-wm-tabbed-dock.png";' || fail "WMWindowAttributes: o dock com abas sem ícone (cubo)"
+cat >"$clipt/WMState.posto" <<'PLIST'
+{
+  Workspaces = (
+    {
+      Name = "1";
+      Clip = {
+        Applications = (
+          {
+            Name = thunar.Thunar;
+            Command = thunar;
+            Position = "0,2";
+          },
+          {
+            Name = "big-wm-tabbed-dock.Big-wm-tabbed-dock";
+            Command = "big-wm-tabbed-dock";
+            Position = "0,3";
+          },
+          {
+            Name = "outro.Outro";
+            Command = outro;
+            Position = "0,4";
+          }
+        );
+      };
+    }
+  );
+}
+PLIST
+cp "$clipt/WMState.posto" "$clipt/WMState"
 clipdel() { BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_REMOVED="$clipt/removed" \
 	python3 -I session/lib/big-wm-clip-add --remove big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock; }
 clipdel
 if ! grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" &&
-	grep -A8 'Name = "outro.Outro";' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
+	grep -A3 'Name = "outro.Outro";' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
 	grep -q 'thunar.Thunar' "$clipt/WMState" && python3 -I tests/plistcheck.py --wings "$clipt/WMState"; then
-	rm -f "$clipt/added"
-	clipadd
+	cp "$clipt/WMState.posto" "$clipt/WMState"
 	clipdel
 	grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" &&
 		pass "Dock com Abas fora do Clip (uma vez; posto de volta pelo usuário, fica)" ||
@@ -2067,9 +2061,12 @@ else
 	fail "big-wm-clip-add --remove: $(grep -n -A9 'Applications' "$clipt/WMState" | tr -d '\n' | head -c 600)"
 fi
 cp "$clipt/WMState" "$clipt/WMState.antes"
-! BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add \
-	--remove so-o-nome 2>/dev/null && cmp -s "$clipt/WMState" "$clipt/WMState.antes" ||
-	fail "big-wm-clip-add --remove sem o comando não recusou (ou mexeu no WMState)"
+for args in "--remove so-o-nome" "outro.Outro outro"; do
+	# shellcheck disable=SC2086 # as palavras de cada caso
+	! BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_REMOVED="$clipt/removed" python3 -I session/lib/big-wm-clip-add \
+		$args 2>/dev/null && cmp -s "$clipt/WMState" "$clipt/WMState.antes" ||
+		fail "big-wm-clip-add $args não recusou (ou mexeu no WMState)"
+done
 grep -q 'big-wm-clip-add --remove big-wm-tabbed-dock' session/bin/startbigwm &&
 	! grep -q 'big-wm-clip-add big-wm-tabbed-dock' session/bin/startbigwm ||
 	fail "startbigwm ainda põe o Dock com Abas no Clip"
