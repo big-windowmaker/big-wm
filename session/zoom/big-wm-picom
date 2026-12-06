@@ -16,13 +16,8 @@
 # BIG_WM_PICOM_USE_DAMAGE=on|off força uma das duas; um --use-damage ou
 # --no-use-damage nos argumentos também é respeitado.
 #
-# Fora da sessão do Window Maker, o picom de sempre: o drop-in que troca o
-# ExecStart vale em todo desktop que inicia o picom.desktop pelo autostart
-# do systemd (Plasma, GNOME), e nada do Big WindowMaker pode mudá-los.
-case ":${XDG_CURRENT_DESKTOP:-}:" in
-*:WindowMaker:*) ;;
-*) exec picom "$@" ;;
-esac
+# Iniciado pelo big-wm-picom.desktop, só na sessão do Window Maker; nos
+# outros desktops o picom é o do picom.desktop do pacote picom.
 plugin=${BIG_WM_PICOM_ZOOM:-/usr/lib/big-wm/big-wm-picom-zoom.so}
 
 # O servidor X não acelera o 2D: nenhum provedor RandR (Xvfb e afins), ou o

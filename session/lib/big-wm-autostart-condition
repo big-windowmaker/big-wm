@@ -7,7 +7,7 @@
 # gastam memória. Fora das sessões Big WindowMaker sempre libera: Plasma,
 # XFCE, GNOME e os outros ficam exatamente como estão.
 #
-#   big-wm-autostart-condition bluetooth|printers|plasma|x11|qt-theme-sync|pamac-servico|notifications
+#   big-wm-autostart-condition bluetooth|printers|plasma|picom|qt-theme-sync|pamac-servico|notifications
 #
 # O indicator-sound-switcher (Sound Switcher Indicator) não é mais cortado:
 # ele fica na bandeja (wmsystemtray no X11, big-wm-tray no Wayland) e troca a
@@ -19,10 +19,20 @@
 # WindowMaker: o lightdm grava o nome do .desktop (Desktop=big-wm ou
 # big-wm-wayland); o wdm, o gerenciador da ISO, o primeiro DesktopNames
 # (WindowMaker ou wlmaker, os nomes que o XDG_CURRENT_DESKTOP também traz).
+# Só as sessões abertas (active ou online): uma sessão Big WindowMaker
+# encerrando (closing, com KillUserProcesses=no) não vale para o próximo
+# login no Plasma ou no GNOME.
 big_wm_logind_session() {
-	local session desktop
+	local session key value desktop state
 	for session in $(loginctl show-user "$(id -u)" -p Sessions --value 2>/dev/null); do
-		desktop=$(loginctl show-session "$session" -p Desktop --value 2>/dev/null)
+		desktop='' state=''
+		while IFS='=' read -r key value; do
+			case $key in
+			Desktop) desktop=$value ;;
+			State) state=$value ;;
+			esac
+		done < <(loginctl show-session "$session" -p Desktop -p State 2>/dev/null)
+		case $state in active | online) ;; *) continue ;; esac
 		case $desktop in
 		big-wm | big-wm-* | WindowMaker | wlmaker) return 0 ;;
 		esac
@@ -66,9 +76,11 @@ plasma)
 	# abertos pelo plasmashell e pelo KWin: aqui não há o que listar.
 	exit 1
 	;;
-x11)
-	# picom é compositor X11: na sessão Wayland não tem o que fazer.
-	[ "${XDG_SESSION_TYPE:-x11}" != wayland ]
+picom)
+	# O picom da sessão X11 é o do big-wm-picom.desktop (com a ampliação e o
+	# big-wm-x11-repaint): o picom.desktop do pacote picom, ou o do usuário,
+	# seria um segundo; no Wayland, o compositor é o wlmaker.
+	exit 1
 	;;
 pamac-servico)
 	# O pamac-tray.service (do pamac, no graphical-session.target) já sobe a
@@ -90,7 +102,7 @@ notifications)
 	! big_wm_notifications_own
 	;;
 *)
-	echo "uso: ${0##*/} bluetooth|printers|plasma|x11|qt-theme-sync|pamac-servico|notifications" >&2
+	echo "uso: ${0##*/} bluetooth|printers|plasma|picom|qt-theme-sync|pamac-servico|notifications" >&2
 	exit 0
 	;;
 esac

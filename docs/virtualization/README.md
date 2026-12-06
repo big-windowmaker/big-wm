@@ -99,12 +99,12 @@ da VM:
 
 ```sh
 systemctl --user set-environment BIG_WM_PICOM_USE_DAMAGE=on   # comportamento antigo
-systemctl --user restart app-picom@autostart.service
+systemctl --user restart 'app-big\x2dwm\x2dpicom@autostart.service'
 for i in 1 2 3 4 5; do xterm -e sleep 60 & done; sleep 2
 for w in $(xdotool search --class XTerm); do xdotool windowmove $w 0 0; done
 pkill -f 'xterm -e sleep 60'   # o Clip fica cortado
 systemctl --user unset-environment BIG_WM_PICOM_USE_DAMAGE
-systemctl --user restart app-picom@autostart.service             # de volta ao automático
+systemctl --user restart 'app-big\x2dwm\x2dpicom@autostart.service'   # de volta ao automático
 ```
 
 Para verificar a escolha: `xrandr --listproviders`, `pgrep -a picom` e

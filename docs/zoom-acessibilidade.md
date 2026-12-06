@@ -65,8 +65,9 @@ big-wm (branch `feat/zoom-a11y-2026-11`):
 - `session/zoom/picom/{api,backend,types}.h` — cabeçalhos da API de
   plugins do picom 13 (MPL-2.0; o pacote do picom não instala o `types.h`).
 - `session/zoom/big-wm-picom` — o picom com o plugin, quando instalado.
-- `session/zoom/app-picom@autostart.service` — drop-in: o picom do autostart
-  passa a ser o `big-wm-picom`.
+- `session/autostart/big-wm-picom.desktop`: o picom da sessão X11
+  (`OnlyShowIn=WindowMaker`); o `picom.desktop` do pacote picom não sobe nas
+  sessões Big WindowMaker e fica como está nos outros desktops.
 - `session/zoom/zoom.conf` — configuração padrão do X11.
 - `data/wlmaker/Config.plist.in` — atalhos e o dicionário `Zoom`.
 - `session/bin/big-wm-firstrun` — os três atalhos entram num Config.plist

@@ -121,19 +121,34 @@ def avahi_running():
         return False
 
 
+PRIVATE_NETWORKS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+                                                      "169.254.0.0/16")]
+
+
+def ethernet(dev):
+    """Ethernet ou Wi-Fi (tipo 1 do kernel), não uma VPN (tun, wg, ppp)."""
+    try:
+        with open(os.path.join("/sys/class/net", dev, "type"), encoding="utf-8") as f:
+            return f.read().strip() == "1"
+    except OSError:
+        return False
+
+
 def local_networks():
-    """As redes IPv4 das interfaces com rota padrão: de onde o iPhone conecta
-    (as mesmas que o big-wm-airplay-setup libera)."""
+    """As redes IPv4 privadas das interfaces Ethernet e Wi-Fi com rota
+    padrão: de onde o iPhone conecta (as mesmas que o big-wm-airplay-setup
+    libera)."""
     def routes(*args):
         out = subprocess.run(["ip", "-j", "-4", "route", "show", *args], capture_output=True, text=True,
                              timeout=5, check=False).stdout
         return json.loads(out or "[]")
     try:
-        devs = {r.get("dev") for r in routes("default")}
-        return [ipaddress.ip_network(r["dst"]) for r in routes("proto", "kernel", "scope", "link")
-                if r.get("dev") in devs and "/" in r.get("dst", "")]
+        devs = {r.get("dev") for r in routes("default") if ethernet(r.get("dev") or "")}
+        networks = [ipaddress.ip_network(r["dst"]) for r in routes("proto", "kernel", "scope", "link")
+                    if r.get("dev") in devs and "/" in r.get("dst", "")]
     except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError):
         return []
+    return [net for net in networks if any(net.subnet_of(private) for private in PRIVATE_NETWORKS)]
 
 
 def firewall_blocks():
@@ -176,12 +191,15 @@ def firewall_blocks():
 
 
 def airplay_rules_present():
-    """O ufw tem regras do perfil UxPlay (as que Fechar as portas apaga)?"""
+    """O ufw tem regras do perfil UxPlay ou de portas com o comentário UxPlay
+    (as que Fechar as portas apaga)? O ufw grava o comentário em hexadecimal."""
+    comment = " comment=" + "UxPlay".encode().hex()
     for name in ("user.rules", "user6.rules"):
         try:
             with open(os.path.join(UFW_CONF, name), encoding="utf-8") as f:
-                if "'dapp_UxPlay'" in f.read():
-                    return True
+                for line in f:
+                    if "'dapp_UxPlay'" in line or line.rstrip("\n").endswith(comment):
+                        return True
         except OSError:
             continue
     return False
