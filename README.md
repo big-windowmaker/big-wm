@@ -601,7 +601,7 @@ Todos ficam em `/usr/bin` e servem às duas sessões, salvo quando indicado.
 | `big-wm-launcher apps\|run` | Buscar aplicativos e Executar |
 | `big-wm-open browser\|files\|terminal\|apps\|run\|music\|clipboard\|taskmanager` | Abre o aplicativo padrão do usuário para cada função |
 | `big-wm-kill` | Força o fechamento de um aplicativo travado (Ctrl+Alt+Esc) |
-| `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--wallpapers`) |
+| `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--icon-themes`, `--wallpapers`) |
 | `big-wm-session-ctl start\|stop` | Liga e desliga a integração da sessão com o systemd `--user` |
 | `big-wm-doctor [--json] [--repair]` | Diagnóstico da instalação e da sessão |
 | `big-wm-doctor --report [--print]` | Relatório para uma issue, sem dados pessoais, salvo em `~/.cache/big-wm/relatorios/` (`--print`: no terminal, sem janela) |
