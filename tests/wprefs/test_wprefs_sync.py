@@ -335,6 +335,14 @@ class ConversionTest(unittest.TestCase):
                                 ["Sub", ["Info", "SHORTCUT", "Mod1+i", "EXEC", "xmessage oi"]],
                                 ["Sair", "EXIT"]])
 
+    def test_unbalanced_quote_keeps_menu(self):
+        # Aspas sem par num comando (o sh também o recusaria) não param a
+        # conversão do resto do menu.
+        out = ws.MenuConverter().menu(["Raiz", ["Eco", "EXEC", 'echo "oops'], ["Term", "EXEC", "xterm"],
+                                       ["Temas", "OPEN_MENU", '"/sem/fim WITH setstyle']])
+        self.assertEqual(out[1:3], [["Eco", "ShellExecute", 'echo "oops'], ["Term", "ShellExecute", "xterm"]])
+        self.assertEqual(ws.open_menu('"/sem/fim WITH setstyle'), [])
+
     def test_directory_menu(self):
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(os.path.join(d, "Azul.themed"))

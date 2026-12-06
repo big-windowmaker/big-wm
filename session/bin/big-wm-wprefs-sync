@@ -629,6 +629,15 @@ class Wlmaker:
 
 # == Comandos e menus =======================================================
 
+def command_words(command):
+    """Palavras de um comando como o sh as separa; com aspas sem par (que o
+    sh também recusa), pelos espaços, para o resto do menu seguir."""
+    try:
+        return shlex.split(command)
+    except ValueError:
+        return command.split()
+
+
 def wayland_command(cmd):
     """Comando de um item do Window Maker -> (ação, argumento) do wlmaker.
 
@@ -639,7 +648,7 @@ def wayland_command(cmd):
     c = cmd.strip()
     if re.search(r"%[aAwW]", c):
         return None
-    word = shlex.split(c)[0] if c else ""
+    word = command_words(c)[0] if c else ""
     base = os.path.basename(word)
     if c == "big-wm-lock" or base in ("xlock", "xscreensaver-command") and "-lock" in c:
         return ("LockScreen", None)
@@ -669,7 +678,7 @@ def wayland_command(cmd):
             return None
         if base == "wmagnify":
             return ("ZoomIn", None)
-        arg = (shlex.split(c)[1:] or [""])[0]
+        arg = (command_words(c)[1:] or [""])[0]
         action = {"in": "ZoomIn", "out": "ZoomOut", "reset": "ZoomReset"}.get(arg)
         return (action, None) if action else None
     return ("ShellExecute", c)
@@ -866,7 +875,7 @@ def open_menu(spec):
     m = re.search(r"\s+WITH\s+(.*)$", s)
     if m:
         with_cmd, s = m.group(1).strip(), s[:m.start()]
-    words = shlex.split(s)
+    words = command_words(s)
     if words and words[0] == "-noext":
         noext, words = True, words[1:]
     paths = [os.path.expanduser(w) for w in words]
