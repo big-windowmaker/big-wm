@@ -19,7 +19,8 @@
 #define BWN_MAX_IMAGE_SIDE 2048 /* pixels, image-data */
 #define BWN_MAX_ACTIVE 256      /* notifications still open in the protocol */
 #define BWN_IMAGE_LOAD 400      /* pixels, image-path and GNotification files */
-#define BWN_MAX_IMAGE_FILE (64 << 20) /* bytes, an image or icon file a sender names */
+#define BWN_MAX_IMAGE_FILE (64 << 20) /* bytes, an image or icon a sender names or sends */
+#define BWN_MAX_IMAGE_DECODE (4 * BWN_MAX_IMAGE_SIDE) /* pixels, a side of an encoded raster image */
 
 typedef enum {
     BWN_URGENCY_LOW = 0,
@@ -86,6 +87,7 @@ typedef struct {
 /* util.c: pure helpers (unit tested) */
 char *bwn_markup_sanitize(const char *in, gsize max_chars);
 char *bwn_markup_to_plain(const char *markup);
+gsize bwn_utf8_head(const char *in, gsize max_bytes);
 char *bwn_text_clean(const char *in, gsize max_chars);
 char *bwn_reltime(gint64 then_us, gint64 now_us);
 char *bwn_fold(const char *s);
@@ -156,6 +158,7 @@ gboolean bwn_center_visible(void);
 gboolean bwn_wayland(void);
 gboolean bwn_dark(void);
 void bwn_style_init(void);
+GdkPixbuf *bwn_pixbuf_from_bytes(GBytes *bytes, int px);
 GdkPixbuf *bwn_pixbuf_from_file(const char *name, int px);
 GdkPixbuf *bwn_icon_for(BwnNotif *n, int size, int scale);
 GdkPixbuf *bwn_app_icon_for(BwnNotif *n, int size, int scale);

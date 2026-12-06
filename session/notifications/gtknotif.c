@@ -69,9 +69,7 @@ set_icon(BwnNotif *n, GVariant *serialized)
         g_autofree char *path = g_file_get_path(f);
         n->image = bwn_pixbuf_from_file(path, BWN_IMAGE_LOAD);
     } else if (G_IS_BYTES_ICON(icon)) {
-        g_autoptr(GInputStream) in = g_loadable_icon_load(G_LOADABLE_ICON(icon), BWN_IMAGE_LOAD, NULL, NULL, NULL);
-        if (in)
-            n->image = gdk_pixbuf_new_from_stream_at_scale(in, BWN_IMAGE_LOAD, BWN_IMAGE_LOAD, TRUE, NULL, NULL);
+        n->image = bwn_pixbuf_from_bytes(g_bytes_icon_get_bytes(G_BYTES_ICON(icon)), BWN_IMAGE_LOAD);
     }
 }
 
@@ -102,7 +100,7 @@ add_notification(const char *sender, const char *app_id, const char *id, GVarian
     if (g_variant_lookup(dict, "markup-body", "&s", &s))
         n->body = bwn_markup_sanitize(s, BWN_MAX_BODY);
     else if (g_variant_lookup(dict, "body", "&s", &s)) {
-        g_autofree char *escaped = g_markup_escape_text(s, -1);
+        g_autofree char *escaped = g_markup_escape_text(s, bwn_utf8_head(s, BWN_MAX_BODY * 16));
         n->body = bwn_markup_sanitize(escaped, BWN_MAX_BODY);
     } else
         n->body = g_strdup("");
