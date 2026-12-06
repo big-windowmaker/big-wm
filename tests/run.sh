@@ -3690,6 +3690,9 @@ done
 grep -q 'handler="window_pw_check"' data/lock/gtklock-layout.ui.in || fail "gtklock: Enter não confere a senha"
 grep -q '<property name="visibility">0</property>' data/lock/gtklock-layout.ui.in || fail "gtklock: a senha não pode aparecer"
 grep -q 'view-reveal' data/lock/gtklock-layout.ui.in && fail "gtklock: sem botão de mostrar a senha"
+# O leitor de tela lê o rótulo "Senha:" no campo (relação labelled-by).
+grep -q '<property name="mnemonic-widget">input-field</property>' data/lock/gtklock-layout.ui.in ||
+	fail "gtklock: o campo de senha sem o rótulo para o leitor de tela"
 # O GtkBuilder lê o invisible-char como texto e usa o primeiro caractere:
 # "9642" mostrava a senha como "999". Vai o próprio caractere.
 grep -q '<property name="invisible-char">●</property>' data/lock/gtklock-layout.ui.in ||

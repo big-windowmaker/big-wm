@@ -87,6 +87,7 @@
                                   <object class="GtkLabel" id="input-label">
                                     <property name="name">input-label</property>
                                     <property name="label">@PASSWORD@</property>
+                                    <property name="mnemonic-widget">input-field</property>
                                   </object>
                                   <packing>
                                     <property name="left-attach">0</property>
