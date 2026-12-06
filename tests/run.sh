@@ -291,10 +291,13 @@ FALHAR=1 grrun --auto
 # Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
 # boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
 # volta a cada boot).
-for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"'; do
+for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"' \
+	'GRUB_TERMINAL_OUTPUT="console" # menu em texto'; do
 	grreset uefi
 	monitor HDMI-A-1 1920x1080
 	echo "$grterm" >>"$gr/raiz/etc/default/grub"
+	# shellcheck disable=SC2016 # o $ é do arquivo do grub.d
+	printf 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX quiet"\n' >"$gr/raiz/etc/default/grub.d/50-outro.cfg"
 	rm -f "$gr/mkconfig.log"
 	grrun --primeiro-boot && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
 		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
@@ -2677,8 +2680,10 @@ fi
 # Configurar rede... e Fechar as portas do AirPlay (big-wm-airplay-setup,
 # pelo pkexec): sem root recusa; como root (uid 0 num namespace de usuário),
 # recusa a palavra desconhecida antes de agir, libera o perfil UxPlay só para
-# as redes da interface com rota padrão (a ponte do Docker não) e apaga só as
-# regras do UxPlay. O systemctl, o ufw e o ip falsos anotam cada chamada.
+# as redes privadas das interfaces Ethernet e Wi-Fi com rota padrão (a ponte do
+# Docker, a VPN com a rota padrão e uma rede pública não) e apaga só as
+# regras do UxPlay, também as das portas com o comentário UxPlay (versões
+# anteriores). O systemctl, o ufw e o ip falsos anotam cada chamada.
 as=$(mktemp -d)
 mkdir "$as/bin"
 printf '#!/bin/sh\necho "systemctl $*" >>"%s/chamadas"\n' "$as" >"$as/bin/systemctl"
@@ -2686,21 +2691,30 @@ cat >"$as/bin/ufw" <<EOF
 #!/bin/sh
 echo "ufw \$*" >>"$as/chamadas"
 [ "\$*" = "show added" ] && printf '%s\n' "Added user rules (see 'ufw status' for running firewall):" \
-	'ufw allow 22/tcp' 'ufw allow UxPlay' 'ufw allow from 192.168.0.0/24 to any app UxPlay'
+	'ufw allow 22/tcp' 'ufw allow UxPlay' 'ufw allow from 192.168.0.0/24 to any app UxPlay' \
+	"ufw allow 7000:7001/tcp comment 'UxPlay'" "ufw allow 7011/udp comment 'UxPlay'" "ufw allow 8080/tcp comment 'web'"
 exit 0
 EOF
 cat >"$as/bin/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
-"-o route show default") echo 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' ;;
+"-o route show default") printf '%s\n' 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' \
+	'default dev tun0 scope link metric 50' 'default via 200.150.1.1 dev wlan0 proto dhcp metric 600' ;;
 "-o -4 route show proto kernel scope link dev enp1s0") echo '192.168.0.0/24 proto kernel scope link src 192.168.0.5' ;;
 "-o -4 route show proto kernel scope link dev docker0") echo '172.17.0.0/16 proto kernel scope link src 172.17.0.1' ;;
-"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' ;;
+"-o -4 route show proto kernel scope link dev tun0") echo '10.8.0.0/24 proto kernel scope link src 10.8.0.6' ;;
+"-o -4 route show proto kernel scope link dev wlan0") echo '200.150.1.0/24 proto kernel scope link src 200.150.1.7' ;;
+"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' \
+	'fd12:3456:789a:1::/64 metric 100' ;;
 esac
 EOF
+for dev_tipo in enp1s0:1 docker0:1 wlan0:1 tun0:65534; do
+	mkdir -p "$as/net/${dev_tipo%:*}"
+	echo "${dev_tipo#*:}" >"$as/net/${dev_tipo%:*}/type"
+done
 chmod +x "$as/bin/systemctl" "$as/bin/ufw" "$as/bin/ip"
 echo IPV6=yes >"$as/ufw-default"
-setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
+setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" BIG_WM_SYS_NET="$as/net" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
 words=(avahi firewall)
 setup env 2>/dev/null
 [ $? = 1 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu sem root"
@@ -2717,7 +2731,7 @@ if unshare -r true 2>/dev/null; then
 	setup unshare -r
 	[ "$(grep -v '^ufw app info' "$as/chamadas")" = "$(printf '%s\n' \
 		'ufw allow from 192.168.0.0/24 to any app UxPlay' \
-		'ufw allow from 2804:14c:5b81:1::/64 to any app UxPlay' \
+		'ufw allow from fd12:3456:789a:1::/64 to any app UxPlay' \
 		'ufw allow from fe80::/64 to any app UxPlay')" ] ||
 		fail "big-wm-airplay-setup firewall: $(cat "$as/chamadas")"
 	rm "$as/chamadas"
@@ -2725,13 +2739,15 @@ if unshare -r true 2>/dev/null; then
 	setup unshare -r
 	[ "$(grep -v '^ufw show added' "$as/chamadas")" = "$(printf '%s\n' \
 		'ufw --force delete allow UxPlay' \
-		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay')" ] ||
+		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw --force delete allow 7000:7001/tcp' \
+		'ufw --force delete allow 7011/udp')" ] ||
 		fail "big-wm-airplay-setup firewall-off: $(cat "$as/chamadas")"
 else
 	echo "aviso: sem namespace de usuário (unshare -r), big-wm-airplay-setup como root pulado" >&2
 fi
 rm -rf "$as"
-pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local, e fechadas"
+pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local privada, e fechadas"
 # O microfone na bandeja (big-wm-mic-tray, em C, do make install acima) com
 # CLI, wpctl e pactl falsos num dbus-daemon próprio: estado, item, menu.
 if out=$(env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY timeout -k 5 120 \
@@ -2755,14 +2771,23 @@ cond WindowMaker plasma && fail "autostart: big-preload-user deve ser pulado"
 # O Sound Switcher Indicator fica na bandeja das duas sessões: sem drop-in.
 compgen -G 'session/systemd/autostart-conditions/*sound*' >/dev/null &&
 	fail "autostart: indicator-sound-switcher não pode ser cortado"
-cond wlmaker x11 wayland && fail "autostart: picom não pode subir na sessão Wayland"
-cond WindowMaker x11 x11 || fail "autostart: picom deve subir na sessão X11"
+# picom.desktop: nas sessões Big WindowMaker o picom é o big-wm-picom.desktop
+# (OnlyShowIn=WindowMaker); nos outros desktops, o do pacote, com os
+# argumentos dele (nenhum drop-in troca o ExecStart da unidade).
+cond WindowMaker picom && fail "autostart: picom.desktop em dobro na sessão X11"
+cond wlmaker picom wayland && fail "autostart: picom não pode subir na sessão Wayland"
+cond KDE picom || fail "autostart: o picom.desktop do Plasma não pode ser cortado"
+grep -qx 'OnlyShowIn=WindowMaker;' session/autostart/big-wm-picom.desktop &&
+	grep -qx 'Exec=/usr/lib/big-wm/big-wm-picom' session/autostart/big-wm-picom.desktop ||
+	fail "autostart: big-wm-picom.desktop fora da sessão X11 do Window Maker"
+grep -q '^ExecStart' session/autostart/app-picom-condition.conf &&
+	fail "autostart: o drop-in do picom.desktop troca o ExecStart dos outros desktops"
 cond WindowMaker qt-theme-sync && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep"
 cond wlmaker qt-theme-sync wayland && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep (Wayland)"
 # Antes da sessão (default.target): vale o Desktop da sessão do logind.
 # shellcheck disable=SC2016 # expandido pelo bash -c
-logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" bash -c \
-	'loginctl() { case $1 in show-user) echo 7 ;; show-session) echo "$FAKE_DESKTOP" ;; esac; }
+logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" FAKE_STATE="${2:-active}" bash -c \
+	'loginctl() { case $1 in show-user) echo 7 ;; show-session) printf "Desktop=%s\nState=%s\n" "$FAKE_DESKTOP" "$FAKE_STATE" ;; esac; }
 	. session/lib/big-wm-autostart-condition qt-theme-sync'; }
 logind_cond big-wm && fail "autostart: sync-gnome-theme-to-qt no login do big-wm"
 logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login do big-wm-wayland"
@@ -2770,6 +2795,10 @@ logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login d
 logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X11 pelo wdm"
 logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
+# Uma sessão Big WindowMaker encerrando (KillUserProcesses=no) não vale para
+# o login seguinte no Plasma; uma aberta em outro terminal (online) vale.
+logind_cond big-wm closing || fail "autostart: sessão Big WindowMaker encerrando cortou o sync-gnome-theme-to-qt"
+logind_cond WindowMaker online && fail "autostart: sync-gnome-theme-to-qt com uma sessão Big WindowMaker aberta"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
 cond WindowMaker pamac-servico && fail "autostart: pamac-tray em dobro no X11"
@@ -2780,7 +2809,7 @@ grep -q '^ExecStart=/usr/lib/big-wm/big-wm-pamac-tray$' session/systemd/user-dro
 	fail "pamac-tray.service: drop-in sem o atraso fora da fila de jobs"
 grep -q 'WindowMaker:\* | \*:wlmaker:\*) sleep' session/lib/big-wm-pamac-tray ||
 	fail "big-wm-pamac-tray: o atraso só vale nas sessões Big WindowMaker"
-for f in session/systemd/autostart-conditions/*.service; do
+for f in session/systemd/autostart-conditions/*.service session/autostart/app-picom-condition.conf; do
 	arg=$(sed -n 's|^ExecCondition=/usr/lib/big-wm/big-wm-autostart-condition ||p' "$f")
 	grep -q "^${arg})" session/lib/big-wm-autostart-condition || fail "$f: condição desconhecida '$arg'"
 done
@@ -3318,11 +3347,12 @@ for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR
 done
 pass "big-wm-locate-pointer (detector, liga/desliga, menu; com Xvfb: cursor do servidor, SIGTERM, SIGKILL)"
 
-# Efeitos visuais (big-wm-compositor): desligar grava o picom.desktop do
-# usuário com Hidden=true e a marca, e para o picom; ligar apaga só o
-# arquivo marcado; um picom.desktop do usuário nunca é tocado; no Wayland
-# só avisa. systemctl e notify-send falsos (anotam as chamadas). Os dois
-# menus têm o item, e a migração o põe uma vez num menu antigo.
+# Efeitos visuais (big-wm-compositor): desligar grava o big-wm-picom.desktop
+# do usuário com Hidden=true e a marca, e para o picom; ligar apaga só o
+# arquivo marcado; um big-wm-picom.desktop do usuário nunca é tocado, nem o
+# picom.desktop (o picom dos outros desktops); no Wayland só avisa.
+# systemctl e notify-send falsos (anotam as chamadas). Os dois menus têm o
+# item, e a migração o põe uma vez num menu antigo.
 cp=$(mktemp -d)
 mkdir -p "$cp/bin" "$cp/home"
 printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$cp" >"$cp/bin/systemctl"
@@ -3330,17 +3360,19 @@ printf '#!/bin/sh\nexit 0\n' >"$cp/bin/notify-send"
 chmod +x "$cp/bin/systemctl" "$cp/bin/notify-send"
 cp_run() { env -u WAYLAND_DISPLAY HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" XDG_SESSION_TYPE=x11 \
 	PATH="$cp/bin:$PATH" session/bin/big-wm-compositor "$@" >/dev/null 2>&1; }
-cp_file=$cp/home/.config/autostart/picom.desktop
+cp_file=$cp/home/.config/autostart/big-wm-picom.desktop
+cp_unit='app-big\x2dwm\x2dpicom@autostart.service'
 cp_run --disable && grep -qx 'Hidden=true' "$cp_file" && grep -qx 'X-BigWM-Compositor=off' "$cp_file" &&
-	grep -qx -- '--user stop app-picom@autostart.service' "$cp/systemctl.log" ||
+	[ ! -e "$cp/home/.config/autostart/picom.desktop" ] &&
+	grep -qxF -- "--user stop $cp_unit" "$cp/systemctl.log" ||
 	fail "big-wm-compositor --disable: $(cat "$cp_file" "$cp/systemctl.log" 2>&1)"
 [ "$(env -u WAYLAND_DISPLAY HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" XDG_SESSION_TYPE=x11 PATH="$cp/bin:$PATH" session/bin/big-wm-compositor --status 2>/dev/null)" = off ] ||
 	fail "big-wm-compositor --status não disse off"
-cp_run --toggle && [ ! -e "$cp_file" ] && grep -qx -- '--user start app-picom@autostart.service' "$cp/systemctl.log" ||
+cp_run --toggle && [ ! -e "$cp_file" ] && grep -qxF -- "--user start $cp_unit" "$cp/systemctl.log" ||
 	fail "big-wm-compositor --toggle não religou: $(cat "$cp/systemctl.log")"
 printf '[Desktop Entry]\nType=Application\nName=meu picom\nExec=picom --backend glx\n' >"$cp_file"
-cp_run --disable && fail "big-wm-compositor --disable aceitou um picom.desktop do usuário"
-grep -q 'meu picom' "$cp_file" || fail "big-wm-compositor sobrescreveu o picom.desktop do usuário"
+cp_run --disable && fail "big-wm-compositor --disable aceitou um big-wm-picom.desktop do usuário"
+grep -q 'meu picom' "$cp_file" || fail "big-wm-compositor sobrescreveu o big-wm-picom.desktop do usuário"
 rm -f "$cp_file"
 ln -s "$cp/nao-existe" "$cp_file"
 cp_run --disable && fail "big-wm-compositor --disable aceitou um link simbólico do usuário"
@@ -3352,7 +3384,7 @@ cp_run --enable && fail "big-wm-compositor --enable disse que religou com o syst
 rm -f "$cp_file"
 env WAYLAND_DISPLAY=wayland-0 HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" PATH="$cp/bin:$PATH" \
 	session/bin/big-wm-compositor --disable >/dev/null 2>&1 && fail "big-wm-compositor agiu no Wayland"
-[ ! -e "$cp_file" ] || fail "big-wm-compositor gravou o picom.desktop no Wayland"
+[ ! -e "$cp_file" ] || fail "big-wm-compositor gravou o big-wm-picom.desktop no Wayland"
 for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR; do
 	grep -q 'EXEC, "big-wm-compositor --toggle"),\?$' "$m" || fail "$m: falta Efeitos visuais (compositor)"
 done
@@ -3366,8 +3398,25 @@ bash -c 'log() { :; }; eval "$(sed -n "/^migrate_compositor_menu()/,/^}/p" sessi
 	grep -q '^    ("Efeitos visuais (compositor)", EXEC, "big-wm-compositor --toggle")$' "$cp/menu" &&
 	python3 -I tests/plistcheck.py --wings "$cp/menu" ||
 	fail "firstrun: migração de Efeitos visuais no menu antigo: $(grep -n -A1 'locate-pointer' "$cp/menu")"
+# Desligado por uma versão anterior (o picom.desktop marcado escondia o
+# picom de todos os desktops): o firstrun o passa ao big-wm-picom.desktop e
+# refaz as unidades; um picom.desktop do usuário fica.
+cp_old=$cp/home/.config/autostart/picom.desktop
+# shellcheck disable=SC2016 # expandido pelo bash -c
+cp_migrate() { env HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" PATH="$cp/bin:$PATH" bash -c \
+	'log() { :; }; config_home=$XDG_CONFIG_HOME; eval "$(sed -n "/^migrate_compositor_off()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_compositor_off'; }
+printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$cp" >"$cp/bin/systemctl"
+printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\nX-BigWM-Compositor=off\n' >"$cp_old"
+: >"$cp/systemctl.log"
+cp_migrate
+[ ! -e "$cp_old" ] && grep -qx 'Hidden=true' "$cp_file" && grep -qx 'X-BigWM-Compositor=off' "$cp_file" &&
+	grep -qx -- '--user daemon-reload' "$cp/systemctl.log" ||
+	fail "firstrun: Efeitos visuais desligados antes não passaram ao big-wm-picom.desktop"
+printf '[Desktop Entry]\nType=Application\nName=meu picom\nExec=picom --config x.conf\n' >"$cp_old"
+cp_migrate
+grep -q 'meu picom' "$cp_old" || fail "firstrun: mexeu no picom.desktop do usuário"
 rm -rf "$cp"
-pass "big-wm-compositor (desliga, liga, status, picom.desktop do usuário intocado, Wayland, menus, migração)"
+pass "big-wm-compositor (desliga, liga, status, arquivo do usuário intocado, Wayland, menus, migrações)"
 
 # Forçar o fechamento no X11 (big-wm-xkill, Ctrl+Alt+Esc): compila sem
 # avisos; recusa a sessão (gerenciador, serviços, componentes, dockapps) e
@@ -3430,6 +3479,12 @@ portal, app = int(sys.argv[2]), int(sys.argv[3])
 assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
 kill.pid_from_dbus = lambda _app_id: 1
 assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
+# Num Flatpak o dono do nome é o xdg-dbus-proxy: só o PID de um processo com
+# o nome do aplicativo vale.
+kill.pid_from_dbus = lambda _app_id: app
+assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro programa aceito"
+assert kill.find_pid("org.mozilla.firefox") == app, "PID do D-Bus do próprio aplicativo recusado"
+kill.pid_from_dbus = lambda _app_id: None
 one = subprocess.Popen([sys.argv[4], "30"])
 two = subprocess.Popen([sys.argv[4], "30"])
 assert kill.find_pid("bwkilltest") is None, "escolheu uma de duas instâncias"
@@ -3438,6 +3493,25 @@ two.wait()
 assert kill.find_pid("bwkilltest") == one.pid, "instância única não encontrada"
 one.kill()
 one.wait()
+# Encerrar pelo pidfd: SIGTERM, e SIGKILL para quem o ignora; um pidfd de
+# processo que já saiu não sinaliza ninguém (o PID pode ter outro dono).
+term = subprocess.Popen([sys.argv[4], "30"])
+fd = os.pidfd_open(term.pid)
+kill.terminate(fd)
+os.close(fd)
+assert term.wait(timeout=1) == -15, "SIGTERM não encerrou"
+stubborn = subprocess.Popen([sys.executable, "-c", "import signal, time; signal.signal(signal.SIGTERM, "
+                             "signal.SIG_IGN); print(flush=True); time.sleep(30)"], stdout=subprocess.PIPE)
+stubborn.stdout.readline()
+fd = os.pidfd_open(stubborn.pid)
+kill.terminate(fd)
+os.close(fd)
+assert stubborn.wait(timeout=1) == -9, "quem ignora o SIGTERM não levou o SIGKILL"
+gone = subprocess.Popen(["true"])
+fd = os.pidfd_open(gone.pid)
+gone.wait()
+kill.terminate(fd)
+os.close(fd)
 os.environ["PATH"] = "/nonexistent"
 assert kill.protected(app), "sem o big-wm-xkill, encerrou mesmo assim"
 PY
@@ -3590,7 +3664,7 @@ printf '#!/bin/sh\necho "$@"\n' >"$pt/picom"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\n[ -n "$PROVIDERS" ] || exit 1\nprintf "%%s\\n" "$PROVIDERS"\n' >"$pt/xrandr"
 chmod +x "$pt/picom" "$pt/xrandr"
-pt_run() { env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
+pt_run() { env -i PATH="$pt:/usr/bin:/bin" BIG_WM_PICOM_ZOOM=/nonexistent "$@" sh session/zoom/big-wm-picom --config c 2>/dev/null; }
 ms2d='Providers: number : 1
 Provider 0: id: 0x40 cap: 0x2, Sink Output crtcs: 1 outputs: 1 associated providers: 0 name:modesetting'
 msgl='Providers: number : 1
@@ -3608,15 +3682,12 @@ pt_ok=1
 [ "$(pt_run)" = "--config c" ] || pt_ok=0 # xrandr falhou: nada muda
 [ "$(pt_run PROVIDERS="$ms2d" BIG_WM_PICOM_USE_DAMAGE=on)" = "--use-damage --config c" ] || pt_ok=0
 [ "$(pt_run PROVIDERS="$msgl" BIG_WM_PICOM_USE_DAMAGE=off)" = "--no-use-damage --config c" ] || pt_ok=0
-[ "$(env -i PATH="$pt:/usr/bin:/bin" XDG_CURRENT_DESKTOP=WindowMaker PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
-# Outro desktop (o picom.desktop pelo autostart do systemd): o picom de
-# sempre, sem a ampliação e sem mexer no use-damage.
-[ "$(pt_run PROVIDERS="$ms2d" XDG_CURRENT_DESKTOP=XFCE BIG_WM_PICOM_ZOOM=session/zoom/zoom.conf)" = "--config c" ] || pt_ok=0
+[ "$(env -i PATH="$pt:/usr/bin:/bin" PROVIDERS="$ms2d" BIG_WM_PICOM_ZOOM=/nonexistent sh session/zoom/big-wm-picom --use-damage 2>/dev/null)" = "--use-damage" ] || pt_ok=0
 rm -rf "$pt"
 if [ "$pt_ok" = 1 ]; then
 	pass "big-wm-picom: --no-use-damage só sem aceleração 2D no servidor X (modesetting sem glamor); escolha do usuário respeitada"
 else
-	fail "big-wm-picom: escolha do use-damage errada, ou mexeu no picom de outro desktop"
+	fail "big-wm-picom: escolha do use-damage errada"
 fi
 
 # big-wm-x11-repaint --picom-pid: depois de a raiz mudar de tamanho (ou de
@@ -3626,7 +3697,7 @@ fi
 # tamanho, o ConfigureNotify é sintético.
 # shellcheck disable=SC2016 # $MAINPID é do systemd, não do shell
 grep -qx 'ExecStartPost=-/usr/lib/big-wm/big-wm-x11-repaint --picom-pid $MAINPID' \
-	session/systemd/autostart-conditions/app-picom@autostart.service ||
+	session/autostart/big-wm-picom-repaint.conf ||
 	fail "drop-in do picom não passa o \$MAINPID ao big-wm-x11-repaint"
 xr=$(mktemp -d)
 xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
@@ -3648,7 +3719,7 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		}
 		# shellcheck disable=SC2031
 		DISPLAY=":$(cat "$xr/dpy")"
-		export DISPLAY XDG_CURRENT_DESKTOP=WindowMaker
+		export DISPLAY
 		# "picom" e "outro" falsos: anotam cada SIGUSR1 (o nome do processo é
 		# o do script)
 		for name in picom outro; do
@@ -3677,14 +3748,6 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		sleep 2
 		[ "$(count picom)" = 1 ] || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
 		[ "$(count outro)" = 0 ] || fail "x11-repaint: SIGUSR1 a um processo que não é o picom"
-		# Em outro desktop (o mesmo drop-in do picom vale lá), nada: sai logo,
-		# sem vigiar a tela.
-		XDG_CURRENT_DESKTOP=XFCE "$xr_bin" --picom-pid "$xr_o" 2>>"$xr/repaint.log" &
-		xr_r3=$!
-		sleep 0.3
-		[ -e "/proc/$xr_r3" ] && [ "$(awk '{ print $3 }' "/proc/$xr_r3/stat" 2>/dev/null)" != Z ] &&
-			fail "x11-repaint: continuou rodando fora do Window Maker"
-		wait "$xr_r3" || fail "x11-repaint fora do Window Maker saiu com erro"
 		python3 -I tests/x11-root-configure.py 1280 800
 		sleep 2
 		[ "$(count picom)" = 2 ] || fail "x11-repaint: sem SIGUSR1 na segunda mudança de tamanho"
@@ -3881,6 +3944,24 @@ cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-rel
 	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
 [ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
 [ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+# Devolve só o que ainda tem o nome: um /etc/issue que o administrador
+# reescreveu fica, e a sobra de uma cópia interrompida não vai para o /etc.
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
+printf 'Meu servidor \\r\n' >"$nr/etc/issue"
+echo sobra >"$nr/var/lib/big-wm-name/etc/lsb-release.Ab12Cd"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-name --restore falhou"
+[ "$(cat "$nr/etc/issue")" = 'Meu servidor \r' ] && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
+	[ ! -e "$nr/etc/lsb-release.Ab12Cd" ] && [ ! -e "$nr/var/lib/big-wm-name" ] ||
+	fail "big-wm-name --restore: trocou um arquivo reescrito depois ou copiou uma sobra"
+# Nome posto por uma versão que não guardava as cópias: o --restore avisa
+# qual arquivo continua com ele, em vez de sair calado.
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
+rm -rf "$nr/var/lib/big-wm-name"
+nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2>&1 >/dev/null) ||
+	fail "big-wm-name --restore falhou sem as cópias"
+[[ $nr_aviso == *"/usr/lib/os-release"* && $nr_aviso == *"/etc/lsb-release"* && $nr_aviso == *"/etc/issue"* ]] &&
+	grep -qF 'Big WindowMaker, based on BigLinux' "$nr/etc/issue" ||
+	fail "big-wm-name --restore sem as cópias não avisou: $nr_aviso"
 grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
 	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
 	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"
@@ -3923,15 +4004,17 @@ pass "big-wm-display-manager: tela de login removida trocada pela instalada"
 # uma GPU da AMD, nunca no modo live, e nunca chama o pacman: avisa na saída
 # do pacman e numa notificação para quem tem sessão aberta.
 hr=$(mktemp -d)
-mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001"
-python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/1000/bus"
+mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001" "$hr/run/user/969"
+for hr_uid in 1000 969; do
+	python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/$hr_uid/bus"
+done
 # Duas sessões da ana (a dela e a do gerenciador de serviços, systemd 256);
-# a bia sem barramento.
+# a bia sem barramento; o lightdm (a tela de login) com barramento.
 cat >"$hr/bin/loginctl" <<'EOF'
 #!/bin/sh
 case $1 in
 list-sessions) printf '3 1000 ana seat0 10 user tty7 no -\n4 1000 ana - 11 manager - no -\n5 1001 bia - 12 user tty2 no -\n' ;;
-list-users) printf '1000 ana no active\n1001 bia no active\n' ;;
+list-users) printf '969 lightdm no active\n1000 ana no active\n1001 bia no active\n' ;;
 esac
 EOF
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/runuser.log"\n' "$hr" >"$hr/bin/runuser"
@@ -3955,6 +4038,7 @@ case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
 [ "$(grep -c '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
 	fail "big-wm-blender-hip: $(grep -c . "$hr/runuser.log") notificações para quem tem sessão aberta (esperada 1)"
 grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
+grep -q -- '-u lightdm' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou a conta da tela de login"
 [ -e "$hr/pacman" ] && fail "big-wm-blender-hip: chamou o pacman"
 echo 'BOOT_IMAGE=/boot/vmlinuz misobasedir=bigcommunity' >"$hr/proc/cmdline"
 [ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou no modo live"

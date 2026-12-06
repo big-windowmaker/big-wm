@@ -120,8 +120,8 @@ Decisões:
   visuais (compositor)**, só no X11, vem logo depois: desliga e religa o
   picom (sombras, transparência do teclado e do controle na tela,
   ampliação), nesta sessão e nas próximas, com um
-  `~/.config/autostart/picom.desktop` marcado; um arquivo do usuário com
-  esse nome nunca é tocado. Num computador antigo com dockapps, o X11 em
+  `~/.config/autostart/big-wm-picom.desktop` marcado; um arquivo do usuário
+  com esse nome nunca é tocado, e o picom dos outros desktops fica como está. Num computador antigo com dockapps, o X11 em
   repouso gasta ~3× menos CPU sem ele
   ([performance/03-x11.md](performance/03-x11.md)).
 

@@ -250,11 +250,7 @@ $(ZOOM_PLUGIN): session/zoom/big-wm-picom-zoom.c
 
 install-zoom: $(ZOOM_PLUGIN)
 	$(INSTALL) -Dm755 $(ZOOM_PLUGIN) $(DESTDIR)$(LIBDIR)/big-wm/big-wm-picom-zoom.so
-	$(INSTALL_BIN) session/zoom/big-wm-picom $(DESTDIR)$(LIBDIR)/big-wm/big-wm-picom
 	$(INSTALL_DATA) session/zoom/zoom.conf $(DESTDIR)$(PKGDATADIR)/zoom.conf
-	# O picom do autostart da sessão passa a carregar o plugin.
-	$(INSTALL_DATA) session/zoom/app-picom@autostart.service \
-		"$(DESTDIR)$(LIBDIR)/systemd/user/app-picom@autostart.service.d/big-wm-zoom.conf"
 
 lockscreen: $(LOCKSCREEN) $(KEYBOARD_MODULE) $(IDLE)
 
@@ -425,6 +421,13 @@ install-session: $(MIC_TRAY)
 	# A unidade que o systemd gera do autostart do bloqueio ("-" vira \x2d).
 	$(INSTALL_DATA) session/autostart/big-wm-locker-restart.conf \
 		"$(DESTDIR)$(LIBDIR)/systemd/user/app-big\x2dwm\x2dlocker@autostart.service.d/big-wm.conf"
+	# O picom da sessão X11 (big-wm-picom.desktop) com o big-wm-x11-repaint;
+	# o picom.desktop do pacote picom só fica de fora nas sessões Big WindowMaker.
+	$(INSTALL_BIN) session/zoom/big-wm-picom $(DESTDIR)$(LIBDIR)/big-wm/big-wm-picom
+	$(INSTALL_DATA) session/autostart/big-wm-picom-repaint.conf \
+		"$(DESTDIR)$(LIBDIR)/systemd/user/app-big\x2dwm\x2dpicom@autostart.service.d/big-wm.conf"
+	$(INSTALL_DATA) session/autostart/app-picom-condition.conf \
+		"$(DESTDIR)$(LIBDIR)/systemd/user/app-picom@autostart.service.d/big-wm.conf"
 	$(INSTALL_DATA) session/xsessions/big-wm.desktop $(DESTDIR)$(DATADIR)/xsessions/big-wm.desktop
 	for f in $(GNUSTEP_DEFAULTS); do $(INSTALL_DATA) data/GNUstep/Defaults/$$f $(DESTDIR)$(PKGDATADIR)/GNUstep/Defaults/$$f; done
 	# Tema GTK de nome estável (GTK_THEME=BigWindowMaker, ver big-wm-theme.sh):

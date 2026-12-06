@@ -24,12 +24,12 @@
 
 import gettext
 import os
+import select
 import signal
 import socket
 import struct
 import subprocess
 import sys
-import time
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -56,7 +56,8 @@ TEXT = {
     "none": N_("No open windows."),
     "closing": N_("Asked “%s” to close (process not found)."),
     "killed": N_("“%s” was terminated."),
-    "refused": N_("“%s” is part of the session and is not terminated here."),
+    "refused": N_("“%s” is part of the session and is not terminated here; "
+                  "its window was asked to close."),
     "nowl": N_("The compositor does not report the open windows (wlr-foreign-toplevel)."),
 }
 
@@ -196,6 +197,14 @@ def comm(pid):
         return ""
 
 
+def executable(pid):
+    """Nome do executável, cortado como o comm."""
+    try:
+        return os.path.basename(os.readlink(f"/proc/{pid}/exe"))[:15]
+    except OSError:
+        return ""
+
+
 def parent(pid):
     try:
         with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
@@ -285,12 +294,14 @@ def pid_from_x11(app_id):
 def find_pid(app_id):
     if not app_id:
         return None
-    pid = pid_from_dbus(app_id)
-    if pid and own_process(pid):
-        return pid
     wanted = {n[:15] for n in desktop_executables(app_id)}
     last = app_id.rsplit(".", 1)[-1]
     wanted |= {app_id[:15], app_id.lower()[:15], last[:15], last.lower()[:15]}
+    # O dono do nome no D-Bus só vale com o nome do aplicativo: num Flatpak
+    # ele é o xdg-dbus-proxy, e encerrá-lo deixaria o aplicativo travado.
+    pid = pid_from_dbus(app_id)
+    if pid and own_process(pid) and wanted & {comm(pid), executable(pid)}:
+        return pid
     candidates = {p for p in processes() if comm(p) in wanted}
     if candidates:
         # O principal é o que não descende de outro com o mesmo nome. Com
@@ -311,17 +322,18 @@ def protected(pid):
     return out.split() != [str(pid), "livre"]
 
 
-def terminate(pid):
+def terminate(pidfd):
+    """SIGTERM e, se o processo não sair em 2 s, SIGKILL, pelo pidfd: o sinal
+    nunca chega a outro processo que tenha recebido o mesmo PID."""
     try:
-        os.kill(pid, signal.SIGTERM)
+        signal.pidfd_send_signal(pidfd, signal.SIGTERM)
     except ProcessLookupError:
         return
-    for _ in range(20):
-        time.sleep(0.1)
-        if not os.path.exists(f"/proc/{pid}") or comm(pid) == "":
-            return
+    # O pidfd fica legível quando o processo termina.
+    if select.select([pidfd], [], [], 2)[0]:
+        return
     try:
-        os.kill(pid, signal.SIGKILL)
+        signal.pidfd_send_signal(pidfd, signal.SIGKILL)
     except ProcessLookupError:
         pass
 
@@ -414,15 +426,26 @@ def wayland_main(list_only):
         return 0
     name = top["title"] or top["app_id"]
     pid = find_pid(top["app_id"])
-    if pid and protected(pid):
-        notify(t["refused"] % name)
-        return 1
-    if pid:
-        terminate(pid)
-        notify(t["killed"] % name)
-    else:
+    # Aberto antes da recusa: o que for conferido é o que recebe o sinal.
+    try:
+        pidfd = os.pidfd_open(pid) if pid else None
+    except ProcessLookupError:
+        pidfd = None
+    if pidfd is None:
         wl.close(handle)
         notify(t["closing"] % name)
+        return 0
+    try:
+        if protected(pid):
+            # Fechar a janela, como o botão da barra de título, não encerra
+            # nada: um aplicativo que ainda responde (um big-wm-*) fecha.
+            wl.close(handle)
+            notify(t["refused"] % name)
+            return 1
+        terminate(pidfd)
+    finally:
+        os.close(pidfd)
+    notify(t["killed"] % name)
     return 0
 
 

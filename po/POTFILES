@@ -39,4 +39,5 @@ session/notifications/activate.c
 session/notifications/gtknotif.c
 data/libalpm/big-wm-blender-hip
 data/libalpm/big-wm-display-manager
+data/libalpm/big-wm-name
 themes/boot/plymouth/libalpm/plymouth-theme-big-wm

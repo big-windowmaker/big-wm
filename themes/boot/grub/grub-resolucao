@@ -189,12 +189,19 @@ uefi() {
 	[ -d "$sysfs/firmware/efi" ]
 }
 
-# Valor de uma variável: o último nos arquivos dados.
+# Valor de uma variável depois dos arquivos dados, lidos como o grub-mkconfig
+# os lê (o shell, num subshell): aspas, comentários e continuações valem.
 valor() { # variável arquivo...
-	local var=$1
-	shift
-	sed -n "s/^[[:space:]]*$var=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" \
-		"$@" 2>/dev/null | tail -n1
+	(
+		# Um grub.d que acrescenta a uma variável ainda vazia
+		# (GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX ...") não para a leitura.
+		set +u
+		for arquivo in "${@:2}"; do
+			# shellcheck disable=SC1090 # /etc/default/grub e grub.d
+			. "$arquivo"
+		done >/dev/null 2>&1
+		printf '%s' "${!1}"
+	)
 }
 
 # O menu é gráfico (gfxterm)? Como o grub-mkconfig: o GRUB_TERMINAL vale

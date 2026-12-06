@@ -826,8 +826,12 @@ msgstr "“%s” foi encerrado."
 
 #: session/bin/big-wm-kill:59
 #, python-format
-msgid "“%s” is part of the session and is not terminated here."
-msgstr "“%s” faz parte da sessão e não é encerrado por aqui."
+msgid ""
+"“%s” is part of the session and is not terminated here; its window was asked "
+"to close."
+msgstr ""
+"“%s” faz parte da sessão e não é encerrado por aqui; a janela recebeu o pedido "
+"para fechar."
 
 #: session/bin/big-wm-kill:60
 msgid "The compositor does not report the open windows (wlr-foreign-toplevel)."
@@ -1732,8 +1736,8 @@ msgid "Visual effects"
 msgstr "Efeitos visuais"
 
 #: session/bin/big-wm-compositor:44
-msgid "~/.config/autostart/picom.desktop is yours: left as it is."
-msgstr "O ~/.config/autostart/picom.desktop é seu: ficou como está."
+msgid "~/.config/autostart/big-wm-picom.desktop is yours: left as it is."
+msgstr "O ~/.config/autostart/big-wm-picom.desktop é seu: ficou como está."
 
 #: session/bin/big-wm-compositor:59
 msgid "Could not turn the visual effects off."
@@ -1899,6 +1903,15 @@ msgstr ""
 "Big WindowMaker: AVISO: nenhuma tela de login instalada; o próximo boot abre "
 "no console. Instale o wdm ou o lightdm e rode: systemctl enable --force "
 "lightdm"
+
+#: data/libalpm/big-wm-name:67
+#, c-format, sh-printf-format
+msgid ""
+"Big WindowMaker: /%s keeps the Big WindowMaker name: no copy of the original "
+"was kept. The package that owns it (pacman -Qo /%s) has the original."
+msgstr ""
+"Big WindowMaker: /%s continua com o nome do Big WindowMaker: não ficou cópia "
+"do original. O pacote dono dele (pacman -Qo /%s) tem o original."
 
 #: themes/boot/plymouth/libalpm/plymouth-theme-big-wm:57
 msgid "big-wm theme restored (another package tried to change it)"

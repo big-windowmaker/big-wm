@@ -49,8 +49,12 @@ command -v notify-send >/dev/null || exit 0
 title=$(_t "Blender can use the AMD GPU")
 body=$(_t "Install hip-runtime-amd (about 1.4 GB) with Add/Remove Software, or in a terminal: sudo pacman -S --asdeps hip-runtime-amd. Then, in Blender: Edit > Preferences > System > HIP.")
 # Um aviso por usuário: a lista de sessões traz também a do gerenciador de
-# serviços de cada um (systemd 256).
+# serviços de cada um (systemd 256). Só pessoas (UID_MIN do login.defs; sem
+# ele, o 1000 do shadow): a conta do gerenciador de login também pode ter um
+# barramento, e o notify-send ativaria lá um servidor de notificações.
+uid_min=$(awk '$1 == "UID_MIN" { print $2 }' "$root/etc/login.defs" 2>/dev/null)
 loginctl list-users --no-legend 2>/dev/null | while read -r uid user _; do
+	[ "$uid" -ge "${uid_min:-1000}" ] 2>/dev/null || continue
 	[ -S "$root/run/user/$uid/bus" ] || continue
 	runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 		notify-send -a "Big WindowMaker" -i blender "$title" "$body" 2>/dev/null || true

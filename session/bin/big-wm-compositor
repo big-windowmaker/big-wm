@@ -12,11 +12,13 @@
 # OptiPlex 760 (Core 2 Duo, Intel G45), 89-99 -> 25-30 ticks em 30 s com os
 # dockapps animados (docs/performance/03-x11.md).
 #
-# Desligado = ~/.config/autostart/picom.desktop com Hidden=true (a forma do
-# XDG de desligar um autostart do sistema, que o
+# Desligado = ~/.config/autostart/big-wm-picom.desktop com Hidden=true (a
+# forma do XDG de desligar um autostart do sistema, que o
 # systemd-xdg-autostart-generator respeita), com a marca
-# X-BigWM-Compositor=off. Um picom.desktop do usuário sem a marca nunca é
-# apagado nem sobrescrito. No Wayland o compositor é o próprio wlmaker.
+# X-BigWM-Compositor=off. Um big-wm-picom.desktop do usuário sem a marca
+# nunca é apagado nem sobrescrito. O picom.desktop do pacote picom, que os
+# outros desktops iniciam, fica como está. No Wayland o compositor é o
+# próprio wlmaker.
 set -u
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês, pelo
@@ -30,9 +32,9 @@ _t() {
 	fi
 }
 
-override=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/picom.desktop
+override=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/big-wm-picom.desktop
 mark=X-BigWM-Compositor=off
-unit=app-picom@autostart.service
+unit='app-big\x2dwm\x2dpicom@autostart.service'
 
 notify() {
 	echo "$1: $2"
@@ -41,7 +43,7 @@ notify() {
 
 # O texto mostra o caminho como o usuário o conhece: o ~ é literal.
 # shellcheck disable=SC2088
-user_file() { notify "$(_t "Visual effects")" "$(_t "~/.config/autostart/picom.desktop is yours: left as it is.")"; }
+user_file() { notify "$(_t "Visual effects")" "$(_t "~/.config/autostart/big-wm-picom.desktop is yours: left as it is.")"; }
 
 # Qualquer coisa no caminho (também um link simbólico, mesmo quebrado) é do
 # usuário, a não ser o arquivo comum com a marca.
@@ -55,7 +57,7 @@ disable() {
 		return 1
 	fi
 	if ! { mkdir -p "${override%/*}" &&
-		printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\n%s\n' "$mark" >"$override"; } 2>/dev/null; then
+		printf '[Desktop Entry]\nType=Application\nName=big-wm-picom\nHidden=true\n%s\n' "$mark" >"$override"; } 2>/dev/null; then
 		notify "$(_t "Visual effects")" "$(_t "Could not turn the visual effects off.")"
 		return 1
 	fi

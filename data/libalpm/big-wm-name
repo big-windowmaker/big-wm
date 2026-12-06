@@ -19,6 +19,15 @@
 set -eu
 
 root=${BIG_WM_NAME_ROOT:-}
+
+# Textos: catálogo "big-wm", no idioma do pacman.
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
 state=$root/var/lib/big-wm-name
 name="Big WindowMaker"
 pretty="Big WindowMaker, based on BigLinux"
@@ -40,16 +49,28 @@ keep_base() { # arquivo
 	mv -f "$tmp" "$copy"
 }
 
+# Devolve só o que ainda tem o nome do Big WindowMaker: um arquivo que o
+# administrador ou o pacote dono reescreveu depois fica como está, e sobras
+# de uma cópia interrompida (keep_base) nunca vão para o sistema.
 restore() {
-	local copy file tmp
-	[ -d "$state" ] || return 0
-	while IFS= read -r -d '' copy; do
-		file=$root/${copy#"$state"/}
-		[ -L "$file" ] && continue
+	local rel file copy tmp
+	for rel in usr/lib/os-release etc/os-release etc/lsb-release etc/issue; do
+		file=$root/$rel copy=$state/$rel
+		if [ ! -f "$file" ] || [ -L "$file" ] || ! grep -qF "$pretty" "$file"; then
+			continue
+		fi
+		if [ ! -f "$copy" ] || [ -L "$copy" ]; then
+			# Editado por uma versão que não guardava a cópia. O formato vem
+			# do catálogo (o %s é conferido pelo msgfmt --check).
+			# shellcheck disable=SC2059
+			# xgettext: c-format
+			printf "$(_t "Big WindowMaker: /%s keeps the Big WindowMaker name: no copy of the original was kept. The package that owns it (pacman -Qo /%s) has the original.")\n" "$rel" "$rel" >&2
+			continue
+		fi
 		tmp=$(mktemp "$file.XXXXXX")
 		cp -p "$copy" "$tmp"
 		mv -f "$tmp" "$file"
-	done < <(find "$state" -type f -print0)
+	done
 	rm -rf "$state"
 }
 
