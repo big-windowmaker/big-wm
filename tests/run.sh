@@ -2647,8 +2647,8 @@ cond WindowMaker qt-theme-sync && fail "autostart: sync-gnome-theme-to-qt trocar
 cond wlmaker qt-theme-sync wayland && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep (Wayland)"
 # Antes da sessão (default.target): vale o Desktop da sessão do logind.
 # shellcheck disable=SC2016 # expandido pelo bash -c
-logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" bash -c \
-	'loginctl() { case $1 in show-user) echo 7 ;; show-session) echo "$FAKE_DESKTOP" ;; esac; }
+logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" FAKE_STATE="${2:-active}" bash -c \
+	'loginctl() { case $1 in show-user) echo 7 ;; show-session) printf "Desktop=%s\nState=%s\n" "$FAKE_DESKTOP" "$FAKE_STATE" ;; esac; }
 	. session/lib/big-wm-autostart-condition qt-theme-sync'; }
 logind_cond big-wm && fail "autostart: sync-gnome-theme-to-qt no login do big-wm"
 logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login do big-wm-wayland"
@@ -2656,6 +2656,10 @@ logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login d
 logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X11 pelo wdm"
 logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
+# Uma sessão Big WindowMaker encerrando (KillUserProcesses=no) não vale para
+# o login seguinte no Plasma; uma aberta em outro terminal (online) vale.
+logind_cond big-wm closing || fail "autostart: sessão Big WindowMaker encerrando cortou o sync-gnome-theme-to-qt"
+logind_cond WindowMaker online && fail "autostart: sync-gnome-theme-to-qt com uma sessão Big WindowMaker aberta"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
 cond WindowMaker pamac-servico && fail "autostart: pamac-tray em dobro no X11"
