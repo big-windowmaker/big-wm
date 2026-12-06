@@ -73,10 +73,14 @@ class DockSettings(unittest.TestCase):
     def test_window_icon_key_any_case(self):
         """Guards: persisted data: WINGs keys ignore case, one entry per app."""
         path = os.path.join(self.tmp, "WMWindowAttributes")
-        self.write(path, '{\n  Firefox = {\n    NoTitlebar = YES;\n    Icon = old.png;\n  };\n}\n')
-        self.ds.set_window_icon("firefox", self.icon, path)
-        doc = self.ds.plist.loads(self.read(path))
-        self.assertEqual(doc, {"Firefox": {"NoTitlebar": "YES", "Icon": self.icon, "AlwaysUserIcon": "YES"}})
+        for old in ("Icon = old.png;", "icon = old.png; alwaysUserIcon = NO;",
+                    '"ICON" = "old.png"; "AlwaysUserIcon" = NO;'):
+            with self.subTest(old=old):
+                self.write(path, '{\n  Firefox = {\n    NoTitlebar = YES;\n    %s\n  };\n}\n' % old)
+                self.ds.set_window_icon("firefox", self.icon, path)
+                doc = self.ds.plist.loads(self.read(path))
+                self.assertEqual(doc, {"Firefox": {"NoTitlebar": "YES", "Icon": self.icon,
+                                                   "AlwaysUserIcon": "YES"}})
 
     def test_dockapp_autolaunch_keeps_other_keys(self):
         self.write(self.ds.DOCKAPPS, '{\n  Order = (wmclock, wmusic);\n  Removed = (wmnet);\n'
