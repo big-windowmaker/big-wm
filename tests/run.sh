@@ -806,6 +806,13 @@ EOF
 	cp "$menu" "$home/menu-conflito"
 	run_firstrun pt_BR.UTF-8 x11
 	cmp -s "$menu" "$home/menu-conflito" || fail "firstrun: Super+V entrou num menu que já usava Mod4+v"
+	# Nem quando é um atalho do Window Maker (preferências) que usa Mod4+v.
+	grep -v 'big-wm-open clipboard' data/GNUstep/Defaults/WMRootMenu.pt_BR >"$menu"
+	cp "$home/GNUstep/Defaults/WindowMaker" "$home/prefs-antes"
+	sed -i 's/^}$/  WindowShortcut1Key = "Mod4+v";\n}/' "$home/GNUstep/Defaults/WindowMaker"
+	run_firstrun pt_BR.UTF-8 x11
+	grep -q 'big-wm-open clipboard' "$menu" && fail "firstrun: Super+V entrou com o Mod4+v nos atalhos do Window Maker"
+	cp "$home/prefs-antes" "$home/GNUstep/Defaults/WindowMaker"
 	cp data/GNUstep/Defaults/WMRootMenu.pt_BR "$menu"
 
 	# Terminal do Thunar/exo: sem o xfce4-mime-helper o exo só lê o
@@ -990,6 +997,21 @@ assert b["browser"]["custom_chrome_frame"] is True and c == {}, (b, c)' \
 		"$home/.config/google-chrome/Profile 1/Preferences" \
 		"$home/.config/chromium/Default/Preferences" ||
 		fail "firstrun: barra de título do sistema no Chrome"
+	# VS Code e família: a barra do Window Maker uma vez, só sem a chave no
+	# settings.json; uma escolha do usuário fica.
+	mkdir -p "$home/.config/VSCodium/User" "$home/.config/Code/User"
+	printf '{\n    "editor.fontSize": 14\n}\n' >"$home/.config/VSCodium/User/settings.json"
+	printf '{\n    "window.titleBarStyle": "custom"\n}\n' >"$home/.config/Code/User/settings.json"
+	cp "$home/.config/Code/User/settings.json" "$home/code-antes"
+	run_firstrun en_US.UTF-8 x11
+	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {"window.titleBarStyle": "native", "editor.fontSize": 14}' \
+		"$home/.config/VSCodium/User/settings.json" && cmp -s "$home/.config/Code/User/settings.json" "$home/code-antes" ||
+		fail "firstrun: barra de título do VS Code (ou trocou a escolha do usuário)"
+	# --reset: a configuração atual vai para um .bak e os padrões voltam.
+	printf 'meu\n' >"$home/GNUstep/Defaults/meu"
+	run_firstrun en_US.UTF-8 "--reset x11"
+	compgen -G "$home/GNUstep.bak-*/Defaults/meu" >/dev/null && [ ! -e "$home/GNUstep/Defaults/meu" ] &&
+		[ -e "$home/GNUstep/Defaults/WMRootMenu" ] || fail "firstrun --reset x11: sem a cópia da configuração anterior"
 	pass big-wm-firstrun
 else
 	fail "big-wm-firstrun"
@@ -2540,6 +2562,20 @@ cp -r "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
 mkdir -p "$fx/home/.mozilla/firefox/meu/chrome" && printf '/* meu */\n' >"$fx/home/.mozilla/firefox/meu/chrome/userChrome.css"
 sed -n '/^firefox_theme=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun |
 	sed "s#/usr/bin/firefox#$fx/firefox#g" >"$fx/lib.sh"
+# Com o Firefox aberto nada muda: ele regravaria o prefs.js ao sair.
+(
+	# shellcheck disable=SC2329,SC2034 # usados pelo setup_firefox carregado abaixo
+	log() { :; }
+	# shellcheck disable=SC2329
+	pgrep() { return 0; }
+	# shellcheck disable=SC2034
+	config_home=$fx/home/.config HOME=$fx/home BIGWM_FIREFOX_THEME=$fx/theme
+	# shellcheck source=/dev/null
+	. "$fx/lib.sh"
+	setup_firefox
+)
+[ -e "$fx/home/.mozilla/firefox/novo/prefs.js" ] || [ -e "$fx/home/.mozilla/firefox/novo/chrome" ] &&
+	fail "Firefox: perfil mudado com o Firefox aberto"
 (
 	# shellcheck disable=SC2329,SC2034 # usados pelo setup_firefox carregado abaixo
 	log() { :; }
@@ -2574,7 +2610,7 @@ pass "Firefox: tema Netscape só com o tema padrão; perfis do usuário respeita
 #     Firefox no formato do próprio WebApps; um editado pelo usuário fica.
 wa=$(mktemp -d)
 mkdir -p "$wa/skel" "$wa/home/.local/share/applications" "$wa/home/.local/share/biglinux-webapps"
-for site in web.whatsapp.com__ discord.com__; do
+for site in web.whatsapp.com__ discord.com__ www.youtube.com__; do
 	cat >"$wa/skel/brave-$site-Default.desktop" <<-EOF
 		[Desktop Entry]
 		Version=1.0
@@ -2595,10 +2631,26 @@ for site in web.whatsapp.com__ discord.com__; do
 	cp "$wa/skel/brave-$site-Default.desktop" "$wa/home/.local/share/applications/"
 done
 sed -i 's/^Name=Site$/Name=Meu Discord/' "$wa/home/.local/share/applications/brave-discord.com__-Default.desktop"
+# Um WebApp do Firefox já com o nome do novo fica como está.
+printf '[Desktop Entry]\nName=Meu YouTube\n' >"$wa/home/.local/share/applications/firefox-www.youtube.com__-Browser.desktop"
 printf '[{"browser": "brave", "app_file": "brave-web.whatsapp.com__-Default.desktop", "app_profile": "Default"}]\n' \
 	>"$wa/home/.local/share/biglinux-webapps/webapps.json"
 printf '#!/bin/sh\n' >"$wa/firefox" && chmod +x "$wa/firefox"
 sed -n '/^webapps_skel=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun >"$wa/lib.sh"
+# Com o Brave instalado, nada muda.
+cp -r "$wa/home" "$wa/home-antes"
+(
+	# shellcheck disable=SC2329
+	log() { :; }
+	# shellcheck disable=SC2034
+	data_home=$wa/home/.local/share BIGWM_WEBAPPS_SKEL=$wa/skel BIGWM_FIREFOX_BIN=$wa/firefox
+	# shellcheck source=/dev/null
+	. "$wa/lib.sh"
+	# shellcheck disable=SC2329
+	brave_installed() { return 0; }
+	setup_webapps
+)
+diff -r "$wa/home-antes" "$wa/home" >/dev/null || fail "WebApps: mudados com o Brave instalado"
 (
 	# shellcheck disable=SC2329
 	log() { :; }
@@ -2623,8 +2675,34 @@ python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))[0]; assert d == {
 	"$wa/home/.local/share/biglinux-webapps/webapps.json" "$new.desktop" || fail "WebApps: webapps.json não acompanhou"
 grep -q '^Name=Meu Discord$' "$wapps/brave-discord.com__-Default.desktop" && [ ! -e "$wapps/firefox-discord.com__-Browser.desktop" ] ||
 	fail "WebApps: WebApp editado pelo usuário foi trocado"
+[ -e "$wapps/brave-www.youtube.com__-Default.desktop" ] &&
+	[ "$(cat "$wapps/firefox-www.youtube.com__-Browser.desktop")" = "$(printf '[Desktop Entry]\nName=Meu YouTube')" ] ||
+	fail "WebApps: um WebApp do Firefox que já existia foi trocado"
 rm -rf "$wa"
 pass "WebApps do /etc/skel no Firefox (sem o Brave); os do usuário ficam"
+# O Brave do Clip (contas antigas) só passa ao Firefox depois que o Brave
+# sai do sistema.
+br=$(mktemp -d)
+printf '{\n  Clip = { Applications = ({ Name = "brave-browser.Brave-browser"; }); };\n}\n' >"$br/WMState"
+cp "$br/WMState" "$br/WMState.antes"
+sed -n -e '/^browser_moved() {/,/^}/p' -e '/^migrate_browser_x11() {/,/^}/p' session/bin/big-wm-firstrun >"$br/lib.sh"
+(
+	# shellcheck disable=SC2329
+	log() { :; }
+	# shellcheck disable=SC2329
+	clip_icon() { :; }
+	# shellcheck source=/dev/null
+	. "$br/lib.sh"
+	# shellcheck disable=SC2329
+	browser_moved() { return 1; }
+	migrate_browser_x11 "$br"
+	cmp -s "$br/WMState" "$br/WMState.antes" || exit 1
+	# shellcheck disable=SC2329
+	browser_moved() { return 0; }
+	migrate_browser_x11 "$br"
+	grep -q 'Name = Navigator.firefox;' "$br/WMState"
+) || fail "Clip: o Brave passou ao Firefox com o Brave instalado (ou não passou sem ele)"
+rm -rf "$br"
 
 # 7. Layout de teclado (big-wm-keyboard.sh) com localectl falso.
 kbd=$(mktemp -d)
