@@ -67,8 +67,7 @@ set_icon(BwnNotif *n, GVariant *serialized)
     } else if (G_IS_FILE_ICON(icon)) {
         GFile *f = g_file_icon_get_file(G_FILE_ICON(icon));
         g_autofree char *path = g_file_get_path(f);
-        if (path)
-            n->image = gdk_pixbuf_new_from_file_at_size(path, BWN_IMAGE_LOAD, BWN_IMAGE_LOAD, NULL);
+        n->image = bwn_pixbuf_from_file(path, BWN_IMAGE_LOAD);
     } else if (G_IS_BYTES_ICON(icon)) {
         g_autoptr(GInputStream) in = g_loadable_icon_load(G_LOADABLE_ICON(icon), BWN_IMAGE_LOAD, NULL, NULL, NULL);
         if (in)

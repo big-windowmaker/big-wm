@@ -4,16 +4,22 @@
 
 - `tests/notifications/test-util.c`: markup (tags permitidas, `<script>`,
   links, imagens, entidades válidas e inválidas, aninhamento de 200 níveis,
-  UTF-8 inválido, sobrescrita bidi), texto, tempo relativo (agora, minutos,
-  horas, ontem, dias, semanas, data), busca sem acentos, chaves de ação.
+  UTF-8 inválido, sobrescrita bidi, corpo enorme cortado), texto, tempo
+  relativo (agora, minutos, horas, ontem, dias, semanas, data), busca sem
+  acentos, chaves de ação.
 - `tests/notifications/test_server.py` (barramento e Xvfb próprios):
   informações e capacidades exatas; `CloseNotification` → motivo 3;
-  `replaces_id`; expiração → motivo 1; crítica não expira; image-data
-  gigante/curta/negativa/16 bits; corpo de 1 MB; caracteres de controle;
-  `desktop-entry` com `../`; 80 notificações seguidas (≤ 3 balões, limite por
-  remetente, todas no histórico); "não perturbe" persistido; clique real numa
-  ação (xdotool) → `ActionInvoked` + motivo 2; segunda instância sai;
-  histórico 0600 em pasta 0700, arquivo danificado, releitura; Limpar.
+  `replaces_id` (de outro remetente e aplicativo: id novo); expiração →
+  motivo 1; crítica não expira; image-data gigante/curta/negativa/16 bits e
+  com stride maior que os dados; FIFO como imagem, ícone e ícone de
+  GNotification; corpo de 1 MB; caracteres de controle; `desktop-entry` com
+  `../`; 80 notificações seguidas (≤ 3 balões, todas no histórico); depois de
+  20 em 10 s o remetente fica sem balão; "não perturbe" persistido sem tocar
+  nas chaves editadas à mão nem num arquivo que não se lê; clique real numa
+  ação (xdotool; a chave inválida não vira botão) → `ActionInvoked` + motivo
+  2; segunda instância sai; histórico 0600 em pasta 0700, arquivo danificado,
+  o de versão mais nova fica intacto, releitura; Limpar; até 256 abertas (as
+  mais antigas fecham com motivo 4).
 - Escolha do servidor: `big-wm-notifyd` (com e sem dunstrc do usuário) e o
   `dunst.service` cortado só nas sessões Big WindowMaker.
 
