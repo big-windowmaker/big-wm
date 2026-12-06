@@ -4,7 +4,12 @@
 # programas), lsb-release e /etc/issue (console). Chamado pelo
 # big-wm-name.hook sempre que um pacote que traz esses arquivos é instalado ou
 # atualizado, porque eles voltam com o nome do Manjaro, do BigLinux ou da
-# BigCommunity. Substitui o bigcommunity-name.
+# BigCommunity. Faz o papel do bigcommunity-name.
+#
+# Antes de editar, guarda em /var/lib/big-wm-name a versão de cada arquivo
+# que o pacote dono trouxe (a que ainda não tem o nome do Big WindowMaker).
+# big-wm-name --restore, no pre_remove do pacote, devolve essas versões:
+# remover o big-wm-name não deixa o sistema com o nome dele.
 #
 # O ID é o da BigCommunity, como o bigcommunity-name deixava: as ferramentas
 # da base o usam para reconhecer o sistema e os repositórios. O filesystem traz
@@ -14,10 +19,39 @@
 set -eu
 
 root=${BIG_WM_NAME_ROOT:-}
+state=$root/var/lib/big-wm-name
 name="Big WindowMaker"
 pretty="Big WindowMaker, based on BigLinux"
 home_url=https://github.com/big-windowmaker
 issues_url=https://github.com/big-windowmaker/big-wm/issues
+
+# Cópia da versão do pacote dono, com o caminho dentro de $state. Um arquivo
+# que já tem o nome do Big WindowMaker não é dela: a cópia anterior fica.
+keep_base() { # arquivo
+	local file=$1 copy tmp
+	if [ ! -f "$file" ] || [ -L "$file" ]; then
+		return 0
+	fi
+	grep -qF "$pretty" "$file" && return 0
+	copy=$state/${file#"$root"/}
+	mkdir -p "${copy%/*}"
+	tmp=$(mktemp "$copy.XXXXXX")
+	cp -p "$file" "$tmp"
+	mv -f "$tmp" "$copy"
+}
+
+restore() {
+	local copy file tmp
+	[ -d "$state" ] || return 0
+	while IFS= read -r -d '' copy; do
+		file=$root/${copy#"$state"/}
+		[ -L "$file" ] && continue
+		tmp=$(mktemp "$file.XXXXXX")
+		cp -p "$copy" "$tmp"
+		mv -f "$tmp" "$file"
+	done < <(find "$state" -type f -print0)
+	rm -rf "$state"
+}
 
 # chave="valor" num arquivo KEY=valor; acrescenta a chave se faltar.
 set_key() { # arquivo chave valor
@@ -38,6 +72,7 @@ os_release() {
 		if [ ! -f "$file" ] || [ -L "$file" ]; then
 			continue
 		fi
+		keep_base "$file"
 		set_key "$file" NAME "$name"
 		sed -i 's|^[[:space:]]*ID=.*|ID=bigcommunity|' "$file"
 		set_key "$file" PRETTY_NAME "$pretty"
@@ -50,6 +85,7 @@ os_release() {
 }
 
 lsb_release() {
+	keep_base "$root/etc/lsb-release"
 	set_key "$root/etc/lsb-release" DISTRIB_ID "$name"
 	set_key "$root/etc/lsb-release" DISTRIB_DESCRIPTION "$pretty"
 }
@@ -57,9 +93,14 @@ lsb_release() {
 # Tela de login do console: "Big WindowMaker, based on BigLinux 6.18 (tty1)".
 issue() {
 	[ -f "$root/etc/issue" ] || return 0
+	keep_base "$root/etc/issue"
 	printf '%s \\r (\\l)\n\n' "$pretty" >"$root/etc/issue"
 }
 
+if [ "${1-}" = --restore ]; then
+	restore
+	exit 0
+fi
 os_release
 lsb_release
 issue

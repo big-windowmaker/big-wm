@@ -48,7 +48,7 @@ pkgver() {
 	# Sem tag (clone raso, tag não enviada), parar com a causa, não com um
 	# pkgver vazio.
 	described=$(git describe --long --tags --match 'v[0-9]*') || {
-		error "sem tag vX.Y.Z no histórico: o pkgver vem do git describe"
+		printf '%s\n' "sem tag vX.Y.Z no histórico: o pkgver vem do git describe" >&2
 		return 1
 	}
 	sed 's/^v//; s/-0-g[0-9a-f]*$//; s/-\([0-9]*\)-g/.r\1.g/' <<<"$described"
@@ -58,7 +58,7 @@ build() {
 	make -C big-wm kwin-screenshot
 	make -C big-wm mic-tray
 	make -C big-wm locate-pointer
-	make -C big-wm notifications
+	make -C big-wm notifications BWN_VERSION="$pkgver"
 	make -C big-wm zoom
 	make -C big-wm lockscreen
 }
@@ -183,7 +183,7 @@ package_big-wm-session() {
 		'indicator-sound-switcher: trocar a saída e a entrada de som pela bandeja'
 		'ashyterm: terminal padrão (Ctrl+Alt+T, Abrir terminal aqui no Thunar)'
 		'network-manager-applet: rede na bandeja'
-		'biglinux-noise-reduction-pipewire: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
+		'bigsound: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
 		'wireplumber: Silenciar microfone pela bandeja (wpctl)'
 		'python-pyqt5: janelas do HP Device Manager e do HP Scan (HPLIP)'
 		'scrcpy: espelhar e controlar Android (big-wm-scrcpy)'
@@ -392,9 +392,11 @@ package_big-wm-name() {
 	arch=('any')
 	depends=('bash' 'sed' 'grep')
 	# Faz o mesmo papel do bigcommunity-name, com o nome do Big WindowMaker.
+	# Sem replaces: só entra instalado de propósito (pela ISO), não por um
+	# -Syu de um sistema de outra edição com o repositório [big-wm].
 	provides=('bigcommunity-name')
 	conflicts=('bigcommunity-name')
-	replaces=('bigcommunity-name')
+	install=big-wm-name.install
 
 	cd big-wm
 	make DESTDIR="$pkgdir" install-name

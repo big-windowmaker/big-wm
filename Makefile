@@ -90,7 +90,7 @@ ZOOM_PLUGIN = session/zoom/big-wm-picom-zoom.so
 ZOOM_LIBS   = xcb xcb-xinput xcb-randr xcb-keysyms pixman-1
 
 # Tela de bloqueio (X11 e fundo do Wayland): um arquivo C, Xlib + cairo +
-# gdk-pixbuf + glycin; os módulos do xsecurelock são links para ele.
+# gdk-pixbuf + glycin; os módulos do xsecurelock são cópias dele.
 LOCKSCREEN      = session/lockscreen/big-wm-lockscreen
 LOCKSCREEN_LIBS = x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 glycin-2 fontconfig libudev
 XSECURELOCK_DIR = $(LIBDIR)/xsecurelock
@@ -167,7 +167,7 @@ install: install-session install-wayland install-themes install-grub-theme insta
 
 # Notificações (balões, central, sininho): substitui o dunst nas sessões
 # Big WindowMaker (big-wm-notifyd escolhe; o dunst configurado pelo usuário
-# continua). Pacote próprio: binário (o big-wm-session é arch=any).
+# continua). Pacote próprio.
 install-notifications: $(NOTIFY)
 	$(INSTALL_BIN) $(NOTIFY) $(DESTDIR)$(BINDIR)/big-wm-notifications
 
@@ -402,11 +402,12 @@ install-session: $(MIC_TRAY)
 	# de login (o modesetting com glamor trava a GPU e derruba o Xorg).
 	$(INSTALL_BIN) session/lib/big-wm-intel-gen4 $(DESTDIR)$(LIBDIR)/big-wm/big-wm-intel-gen4
 	$(INSTALL_DATA) session/systemd/big-wm-intel-gen4.service $(DESTDIR)$(LIBDIR)/systemd/system/big-wm-intel-gen4.service
-	# Tela de login de reserva: se o pacote da tela de login habilitada for
+	# Tela de login de reserva: se o wdm ou o lightdm habilitado for
 	# removido, o hook habilita outra instalada (wdm, lightdm...).
 	$(INSTALL_BIN) data/libalpm/big-wm-display-manager $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-display-manager
 	$(INSTALL_DATA) data/libalpm/big-wm-display-manager.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-display-manager.hook
-	# Blender numa máquina com GPU AMD: instala o hip-runtime-amd (render na GPU).
+	# Blender numa máquina com GPU AMD: avisa que o hip-runtime-amd (render na GPU)
+	# pode ser instalado.
 	$(INSTALL_BIN) data/libalpm/big-wm-blender-hip $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-blender-hip
 	$(INSTALL_DATA) data/libalpm/big-wm-blender-hip.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-blender-hip.hook
 	# Drop-ins que cortam, só nas sessões Big WindowMaker, autostarts de outros
@@ -421,6 +422,9 @@ install-session: $(MIC_TRAY)
 	done
 	$(INSTALL_DATA) session/systemd/big-wm-session.target $(DESTDIR)$(LIBDIR)/systemd/user/big-wm-session.target
 	for f in session/autostart/*.desktop; do $(INSTALL_DATA) $$f $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/$${f##*/}; done
+	# A unidade que o systemd gera do autostart do bloqueio ("-" vira \x2d).
+	$(INSTALL_DATA) session/autostart/big-wm-locker-restart.conf \
+		"$(DESTDIR)$(LIBDIR)/systemd/user/app-big\x2dwm\x2dlocker@autostart.service.d/big-wm.conf"
 	$(INSTALL_DATA) session/xsessions/big-wm.desktop $(DESTDIR)$(DATADIR)/xsessions/big-wm.desktop
 	for f in $(GNUSTEP_DEFAULTS); do $(INSTALL_DATA) data/GNUstep/Defaults/$$f $(DESTDIR)$(PKGDATADIR)/GNUstep/Defaults/$$f; done
 	# Tema GTK de nome estável (GTK_THEME=BigWindowMaker, ver big-wm-theme.sh):

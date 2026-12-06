@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  *
  * Microfone na bandeja das sessões Big WindowMaker: o filtro de ruído do
- * BigLinux (biglinux-noise-reduction-pipewire, "Filtrar ruídos") como item
+ * BigLinux (pacote bigsound, "Filtrar ruídos") como item
  * StatusNotifierItem, na bandeja de cada sessão (wmsystemtray + snixembed no
  * X11, big-wm-tray no Wayland). No Plasma o mesmo papel é do plasmoide
  * br.com.biglinux.micnoise do pacote; o aplicativo GTK (biglinux-microphone)

@@ -1,22 +1,37 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Parte com root do receptor AirPlay (big-wm-airplay > Configurar rede...),
-# chamada por "pkexec /usr/lib/big-wm/big-wm-airplay-setup avahi firewall":
+# Parte com root do receptor AirPlay (big-wm-airplay > Configurar rede... e
+# Fechar as portas), chamada por "pkexec /usr/lib/big-wm/big-wm-airplay-setup":
 #
-#   avahi     liga o avahi-daemon (agora e nas próximas inicializações): o
-#             UxPlay se anuncia pelo DNS-SD do Avahi; sem ele o iPhone não
-#             vê o receptor ("No DNS-SD Server found")
-#   firewall  libera no ufw o perfil UxPlay (/etc/ufw/applications.d/
-#             big-wm-uxplay: 7000, 7001, 7100/TCP e 6000, 6001, 7011/UDP)
+#   avahi         liga o avahi-daemon (agora e nas próximas inicializações): o
+#                 UxPlay se anuncia pelo DNS-SD do Avahi; sem ele o iPhone não
+#                 vê o receptor ("No DNS-SD Server found")
+#   firewall      libera no ufw o perfil UxPlay (/etc/ufw/applications.d/
+#                 big-wm-uxplay: 7000, 7001, 7100/TCP e 6000, 6001, 7011/UDP)
+#                 só para as redes locais de agora (as das interfaces com rota
+#                 padrão), nunca para qualquer origem
+#   firewall-off  apaga do ufw todas as regras do perfil UxPlay
 #
 # Só faz o que foi pedido e o usuário confirmou com a senha de
 # administrador; nada roda no login nem na instalação do pacote.
+#
+# BIG_WM_UFW_DEFAULT: o /etc/default/ufw, para os testes (o pkexec limpa o
+# ambiente).
 set -u
 [ "$(id -u)" = 0 ] || {
 	echo "big-wm-airplay-setup: precisa de root (pkexec)" >&2
 	exit 1
 }
+for what in "$@"; do
+	case $what in
+	avahi | firewall | firewall-off) ;;
+	*)
+		echo "uso: big-wm-airplay-setup [avahi] [firewall | firewall-off]" >&2
+		exit 2
+		;;
+	esac
+done
 status=0
 for what in "$@"; do
 	case $what in
@@ -26,16 +41,43 @@ for what in "$@"; do
 	firewall)
 		if ! command -v ufw >/dev/null; then
 			echo "ufw não está instalado" >&2
-		elif ufw app info UxPlay >/dev/null 2>&1; then
-			ufw allow UxPlay || status=1
-		else
-			ufw allow 7000:7001/tcp comment UxPlay && ufw allow 7100/tcp comment UxPlay &&
-				ufw allow 6000:6001/udp comment UxPlay && ufw allow 7011/udp comment UxPlay || status=1
+			status=1
+			continue
+		fi
+		if ! ufw app info UxPlay >/dev/null 2>&1; then
+			echo "o perfil UxPlay do ufw (/etc/ufw/applications.d/big-wm-uxplay) não existe" >&2
+			status=1
+			continue
+		fi
+		# As redes das interfaces com rota padrão (a rede de casa, não as
+		# pontes de máquinas virtuais e contêineres); IPv6 só com o IPv6 do
+		# ufw ligado (sem ele, o ufw recusa a regra).
+		ipv6=0
+		grep -qx 'IPV6=yes' "${BIG_WM_UFW_DEFAULT:-/etc/default/ufw}" 2>/dev/null && ipv6=1
+		redes=
+		for dev in $(ip -o route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u); do
+			redes+=$(ip -o -4 route show proto kernel scope link dev "$dev")$'\n'
+			if [ "$ipv6" = 1 ]; then
+				redes+=$(ip -o -6 route show proto kernel dev "$dev")$'\n'
+			fi
+		done
+		n=0
+		while read -r rede; do
+			ufw allow from "$rede" to any app UxPlay || status=1
+			n=$((n + 1))
+		done < <(awk '$1 ~ /\// { print $1 }' <<<"$redes" | sort -u)
+		if [ "$n" = 0 ]; then
+			echo "nenhuma rede local (sem conexão?): nada liberado" >&2
+			status=1
 		fi
 		;;
-	*)
-		echo "uso: big-wm-airplay-setup [avahi] [firewall]" >&2
-		exit 2
+	firewall-off)
+		command -v ufw >/dev/null || continue
+		# "ufw show added" lista cada regra como o comando que a criou.
+		while read -r regra; do
+			read -ra args <<<"${regra#ufw }"
+			ufw --force delete "${args[@]}" || status=1
+		done < <(ufw show added | grep -E '^ufw allow (.* app )?UxPlay$')
 		;;
 	esac
 done
