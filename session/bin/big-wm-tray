@@ -75,6 +75,7 @@ import os
 import re
 import signal
 import sys
+import tempfile
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -460,15 +461,19 @@ def read_prefs(path=None):
 def write_prefs(prefs, path=None):
     path = path or prefs_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("# big-wm-tray (Configurações... no menu do ladrilho)\n")
-        f.write("small=%s\n" % ("true" if prefs["small"] else "false"))
-        if prefs.get("icons", "auto") != "auto":
-            f.write("icons=%s\n" % prefs["icons"])
-        if prefs["fgcolor"]:
-            f.write("fgcolor=%s\n" % prefs["fgcolor"])
-    os.replace(tmp, path)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tray.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("# big-wm-tray (Configurações... no menu do ladrilho)\n")
+            f.write("small=%s\n" % ("true" if prefs["small"] else "false"))
+            if prefs.get("icons", "auto") != "auto":
+                f.write("icons=%s\n" % prefs["icons"])
+            if prefs["fgcolor"]:
+                f.write("fgcolor=%s\n" % prefs["fgcolor"])
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 # --- Paginação e áreas do ladrilho (como no wmsystemtray) -----------------
