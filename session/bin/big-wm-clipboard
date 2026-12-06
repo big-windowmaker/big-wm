@@ -144,12 +144,15 @@ def connect(conf):
             print("big-wm-clipboard: o banco é de uma versão mais nova; nada foi alterado", file=sys.stderr)
             return None
         except sqlite3.DatabaseError as e:
-            # Corrompido ou de outro programa: guardado ao lado, com o -wal e
-            # o -shm, e começa vazio. Outro erro (disco cheio, banco travado
-            # por outro processo, E/S) não diz nada do arquivo: segue adiante.
+            # Corrompido ou de outro programa: guardado ao lado com um nome
+            # único, com o -wal e o -shm, e começa vazio. Outro erro (disco
+            # cheio, banco travado por outro processo, E/S) não diz nada do
+            # arquivo: segue adiante.
             if e.sqlite_errorcode & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
                 raise
-            aside = f"{path}.corrompido-{int(time.time())}"
+            fd, aside = tempfile.mkstemp(prefix=f"{os.path.basename(path)}.corrompido-{int(time.time())}-",
+                                         dir=directory)
+            os.close(fd)
             os.replace(path, aside)
             for suffix in ("-wal", "-shm"):
                 try:
