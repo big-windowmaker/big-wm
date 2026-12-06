@@ -892,6 +892,29 @@ EOF
 	PATH=$wb:$PATH run_firstrun pt_BR.UTF-8 x11
 	[ "$(cat "$home/.wmcliphistrc")" = 'clipboard PRIMARY' ] || fail "firstrun: trocou o .wmcliphistrc do usuário"
 	rm -rf "$wb"
+	# Teclado do bloqueio: um lock.conf igual ao que a tela de Configurações
+	# anterior gravava com os padrões perde o KeyboardTheme=light, uma vez;
+	# com outra chave mudada, fica.
+	lockconf=$home/.config/big-wm/lock.conf lockmark=$home/.config/big-wm/migrations/lock-keyboard-theme
+	oldsave() { # chaves depois do KeyboardTheme
+		printf '%s\n' '[Lock]' Background=blur Image= Blur=4 Dim=45 ShowLogo=true ShowUser=true ShowClock=true \
+			ShowDate=true ShowCapsLock=true ShowKeyboardLayout=true VirtualKeyboard=true VirtualKeyboardButton=true \
+			KeyboardTouch=true KeyboardLayout=auto KeyboardSize=medium KeyboardTheme=light "$@"
+	}
+	for mask in "" PasswordMask=square PasswordMask=dot; do
+		oldsave ${mask:+"$mask"} >"$lockconf" && rm -f "$lockmark"
+		run_firstrun pt_BR.UTF-8 x11
+		[ "$(cat "$lockconf")" = "$(oldsave ${mask:+"$mask"} | grep -vx KeyboardTheme=light)" ] ||
+			fail "firstrun: lock.conf gravado com os padrões ($mask) ficou com o KeyboardTheme=light"
+	done
+	oldsave PasswordMask=dot >"$lockconf"
+	run_firstrun pt_BR.UTF-8 wayland
+	grep -qx KeyboardTheme=light "$lockconf" || fail "firstrun: tirou o KeyboardTheme=light de novo depois da marca"
+	oldsave PasswordMask=diamond >"$lockconf" && rm -f "$lockmark"
+	run_firstrun pt_BR.UTF-8 wayland
+	grep -qx KeyboardTheme=light "$lockconf" && [ -e "$lockmark" ] ||
+		fail "firstrun: tirou o KeyboardTheme=light de um lock.conf com outra chave mudada"
+	rm -f "$lockconf"
 	# Restaurar posição do Dock: um menu sem o item o ganha uma vez.
 	grep -v RESET_DOCK data/GNUstep/Defaults/WMRootMenu.pt_BR >"$home/GNUstep/Defaults/WMRootMenu"
 	run_firstrun pt_BR.UTF-8 x11
