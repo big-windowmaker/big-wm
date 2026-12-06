@@ -4770,7 +4770,11 @@ done
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	env -i PATH="$PATH" HOME="$i18n" "$@" bash -c '
-		systemctl() { echo "systemctl $*"; [ "$2" != -q ]; }
+		systemctl() {
+			echo "systemctl $*"
+			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
+			[ "$2" != -q ]
+		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
 		export -f systemctl dbus-update-activation-environment
 		exec bash session/bin/big-wm-session-ctl start'
@@ -4785,6 +4789,18 @@ done
 [[ "$out" == *LC_ALL* ]] && fail "big-wm-session-ctl: não mexe no LC_ALL"
 out=$(ctl DISPLAY=:9)
 [[ " $out " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] && fail "big-wm-session-ctl: sem LANG na sessão, o idioma do systemd fica ($out)"
+# O wayland-bin do PATH da sessão Wayland (mpv) vai para o systemd --user e
+# o D-Bus (Dock, Clip, Thunar) e sai numa sessão sem ele; o resto do PATH do
+# systemd --user fica.
+wb=/usr/lib/big-wm/wayland-bin
+out=$(ctl PATH="$wb:$PATH" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=$wb:/usr/local/bin:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: wayland-bin fora do PATH do systemd ($out)"
+out=$(ctl MGR_PATH="/opt/x:$wb:/usr/bin" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=/opt/x:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: wayland-bin da sessão anterior ficou ($out)"
+out=$(ctl MGR_PATH="$wb:/usr/bin" PATH="$wb:$PATH" DISPLAY=:9)
+[[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH já certo foi regravado ($out)"
 # O "stop" chama o systemctl de verdade (pelo timeout): só o texto.
 # shellcheck disable=SC2016 # o texto literal do script
 grep -qx '	systemctl --user unset-environment "${vars\[@\]}"' session/bin/big-wm-session-ctl ||
