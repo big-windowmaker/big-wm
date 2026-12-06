@@ -72,7 +72,8 @@ class Base(unittest.TestCase):
 
     def run_helper(self, *args, height="1080"):
         env = dict(os.environ, WMAKER_USER_ROOT=self.gnustep, XDG_CONFIG_HOME=self.config,
-                   BIG_WM_SCREEN_HEIGHT=height, LANG="C", BIG_WM_DOCK_AUDIO_NOTIFY="0")
+                   BIG_WM_SCREEN_HEIGHT=height, LANG="C", BIG_WM_DOCK_AUDIO_NOTIFY="0",
+                   BIGWM_DATADIR=os.path.join(ROOT, "data"))
         env.pop("DISPLAY", None)
         return subprocess.run([sys.executable, "-I", HELPER, *args], env=env,
                               capture_output=True, text=True, check=True)
@@ -198,6 +199,15 @@ class X11(Base):
         # O pedido vale uma vez por sessão; o Wayland ainda tem o dele.
         self.assertEqual(self.read(os.path.join(self.config, "big-wm", "dock-audio-restore")), "wayland\n")
 
+    def test_restore_default_is_default(self):
+        """Guards: persisted data: restore gives the shipped X11 Dock order."""
+        default = self.read(os.path.join(ROOT, "data", "GNUstep", "Defaults", "WMState"))
+        self.write(self.state, default)
+        self.run_helper("--restore")
+        self.run_helper("x11")
+        self.assertEqual(dock_positions(self.read(self.state)), dock_positions(default))
+        self.assert_wings(self.state)
+
 
 class Wayland(Base):
     def dockapps(self):
@@ -262,9 +272,31 @@ class Wayland(Base):
         self.run_helper("--restore")
         self.run_helper("wayland")
         lists = self.lists()
-        self.assertEqual(lists["Dock"], ["big-wm-tray", "wmpulsemixer", "wmusic", "wmclock"])
+        # Padrão (data/wlmaker/State.plist): wmclock ... wmusic, wmpulsemixer.
+        self.assertEqual(lists["Dock"], ["big-wm-tray", "wmclock", "wmusic", "wmpulsemixer"])
         self.assertEqual(lists.get("Order", []), [])
         self.assertEqual(lists.get("Removed", []), [])
+
+    def test_restore_old_layout(self):
+        """Guards: persisted data: restore follows the shipped Wayland Dock order."""
+        self.write(self.dockapps(), '{\n  Dock = (wmclock, "big-wm-tray", wmpulsemixer, wmusic, wmcpuload, wmmemload, '
+                   'wmnet, wmshutdown);\n  AfterLaunchers = {\n    Dock = {\n      wmnet = 1;\n    };\n  };\n}\n')
+        self.run_helper("--restore")
+        self.run_helper("wayland")
+        self.assertEqual(self.lists()["Dock"], ["wmclock", "big-wm-tray", "wmcpuload", "wmmemload", "wmnet",
+                                                "wmusic", "wmpulsemixer", "wmshutdown"])
+        text = self.read(self.dockapps())
+        self.assertRegex(text, r"wmusic = 1;")
+        self.assertRegex(text, r"wmpulsemixer = 1;")
+
+    def test_restore_shipped_state_unchanged(self):
+        """Guards: persisted data: the shipped State.plist is already the default."""
+        state = os.path.join(self.config, "wlmaker", "State.plist")
+        shipped = self.read(os.path.join(ROOT, "data", "wlmaker", "State.plist"))
+        self.write(state, shipped)
+        self.run_helper("--restore")
+        self.run_helper("wayland")
+        self.assertEqual(self.read(state), shipped)
 
 
 if __name__ == "__main__":
