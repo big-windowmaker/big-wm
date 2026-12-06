@@ -6,7 +6,8 @@
 #
 #   big-wm-dockapps
 #
-# A lista vem de ~/.config/big-wm/dockapps (um comando por linha; # comenta)
+# A lista vem de ~/.config/big-wm/dockapps (um comando por linha, como no
+# shell; # comenta)
 # ou, sem o arquivo, do padrão: os dockapps do Dock da sessão X11, os
 # mesmos programas (o wlmaker põe a janela de ícone de um dockapp X11 num
 # ladrilho, pelo XWayland): relógio, volume (wmpulsemixer: saída e
@@ -89,7 +90,9 @@ power_supply=${BIG_WM_POWER_SUPPLY:-/sys/class/power_supply}
 has_battery() { compgen -G "$power_supply/BAT*" >/dev/null; }
 
 if [ -r "$list" ]; then
-	mapfile -t apps < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$list")
+	# Só as linhas de comentário saem: o eval de cada comando trata um
+	# " #" no fim da linha e mantém um "#" entre aspas.
+	mapfile -t apps < <(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$list")
 else
 	apps=()
 	for group in "${groups[@]}"; do

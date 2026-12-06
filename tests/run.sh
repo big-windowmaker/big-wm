@@ -1636,6 +1636,15 @@ if [ "$started" = "${want/wlmbattery,/}" ]; then
 else
 	fail "big-wm-dockapps sem bateria: iniciou '$started', esperado '${want/wlmbattery,/}'"
 fi
+# A lista do usuário: linhas de comentário saem; um "#" entre aspas fica.
+mkdir -p "$wld/cfg/big-wm"
+printf '# volume e música\nwmusic -c "big-wm-open music #2" # música\n  # recuado\nwlmclock\n' >"$wld/cfg/big-wm/dockapps"
+started=$(run_dockapps ":99")
+case $started in
+*"wlmclock,"*"wmusic -c big-wm-open music #2,"*) pass "big-wm-dockapps: lista do usuário com # entre aspas e comentários" ;;
+*) fail "big-wm-dockapps: lista do usuário com #: iniciou '$started'" ;;
+esac
+rm "$wld/cfg/big-wm/dockapps"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
