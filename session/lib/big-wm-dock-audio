@@ -526,12 +526,16 @@ def wayland(restore):
     try:
         with open(dockapps, encoding="utf-8") as f:
             doc = plist.loads(f.read(), "wlmaker")
-    except OSError:
+    except FileNotFoundError:
         doc = None
-    except plist.PlistError:
-        log(f"{dockapps} ilegível: fica como está")
-        doc = None
-    if isinstance(doc, dict):
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        # Sem marca nem pedido atendido: tenta de novo no próximo login.
+        log(f"{dockapps} ilegível ({e}): fica como está")
+        return 0
+    if doc is not None and not isinstance(doc, dict):
+        log(f"{dockapps} não é um dicionário: fica como está")
+        return 0
+    if doc is not None:
         new_doc, what = wayland_layout(doc, restore)
         if new_doc is not None:
             write_atomic(dockapps, dumps(new_doc) + "\n")

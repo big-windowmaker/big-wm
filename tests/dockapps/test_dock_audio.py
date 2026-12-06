@@ -249,6 +249,20 @@ class Wayland(Base):
         r = subprocess.run([sys.executable, "-I", PLISTCHECK, self.dockapps()], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_unreadable_retried_next_login(self):
+        """Guards: regression: no one-shot mark while Dockapps.plist cannot be read."""
+        mark = os.path.join(self.config, "big-wm", "migrations", "dock-audio-2026-11-wayland")
+        for broken in ('{\n  Dock = ("big-wm-tray", wmix)\n  Order = ();\n}\n', '("big-wm-tray", wmix)\n'):
+            with self.subTest(text=broken):
+                self.write(self.dockapps(), broken)
+                self.run_helper("wayland")
+                self.assertEqual(self.read(self.dockapps()), broken)
+                self.assertFalse(os.path.exists(mark))
+        self.write(self.dockapps(), '{\n  Dock = ("big-wm-tray", wmix);\n}\n')
+        self.run_helper("wayland")
+        self.assertEqual(self.lists()["Dock"], ["big-wm-tray", "wmpulsemixer", "wmusic"])
+        self.assertTrue(os.path.exists(mark))
+
     def test_volume_removed_by_user(self):
         self.write(self.dockapps(), '{\n  Dock = ("big-wm-tray", wmclock);\n  Removed = (wmix);\n}\n')
         self.run_helper("wayland")

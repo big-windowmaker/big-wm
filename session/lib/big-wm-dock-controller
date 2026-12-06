@@ -165,12 +165,16 @@ def wayland():
     try:
         with open(dockapps, encoding="utf-8") as f:
             doc = da.plist.loads(f.read(), "wlmaker")
-    except OSError:
+    except FileNotFoundError:
         doc = None
-    except da.plist.PlistError:
-        da.log(f"{dockapps} ilegível: fica como está")
-        doc = None
-    if isinstance(doc, dict):
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        # Sem marca: tenta de novo no próximo login.
+        da.log(f"{dockapps} ilegível ({e}): fica como está")
+        return 0
+    if doc is not None and not isinstance(doc, dict):
+        da.log(f"{dockapps} não é um dicionário: fica como está")
+        return 0
+    if doc is not None:
         new_doc, what = wayland_layout(doc)
         if new_doc is not None:
             da.write_atomic(dockapps, da.dumps(new_doc) + "\n")
