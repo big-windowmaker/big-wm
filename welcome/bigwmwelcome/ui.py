@@ -610,6 +610,8 @@ class WelcomeWindow(Gtk.ApplicationWindow):
                     self.note_state.set_text(
                         _("{name} is now the default browser.").format(name=b.get_label())
                         if ok else _("Could not change the default browser."))
+                    if ok:  # the illustration titles its window with the browser
+                        self._restart_demo()
         d.destroy()
 
     def _dialog_theme(self):
