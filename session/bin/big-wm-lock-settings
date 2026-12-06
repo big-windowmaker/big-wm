@@ -12,6 +12,7 @@
 
 import gettext
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,12 @@ DEFAULTS = {"Background": "blur", "Image": "", "Blur": "4", "Dim": "45", "ShowLo
             "ShowKeyboardLayout": "true", "VirtualKeyboard": "true", "VirtualKeyboardButton": "true",
             "KeyboardTouch": "true", "KeyboardLayout": "auto", "KeyboardSize": "medium",
             "KeyboardTheme": "auto", "PasswordMask": "dot"}
+
+
+def conf_int(value, low, high):
+    """Inteiro como o atoi do big-wm-lockscreen ("4.5" vale 4; sem número, 0), no limite."""
+    match = re.match(r"\s*([+-]?\d{1,9})", value, re.ASCII)
+    return min(max(int(match[1]) if match else 0, low), high)
 
 
 def load():
@@ -153,13 +160,13 @@ class Settings(Gtk.Window):
         grid.attach(self.file, 1, 1, 1, 1)
         grid.attach(Gtk.Label(label=_("Blur:"), xalign=1), 0, 2, 1, 1)
         self.blur = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 10, 1)
-        self.blur.set_value(int(self.conf["Blur"]))
+        self.blur.set_value(conf_int(self.conf["Blur"], 1, 10))
         self.blur.set_hexpand(True)
         self.blur.connect("value-changed", self.on_change)
         grid.attach(self.blur, 1, 2, 1, 1)
         grid.attach(Gtk.Label(label=_("Darkening (%):"), xalign=1), 0, 3, 1, 1)
         self.dim = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 90, 5)
-        self.dim.set_value(int(self.conf["Dim"]))
+        self.dim.set_value(conf_int(self.conf["Dim"], 0, 90))
         self.dim.connect("value-changed", self.on_change)
         grid.attach(self.dim, 1, 3, 1, 1)
 

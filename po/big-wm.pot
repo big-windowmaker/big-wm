@@ -495,7 +495,7 @@ msgid "Copy"
 msgstr ""
 
 #: session/bin/big-wm-clipboard:601 session/bin/big-wm-doctor:593
-#: session/bin/big-wm-lock-settings:229 session/mic-tray/big-wm-mic-tray.c:546
+#: session/bin/big-wm-lock-settings:236 session/mic-tray/big-wm-mic-tray.c:546
 #: session/notifications/ui-center.c:688 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr ""
@@ -1206,186 +1206,186 @@ msgid_plural "{n} applications"
 msgstr[0] ""
 msgstr[1] ""
 
-#: session/bin/big-wm-lock-settings:42
+#: session/bin/big-wm-lock-settings:43
 msgid "Blurred desktop"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:43
+#: session/bin/big-wm-lock-settings:44
 msgid "Classic black"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:44
+#: session/bin/big-wm-lock-settings:45
 msgid "OPENSTEP gray"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:45
+#: session/bin/big-wm-lock-settings:46
 msgid "Darkened wallpaper"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:46
+#: session/bin/big-wm-lock-settings:47
 msgid "Custom image"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:47
+#: session/bin/big-wm-lock-settings:48
 msgid "Show the logo"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:48
+#: session/bin/big-wm-lock-settings:49
 msgid "Show the user"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:49
+#: session/bin/big-wm-lock-settings:50
 msgid "Show the time"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:50
+#: session/bin/big-wm-lock-settings:51
 msgid "Show the date"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:51
+#: session/bin/big-wm-lock-settings:52
 msgid "Warn when Caps Lock is on"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:52
+#: session/bin/big-wm-lock-settings:53
 msgid "Show the keyboard layout (X11)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:55
+#: session/bin/big-wm-lock-settings:56
 msgid "Dots ● (default)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:56
+#: session/bin/big-wm-lock-settings:57
 msgid "Squares ■"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:57
+#: session/bin/big-wm-lock-settings:58
 msgid "Small dots •"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:58
+#: session/bin/big-wm-lock-settings:59
 msgid "Asterisks *"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:59
+#: session/bin/big-wm-lock-settings:60
 msgid "Question marks ?"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:60
+#: session/bin/big-wm-lock-settings:61
 msgid "Diamonds ◆"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:61
+#: session/bin/big-wm-lock-settings:62
 msgid "Nothing (hide the length too)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:63 session/bin/big-wm-lock-settings:192
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:199
 #: session/lockscreen/big-wm-lockscreen.c:209
 #: session/lockscreen/gtklock-keyboard.c:225
 #: session/lockscreen/gtklock-keyboard.c:354
 msgid "On-screen keyboard"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:64
+#: session/bin/big-wm-lock-settings:65
 msgid "⌨ button in the password field"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:65
+#: session/bin/big-wm-lock-settings:66
 msgid "Open by itself on touchscreens"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:66
+#: session/bin/big-wm-lock-settings:67
 msgid "Layout:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:67
+#: session/bin/big-wm-lock-settings:68
 msgid "System layout"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:67
+#: session/bin/big-wm-lock-settings:68
 msgid "ABNT2 (Brazil)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:68
+#: session/bin/big-wm-lock-settings:69
 msgid "US"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:68
+#: session/bin/big-wm-lock-settings:69
 msgid "US international (dead keys)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:69
+#: session/bin/big-wm-lock-settings:70
 msgid "Size:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:70
+#: session/bin/big-wm-lock-settings:71
 msgid "Small"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:70
+#: session/bin/big-wm-lock-settings:71
 msgid "Medium"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:70
+#: session/bin/big-wm-lock-settings:71
 msgid "Large"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:71
+#: session/bin/big-wm-lock-settings:72
 msgid "Theme:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:72
+#: session/bin/big-wm-lock-settings:73
 msgid "Automatic (follow the session)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:72
+#: session/bin/big-wm-lock-settings:73
 msgid "Light (OPENSTEP)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:73
+#: session/bin/big-wm-lock-settings:74
 msgid "Dark"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:109
+#: session/bin/big-wm-lock-settings:116
 msgid "Lock screen"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:130
+#: session/bin/big-wm-lock-settings:137
 msgid "Preview"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:135
+#: session/bin/big-wm-lock-settings:142
 msgid "Background"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:138
+#: session/bin/big-wm-lock-settings:145
 msgid "Background:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:145
+#: session/bin/big-wm-lock-settings:152
 msgid "Image:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:146
+#: session/bin/big-wm-lock-settings:153
 msgid "Background image"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:154
+#: session/bin/big-wm-lock-settings:161
 msgid "Blur:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:160
+#: session/bin/big-wm-lock-settings:167
 msgid "Darkening (%):"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:167
+#: session/bin/big-wm-lock-settings:174
 msgid "Locked session window"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:178
+#: session/bin/big-wm-lock-settings:185
 msgid "Password characters:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:215
+#: session/bin/big-wm-lock-settings:222
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1394,11 +1394,11 @@ msgid ""
 "programs. The desktop capture is blurred in memory and deleted on unlock."
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:223
+#: session/bin/big-wm-lock-settings:230
 msgid "Restore defaults"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:226
+#: session/bin/big-wm-lock-settings:233
 msgid "Lock now"
 msgstr ""
 

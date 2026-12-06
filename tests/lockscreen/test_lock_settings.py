@@ -35,10 +35,15 @@ def conf_text():
         return f.read()
 
 
+# The lock screen reads integers with atoi(3) and clamps them.
+for value, low, high, want in [("4.5", 1, 10, 4), ("abc", 1, 10, 1), (" 7", 0, 90, 7), ("-5", 0, 90, 0),
+                               ("12345678901", 1, 10, 10), ("", 0, 90, 0)]:
+    got = ls.conf_int(value, low, high)
+    check(got == want, f"conf_int({value!r}, {low}, {high}) = {got}, expected {want}")
 
 os.makedirs(ls.CONF_DIR)
 with open(ls.CONF, "w", encoding="utf-8") as f:
-    f.write("[Lock]\nOnScreenGamepad=false\nKeyboardTheme=light\n")
+    f.write("[Lock]\nBlur=4.5\nOnScreenGamepad=false\nKeyboardTheme=light\n")
 conf = ls.load()
 check(conf["KeyboardTheme"] == "light", f"KeyboardTheme=light read as {conf['KeyboardTheme']!r}")
 conf["KeyboardTheme"] = "auto"
@@ -53,8 +58,11 @@ if os.environ.get("DISPLAY"):
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk
 
-    os.unlink(ls.CONF)
+    with open(ls.CONF, "w", encoding="utf-8") as f:
+        f.write("[Lock]\nBlur=4.5\nDim=abc\n")
     win = ls.Settings()
+    check((win.blur.get_value(), win.dim.get_value()) == (4, 0),
+          f"Blur=4.5 Dim=abc shown as {win.blur.get_value()} {win.dim.get_value()}, expected 4 0")
     theme = win.combos["KeyboardTheme"]
     check(theme.get_active_id() == "auto", f"theme combo shows {theme.get_active_id()!r} without a key")
     win.checks["ShowDate"].set_active(False)
