@@ -881,14 +881,10 @@ def gui(conf):
                 area.pack_start(w, False, False, 0)
             dialog.show_all()
             if dialog.run() == Gtk.ResponseType.OK:
-                old_path = db_path(self.conf)
-                self.conf["capture"] = "true" if capture.get_active() else "false"
-                self.conf["persist"] = "true" if persist.get_active() else "false"
-                for key, spin in spins.items():
-                    self.conf[key] = str(int(spin.get_value()))
-                if old_path != db_path(self.conf):
-                    move_history(old_path, self.conf)
-                save_conf(self.conf)
+                new = {key: str(int(spin.get_value())) for key, spin in spins.items()}
+                new["capture"] = "true" if capture.get_active() else "false"
+                new["persist"] = "true" if persist.get_active() else "false"
+                save_preferences(self.conf, new)
                 notify_dockapp()
                 self.reload()
             dialog.destroy()
@@ -956,29 +952,50 @@ def single_instance():
     return fd
 
 
-def move_history(old_path, new_conf):
-    """Ao trocar entre disco e memória, os itens vão junto; o arquivo antigo some."""
+def copy_history(old_path, new_conf):
+    """Copia os itens de old_path para o banco de new_conf. False quando não
+    deu (banco antigo ilegível, novo indisponível ou de versão mais nova)."""
     if not old_path or not os.path.exists(old_path):
-        return
+        return True
     try:
         src = sqlite3.connect(old_path)
-        rows = src.execute("SELECT text, created, used, favorite FROM items").fetchall()
-        src.close()
-    except sqlite3.DatabaseError:
-        rows = []
-    db = connect(new_conf)
-    if db is not None:
-        with db:
-            for text, created, used, favorite in rows:
-                db.execute("""INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)
-                              ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite)""",
-                           (digest(text), text, created, used, favorite))
-        db.close()
-    for suffix in ("", "-wal", "-shm"):
         try:
-            os.unlink(old_path + suffix)
-        except OSError:
-            pass
+            rows = src.execute("SELECT text, created, used, favorite FROM items").fetchall()
+        finally:
+            src.close()
+        db = connect(new_conf)
+        if db is None:
+            return False
+        try:
+            with db:
+                for text, created, used, favorite in rows:
+                    db.execute("""INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)
+                                  ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite)""",
+                               (digest(text), text, created, used, favorite))
+        finally:
+            db.close()
+    except sqlite3.DatabaseError as e:
+        print(f"big-wm-clipboard: histórico não copiado de {old_path}: {e}", file=sys.stderr)
+        return False
+    return True
+
+
+def save_preferences(conf, new):
+    """Grava as preferências new em conf. Ao trocar entre disco e memória
+    (persist), os itens vão para o outro banco e o antigo só some depois
+    deles gravados lá e da configuração nova; sem isso, persist fica como
+    estava e o histórico onde está."""
+    old_path, old_persist = db_path(conf), conf["persist"]
+    conf.update(new)
+    if db_path(conf) != old_path and not copy_history(old_path, conf):
+        conf["persist"] = old_persist
+    save_conf(conf)
+    if old_path and db_path(conf) != old_path:
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.unlink(old_path + suffix)
+            except FileNotFoundError:
+                pass
 
 
 if __name__ == "__main__":

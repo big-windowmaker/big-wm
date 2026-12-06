@@ -1767,6 +1767,35 @@ printf 'capture=false\n' >"$cbt/cfg/big-wm/clipboard.conf"
 printf 'não' | cb --store
 cbdump | grep -q 'não' && fail "big-wm-clipboard: com a gravação desligada nada entra"
 rm -rf "$cbt"
+# "Manter o histórico depois de reiniciar" leva os itens para o outro banco
+# e só então apaga o antigo; sem o banco novo (aqui, sem XDG_RUNTIME_DIR)
+# o histórico fica onde está e a preferência não muda.
+cbpersist() { # XDG_RUNTIME_DIR (vazio: sem ele), persist novo
+	local env=(env -u XDG_RUNTIME_DIR)
+	[ -n "$1" ] && env=(env XDG_RUNTIME_DIR="$1")
+	"${env[@]}" XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" python3 -I -c 'import sys
+sys.dont_write_bytecode = True
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("clipboard", "session/bin/big-wm-clipboard")
+cb = module_from_spec(spec_from_loader("clipboard", loader))
+loader.exec_module(cb)
+cb.save_preferences(cb.load_conf(), {"persist": sys.argv[1]})' "$2"
+}
+mkdir -p "$cbt/rt" "$cbt/cfg/big-wm"
+printf 'favorito' | cb --store && printf 'favorito' | cb --favorite on
+cbpersist "" false 2>/dev/null
+[ "$(cbdump)" = Ffavorito ] && [ ! -e "$cbt/rt/big-wm/clipboard.db" ] &&
+	grep -qx 'persist=true' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: sem o banco da memória, o histórico do disco foi apagado"
+cbpersist "$cbt/rt" false
+[ "$(cbdump)" = Ffavorito ] && [ -s "$cbt/rt/big-wm/clipboard.db" ] && [ ! -e "$cbt/data/big-wm/clipboard.db" ] &&
+	grep -qx 'persist=false' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: histórico não foi do disco para a memória"
+cbpersist "$cbt/rt" true
+[ "$(cbdump)" = Ffavorito ] && [ ! -e "$cbt/rt/big-wm/clipboard.db" ] && grep -qx 'persist=true' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: histórico não voltou da memória para o disco"
+rm -rf "$cbt"
 # --copy: no Wayland, o texto vai para o wl-copy pela entrada padrão (o
 # wmcliphist do XWayland usa ao escolher um item); nunca na linha de comando.
 mkdir -p "$cbt/bin"
