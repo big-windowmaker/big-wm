@@ -51,17 +51,26 @@ if [ "${1:-}" = --watch ]; then
 	# Wayland: a inatividade é do próprio wlmaker (ScreenLock); aqui só o
 	# logind. O swayidle acha a sessão pelo XDG_SESSION_ID e, com -w, só
 	# libera a suspensão depois que a tela está bloqueada.
-	swayidle -w before-sleep "$0 --before-sleep" lock "$0"
+	# A unidade para só este bash (KillMode=process): ele leva o swayidle e
+	# o gdbus monitor, nunca um bloqueio já na tela.
+	children=
+	trap 'kill $children 2>/dev/null; trap - TERM; kill -TERM $$' TERM
+	swayidle -w before-sleep "$0 --before-sleep" lock "$0" &
+	children=$!
+	wait "$children"
+	children=
 	# Sem o protocolo de inatividade (ext-idle-notify) no compositor o
 	# swayidle não sobe: atende só o "loginctl lock-session". O caminho da
 	# sessão vem do logind (o de um id como "c1" não é "_3" + id).
 	session=$(gdbus call --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 \
 		--method org.freedesktop.login1.Manager.GetSession "${XDG_SESSION_ID:-auto}") || exit 1
 	session=${session#*\'}
-	exec gdbus monitor --system --dest org.freedesktop.login1 --object-path "${session%%\'*}" |
-		while read -r line; do
-			case $line in *".Session.Lock ()"*) "$0" ;; esac
-		done
+	coproc gdbus monitor --system --dest org.freedesktop.login1 --object-path "${session%%\'*}"
+	children=$COPROC_PID
+	while read -r line <&"${COPROC[0]}"; do
+		case $line in *".Session.Lock ()"*) "$0" & wait $! ;; esac
+	done
+	exit 1 # o gdbus monitor saiu: o Restart da unidade volta a vigiar
 fi
 
 # Preferências da aba Inatividade: "Chave=false" desliga.

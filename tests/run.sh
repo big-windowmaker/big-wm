@@ -4805,16 +4805,51 @@ got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/
 	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
 [ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
 # Wayland sem o swayidle: o "loginctl lock-session" pelo caminho que o logind
-# dá à sessão (o de um id "c2" não é "_3c2").
+# dá à sessão (o de um id "c2" não é "_3c2"). Parar a unidade (TERM no bash)
+# leva o gdbus monitor e deixa o bloqueio que ele iniciou.
 printf '#!/bin/sh\nexit 1\n' >"$bl_dir/bin/swayidle"
-# shellcheck disable=SC2016 # o texto é o script
-printf '#!/bin/sh\ncase "$1 $*" in\ncall*" c2") echo "(objectpath '\''/org/freedesktop/login1/session/c2'\'',)" ;;\nmonitor*) echo "$*" >"%s/monitor" ;;\n*) exit 1 ;;\nesac\n' \
-	"$bl_dir" >"$bl_dir/bin/gdbus"
-chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus"
+cat >"$bl_dir/bin/gdbus" <<'EOS'
+#!/bin/sh
+case "$1 $*" in
+call*" c2") echo "(objectpath '/org/freedesktop/login1/session/c2',)" ;;
+monitor*)
+	echo "$*" >"$BL_DIR/monitor"
+	echo $$ >"$BL_DIR/monitor.pid"
+	echo "/org/freedesktop/login1/session/c2: org.freedesktop.login1.Session.Lock ()"
+	exec sleep 30
+	;;
+*) exit 1 ;;
+esac
+EOS
+cat >"$bl_dir/bin/swaylock" <<'EOS'
+#!/bin/sh
+echo $$ >"$BL_DIR/lock.pid"
+exec sleep 30
+EOS
+chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus" "$bl_dir/bin/swaylock"
 env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_SESSION_TYPE=wayland XDG_SESSION_ID=c2 \
-	bash session/bin/big-wm-lock --watch >/dev/null 2>&1 </dev/null
+	XDG_RUNTIME_DIR="$bl_dir/run" BL_DIR="$bl_dir" bash session/bin/big-wm-lock --watch >/dev/null 2>&1 </dev/null &
+bl_watch=$!
+for _ in $(seq 100); do [ -s "$bl_dir/lock.pid" ] && break; sleep 0.05; done
 grep -qF -- "--object-path /org/freedesktop/login1/session/c2" "$bl_dir/monitor" 2>/dev/null ||
 	fail "big-wm-lock --watch: lock-session do logind num caminho errado"
+kill "$bl_watch"
+wait "$bl_watch" 2>/dev/null
+bl_alive() { # pid: vivo e não zumbi
+	local state
+	read -r _ _ state _ 2>/dev/null <"/proc/$1/stat" && [ "$state" != Z ]
+}
+bl_mon=$(cat "$bl_dir/monitor.pid" 2>/dev/null) bl_lock=$(cat "$bl_dir/lock.pid" 2>/dev/null)
+for _ in $(seq 40); do bl_alive "${bl_mon:-0}" || break; sleep 0.05; done
+if bl_alive "${bl_mon:-0}"; then
+	kill "$bl_mon"
+	fail "big-wm-lock --watch: o gdbus monitor ficou depois de a unidade parar"
+fi
+if bl_alive "${bl_lock:-0}"; then
+	kill "$bl_lock"
+else
+	fail "big-wm-lock --watch: parar a unidade levou o bloqueio"
+fi
 rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||
