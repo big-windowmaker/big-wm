@@ -13,6 +13,11 @@ cd "$(dirname "$0")/.." || exit 1
 # ferramentas do X11 (zoom, localizar o ponteiro) se recusavam: os testes
 # escolhem a sessão por conta própria.
 unset WAYLAND_DISPLAY XDG_SESSION_TYPE
+# Tudo o que os testes e os programas testados criam no diretório temporário
+# fica num só, apagado na saída.
+scratch=$(mktemp -d) || exit 1
+export TMPDIR=$scratch
+trap 'rm -rf "$scratch"' EXIT
 
 failures=0
 fail() {
@@ -96,7 +101,6 @@ pass "autostart restrito às sessões Big WindowMaker"
 # 5. Instalação: nada fora dos caminhos permitidos. O Big WindowMaker não
 #    pode tocar /etc/skel, binários do Window Maker nem arquivos de outros pacotes.
 destdir=$(mktemp -d)
-trap 'rm -rf "$destdir"' EXIT
 if make -s install DESTDIR="$destdir" >/dev/null; then
 	pass "make install"
 	# As ferramentas leem as traduções do domínio big-wm daqui (não do
@@ -408,6 +412,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" || fail "Config.plist gerado inválido"
 	grep -q 'GeneratePlistMenu, "big-wm-appmenu --wlmaker"' "$home/.config/wlmaker/RootMenu.plist" ||
 		fail "menu Wayland sem o submenu Aplicativos gerado"
+	# Efeitos visuais desligados por uma versão anterior: o login Wayland
+	# também passa o picom.desktop marcado ao big-wm-picom.desktop.
+	mkdir -p "$home/.config/autostart" "$home/stub"
+	printf '#!/bin/sh\nexit 0\n' >"$home/stub/systemctl"
+	chmod +x "$home/stub/systemctl"
+	printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\nX-BigWM-Compositor=off\n' \
+		>"$home/.config/autostart/picom.desktop"
+	PATH="$home/stub:$PATH" run_firstrun pt_BR.UTF-8 wayland
+	[ ! -e "$home/.config/autostart/picom.desktop" ] &&
+		grep -qx 'X-BigWM-Compositor=off' "$home/.config/autostart/big-wm-picom.desktop" ||
+		fail "firstrun wayland: Efeitos visuais desligados antes não passaram ao big-wm-picom.desktop"
+	rm -r "$home/stub" "$home/.config/autostart/big-wm-picom.desktop"
 	# Config.plist de uma versão anterior: só as linhas antigas mudam.
 	wlconfig=$home/.config/wlmaker/Config.plist
 	sed -i -e 's#"big-wm-open apps"#"rofi -show drun"#' \
@@ -1188,8 +1204,8 @@ export BIGWM_TEST_PWD=$PWD
 export -f gsettings dconf systemctl dbus-update-activation-environment dunstctl pgrep logger big-wm-theme big-wm-wprefs-sync
 env -i DISPLAY=:bigwm-test sleep 600 </dev/null >/dev/null 2>&1 &
 export BIGWM_TEST_DUNST_PID=$!
-# shellcheck disable=SC2064 # $destdir e o PID valem já.
-trap "kill $BIGWM_TEST_DUNST_PID 2>/dev/null; rm -rf '$destdir'" EXIT
+# shellcheck disable=SC2064 # $scratch e o PID valem já.
+trap "kill $BIGWM_TEST_DUNST_PID 2>/dev/null; rm -rf '$scratch'" EXIT
 theme_env=(DISPLAY=:bigwm-test HOME="$th_home" XDG_CONFIG_HOME="$th_home/.config" XDG_DATA_HOME="$th_home/.local/share" XDG_RUNTIME_DIR="$th/run"
 	BIGWM_LIBDIR="$PWD/session/lib" BIGWM_DATADIR="$destdir/usr/share/big-wm"
 	BIGWM_WMSTYLES="$destdir/usr/share/WindowMaker/Styles" BIGWM_KVANTUMDIR="$th/kvantum"
@@ -2917,9 +2933,11 @@ logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X
 logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
 # Uma sessão Big WindowMaker encerrando (KillUserProcesses=no) não vale para
-# o login seguinte no Plasma; uma aberta em outro terminal (online) vale.
+# o login seguinte no Plasma; uma aberta em outro terminal (online) vale, e
+# a deste login ainda abrindo (opening, o job do scope pendente) também.
 logind_cond big-wm closing || fail "autostart: sessão Big WindowMaker encerrando cortou o sync-gnome-theme-to-qt"
 logind_cond WindowMaker online && fail "autostart: sync-gnome-theme-to-qt com uma sessão Big WindowMaker aberta"
+logind_cond WindowMaker opening && fail "autostart: sync-gnome-theme-to-qt no login do Big WindowMaker ainda abrindo"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
 cond WindowMaker pamac-servico && fail "autostart: pamac-tray em dobro no X11"
@@ -3585,8 +3603,11 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		# PID 1, um ancestral, um serviço da sessão (comm cortado em 15 bytes,
 		# como o do diálogo do portal), outro usuário; um aplicativo passa. O
 		# big-wm-kill não adivinha entre duas instâncias nem aceita o PID que o
-		# D-Bus der de outro usuário.
-		for xk_name in xdg-desktop-portal-gtk firefox bwkilltest; do
+		# D-Bus der de outro usuário ou de um proxy do Flatpak.
+		# O nome da instância é só deste teste: outra execução dos testes ao
+		# mesmo tempo teria outra instância com o mesmo nome.
+		xk_single=bwkill$$
+		for xk_name in xdg-desktop-portal-gtk firefox "$xk_single" xdg-dbus-proxy bwrap; do
 			ln -s "$(command -v sleep)" "$xk/$xk_name"
 		done
 		ln -s xk "$xk/big-wm-xkill"
@@ -3622,27 +3643,47 @@ for e in os.listdir("/proc"):
 		else
 			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
 		fi
-		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/bwkilltest" <<'PY' ||
-import importlib.machinery, importlib.util, os, subprocess, sys
+		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/$xk_single" <<'PY' ||
+import importlib.machinery, importlib.util, io, os, subprocess, sys
 loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
 kill = importlib.util.module_from_spec(importlib.util.spec_from_loader("big_wm_kill", loader))
 loader.exec_module(kill)
 portal, app = int(sys.argv[2]), int(sys.argv[3])
+single = os.path.basename(sys.argv[4])
 assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
 kill.pid_from_dbus = lambda _app_id: 1
 assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
-# Num Flatpak o dono do nome é o xdg-dbus-proxy: só o PID de um processo com
-# o nome do aplicativo vale.
 kill.pid_from_dbus = lambda _app_id: app
-assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro programa aceito"
 assert kill.find_pid("org.mozilla.firefox") == app, "PID do D-Bus do próprio aplicativo recusado"
-kill.pid_from_dbus = lambda _app_id: None
+# O servidor de um aplicativo pode ter outro nome (org.gnome.Terminal é o
+# gnome-terminal-server): o PID do D-Bus vale.
+assert kill.find_pid("org.example.BwKillProbe") == app, "PID do D-Bus de outro executável recusado"
+# Num Flatpak o dono do nome é um proxy: ele não vale e a busca pelo nome
+# acha o aplicativo.
 one = subprocess.Popen([sys.argv[4], "30"])
+bin_dir = os.path.dirname(sys.argv[4])
+for proxy_name in ("xdg-dbus-proxy", "bwrap"):
+    proxy = subprocess.Popen([os.path.join(bin_dir, proxy_name), "30"])
+    kill.pid_from_dbus = lambda _app_id, pid=proxy.pid: pid
+    assert kill.find_pid(f"org.example.{single}") == one.pid, f"PID do D-Bus do {proxy_name} aceito"
+    proxy.kill()
+    proxy.wait()
+real_open = open
+def flatpak_open(path, *args, **kwargs):
+    if path == f"/proc/{app}/cgroup":
+        return io.StringIO("0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                           f"app-flatpak-org.example.{single}-12345.scope\n")
+    return real_open(path, *args, **kwargs)
+kill.open = flatpak_open
+kill.pid_from_dbus = lambda _app_id: app
+assert kill.find_pid(f"org.example.{single}") == one.pid, "PID do D-Bus no cgroup app-flatpak-* aceito"
+del kill.open
+kill.pid_from_dbus = lambda _app_id: None
 two = subprocess.Popen([sys.argv[4], "30"])
-assert kill.find_pid("bwkilltest") is None, "escolheu uma de duas instâncias"
+assert kill.find_pid(single) is None, "escolheu uma de duas instâncias"
 two.kill()
 two.wait()
-assert kill.find_pid("bwkilltest") == one.pid, "instância única não encontrada"
+assert kill.find_pid(single) == one.pid, "instância única não encontrada"
 one.kill()
 one.wait()
 # Encerrar pelo pidfd: SIGTERM, e SIGKILL para quem o ignora; um pidfd de

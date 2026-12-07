@@ -457,8 +457,9 @@ migrate_compositor_menu() {
 # Efeitos visuais desligados em versões anteriores: o
 # ~/.config/autostart/picom.desktop marcado escondia o picom de todos os
 # desktops. O desligado passa a ser o big-wm-picom.desktop (big-wm-compositor),
-# antes de o big-wm-session-ctl iniciar o autostart; o daemon-reload refaz as
-# unidades do gerador com os dois arquivos.
+# no primeiro login de qualquer sessão Big WM e antes de o big-wm-session-ctl
+# iniciar o autostart; o daemon-reload refaz as unidades do gerador com os
+# dois arquivos.
 migrate_compositor_off() {
 	local old=$config_home/autostart/picom.desktop new=$config_home/autostart/big-wm-picom.desktop
 	[ ! -L "$old" ] && [ -f "$old" ] && grep -qx 'X-BigWM-Compositor=off' "$old" || return 0
@@ -1417,7 +1418,6 @@ setup_x11() {
 	# picom só lê um arquivo por vez; o padrão do sistema pertence ao pacote picom.
 	migrate_picom_conf "$config_home/picom/picom.conf"
 	install_default "$datadir/picom.conf" "$config_home/picom/picom.conf"
-	migrate_compositor_off
 }
 
 # State.plist de versões anteriores, sem alteração do usuário: dá lugar ao
@@ -1826,8 +1826,8 @@ setup_wayland() {
 }
 
 case "${1:-}" in
-x11) setup_x11; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; migrate_lock_keyboard_theme; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
-wayland) setup_wayland; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; migrate_lock_keyboard_theme; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
+x11) migrate_compositor_off; setup_x11; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; migrate_lock_keyboard_theme; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
+wayland) migrate_compositor_off; setup_wayland; setup_screenshots; setup_kvantum; setup_theme; setup_fastfetch; setup_ashyterm; setup_terminal_helper; setup_gtk_bookmarks; setup_wmcliphist; migrate_lock_keyboard_theme; setup_vscode_titlebar; setup_chromium_frame; setup_webapps; setup_firefox & ;;
 *)
 	echo "uso: ${0##*/} [--reset] x11|wayland" >&2
 	exit 2
