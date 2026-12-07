@@ -5,6 +5,7 @@
 #define _GNU_SOURCE
 #include "big-wm-gamepad.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <libudev.h>
@@ -63,19 +64,37 @@ bwg_keys_are_pad(const unsigned long *keys)
            !TEST_BIT(KEY_A, keys) && !TEST_BIT(KEY_Z, keys) && !TEST_BIT(KEY_ENTER, keys);
 }
 
+/* O phys que o BlueZ dá a um controle Bluetooth no uhid: o endereço do
+ * adaptador, "xx:xx:xx:xx:xx:xx". */
+static int
+is_bt_address(const char *s)
+{
+    if (!s || strlen(s) != 17)
+        return 0;
+    for (int i = 0; i < 17; i++)
+        if (i % 3 == 2 ? s[i] != ':' : !isxdigit((unsigned char)s[i]))
+            return 0;
+    return 1;
+}
+
 int
-bwg_udev_is_pad(const char *joystick, const char *keyboard, const char *devpath, const char *name)
+bwg_udev_is_pad(const char *joystick, const char *keyboard, const char *devpath, const char *name,
+                const char *hid_phys)
 {
     /* Um dispositivo de entrada sem pai (o uinput nunca dá um) fica em
      * /devices/virtual/input; um controle USB tem a interface USB como pai e
      * um Bluetooth, o dispositivo HID (do uhid do BlueZ ou do hidp). O
-     * ID_BUS não separa: o Sunshine declara bluetooth nos seus. */
+     * ID_BUS não separa: o Sunshine declara bluetooth nos seus. Pelo uhid o
+     * Sunshine também cria controles, com o phys "libvirtualhid/uhid/...". */
     static const char virtual_input[] = "/devices/virtual/input/";
+    static const char uhid[] = "/devices/virtual/misc/uhid/";
     /* o controle na tela do big-keyboard (src/gamepad/bk-vpad.c), que o
      * gtklock-keyboard.c desenha por cima do bloqueio */
     static const char big_keyboard[] = "Big WM Virtual Gamepad";
     if (!joystick || strcmp(joystick, "1") != 0 || (keyboard && !strcmp(keyboard, "1")) || !devpath)
         return 0;
+    if (!strncmp(devpath, uhid, sizeof uhid - 1))
+        return is_bt_address(hid_phys);
     return strncmp(devpath, virtual_input, sizeof virtual_input - 1) != 0 ||
            (name && !strncmp(name, big_keyboard, sizeof big_keyboard - 1));
 }
@@ -93,7 +112,12 @@ open_pad(bwg *g, const char *node)
         return -1;
     unsigned long keys[NBITS(KEY_MAX + 1)];
     memset(keys, 0, sizeof keys);
-    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !bwg_keys_are_pad(keys)) {
+    /* sem EVIOCGID, nem o controle de teste nem um da Sony */
+    struct input_id id = { 0 };
+    ioctl(fd, EVIOCGID, &id);
+    int test_pad = id.vendor == BWG_TEST_VENDOR && id.product == BWG_TEST_PRODUCT;
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !bwg_keys_are_pad(keys) ||
+        test_pad != g->test_only) {
         close(fd);
         return -1;
     }
@@ -120,8 +144,7 @@ open_pad(bwg *g, const char *node)
     /* O xpad (Xbox) manda o X como BTN_X (= BTN_NORTH) e o Y como BTN_Y
      * (= BTN_WEST); o hid-playstation segue a posição: □ é BTN_WEST e △ é
      * BTN_NORTH. Sem isto, no DualShock/DualSense □ dava espaço e △ apagava. */
-    struct input_id id;
-    if (ioctl(fd, EVIOCGID, &id) == 0 && id.vendor == 0x054c)
+    if (id.vendor == 0x054c)
         g->pad[idx].positional = 1;
     return 1;
 }
@@ -139,19 +162,22 @@ static int
 is_pad_device(struct udev_device *d)
 {
     struct udev_device *input = udev_device_get_parent_with_subsystem_devtype(d, "input", NULL);
+    /* o phys do HID, que o hid-playstation não copia para o de entrada */
+    struct udev_device *hid = udev_device_get_parent_with_subsystem_devtype(d, "hid", NULL);
     return bwg_udev_is_pad(udev_device_get_property_value(d, "ID_INPUT_JOYSTICK"),
                            udev_device_get_property_value(d, "ID_INPUT_KEYBOARD"), udev_device_get_devpath(d),
-                           input ? udev_device_get_sysattr_value(input, "name") : NULL);
+                           input ? udev_device_get_sysattr_value(input, "name") : NULL,
+                           hid ? udev_device_get_property_value(hid, "HID_PHYS") : NULL);
 }
 
 int
 bwg_open(bwg *g)
 {
     memset(g, 0, sizeof *g);
-    /* Testes: sem os controles da máquina (BIG_WM_LOCK_GAMEPAD=0). */
     const char *env = getenv("BIG_WM_LOCK_GAMEPAD");
     if (env && !strcmp(env, "0"))
         return -1;
+    g->test_only = env && !strcmp(env, "test");
     struct udev *udev = udev_new();
     if (!udev)
         return -1;

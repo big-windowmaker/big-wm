@@ -2,26 +2,34 @@
  *
  * vpad: um controle de teste (uhid) para o teclado da tela de bloqueio, sem
  * hardware. Pelo uhid, como o BlueZ liga um controle Bluetooth: o kernel o
- * cria com um dispositivo HID de pai e o udev o vê como físico (os do
- * uinput, virtuais, a tela de bloqueio não abre). Lê comandos da entrada
- * padrão:
+ * cria com um dispositivo HID de pai e o phys é um endereço Bluetooth (os do
+ * uinput, e os do uhid sem esse phys, a tela de bloqueio não abre). Lê
+ * comandos da entrada padrão:
  *   press A|B|X|Y|LB|RB|START|SELECT|L3   aperta e solta
  *   hat up|down|left|right                 direcional: aperta e solta
  *   stick X Y                              analógico esquerdo (-32768..32767)
  *   sleep MS
- * O dispositivo some quando a entrada termina. Vendor 0x1209 (pid.codes,
- * IDs de teste): não se passa por um controle de verdade.
+ * O dispositivo some quando a entrada termina. A identidade é a de teste
+ * (BWG_TEST_VENDOR:BWG_TEST_PRODUCT), que a tela de bloqueio só abre com
+ * BIG_WM_LOCK_GAMEPAD=test.
+ *   vpad [--phys PHYS | --uinput] [NOME]
+ * --phys troca o endereço Bluetooth (um uhid como o do Sunshine); --uinput
+ * cria um controle do uinput, que ignora os comandos.
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <linux/input.h>
 #include <linux/uhid.h>
+#include <linux/uinput.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "../../session/lockscreen/big-wm-gamepad.h"
 
 /* Gamepad do HID: 15 botões (o hid-input dá ao n.º n o código
  * BTN_GAMEPAD + n - 1), direcional de 8 posições com estado nulo e os
@@ -124,9 +132,56 @@ button(const char *n)
     return -1;
 }
 
-int
-main(void)
+static int
+create_uinput(const char *name)
 {
+    int u = open("/dev/uinput", O_WRONLY | O_CLOEXEC);
+    if (u < 0) {
+        perror("/dev/uinput");
+        return -1;
+    }
+    struct uinput_setup us = { .id = { BUS_USB, BWG_TEST_VENDOR, BWG_TEST_PRODUCT, 1 } };
+    snprintf(us.name, sizeof us.name, "%s", name);
+    struct uinput_abs_setup abs = { .absinfo = { .minimum = -32768, .maximum = 32767 } };
+    int ok = ioctl(u, UI_SET_EVBIT, EV_KEY) == 0 && ioctl(u, UI_SET_EVBIT, EV_ABS) == 0;
+    for (int c = BTN_SOUTH; ok && c <= BTN_THUMBR; c++)
+        ok = ioctl(u, UI_SET_KEYBIT, c) == 0;
+    for (abs.code = ABS_X; ok && abs.code <= ABS_Y; abs.code++)
+        ok = ioctl(u, UI_ABS_SETUP, &abs) == 0;
+    if (!ok || ioctl(u, UI_DEV_SETUP, &us) != 0 || ioctl(u, UI_DEV_CREATE) != 0) {
+        perror("uinput");
+        close(u);
+        return -1;
+    }
+    return u;
+}
+
+int
+main(int argc, char **argv)
+{
+    const char *phys = "02:00:00:00:b1:6c", *name = "Big WM test pad";
+    int uinput = 0, a = 1;
+    if (a + 1 < argc && !strcmp(argv[a], "--phys")) {
+        phys = argv[a + 1];
+        a += 2;
+    } else if (a < argc && !strcmp(argv[a], "--uinput")) {
+        uinput = 1;
+        a++;
+    }
+    if (a < argc)
+        name = argv[a];
+    char line[128];
+    if (uinput) {
+        int u = create_uinput(name);
+        if (u < 0)
+            return 2;
+        fprintf(stderr, "vpad: pronto\n");
+        while (fgets(line, sizeof line, stdin))
+            ;
+        ioctl(u, UI_DEV_DESTROY);
+        close(u);
+        return 0;
+    }
     fd = open("/dev/uhid", O_RDWR | O_CLOEXEC);
     if (fd < 0) {
         perror("/dev/uhid");
@@ -135,22 +190,19 @@ main(void)
     struct uhid_event ev;
     memset(&ev, 0, sizeof ev);
     ev.type = UHID_CREATE2;
-    snprintf((char *)ev.u.create2.name, sizeof ev.u.create2.name, "Big WM test pad");
+    snprintf((char *)ev.u.create2.name, sizeof ev.u.create2.name, "%s", name);
+    snprintf((char *)ev.u.create2.phys, sizeof ev.u.create2.phys, "%s", phys);
     ev.u.create2.rd_size = sizeof descriptor;
     ev.u.create2.bus = BUS_BLUETOOTH;
-    ev.u.create2.vendor = 0x1209;
-    ev.u.create2.product = 0xb16c;
+    ev.u.create2.vendor = BWG_TEST_VENDOR;
+    ev.u.create2.product = BWG_TEST_PRODUCT;
     memcpy(ev.u.create2.rd_data, descriptor, sizeof descriptor);
     if (write(fd, &ev, sizeof ev) != sizeof ev) {
         perror("uhid");
         return 2;
     }
-    /* o udev classifica o dispositivo e quem o vigia o abre: antes disso,
-     * um botão se perderia (um controle de verdade já está ligado) */
-    msleep(1000);
     report();
     fprintf(stderr, "vpad: pronto\n");
-    char line[128];
     while (fgets(line, sizeof line, stdin)) {
         char cmd[16], a1[16] = "", a2[16] = "";
         if (sscanf(line, "%15s %15s %15s", cmd, a1, a2) < 1)
