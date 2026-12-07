@@ -126,7 +126,7 @@ GdkPixbuf.Pixbuf.new_from_file(sys.argv[1])' "$file" 2>/dev/null; then
 		# O formato vem do catálogo (o %s é conferido pelo msgfmt --check).
 		# shellcheck disable=SC2059
 		# xgettext: c-format
-		msg=$(printf "$(_t "Could not open the image: %s")" "$1")
+		printf -v msg "$(_t "Could not open the image: %s")" "$1"
 		echo "${0##*/}: $msg" >&2
 		notify-send -a "Big WindowMaker" -i preferences-desktop-wallpaper "$(_t "Wallpapers")" "$msg" 2>/dev/null
 		exit 1
