@@ -252,7 +252,7 @@ surface_from_pixbuf(GdkPixbuf *pb)
 }
 
 /* Maior imagem (papel de parede ou escolhida) que se decodifica: com a
- * superfície do cairo, menos de 500 MiB. Uma foto de 20000 x 20000 passaria
+ * superfície do cairo, até 512 MiB. Uma foto de 20000 x 20000 passaria
  * de 2,5 GiB e o OOM killer poderia levar o fundo do bloqueio; no lugar
  * dela, o fundo liso. */
 #define MAX_IMAGE_PIXELS (8192 * 8192)
@@ -1587,7 +1587,9 @@ auth_byte(auth_input *in, unsigned char ch)
 {
     panel_state *st = in->st;
     if (ch == '\r' || ch == '\n') {
-        if (st->input && !st->busy) {
+        /* Campo vazio: um Enter a mais (digitado na conferência) não vira
+         * uma tentativa do PAM. */
+        if (st->input && !st->busy && in->len > 0) {
             authproto_send(in->ap, 'p', in->pw, in->len);
             explicit_bzero(in->pw, in->cap);
             in->len = 0;
@@ -1757,8 +1759,19 @@ run_auth(const char *self)
         }
         if (time(NULL) - last > timeout_s)
             break; /* sem teclas: o xsecurelock volta à tela de sessão */
-        /* O authproto antes das teclas: um pedido de senha que chega no
-         * mesmo poll que elas abre o campo antes de elas serem lidas. */
+        if (p[0].revents & (POLLIN | POLLHUP)) {
+            char kb[64];
+            ssize_t n = read(0, kb, sizeof kb);
+            if (n <= 0)
+                break;
+            last = time(NULL);
+            for (ssize_t i = 0; i < n; i++)
+                auth_byte(&in, (unsigned char)kb[i]);
+            explicit_bzero(kb, sizeof kb);
+            st.npw = (int)utf8_chars(pw, in.len);
+            keyboard_state(v.dpy, &st);
+            draw = 1;
+        }
         if (p[1].revents & (POLLIN | POLLHUP)) {
             ssize_t n = read(ap.from, ap.rbuf + ap.rlen, sizeof ap.rbuf - ap.rlen);
             if (n > 0)
@@ -1805,24 +1818,14 @@ run_auth(const char *self)
                 snprintf(st.message, sizeof st.message, "%s", TR(T_WRONG));
                 st.error = 1;
                 st.busy = 0;
+                st.input = 0;
                 st.npw = 0;
+                explicit_bzero(pw, sizeof pw);
+                in.len = 0;
                 prompt[0] = 0;
                 if (authproto_start(&ap, self) != 0)
                     break;
             }
-            draw = 1;
-        }
-        if (p[0].revents & (POLLIN | POLLHUP)) {
-            char kb[64];
-            ssize_t n = read(0, kb, sizeof kb);
-            if (n <= 0)
-                break;
-            last = time(NULL);
-            for (ssize_t i = 0; i < n; i++)
-                auth_byte(&in, (unsigned char)kb[i]);
-            explicit_bzero(kb, sizeof kb);
-            st.npw = (int)utf8_chars(pw, in.len);
-            keyboard_state(v.dpy, &st);
             draw = 1;
         }
         if (have_pad) {
