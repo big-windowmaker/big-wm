@@ -4791,11 +4791,12 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
 				! grep -q 'X Error' "$ls_dir/gone.err" ||
 					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
-				# Só com um controle (uinput, onde o usuário pode criar um): o
-				# primeiro botão abre o teclado, o cursor vai a q e w, Start
-				# entrega "qw" ao authproto, que aceita.
-				# BIG_WM_LOCK_GAMEPAD=0: sem controles, nem o virtual.
-				if [ "${BIG_WM_LOCK_GAMEPAD:-}" != 0 ] && [ -w /dev/uinput ] && cc -std=gnu11 -O2 -Wall -Werror -o "$ls_dir/vpad" tests/lockscreen/vpad.c 2>/dev/null; then
+				# Só com um controle (uhid, onde o usuário pode criar um que o
+				# udev vê como físico): o primeiro botão abre o teclado, o
+				# cursor vai a q e w, Start entrega "qw" ao authproto, que
+				# aceita. Os controles virtuais da máquina (Sunshine) não
+				# entram. BIG_WM_LOCK_GAMEPAD=0: sem controles, nem o de teste.
+				if [ "${BIG_WM_LOCK_GAMEPAD:-}" != 0 ] && [ -w /dev/uhid ] && cc -std=gnu11 -O2 -Wall -Werror -o "$ls_dir/vpad" tests/lockscreen/vpad.c 2>/dev/null; then
 					sed -i 's/= certa ]/= qw ]/' "$ls_dir/helpers/authproto_pam"
 					printf '[Lock]\nKeyboardLayout=br\nKeyboardTouch=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
 					"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &

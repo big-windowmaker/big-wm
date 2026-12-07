@@ -8,6 +8,9 @@
  * como joystick (ID_INPUT_JOYSTICK, os que o logind entrega ao usuário do
  * assento ativo pela tag uaccess) e que têm botões de gamepad; qualquer
  * dispositivo com teclas de letras é recusado, para nunca ler um teclado.
+ * Controles virtuais (uinput: Sunshine, Steam Input) ficam de fora, menos o
+ * do big-keyboard: os fantasmas de um streaming moviam o cursor e seguravam
+ * a inatividade.
  * Nada é gravado nem registrado. Sem polling: descritores para o poll() ou
  * o laço do GLib, mais um prazo para a repetição de uma direção segurada.
  *
@@ -89,10 +92,14 @@ int bwg_timeout(const bwg *g, long long now_ms);
 int bwg_tick(bwg *g, long long now_ms, enum bwg_action *out, int max);
 
 /* Quem entra como controle: pelo udev, ID_INPUT_JOYSTICK=1 sem
- * ID_INPUT_KEYBOARD=1; pelas teclas (o bitmap do EVIOCGBIT(EV_KEY), com
- * KEY_MAX + 1 bits), um botão de gamepad e nenhuma de Q, A, Z e Enter. As
- * duas recusas mantêm o bloqueio e o big-wm-idle longe de um teclado. */
-int bwg_udev_is_pad(const char *joystick, const char *keyboard);
+ * ID_INPUT_KEYBOARD=1 e um pai físico (o DEVPATH fora de
+ * /devices/virtual/input, onde o uinput cria os seus), ou o controle virtual
+ * do big-keyboard (name, o atributo "name" do dispositivo de entrada, começa
+ * com "Big WM Virtual Gamepad"); pelas teclas (o bitmap do EVIOCGBIT(EV_KEY),
+ * com KEY_MAX + 1 bits), um botão de gamepad e nenhuma de Q, A, Z e Enter.
+ * As recusas de teclado mantêm o bloqueio e o big-wm-idle longe de um
+ * teclado. */
+int bwg_udev_is_pad(const char *joystick, const char *keyboard, const char *devpath, const char *name);
 int bwg_keys_are_pad(const unsigned long *keys);
 
 /* Para testes: um descritor que fala o protocolo evdev (sem udev). */

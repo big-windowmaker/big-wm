@@ -64,9 +64,20 @@ bwg_keys_are_pad(const unsigned long *keys)
 }
 
 int
-bwg_udev_is_pad(const char *joystick, const char *keyboard)
+bwg_udev_is_pad(const char *joystick, const char *keyboard, const char *devpath, const char *name)
 {
-    return joystick && !strcmp(joystick, "1") && !(keyboard && !strcmp(keyboard, "1"));
+    /* Um dispositivo de entrada sem pai (o uinput nunca dá um) fica em
+     * /devices/virtual/input; um controle USB tem a interface USB como pai e
+     * um Bluetooth, o dispositivo HID (do uhid do BlueZ ou do hidp). O
+     * ID_BUS não separa: o Sunshine declara bluetooth nos seus. */
+    static const char virtual_input[] = "/devices/virtual/input/";
+    /* o controle na tela do big-keyboard (src/gamepad/bk-vpad.c), que o
+     * gtklock-keyboard.c desenha por cima do bloqueio */
+    static const char big_keyboard[] = "Big WM Virtual Gamepad";
+    if (!joystick || strcmp(joystick, "1") != 0 || (keyboard && !strcmp(keyboard, "1")) || !devpath)
+        return 0;
+    return strncmp(devpath, virtual_input, sizeof virtual_input - 1) != 0 ||
+           (name && !strncmp(name, big_keyboard, sizeof big_keyboard - 1));
 }
 
 static int
@@ -127,8 +138,10 @@ remove_pad(bwg *g, int i)
 static int
 is_pad_device(struct udev_device *d)
 {
+    struct udev_device *input = udev_device_get_parent_with_subsystem_devtype(d, "input", NULL);
     return bwg_udev_is_pad(udev_device_get_property_value(d, "ID_INPUT_JOYSTICK"),
-                           udev_device_get_property_value(d, "ID_INPUT_KEYBOARD"));
+                           udev_device_get_property_value(d, "ID_INPUT_KEYBOARD"), udev_device_get_devpath(d),
+                           input ? udev_device_get_sysattr_value(input, "name") : NULL);
 }
 
 int

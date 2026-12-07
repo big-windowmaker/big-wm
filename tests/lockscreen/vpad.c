@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  *
- * vpad: um controle virtual (uinput) para testar o teclado da tela de
- * bloqueio com um "joystick" sem hardware. Lê comandos da entrada padrão:
+ * vpad: um controle de teste (uhid) para o teclado da tela de bloqueio, sem
+ * hardware. Pelo uhid, como o BlueZ liga um controle Bluetooth: o kernel o
+ * cria com um dispositivo HID de pai e o udev o vê como físico (os do
+ * uinput, virtuais, a tela de bloqueio não abre). Lê comandos da entrada
+ * padrão:
  *   press A|B|X|Y|LB|RB|START|SELECT|L3   aperta e solta
  *   hat up|down|left|right                 direcional: aperta e solta
  *   stick X Y                              analógico esquerdo (-32768..32767)
@@ -11,32 +14,89 @@
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
-#include <linux/uinput.h>
+#include <linux/input.h>
+#include <linux/uhid.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
+
+/* Gamepad do HID: 15 botões (o hid-input dá ao n.º n o código
+ * BTN_GAMEPAD + n - 1), direcional de 8 posições com estado nulo e os
+ * analógicos X, Y, Rx, Ry de 16 bits. */
+static const uint8_t descriptor[] = {
+    0x05, 0x01,       /* Usage Page (Generic Desktop) */
+    0x09, 0x05,       /* Usage (Game Pad) */
+    0xa1, 0x01,       /* Collection (Application) */
+    0x05, 0x09,       /*   Usage Page (Button) */
+    0x19, 0x01,       /*   Usage Minimum (1) */
+    0x29, 0x0f,       /*   Usage Maximum (15) */
+    0x15, 0x00,       /*   Logical Minimum (0) */
+    0x25, 0x01,       /*   Logical Maximum (1) */
+    0x75, 0x01,       /*   Report Size (1) */
+    0x95, 0x0f,       /*   Report Count (15) */
+    0x81, 0x02,       /*   Input (Data, Variable, Absolute) */
+    0x95, 0x01,       /*   Report Count (1) */
+    0x81, 0x03,       /*   Input (Constant): o 16.º bit */
+    0x05, 0x01,       /*   Usage Page (Generic Desktop) */
+    0x09, 0x39,       /*   Usage (Hat Switch) */
+    0x15, 0x00,       /*   Logical Minimum (0) */
+    0x25, 0x07,       /*   Logical Maximum (7) */
+    0x35, 0x00,       /*   Physical Minimum (0) */
+    0x46, 0x3b, 0x01, /*   Physical Maximum (315) */
+    0x65, 0x14,       /*   Unit (graus) */
+    0x75, 0x04,       /*   Report Size (4) */
+    0x95, 0x01,       /*   Report Count (1) */
+    0x81, 0x42,       /*   Input (Data, Variable, Absolute, Null State) */
+    0x65, 0x00,       /*   Unit (nenhuma) */
+    0x81, 0x03,       /*   Input (Constant): o resto do byte */
+    0x09, 0x30,       /*   Usage (X) */
+    0x09, 0x31,       /*   Usage (Y) */
+    0x09, 0x33,       /*   Usage (Rx) */
+    0x09, 0x34,       /*   Usage (Ry) */
+    0x16, 0x00, 0x80, /*   Logical Minimum (-32768) */
+    0x26, 0xff, 0x7f, /*   Logical Maximum (32767) */
+    0x75, 0x10,       /*   Report Size (16) */
+    0x95, 0x04,       /*   Report Count (4) */
+    0x81, 0x02,       /*   Input (Data, Variable, Absolute) */
+    0xc0,             /* End Collection */
+};
+
+/* O relatório: botões (bit n - 1), direcional (8 = solto), X, Y, Rx, Ry. */
+static struct {
+    unsigned buttons;
+    int hat;
+    int axis[4];
+} state = { 0, 8, { 0, 0, 0, 0 } };
 
 static int fd;
 
 static void
-emit(int type, int code, int value)
+send_event(const struct uhid_event *ev)
 {
-    struct input_event e;
-    memset(&e, 0, sizeof e);
-    e.type = (unsigned short)type;
-    e.code = (unsigned short)code;
-    e.value = value;
-    if (write(fd, &e, sizeof e) != sizeof e)
-        perror("write");
+    if (write(fd, ev, sizeof *ev) != sizeof *ev)
+        perror("uhid");
 }
 
 static void
-syn(void)
+report(void)
 {
-    emit(EV_SYN, SYN_REPORT, 0);
+    struct uhid_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = UHID_INPUT2;
+    uint8_t *d = ev.u.input2.data;
+    d[0] = (uint8_t)(state.buttons & 0xff);
+    d[1] = (uint8_t)(state.buttons >> 8);
+    d[2] = (uint8_t)state.hat;
+    for (int i = 0; i < 4; i++) {
+        uint16_t v = (uint16_t)state.axis[i];
+        d[3 + 2 * i] = (uint8_t)(v & 0xff);
+        d[4 + 2 * i] = (uint8_t)(v >> 8);
+    }
+    ev.u.input2.size = 11;
+    send_event(&ev);
 }
 
 static void
@@ -46,97 +106,84 @@ msleep(int ms)
     nanosleep(&ts, NULL);
 }
 
+/* O botão do HID que vira cada código do evdev (BTN_GAMEPAD + n - 1). */
 static int
 button(const char *n)
 {
-    static const struct { const char *name; int code; } t[] = {
-        { "A", BTN_SOUTH }, { "B", BTN_EAST }, { "X", BTN_NORTH }, { "Y", BTN_WEST },
-        { "LB", BTN_TL }, { "RB", BTN_TR }, { "START", BTN_START }, { "SELECT", BTN_SELECT },
+    static const struct {
+        const char *name;
+        int code;
+    } t[] = {
+        { "A", BTN_SOUTH }, { "B", BTN_EAST },     { "X", BTN_NORTH },        { "Y", BTN_WEST },
+        { "LB", BTN_TL },   { "RB", BTN_TR },      { "START", BTN_START },    { "SELECT", BTN_SELECT },
         { "L3", BTN_THUMBL }, { "MODE", BTN_MODE },
     };
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++)
         if (!strcmp(t[i].name, n))
-            return t[i].code;
+            return t[i].code - BTN_GAMEPAD + 1;
     return -1;
-}
-
-static void
-absax(int code, int min, int max)
-{
-    struct uinput_abs_setup a;
-    memset(&a, 0, sizeof a);
-    a.code = (unsigned short)code;
-    a.absinfo.minimum = min;
-    a.absinfo.maximum = max;
-    ioctl(fd, UI_SET_ABSBIT, code);
-    ioctl(fd, UI_ABS_SETUP, &a);
 }
 
 int
 main(void)
 {
-    fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    fd = open("/dev/uhid", O_RDWR | O_CLOEXEC);
     if (fd < 0) {
-        perror("/dev/uinput");
+        perror("/dev/uhid");
         return 2;
     }
-    ioctl(fd, UI_SET_EVBIT, EV_KEY);
-    ioctl(fd, UI_SET_EVBIT, EV_ABS);
-    const char *names[] = { "A", "B", "X", "Y", "LB", "RB", "START", "SELECT", "L3", "MODE" };
-    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
-        ioctl(fd, UI_SET_KEYBIT, button(names[i]));
-    absax(ABS_X, -32768, 32767);
-    absax(ABS_Y, -32768, 32767);
-    absax(ABS_RX, -32768, 32767);
-    absax(ABS_RY, -32768, 32767);
-    absax(ABS_HAT0X, -1, 1);
-    absax(ABS_HAT0Y, -1, 1);
-    struct uinput_setup us;
-    memset(&us, 0, sizeof us);
-    us.id.bustype = BUS_USB;
-    us.id.vendor = 0x1209;
-    us.id.product = 0xb16c;
-    snprintf(us.name, sizeof us.name, "Big WM test pad");
-    if (ioctl(fd, UI_DEV_SETUP, &us) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
-        perror("uinput");
+    struct uhid_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = UHID_CREATE2;
+    snprintf((char *)ev.u.create2.name, sizeof ev.u.create2.name, "Big WM test pad");
+    ev.u.create2.rd_size = sizeof descriptor;
+    ev.u.create2.bus = BUS_BLUETOOTH;
+    ev.u.create2.vendor = 0x1209;
+    ev.u.create2.product = 0xb16c;
+    memcpy(ev.u.create2.rd_data, descriptor, sizeof descriptor);
+    if (write(fd, &ev, sizeof ev) != sizeof ev) {
+        perror("uhid");
         return 2;
     }
     /* o udev classifica o dispositivo e quem o vigia o abre: antes disso,
      * um botão se perderia (um controle de verdade já está ligado) */
     msleep(1000);
+    report();
     fprintf(stderr, "vpad: pronto\n");
     char line[128];
     while (fgets(line, sizeof line, stdin)) {
         char cmd[16], a1[16] = "", a2[16] = "";
         if (sscanf(line, "%15s %15s %15s", cmd, a1, a2) < 1)
             continue;
-        if (!strcmp(cmd, "press") && button(a1) >= 0) {
-            emit(EV_KEY, button(a1), 1);
-            syn();
+        if (!strcmp(cmd, "press") && button(a1) > 0) {
+            state.buttons |= 1u << (button(a1) - 1);
+            report();
             msleep(40);
-            emit(EV_KEY, button(a1), 0);
-            syn();
+            state.buttons &= ~(1u << (button(a1) - 1));
+            report();
         } else if (!strcmp(cmd, "hat")) {
-            int x = !strcmp(a1, "left") ? -1 : !strcmp(a1, "right") ? 1 : 0;
-            int y = !strcmp(a1, "up") ? -1 : !strcmp(a1, "down") ? 1 : 0;
-            emit(EV_ABS, ABS_HAT0X, x);
-            emit(EV_ABS, ABS_HAT0Y, y);
-            syn();
+            /* posições do HID, de 45 em 45 graus a partir de cima */
+            static const char *const hat[] = { "up", "", "right", "", "down", "", "left" };
+            for (int i = 0; i < 7; i += 2)
+                if (!strcmp(a1, hat[i]))
+                    state.hat = i;
+            report();
             msleep(40);
-            emit(EV_ABS, ABS_HAT0X, 0);
-            emit(EV_ABS, ABS_HAT0Y, 0);
-            syn();
+            state.hat = 8;
+            report();
         } else if (!strcmp(cmd, "stick")) {
-            emit(EV_ABS, ABS_X, atoi(a1));
-            emit(EV_ABS, ABS_Y, atoi(a2));
-            syn();
+            state.axis[0] = atoi(a1);
+            state.axis[1] = atoi(a2);
+            report();
         } else if (!strcmp(cmd, "sleep")) {
             msleep(atoi(a1));
             continue;
         }
         msleep(60); /* o tempo de uma pessoa entre dois botões */
     }
-    ioctl(fd, UI_DEV_DESTROY);
+    memset(&ev, 0, sizeof ev);
+    ev.type = UHID_DESTROY;
+    send_event(&ev);
     close(fd);
     return 0;
 }
