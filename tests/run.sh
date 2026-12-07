@@ -13,6 +13,11 @@ cd "$(dirname "$0")/.." || exit 1
 # ferramentas do X11 (zoom, localizar o ponteiro) se recusavam: os testes
 # escolhem a sessão por conta própria.
 unset WAYLAND_DISPLAY XDG_SESSION_TYPE
+# Tudo o que os testes e os programas testados criam no diretório temporário
+# fica num só, apagado na saída.
+scratch=$(mktemp -d) || exit 1
+export TMPDIR=$scratch
+trap 'rm -rf "$scratch"' EXIT
 
 failures=0
 fail() {
@@ -96,7 +101,6 @@ pass "autostart restrito às sessões Big WindowMaker"
 # 5. Instalação: nada fora dos caminhos permitidos. O Big WindowMaker não
 #    pode tocar /etc/skel, binários do Window Maker nem arquivos de outros pacotes.
 destdir=$(mktemp -d)
-trap 'rm -rf "$destdir"' EXIT
 if make -s install DESTDIR="$destdir" >/dev/null; then
 	pass "make install"
 	# As ferramentas leem as traduções do domínio big-wm daqui (não do
@@ -1200,8 +1204,8 @@ export BIGWM_TEST_PWD=$PWD
 export -f gsettings dconf systemctl dbus-update-activation-environment dunstctl pgrep logger big-wm-theme big-wm-wprefs-sync
 env -i DISPLAY=:bigwm-test sleep 600 </dev/null >/dev/null 2>&1 &
 export BIGWM_TEST_DUNST_PID=$!
-# shellcheck disable=SC2064 # $destdir e o PID valem já.
-trap "kill $BIGWM_TEST_DUNST_PID 2>/dev/null; rm -rf '$destdir'" EXIT
+# shellcheck disable=SC2064 # $scratch e o PID valem já.
+trap "kill $BIGWM_TEST_DUNST_PID 2>/dev/null; rm -rf '$scratch'" EXIT
 theme_env=(DISPLAY=:bigwm-test HOME="$th_home" XDG_CONFIG_HOME="$th_home/.config" XDG_DATA_HOME="$th_home/.local/share" XDG_RUNTIME_DIR="$th/run"
 	BIGWM_LIBDIR="$PWD/session/lib" BIGWM_DATADIR="$destdir/usr/share/big-wm"
 	BIGWM_WMSTYLES="$destdir/usr/share/WindowMaker/Styles" BIGWM_KVANTUMDIR="$th/kvantum"
