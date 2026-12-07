@@ -70,7 +70,10 @@ mudam no WPrefs (menu **Configurações**).
   A escolha muda o Window Maker, os aplicativos GTK e Qt, o Dock com Abas e
   as notificações, e vale nas duas sessões.
 - **Papel de parede e ícones** ficam em **Aparência**. Em computadores antigos, **Configurações > Efeitos
-  visuais** desliga as sombras e transparências e gasta menos CPU.
+  visuais** desliga as sombras e transparências e gasta menos CPU. A escolha
+  vale só no Big WindowMaker: o picom desligado no XFCE ou em outro desktop
+  (o `~/.config/autostart/picom.desktop` com `Hidden=true`) não desliga os
+  efeitos aqui, e o desligado aqui não muda os outros desktops.
 - **Monitores:** **Configurações > Monitores**. O arranjo escolhido volta no
   próximo login e quando um monitor é ligado ou desligado.
 
