@@ -97,6 +97,15 @@ static pid_t parent_of(pid_t pid)
     return ppid;
 }
 
+static bool interpreter(const char *name)
+{
+    static const char *const names[] = { "sh", "bash", "dash", "zsh", "env", "perl" };
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+        if (!strcmp(name, names[i]))
+            return true;
+    return !strncmp(name, "python", 6);
+}
+
 /* O processo é da sessão (ou de outro usuário, ou um ancestral deste)? */
 static bool protected_pid(pid_t pid)
 {
@@ -123,14 +132,20 @@ static bool protected_pid(pid_t pid)
         if (protected_name(b ? b + 1 : buf))
             return true;
     }
-    /* scripts: os primeiros argumentos do interpretador */
+    /* O nome do programa e, num interpretador, o script dele; os arquivos
+     * que um programa comum abre ("mpv wm-intro.mkv") não contam. */
     n = read_proc(pid, "cmdline", buf, sizeof buf);
-    for (ssize_t i = 0, arg = 0; n > 0 && i < n && arg < 3; arg++) {
+    for (ssize_t i = 0; n > 0 && i < n;) {
         const char *a = &buf[i];
         const char *b = strrchr(a, '/');
-        if (*a != '-' && protected_name(b ? b + 1 : a))
-            return true;
+        const char *name = b ? b + 1 : a;
         i += (ssize_t)strlen(a) + 1;
+        if (*a == '-')
+            continue;
+        if (protected_name(name))
+            return true;
+        if (!interpreter(name))
+            break;
     }
     return false;
 }

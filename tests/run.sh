@@ -3631,13 +3631,25 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		xk_portal=$!
 		"$xk/firefox" 30 &
 		xk_app=$!
+		# Um arquivo aberto com nome de programa da sessão não protege o
+		# aplicativo; o script de um interpretador, sim.
+		ln -s "$(command -v tail)" "$xk/mpv"
+		: >"$xk/big-wm-shot.png"
+		"$xk/mpv" -f "$xk/big-wm-shot.png" &
+		xk_data=$!
+		printf 'sleep 30\n' >"$xk/big-wm-tray"
+		bash "$xk/big-wm-tray" &
+		xk_script=$!
 		for _ in {1..50}; do
-			[ "$(<"/proc/$xk_portal/comm")" = xdg-desktop-por ] && [ "$(<"/proc/$xk_app/comm")" = firefox ] && break
+			[ "$(<"/proc/$xk_portal/comm")" = xdg-desktop-por ] && [ "$(<"/proc/$xk_app/comm")" = firefox ] &&
+				[ "$(tr '\0' ' ' <"/proc/$xk_data/cmdline")" = "$xk/mpv -f $xk/big-wm-shot.png " ] &&
+				[ "$(tr '\0' ' ' <"/proc/$xk_script/cmdline")" = "bash $xk/big-wm-tray " ] && break
 			sleep 0.1
 		done
-		[ "$("$xk/xk" --protected-pid 1 $$ "$xk_portal" "$xk_app" 0 abc | tr '\n' ' ')" = \
-			"1 protegido $$ protegido $xk_portal protegido $xk_app livre 0 protegido abc protegido " ] ||
-			fail "big-wm-xkill: recusa por PID (PID 1, ancestral, portal, firefox, inválidos)"
+		[ "$("$xk/xk" --protected-pid 1 $$ "$xk_portal" "$xk_app" "$xk_data" "$xk_script" 0 abc | tr '\n' ' ')" = \
+			"1 protegido $$ protegido $xk_portal protegido $xk_app livre $xk_data livre $xk_script protegido 0 protegido abc protegido " ] ||
+			fail "big-wm-xkill: recusa por PID (PID 1, ancestral, portal, firefox, arquivo com nome da sessão, script, inválidos)"
+		kill "$xk_data" "$xk_script" 2>/dev/null
 		xk_root=$(python3 -I -c '
 import os
 up, p = set(), os.getpid()
