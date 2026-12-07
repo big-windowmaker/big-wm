@@ -9,8 +9,9 @@
  *   hat up|down|left|right                 direcional: aperta e solta
  *   stick X Y                              analógico esquerdo (-32768..32767)
  *   sleep MS
- * O dispositivo some quando a entrada termina. Vendor 0x1209 (pid.codes,
- * IDs de teste): não se passa por um controle de verdade.
+ * O dispositivo some quando a entrada termina. A identidade é a de teste
+ * (BWG_TEST_VENDOR:BWG_TEST_PRODUCT), que a tela de bloqueio só abre com
+ * BIG_WM_LOCK_GAMEPAD=test.
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
@@ -22,6 +23,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "../../session/lockscreen/big-wm-gamepad.h"
 
 /* Gamepad do HID: 15 botões (o hid-input dá ao n.º n o código
  * BTN_GAMEPAD + n - 1), direcional de 8 posições com estado nulo e os
@@ -139,8 +142,8 @@ main(void)
     snprintf((char *)ev.u.create2.phys, sizeof ev.u.create2.phys, "02:00:00:00:b1:6c");
     ev.u.create2.rd_size = sizeof descriptor;
     ev.u.create2.bus = BUS_BLUETOOTH;
-    ev.u.create2.vendor = 0x1209;
-    ev.u.create2.product = 0xb16c;
+    ev.u.create2.vendor = BWG_TEST_VENDOR;
+    ev.u.create2.product = BWG_TEST_PRODUCT;
     memcpy(ev.u.create2.rd_data, descriptor, sizeof descriptor);
     if (write(fd, &ev, sizeof ev) != sizeof ev) {
         perror("uhid");

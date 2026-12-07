@@ -4396,6 +4396,25 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 		session/lockscreen/big-wm-gamepad.c "${ls_ldlibs[@]}" -lm &&
 		"$ls_dir/test-gamepad" >/dev/null ||
 		fail "big-wm-gamepad: botões, direcional, analógicos, gatilhos, repetição, desligar, navegação"
+	# Os controles de teste (tests/lockscreen/vpad.c) têm uma identidade que
+	# só o BIG_WM_LOCK_GAMEPAD=test aceita, mas o bloqueio instalado pode ser
+	# mais antigo: nenhum é criado com um bloqueio do usuário rodando.
+	user_lock() {
+		local pids
+		pids=$(pgrep -d ' ' -u "$UID" -x 'xsecurelock|gtklock|swaylock|i3lock') || return 1
+		echo "um bloqueio do usuário roda (PID $pids)"
+	}
+	if pad_skip=$(user_lock); then
+		:
+	elif [ "${BIG_WM_LOCK_GAMEPAD:-}" = 0 ]; then
+		pad_skip="BIG_WM_LOCK_GAMEPAD=0"
+	elif [ ! -w /dev/uhid ]; then
+		pad_skip="sem /dev/uhid gravável"
+	elif ! cc -std=gnu11 -O2 -Wall -Wextra -Werror -o "$ls_dir/vpad" tests/lockscreen/vpad.c; then
+		fail "vpad (o controle de teste) não compila"
+		pad_skip="o vpad não compila"
+	fi
+	[ -z "$pad_skip" ] || echo "aviso: controles de teste pulados: $pad_skip" >&2
 	# Teclado do big-keyboard na senha: só teclas de senha, Shift/AltGr de um
 	# toque e travados, Caps, teclas mortas, layouts, símbolos, repetição,
 	# controle (cursor e modo apontar) e a tecla morta apagada no fim.
@@ -4528,7 +4547,8 @@ sys.exit(0 if d[25] == 2 and all(abs(a - b) <= 2 for a, b in zip(pixel, (0xc8, 0
 				# shellcheck disable=SC2031
 				DISPLAY=":$(cat "$ls_dir/dpy")"
 				# shellcheck disable=SC2031
-				export DISPLAY XDG_CONFIG_HOME=$ls_dir/cfg
+				# Nenhum controle da máquina: só o de teste.
+				export DISPLAY XDG_CONFIG_HOME=$ls_dir/cfg BIG_WM_LOCK_GAMEPAD=test
 				# Um teste novo: sem marcas nem registros do anterior.
 				auth_reset() {
 					rm -f "$AUTH_LOG.asked" "$AUTH_LOG.go" "$AUTH_LOG.started" "$AUTH_LOG.first"
@@ -4802,12 +4822,10 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
 				! grep -q 'X Error' "$ls_dir/gone.err" ||
 					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
-				# Só com um controle (uhid, onde o usuário pode criar um que o
-				# udev vê como físico): o primeiro botão abre o teclado, o
+				# Com o controle de teste: o primeiro botão abre o teclado, o
 				# cursor vai a q e w, Start entrega "qw" ao authproto, que
-				# aceita. Os controles virtuais da máquina (Sunshine) não
-				# entram. BIG_WM_LOCK_GAMEPAD=0: sem controles, nem o de teste.
-				if [ "${BIG_WM_LOCK_GAMEPAD:-}" != 0 ] && [ -w /dev/uhid ] && cc -std=gnu11 -O2 -Wall -Werror -o "$ls_dir/vpad" tests/lockscreen/vpad.c 2>/dev/null; then
+				# aceita.
+				if [ -z "$pad_skip" ] && ! pad_skip=$(user_lock); then
 					sed -i 's/= certa ]/= qw ]/' "$ls_dir/helpers/authproto_pam"
 					printf '[Lock]\nKeyboardLayout=br\nKeyboardTouch=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
 					"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
@@ -4817,6 +4835,8 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 					for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 					kill -0 "$au" 2>/dev/null && { kill "$au"; echo "FALHOU: o controle não desbloqueou (auth_big_wm continua)" >&2; exit 1; }
 					wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha digitada pelo controle" >&2; exit 1; }
+				else
+					echo "aviso: controle no auth_big_wm pulado: $pad_skip" >&2
 				fi
 				kill "$holder" 2>/dev/null
 			) || fail "big-wm-lockscreen: conversa do auth_big_wm com o authproto (teclado, controle)"

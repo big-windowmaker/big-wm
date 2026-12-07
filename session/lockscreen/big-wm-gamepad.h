@@ -71,7 +71,14 @@ typedef struct bwg {
     unsigned generation;    /* muda quando um controle entra ou sai */
     int no_stick_nav;       /* o analógico esquerdo não move o cursor (modo apontar) */
     int last;               /* índice do controle que mandou o último evento */
+    int test_only;          /* BIG_WM_LOCK_GAMEPAD=test: só o controle de teste */
 } bwg;
+
+/* O controle de teste (tests/lockscreen/vpad.c) só entra com
+ * BIG_WM_LOCK_GAMEPAD=test, que recusa todos os outros: um teste nunca move
+ * o bloqueio de verdade, nem lê os controles da máquina. */
+#define BWG_TEST_VENDOR 0x1209 /* pid.codes */
+#define BWG_TEST_PRODUCT 0xb16c
 
 /* Abre os controles presentes e o monitor do udev. Retorna o número de
  * controles (0 é normal: o monitor avisa quando um for ligado), -1 sem udev

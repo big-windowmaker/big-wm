@@ -112,7 +112,12 @@ open_pad(bwg *g, const char *node)
         return -1;
     unsigned long keys[NBITS(KEY_MAX + 1)];
     memset(keys, 0, sizeof keys);
-    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !bwg_keys_are_pad(keys)) {
+    /* sem EVIOCGID, nem o controle de teste nem um da Sony */
+    struct input_id id = { 0 };
+    ioctl(fd, EVIOCGID, &id);
+    int test_pad = id.vendor == BWG_TEST_VENDOR && id.product == BWG_TEST_PRODUCT;
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !bwg_keys_are_pad(keys) ||
+        test_pad != g->test_only) {
         close(fd);
         return -1;
     }
@@ -139,8 +144,7 @@ open_pad(bwg *g, const char *node)
     /* O xpad (Xbox) manda o X como BTN_X (= BTN_NORTH) e o Y como BTN_Y
      * (= BTN_WEST); o hid-playstation segue a posição: □ é BTN_WEST e △ é
      * BTN_NORTH. Sem isto, no DualShock/DualSense □ dava espaço e △ apagava. */
-    struct input_id id;
-    if (ioctl(fd, EVIOCGID, &id) == 0 && id.vendor == 0x054c)
+    if (id.vendor == 0x054c)
         g->pad[idx].positional = 1;
     return 1;
 }
@@ -170,10 +174,10 @@ int
 bwg_open(bwg *g)
 {
     memset(g, 0, sizeof *g);
-    /* Testes: sem os controles da máquina (BIG_WM_LOCK_GAMEPAD=0). */
     const char *env = getenv("BIG_WM_LOCK_GAMEPAD");
     if (env && !strcmp(env, "0"))
         return -1;
+    g->test_only = env && !strcmp(env, "test");
     struct udev *udev = udev_new();
     if (!udev)
         return -1;
