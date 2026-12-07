@@ -489,13 +489,12 @@ convertido do Window Maker na sessão Wayland ("SessÃ£o"). A 1.1.0
 (01/12/2026) traz a inatividade (`big-wm-idle`: vídeos, jogos e o controle
 mantêm a tela ligada; escurecer antes do bloqueio; monitor, bloqueio e
 suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
-`~/.cache/big-wm-crash`. A 1.2.0 (07/12/2026) é a revisão completa da sessão:
-bloqueio sem caminhos que desbloqueiem sem a senha e sem ler controles
-virtuais (Sunshine, Steam Input), notificações que não travam com imagens ou
-arquivos hostis, histórico da área de transferência que não se perde num erro
-passageiro, um só leitor de property lists, comandos dos menus e do Dock com
-aspas, picom e hooks que não mudam outros desktops, AirPlay só na rede local e
-"Relatar problema" sem IPs nem números de série.
+`~/.cache/big-wm-crash`. A 1.2.0 (07/12/2026) deixa o bloqueio mais robusto
+(ignora controles virtuais como os do Sunshine e do Steam Input), protege as
+notificações e o histórico da área de transferência contra imagens, arquivos e
+erros que os travavam ou apagavam, põe aspas nos comandos dos menus e do Dock,
+não muda o picom nem o login de outros desktops, abre o AirPlay só para a rede
+local e tira IPs e números de série do "Relatar problema".
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -537,7 +536,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Função | Pacotes |
 |---|---|
 | Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.3.1-3` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
-| Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `gettext` |
+| Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
 | Notificações, polkit e bandeja | `dunst` `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
 | Bloqueio | `big-wm-lockscreen` `xsecurelock` `xss-lock` `i3lock` (reserva) |
@@ -581,7 +580,7 @@ do XWayland).
 | `big-wm-welcome` | `python` `python-gobject` `python-cairo` `gtk3` `glib2` `gdk-pixbuf2` `librsvg` `xdg-utils` `big-wm-session` |
 | `big-wm-lockscreen` | `glibc` `libx11` `libxext` `libxi` `libxrandr` `cairo` `pango` `harfbuzz` `gdk-pixbuf2` `glycin` `glib2` `fontconfig` `hicolor-icon-theme` `gtk3` `at-spi2-core` `zlib` `systemd-libs` `libxss` `wayland` |
 | `big-wm-locate-pointer` | `glibc` `libx11` `libxi` `libxfixes` `libxext` `libxcursor` `libxrandr` `libxres` |
-| `big-wm-zoom` | `bash` `glibc` `libxcb` `xcb-util-keysyms` `libev` `pixman` `picom>=13` `xorg-xrandr` |
+| `big-wm-zoom` | `glibc` `libxcb` `xcb-util-keysyms` `libev` `pixman` `picom>=13` `big-wm-session` (mesma versão) |
 | `big-wm-name` | `bash` `sed` `grep` |
 | `grub-theme-big-wm` | `grub` `bash` `coreutils` `util-linux` `findutils` |
 | `plymouth-theme-big-wm` | `plymouth` `gsfonts` `bash` |
@@ -669,7 +668,7 @@ flowchart LR
   `OnlyShowIn=WindowMaker;` e/ou `wlmaker;`; os testes garantem isso e também
   que nada é instalado fora dos caminhos do projeto.
 - **Instalar não muda o sistema.** Os pacotes da sessão não têm scripts de
-  instalação e nenhum hook chama o pacman. Os hooks agem em casos precisos: o
+  instalação e nenhum hook instala pacotes. Os hooks agem em casos precisos: o
   do `big-wm-name` mantém o nome do sistema (e o devolve ao remover), o
   `big-wm-display-manager` troca o wdm ou o lightdm removido por outra tela
   de login só quando o boot cairia no console, e o `big-wm-blender-hip` só
