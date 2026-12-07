@@ -78,7 +78,9 @@ package_big-wm-session() {
 	        'etc/xdg/windowmaker-xdg-terminals.list' 'etc/xdg/wlmaker-xdg-terminals.list')
 	depends=(
 		'big-wm-themes'
-		'big-wm-locate-pointer' # sacudir o mouse para achar o ponteiro (menu Configurações)
+		# Sacudir o mouse para achar o ponteiro (menu Configurações); a mesma
+		# versão: o big-wm-kill recusa pelo big-wm-xkill --protected-pid.
+		"big-wm-locate-pointer=${epoch}:${pkgver}-${pkgrel}"
 		# Notificações: balões que nunca tiram o foco, central com histórico e
 		# Não perturbe no sininho da bandeja (o big-wm-notifyd escolhe)
 		'big-wm-notifications'
