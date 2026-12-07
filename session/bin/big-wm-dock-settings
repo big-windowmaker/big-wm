@@ -160,7 +160,8 @@ def set_window_icon(key, icon, path=None):
                     break
             i += 1
         body = text[start + 1:i]
-        body = re.sub(r'\s*\b(Icon|AlwaysUserIcon)\s*=\s*("(\\.|[^"\\])*"|[^;]*);', '', body)
+        body = re.sub(r'\s*"?\b(Icon|AlwaysUserIcon)"?\s*=\s*("(\\.|[^"\\])*"|[^;]*);', '', body,
+                      flags=re.IGNORECASE)
         text = text[:start + 1] + '\n    ' + line + body + text[i:]
     elif text.strip().endswith('}'):
         i = text.rstrip().rfind('}')

@@ -175,9 +175,9 @@ class X11(Base):
         self.assertNotIn("wmusic.DockApp", small)
         self.assertEqual(small["d4.DockApp"], ["0,4"])
         self.assert_wings(self.state)
-        # Sem lugar numa das listas: tenta de novo no próximo login.
-        self.assertFalse(os.path.exists(os.path.join(self.config, "big-wm", "migrations",
-                                                     "dock-audio-2026-11-x11")))
+        # Só a lista carregada nesta altura decide: a de 600 fica sem lugar.
+        self.assertTrue(os.path.exists(os.path.join(self.config, "big-wm", "migrations",
+                                                    "dock-audio-2026-11-x11")))
 
     def test_restore(self):
         dock = [LOGO, app("wmusic.DockApp", "wmusic", "0,1"), CLOCK, TRAY, CPU,
@@ -200,7 +200,7 @@ class X11(Base):
         self.assertEqual(self.read(os.path.join(self.config, "big-wm", "dock-audio-restore")), "wayland\n")
 
     def test_restore_waits_for_room(self):
-        """Guards: regression: a restore that does not fit stays requested."""
+        """Guards: regression: restore waits only for room in the Dock this screen loads."""
         default = self.read(os.path.join(ROOT, "data", "GNUstep", "Defaults", "WMState"))
         self.write(self.state, default)
         self.run_helper("--restore")
@@ -211,6 +211,26 @@ class X11(Base):
         self.assertEqual(self.read(restore), "x11\nwayland\n")
         self.run_helper("x11")
         self.assertEqual(self.read(restore), "wayland\n")
+
+    def test_restore_once_despite_stale_height(self):
+        """Guards: regression: a list of another screen height never keeps restore pending."""
+        stale = [LOGO] + [app(f"d{i}.DockApp", f"d{i}", f"0,{i}") for i in range(1, 11)]
+        stale[2] = TRAY
+        self.write(self.state, wmstate([LOGO, CLOCK, TRAY, WMIX, CPU, MEM], per_height=("768", stale)))
+        self.run_helper("--restore")
+        self.run_helper("x11")
+        text = self.read(self.state)
+        pos = dock_positions(text)
+        self.assertEqual(pos["wmpulsemixer.WmPulseMixer"], ["0,3"])
+        self.assertEqual(pos["wmusic.DockApp"], ["0,4"])
+        self.assertEqual(dock_positions(text, "Applications768"), dock_positions(wmstate(stale), "Applications"))
+        restore = os.path.join(self.config, "big-wm", "dock-audio-restore")
+        self.assertEqual(self.read(restore), "wayland\n")
+        # O usuário põe o wmusic em outro lugar: o próximo login não o desfaz.
+        moved = text.replace('Name = wmusic.DockApp;', 'Name = wmusic.DockApp;\n        Moved = Yes;')
+        self.write(self.state, moved)
+        self.run_helper("x11")
+        self.assertEqual(self.read(self.state), moved)
 
     def test_restore_default_is_default(self):
         """Guards: persisted data: restore gives the shipped X11 Dock order."""
