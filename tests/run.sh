@@ -408,6 +408,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" || fail "Config.plist gerado inválido"
 	grep -q 'GeneratePlistMenu, "big-wm-appmenu --wlmaker"' "$home/.config/wlmaker/RootMenu.plist" ||
 		fail "menu Wayland sem o submenu Aplicativos gerado"
+	# Efeitos visuais desligados por uma versão anterior: o login Wayland
+	# também passa o picom.desktop marcado ao big-wm-picom.desktop.
+	mkdir -p "$home/.config/autostart" "$home/stub"
+	printf '#!/bin/sh\nexit 0\n' >"$home/stub/systemctl"
+	chmod +x "$home/stub/systemctl"
+	printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\nX-BigWM-Compositor=off\n' \
+		>"$home/.config/autostart/picom.desktop"
+	PATH="$home/stub:$PATH" run_firstrun pt_BR.UTF-8 wayland
+	[ ! -e "$home/.config/autostart/picom.desktop" ] &&
+		grep -qx 'X-BigWM-Compositor=off' "$home/.config/autostart/big-wm-picom.desktop" ||
+		fail "firstrun wayland: Efeitos visuais desligados antes não passaram ao big-wm-picom.desktop"
+	rm -r "$home/stub" "$home/.config/autostart/big-wm-picom.desktop"
 	# Config.plist de uma versão anterior: só as linhas antigas mudam.
 	wlconfig=$home/.config/wlmaker/Config.plist
 	sed -i -e 's#"big-wm-open apps"#"rofi -show drun"#' \
