@@ -20,6 +20,7 @@ session/bin/big-wm-screen-reader
 session/bin/big-wm-screenshot
 session/bin/big-wm-terminal
 session/bin/big-wm-tray
+session/bin/big-wm-wallpaper
 session/bin/big-wm-wprefs-sync
 session/bin/big-wm-zoom
 session/kill/big-wm-xkill.c

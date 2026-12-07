@@ -456,7 +456,7 @@ msgstr ""
 msgid "No icon themes installed"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:450
+#: session/bin/big-wm-appmenu:450 session/bin/big-wm-wallpaper:131
 msgid "Wallpapers"
 msgstr ""
 
@@ -1741,6 +1741,11 @@ msgstr ""
 msgid ""
 "No terminal installed. Install a terminal (for example, ashyterm) in Add/"
 "Remove Software."
+msgstr ""
+
+#: session/bin/big-wm-wallpaper:129
+#, c-format, sh-printf-format
+msgid "Could not open the image: %s"
 msgstr ""
 
 #: data/libalpm/big-wm-blender-hip:46
