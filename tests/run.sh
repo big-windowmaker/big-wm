@@ -4410,6 +4410,30 @@ pid = os.posix_spawn(sys.argv[1], sys.argv[1:], os.environ)
 _, status, usage = os.wait4(pid, 0)
 sys.exit(0 if status == 0 and usage.ru_maxrss < 256 * 1024 else 1)' "$ls" background "$ls_dir/huge-bg.png" &&
 			[ -s "$ls_dir/huge-bg.png" ] || fail "big-wm-lockscreen: imagem de 81 Mpx decodificada (pico acima de 256 MiB) ou sem fundo de reserva"
+		# Uma imagem comum chega ao fundo pelo glycin: um glycin que falha
+		# (o bwrap sem user namespaces) deixaria o fundo liso, 20/2a/2e.
+		python3 -I -c '
+import struct, sys, zlib
+w, h = 64, 32
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = (b"\0" + bytes((0xc8, 0x30, 0x10)) * w) * h
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))' >"$ls_dir/color.png"
+		printf '[Lock]\nBackground=image\nDim=0\nImage=%s\n' "$ls_dir/color.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		# O primeiro pixel da primeira linha não depende do filtro do PNG.
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/color-bg.png" && python3 -I -c '
+import struct, sys, zlib
+d = open(sys.argv[1], "rb").read()
+i, idat = 8, b""
+while i < len(d):
+    n, kind = struct.unpack(">I4s", d[i:i + 8])
+    if kind == b"IDAT":
+        idat += d[i + 8:i + 8 + n]
+    i += 12 + n
+pixel = zlib.decompress(idat)[1:4]
+sys.exit(0 if d[25] == 2 and all(abs(a - b) <= 2 for a, b in zip(pixel, (0xc8, 0x30, 0x10))) else 1)' "$ls_dir/color-bg.png" ||
+			fail "big-wm-lockscreen: Background=image sem as cores da imagem (o glycin não a abriu?)"
 		printf '[Lock]\nBackground=blur\nBlur=4\nDim=45\n' >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg HOME=$ls_dir "$ls" preview "$ls_dir/preview.png" 320x180 && [ -s "$ls_dir/preview.png" ] ||
 			fail "big-wm-lockscreen preview"
