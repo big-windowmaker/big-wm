@@ -181,7 +181,7 @@ fit(GdkPixbuf *pb, int px)
     if (!pb)
         return NULL;
     int w = gdk_pixbuf_get_width(pb), h = gdk_pixbuf_get_height(pb);
-    if (w == px && h == px)
+    if (MAX(w, h) == px)
         return pb;
     double s = (double)px / MAX(w, h); /* keep the aspect ratio */
     GdkPixbuf *r = gdk_pixbuf_scale_simple(pb, MAX(1, (int)(w * s + 0.5)), MAX(1, (int)(h * s + 0.5)),
