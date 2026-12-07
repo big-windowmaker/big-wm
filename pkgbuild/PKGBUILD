@@ -125,6 +125,9 @@ package_big-wm-session() {
 		'sqlite'
 		# startbigwm: xrdb -merge dos recursos do XTerm e do ~/.Xresources
 		'xorg-xrdb'
+		# big-wm-picom: o xrandr diz se o servidor X acelera o 2D (sem
+		# aceleração, o picom roda sem use-damage; ver docs/virtualization)
+		'xorg-xrandr'
 		# big-wm-mic-tray (C): menu da bandeja (servidor dbusmenu, sem GTK)
 		# e o JSON do biglinux-microphone-cli
 		'libdbusmenu-glib' 'json-glib'
