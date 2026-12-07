@@ -5037,6 +5037,13 @@ grep -qx "dbus --systemd PATH=/opt/x:/usr/bin" <<<"$out" ||
 	fail "big-wm-session-ctl start: wayland-bin da sessão anterior ficou ($out)"
 out=$(ctl MGR_PATH="$wb:/usr/bin" PATH="$wb:$PATH" DISPLAY=:9)
 [[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH já certo foi regravado ($out)"
+# O show-environment cita com $'...' um valor com espaço; com um escape
+# dentro, o PATH fica como está.
+out=$(ctl MGR_PATH="\$'/home/u/Meus Apps:/usr/bin'" PATH="$wb:$PATH" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=$wb:/home/u/Meus Apps:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: PATH citado com \$'...' gravado errado ($out)"
+out=$(ctl MGR_PATH="\$'/home/u/d\\'Ávila:/usr/bin'" PATH="$wb:$PATH" DISPLAY=:9)
+[[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH com escape foi regravado ($out)"
 # O "stop" chama o systemctl de verdade (pelo timeout): só o texto.
 # shellcheck disable=SC2016 # o texto literal do script
 grep -qx '	systemctl --user unset-environment "${vars\[@\]}"' session/bin/big-wm-session-ctl ||

@@ -60,6 +60,13 @@ wayland_bin=/usr/lib/big-wm/wayland-bin
 set_wayland_bin() { # on|off
 	local old rest new
 	old=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
+	# Um valor com espaço ou caractere especial do shell vem como $'...',
+	# onde \ só começa um escape (\\, \', \n, \x..): com um deles, o PATH
+	# fica como está.
+	if [[ $old == "\$'"*"'" ]]; then
+		old=${old:2:-1}
+		[[ $old == *\\* ]] && return 0
+	fi
 	[ -n "$old" ] || return 0
 	rest=":$old:"
 	rest=${rest//:$wayland_bin:/:}
