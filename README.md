@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.1.0-informational" alt="Versão 1.1.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.2.0-informational" alt="Versão 1.2.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta%201-2d85c6" alt="ISO Beta 1"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta%203-2d85c6" alt="ISO Beta 3"></a>
 </p>
 
 <p align="center">
@@ -175,9 +175,9 @@ Capturas da ISO em QEMU/KVM, feitas pelo pipeline do
 
 ## Baixar e instalar
 
-### ISO (Beta 2)
+### ISO (Beta 3)
 
-**Big WindowMaker Beta 2** (x86_64, BIOS e UEFI): o download, a gravação no
+**Big WindowMaker Beta 3** (x86_64, BIOS e UEFI): o download, a gravação no
 pendrive e a instalação passo a passo, com capturas de cada tela, estão no
 [**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
 da organização; as ISOs ficam nas
@@ -398,10 +398,10 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 | **Forçar o fechamento** (Ctrl+Alt+Esc) | O ponteiro vira a caveira vermelha; clique na janela travada ([docs/cursor-caveira.md](docs/cursor-caveira.md)) |
 | **Captura de tela** (`big-wm-screenshot`) | Tela, janela ou área em *Imagens/Capturas de tela*, com notificação; Spectacle quando instalado ([docs/spectacle-multimonitor.md](docs/spectacle-multimonitor.md)) |
 | **Microfone na bandeja** (`big-wm-mic-tray`) | Silenciar e o filtro de ruído do BigLinux ([docs/systray-microfone.md](docs/systray-microfone.md)) |
-| **HP, scrcpy e AirPlay** | `big-wm-hp`, `big-wm-scrcpy` e `big-wm-airplay` ([docs/aplicativos-hp-scrcpy-uxplay.md](docs/aplicativos-hp-scrcpy-uxplay.md)) |
+| **HP, scrcpy e AirPlay** | `big-wm-hp`, `big-wm-scrcpy` e `big-wm-airplay`; o AirPlay abre as portas do UxPlay só para as redes locais e "Fechar as portas" as remove ([docs/aplicativos-hp-scrcpy-uxplay.md](docs/aplicativos-hp-scrcpy-uxplay.md)) |
 | **Diagnóstico** (`big-wm-doctor`) | Confere a instalação e a sessão (Dock, Clip, dockapps, serviços, erros do journal); `--repair` conserta o que sabe |
 | **Relatar problema** (menu, `big-wm-doctor --report`) | O diagnóstico mais o sistema (versões, GPU, monitores, travamentos, serviços com falha, erros do journal), sem nome de usuário, máquina, pastas, IPs ou e-mails, numa janela para conferir; "Abrir no GitHub" abre o formulário da issue preenchido. Nada é enviado sem o usuário. Quando a sessão Wayland cai e volta à tela de login, o log dela fica em `~/.cache/big-wm-crash` (os 5 últimos), para anexar à issue |
-| **Tela de login de reserva** | Se uma atualização remove o gerenciador de login habilitado, um hook do pacman habilita o próximo instalado (wdm, lightdm, sddm, gdm, lxdm, ly) |
+| **Tela de login de reserva** | Se uma atualização remove o wdm ou o lightdm habilitado, um hook do pacman habilita o próximo instalado (wdm, lightdm, sddm, gdm, lxdm); com outra tela de login ele só avisa |
 
 ---
 
@@ -489,7 +489,12 @@ convertido do Window Maker na sessão Wayland ("SessÃ£o"). A 1.1.0
 (01/12/2026) traz a inatividade (`big-wm-idle`: vídeos, jogos e o controle
 mantêm a tela ligada; escurecer antes do bloqueio; monitor, bloqueio e
 suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
-`~/.cache/big-wm-crash`.
+`~/.cache/big-wm-crash`. A 1.2.0 (07/12/2026) deixa o bloqueio mais robusto
+(ignora controles virtuais como os do Sunshine e do Steam Input), protege as
+notificações e o histórico da área de transferência contra imagens, arquivos e
+erros que os travavam ou apagavam, põe aspas nos comandos dos menus e do Dock,
+não muda o picom nem o login de outros desktops, abre o AirPlay só para a rede
+local e tira IPs e números de série do "Relatar problema".
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -501,7 +506,7 @@ suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
 | `big-wm-lockscreen` | x86_64 | **Tela de bloqueio OPENSTEP**: fundo desfocado, módulos `auth_big_wm` e `saver_big_wm` do xsecurelock, teclado na tela do gtklock e o controle de videogame; `big-wm-idle` (vídeos, jogos e controle mantêm a tela ligada) |
 | `big-wm-locate-pointer` | x86_64 | Sacudir o mouse aumenta o ponteiro (no Wayland, o daemon só grava a configuração e o wlmaker desenha); `big-wm-xkill` e o cursor da caveira |
 | `big-wm-zoom` | x86_64 | Ampliação da tela com Ctrl+Alt+roda na sessão X11 (plugin do picom 13) |
-| `big-wm-name` | any | Nome do sistema: "Big WindowMaker, based on BigLinux" no os-release, no lsb-release e no console; substitui o `bigcommunity-name` |
+| `big-wm-name` | any | Nome do sistema: "Big WindowMaker, based on BigLinux" no os-release, no lsb-release e no console, no lugar do `bigcommunity-name`; ao remover, devolve os nomes da base |
 | `grub-theme-big-wm` | any | Tema do GRUB no estilo da tela de boot do Window Maker ([themes/boot](themes/boot/README.md)) |
 | `plymouth-theme-big-wm` | any | Tema do Plymouth no estilo do Window Maker |
 
@@ -531,7 +536,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Função | Pacotes |
 |---|---|
 | Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.3.1-3` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
-| Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `gettext` |
+| Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
 | Notificações, polkit e bandeja | `dunst` `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
 | Bloqueio | `big-wm-lockscreen` `xsecurelock` `xss-lock` `i3lock` (reserva) |
@@ -544,7 +549,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 Opcionais: `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
 `firefox`, `ashyterm`, `kvantum-qt5`, `indicator-sound-switcher`,
 `network-manager-applet`, `blueman`, `wireplumber`,
-`biglinux-noise-reduction-pipewire`, `fastfetch`, `wdm`,
+`bigsound`, `fastfetch`, `wdm`,
 `lightdm-slick-greeter`, `xorg-xwininfo`, `big-video-player`, `bigcam`,
 `python-pyqt5` (HPLIP), `scrcpy`, `uxplay`, `avahi`, os programas do menu
 **Configurações** (`pavucontrol`, `nm-connection-editor`,
@@ -572,10 +577,10 @@ do XWayland).
 | Pacote | Dependências |
 |---|---|
 | `big-wm-themes` | `hicolor-icon-theme` |
-| `big-wm-welcome` | `python` `python-gobject` `python-cairo` `gtk3` `glib2` `gdk-pixbuf2` `librsvg` `xdg-utils` |
-| `big-wm-lockscreen` | `glibc` `libx11` `libxi` `libxrandr` `cairo` `gdk-pixbuf2` `glib2` `fontconfig` `hicolor-icon-theme` `gtk3` `systemd-libs` |
+| `big-wm-welcome` | `python` `python-gobject` `python-cairo` `gtk3` `glib2` `gdk-pixbuf2` `librsvg` `xdg-utils` `big-wm-session` |
+| `big-wm-lockscreen` | `glibc` `libx11` `libxext` `libxi` `libxrandr` `cairo` `pango` `harfbuzz` `gdk-pixbuf2` `glycin` `glib2` `fontconfig` `hicolor-icon-theme` `gtk3` `at-spi2-core` `zlib` `systemd-libs` `libxss` `wayland` |
 | `big-wm-locate-pointer` | `glibc` `libx11` `libxi` `libxfixes` `libxext` `libxcursor` `libxrandr` `libxres` |
-| `big-wm-zoom` | `bash` `glibc` `libxcb` `xcb-util-keysyms` `libev` `pixman` `picom>=13` |
+| `big-wm-zoom` | `glibc` `libxcb` `xcb-util-keysyms` `libev` `pixman` `picom>=13` `big-wm-session` (mesma versão) |
 | `big-wm-name` | `bash` `sed` `grep` |
 | `grub-theme-big-wm` | `grub` `bash` `coreutils` `util-linux` `findutils` |
 | `plymouth-theme-big-wm` | `plymouth` `gsfonts` `bash` |
@@ -601,7 +606,7 @@ Todos ficam em `/usr/bin` e servem às duas sessões, salvo quando indicado.
 | `big-wm-launcher apps\|run` | Buscar aplicativos e Executar |
 | `big-wm-open browser\|files\|terminal\|apps\|run\|music\|clipboard\|taskmanager` | Abre o aplicativo padrão do usuário para cada função |
 | `big-wm-kill` | Força o fechamento de um aplicativo travado (Ctrl+Alt+Esc) |
-| `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--wallpapers`) |
+| `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--icon-themes`, `--wallpapers`) |
 | `big-wm-session-ctl start\|stop` | Liga e desliga a integração da sessão com o systemd `--user` |
 | `big-wm-doctor [--json] [--repair]` | Diagnóstico da instalação e da sessão |
 | `big-wm-doctor --report [--print]` | Relatório para uma issue, sem dados pessoais, salvo em `~/.cache/big-wm/relatorios/` (`--print`: no terminal, sem janela) |
@@ -663,11 +668,14 @@ flowchart LR
   `OnlyShowIn=WindowMaker;` e/ou `wlmaker;`; os testes garantem isso e também
   que nada é instalado fora dos caminhos do projeto.
 - **Instalar não muda o sistema.** Os pacotes da sessão não têm scripts de
-  instalação. Dois hooks do pacman agem em casos precisos: o do `big-wm-name`
-  mantém o nome do sistema, e o `big-wm-display-manager` habilita outra tela
-  de login só quando a habilitada foi removida e o boot cairia no console. Os
-  `.install` dos temas de boot só explicam como ativá-los e, ao remover o tema
-  do Plymouth que estava ativo, voltam ao tema padrão.
+  instalação e nenhum hook instala pacotes. Os hooks agem em casos precisos: o
+  do `big-wm-name` mantém o nome do sistema (e o devolve ao remover), o
+  `big-wm-display-manager` troca o wdm ou o lightdm removido por outra tela
+  de login só quando o boot cairia no console, e o `big-wm-blender-hip` só
+  avisa como instalar o `hip-runtime-amd` para o Blender usar a GPU AMD. A
+  exceção é o initramfs: os hooks e o `.install` do Plymouth o refazem, só
+  para manter o tema `big-wm` que já estava escolhido ou voltar ao padrão ao
+  removê-lo.
 - **Leve.** Em VM o GTK 4 desenha por software e serviços sem hardware não
   sobem. Números e decisões em [docs/memoria.md](docs/memoria.md) e
   [docs/performance-decisions.md](docs/performance-decisions.md).
@@ -872,7 +880,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the Beta 1 ISO from
+- Try it: the Beta 3 ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or build the packages on a BigLinux/BigCommunity system
   ([Baixar e instalar](#baixar-e-instalar)).

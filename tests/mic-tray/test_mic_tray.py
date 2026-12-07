@@ -6,8 +6,9 @@
 # biglinux-microphone falsos (só comandos embutidos do sh, PATH só com eles)
 # e, para o item, um dbus-daemon próprio:
 #   - --state: JSON do CLI (esquema inválido, código de saída), [MUTED] do
-#     wpctl, sem wpctl não inventa o silêncio, filtro parado pede atenção,
-#     Hidden=true do autostart;
+#     wpctl, sem wpctl não inventa o silêncio, microfone sem filtro não pede
+#     atenção e a falha do filtro (mic_fault, ou sem ele o filtro ligado e
+#     parado) pede, Hidden=true do autostart;
 #   - StatusNotifierItem: propriedades, registro no StatusNotifierWatcher
 #     (também quando a bandeja aparece depois), clique esquerdo abre as
 #     configurações, o do meio silencia;
@@ -47,6 +48,9 @@ status)
   rc=0; [ -f "$T/status.rc" ] && read -r rc <"$T/status.rc"
   while IFS= read -r l || [ -n "$l" ]; do printf '%s\n' "$l"; done <"$T/status.json"
   exit "$rc" ;;
+set)
+  rc=0; [ -f "$T/set.rc" ] && read -r rc <"$T/set.rc"
+  exit "$rc" ;;
 esac
 exit 0
 """
@@ -69,8 +73,16 @@ APP = r"""#!/bin/sh
 printf 'aberto\n' >>"$T/app.log"
 """
 
-OK = {"audio_available": True, "mic_enabled": True, "mic_running": True,
-      "output_enabled": False, "output_running": False, "settings": {"a": [1.5, None, "x"]}}
+OK = {"audio_available": True, "mic_enabled": True, "mic_running": True, "mic_fault": None,
+      "mic_state": "running", "output_enabled": False, "output_running": False,
+      "settings": {"a": [1.5, None, "x"]}}
+# bigsound (reconcile.rs): mic_running diz se o microfone em uso passa pelo
+# filtro, falso também sem microfone, com um Bluetooth ou com os filtros
+# desligados; a falha vem em mic_fault (o plugin que o deixa de fora).
+UNFILTERED = dict(OK, mic_running=False)
+FAULT = dict(UNFILTERED, mic_fault="deep_filter_net3_rs_mono")
+# bigsound anterior ao mic_fault: o filtro ligado e parado é a falha.
+LEGACY = {k: v for k, v in OK.items() if k != "mic_fault"}
 
 
 class Base(unittest.TestCase):
@@ -153,22 +165,43 @@ class State(Base):
         self.assertEqual(head, "status=Active icon=%s autostart=True" % ICON_LIVE)
         self.assertEqual(body[0], "Microphone filter: on")
 
-    def test_filter_not_running(self):
-        self.set_status(dict(OK, mic_running=False))
+    def test_unfiltered_microphone_is_ready(self):
+        self.set_status(UNFILTERED)
+        head, body = self.state()
+        self.assertEqual(head, "status=Active icon=%s autostart=True" % ICON_LIVE)
+        self.assertEqual(body, ["Microphone active", "Microphone filter: on", "System sound filter: off"])
+
+    def test_filter_fault(self):
+        self.set_status(FAULT)
         head, body = self.state()
         self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION)
         self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
 
-    def test_output_not_running_and_no_audio(self):
+    def test_status_without_mic_fault(self):
+        self.set_status(LEGACY)
+        self.assertEqual(self.state()[0], "status=Active icon=%s autostart=True" % ICON_LIVE)
+        self.set_status(dict(LEGACY, mic_enabled=False, mic_running=False))
+        self.assertEqual(self.state()[0], "status=Active icon=%s autostart=True" % ICON_LIVE)
+        for running in (False, "true"):
+            self.set_status(dict(LEGACY, mic_running=running))
+            head, body = self.state()
+            self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION, running)
+            self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
+
+    def test_stopped_output_or_audio_alerts(self):
         self.set_status(dict(OK, output_enabled=True))
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
         self.set_status(dict(OK, audio_available=False))
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
-        # running ausente ou não booleano: parado
-        data = dict(OK)
-        data["mic_running"] = "true"
+        # output_running ausente ou não booleano: parado
+        data = dict(OK, output_enabled=True)
+        data["output_running"] = "true"
         self.set_status(data)
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
+        # mic_fault só conta como texto não vazio, como no plasmoide
+        for fault in ("", 1, True):
+            self.set_status(dict(UNFILTERED, mic_fault=fault))
+            self.assertTrue(self.state()[0].startswith("status=Active "), fault)
 
     def test_invalid_status(self):
         for text, rc in (('{"mic_enabled":"sim","output_enabled":false}', 0), ("", 0),
@@ -417,13 +450,33 @@ class Tray(Base):
         self.click("Open settings...")
         self.assertTrue(self.pump(lambda: self.log("app.log") == ["aberto"]))
 
+    def test_set_failure_notice(self):
+        """Guards: regression: o código do "set" aparece no menu e no balão."""
+        self.start()
+        cases = ((16, "The change is saved, but the microphones do not follow it yet."),
+                 (1, "The change could not be applied. Your previous choices have been kept where "
+                     "possible. Open settings for details."))
+        for rc, text in cases:
+            with open(self.path("set.rc"), "w") as f:
+                f.write("%d\n" % rc)
+            self.click("Microphone filter")
+            self.assertTrue(self.pump(lambda: self.layout()[0].get("label") == text), (rc, self.layout()[0]))
+            self.assertEqual(self.prop("Status"), "NeedsAttention")
+            self.assertEqual(self.prop("ToolTip")[3].split("\n")[-1], text)
+        # um "set" que dá certo apaga o aviso
+        with open(self.path("set.rc"), "w") as f:
+            f.write("0\n")
+        self.click("Microphone filter")
+        self.assertTrue(self.pump(lambda: self.prop("Status") == "Active"))
+        self.assertEqual(self.layout()[0].get("visible"), False)
+
     def test_close_from_menu(self):
         p = self.start()
         self.click("Close")
         self.assertEqual(p.wait(10), 0)
 
     def test_attention_notice_in_menu(self):
-        self.set_status(dict(OK, mic_running=False))
+        self.set_status(FAULT)
         self.start()
         self.assertEqual(self.prop("Status"), "NeedsAttention")
         self.assertEqual(self.prop("IconName"), ICON_ATTENTION)
@@ -447,7 +500,7 @@ class Tray(Base):
         self.pactl_event("Event 'remove' on client #30475")
         self.pump(lambda: False, 1.2)
         self.assertEqual(len(self.log("cli.log")), n, "volume de saída ou cliente acorda o item")
-        self.set_status(dict(OK, mic_running=False))
+        self.set_status(FAULT)
         self.signals.clear()
         self.pactl_event("Event 'remove' on source #29443")
         self.assertTrue(self.pump(lambda: self.prop("Status") == "NeedsAttention"), "evento de fonte relê")

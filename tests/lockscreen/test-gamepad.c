@@ -7,6 +7,7 @@
 #include <linux/input.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
 static int fails;
@@ -35,9 +36,21 @@ pump(bwg *g, int r, long long now, enum bwg_action *out)
 }
 
 int
-main(void)
+main(int argc, char **argv)
 {
     bwg g;
+    /* --open: os controles que o bwg_open abre de verdade (pelo udev), um
+     * nome por linha, para os dispositivos do vpad */
+    if (argc > 1 && !strcmp(argv[1], "--open")) {
+        bwg_open(&g);
+        for (int i = 0; i < g.npads; i++) {
+            char name[256] = "";
+            ioctl(g.pad[i].fd, EVIOCGNAME(sizeof name), name);
+            printf("%s\n", name);
+        }
+        bwg_close(&g);
+        return 0;
+    }
     memset(&g, 0, sizeof g);
     int p[2];
     if (pipe2(p, O_NONBLOCK | O_CLOEXEC) != 0)
@@ -171,6 +184,69 @@ main(void)
     CHECK(bwg_spatial(r, 5, 2, BWG_DOWN) == 4, "para baixo, a mais próxima");
     CHECK(bwg_spatial(r, 5, 4, BWG_UP) == 2 || bwg_spatial(r, 5, 4, BWG_UP) == 1, "para cima");
     CHECK(bwg_spatial(r, 5, -1, BWG_RIGHT) == 0, "sem cursor: a primeira");
+
+    /* quem entra como controle: nunca um teclado, nem com botões de gamepad,
+     * nem um controle virtual além do do big-keyboard. Os DEVPATH são os do
+     * sysfs: um controle USB (xpad), um Bluetooth pelo uhid do BlueZ (o phys
+     * é o endereço do adaptador) e pelo hidp, um uhid do Sunshine e os do
+     * uinput (Sunshine, Steam Input, big-keyboard). */
+    static const char usb[] = "/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/input/input21/event18",
+                      uhid[] = "/devices/virtual/misc/uhid/0005:054C:0CE6.0004/input/input25/event20",
+                      hidp[] = "/devices/pci0000:00/0000:00:14.0/usb1/1-7/1-7:1.0/bluetooth/hci0/hci0:256/"
+                               "0005:057E:2009.0005/input/input26/event21",
+                      uinput[] = "/devices/virtual/input/input334/event30", bt[] = "a4:c3:f0:12:5b:9e";
+    struct {
+        const char *joystick, *keyboard, *devpath, *name, *phys;
+        int pad;
+        const char *what;
+    } udev[] = {
+        { "1", NULL, usb, "Microsoft X-Box 360 pad", "usb-0000:00:14.0-2/input0", 1, "joystick USB" },
+        { "1", "0", usb, "Microsoft X-Box 360 pad", NULL, 1, "joystick USB com ID_INPUT_KEYBOARD=0" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", bt, 1, "joystick Bluetooth (uhid)" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", "A4:C3:F0:12:5B:9E", 1, "Bluetooth em maiúsculas" },
+        { "1", NULL, hidp, "Pro Controller", "a4:c3:f0:12:5b:9e", 1, "joystick Bluetooth (hidp)" },
+        { "1", NULL, usb, NULL, NULL, 1, "joystick USB sem nome" },
+        { "1", "1", usb, "Big WM Virtual Gamepad", NULL, 0, "joystick que também é teclado" },
+        { NULL, NULL, usb, "Microsoft X-Box 360 pad", NULL, 0, "sem ID_INPUT_JOYSTICK" },
+        { "0", NULL, usb, "Microsoft X-Box 360 pad", NULL, 0, "ID_INPUT_JOYSTICK=0" },
+        { "1", NULL, uhid, "Sunshine (libvirtualhid) PS5 Controller", "libvirtualhid/uhid/054c:0ce6/0", 0,
+          "joystick uhid do Sunshine" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", NULL, 0, "uhid sem phys" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", "a4:c3:f0:12:5b:9", 0, "uhid com endereço curto" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", "a4:c3:f0:12:5b:9ex", 0, "uhid com endereço longo" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", "a4:c3:f0:12:5b-9e", 0, "uhid sem os dois-pontos" },
+        { "1", NULL, uhid, "DualSense Wireless Controller", "a4:c3:f0:12:5b:9g", 0, "uhid com um não hexadecimal" },
+        { "1", NULL, uhid, "Big WM Virtual Gamepad", NULL, 0, "uhid com o nome do big-keyboard" },
+        { "1", NULL, uinput, "Sunshine (libvirtualhid) X-Box 360 Controller", NULL, 0, "joystick virtual do Sunshine" },
+        { "1", NULL, uinput, "Microsoft X-Box 360 pad 0", NULL, 0, "joystick virtual do Steam Input" },
+        { "1", NULL, uinput, "Steam Deck", bt, 0, "uinput com phys Bluetooth" },
+        { "1", NULL, uinput, NULL, NULL, 0, "joystick virtual sem nome" },
+        { "1", NULL, uinput, "Big WM Virtual Gamepad", NULL, 1, "controle virtual do big-keyboard" },
+        { "1", NULL, uinput, "Big WM Virtual Gamepad (compatível com Xbox 360)", NULL, 1,
+          "controle virtual do big-keyboard (Xbox 360)" },
+        { "1", NULL, NULL, "Microsoft X-Box 360 pad", bt, 0, "sem DEVPATH" },
+    };
+    for (size_t k = 0; k < sizeof udev / sizeof *udev; k++)
+        CHECK(bwg_udev_is_pad(udev[k].joystick, udev[k].keyboard, udev[k].devpath, udev[k].name, udev[k].phys) ==
+                  udev[k].pad,
+              "udev: %s", udev[k].what);
+    struct {
+        int codes[4], pad;
+        const char *what;
+    } kinds[] = {
+        { { BTN_SOUTH, BTN_EAST, BTN_START, -1 }, 1, "gamepad" },
+        { { KEY_Q, KEY_A, KEY_Z, KEY_ENTER }, 0, "teclado" },
+        { { BTN_SOUTH, KEY_A, -1, -1 }, 0, "teclado com BTN_SOUTH" },
+        { { BTN_SOUTH, KEY_ENTER, -1, -1 }, 0, "controle com Enter" },
+        { { BTN_LEFT, BTN_RIGHT, -1, -1 }, 0, "mouse" },
+    };
+    for (size_t k = 0; k < sizeof kinds / sizeof *kinds; k++) {
+        enum { BITS = 8 * sizeof(unsigned long) };
+        unsigned long keys[KEY_MAX / BITS + 1] = { 0 };
+        for (int c = 0; c < 4 && kinds[k].codes[c] >= 0; c++)
+            keys[kinds[k].codes[c] / BITS] |= 1UL << (kinds[k].codes[c] % BITS);
+        CHECK(bwg_keys_are_pad(keys) == kinds[k].pad, "teclas de um %s", kinds[k].what);
+    }
 
     if (!fails)
         printf("big-wm-gamepad: todos os casos passaram\n");

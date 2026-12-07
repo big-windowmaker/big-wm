@@ -21,6 +21,7 @@
 #
 # Usa as funções do big-wm-dock-audio (listas do WMState, property list).
 
+import copy
 import os
 import sys
 from importlib.machinery import SourceFileLoader
@@ -100,7 +101,7 @@ def x11(state):
 
 def wayland_layout(doc):
     """Dockapps.plist novo (ou None) e uma descrição."""
-    doc = da.loads(da.dumps(doc))
+    doc = copy.deepcopy(doc)
     removed = doc.get("Removed") if isinstance(doc.get("Removed"), list) else []
     placed = {k: v for k, v in doc.items() if isinstance(v, list) and k != "Removed"}
     if W_CONTROLLER in removed or any(W_CONTROLLER in v for v in placed.values()):
@@ -117,12 +118,23 @@ def wayland_layout(doc):
 
 def state_plist_layout(text):
     try:
-        doc = da.loads(text)
-    except (ValueError, IndexError):
+        doc = da.plist.loads(text, "wlmaker")
+    except da.plist.PlistError:
         return None
-    dock = doc.get("Dock") if isinstance(doc, dict) else None
-    names = dock.get("Dockapps") if isinstance(dock, dict) else None
-    if not isinstance(names, list) or W_CONTROLLER in names or W_TRAY not in names:
+    if not isinstance(doc, dict):
+        return None
+
+    def dockapps(key):
+        section = doc.get(key)
+        names = section.get("Dockapps") if isinstance(section, dict) else None
+        return names if isinstance(names, list) else None
+
+    names = dockapps("Dock")
+    if names is None or W_TRAY not in names:
+        return None
+    # No Clip (o State.plist padrão o põe lá), o wlmaker o deixa no Clip:
+    # posto também no Dock, a entrada ficaria morta.
+    if W_CONTROLLER in names or W_CONTROLLER in (dockapps("Clip") or []):
         return None
     # A lista de uma linha que o big-wm-firstrun grava: troca no lugar
     # (fica o resto do arquivo, com os comentários).
@@ -131,7 +143,6 @@ def state_plist_layout(text):
     new = ", ".join(da.quote(n) for n in names)
     if f"Dockapps = ({old});" in text:
         return text.replace(f"Dockapps = ({old});", f"Dockapps = ({new});", 1)
-    dock["Dockapps"] = names
     return da.dumps(doc) + "\n"
 
 
@@ -153,13 +164,17 @@ def wayland():
     dockapps = os.path.join(wl, "Dockapps.plist")
     try:
         with open(dockapps, encoding="utf-8") as f:
-            doc = da.loads(f.read())
-    except OSError:
+            doc = da.plist.loads(f.read(), "wlmaker")
+    except FileNotFoundError:
         doc = None
-    except (ValueError, IndexError):
-        da.log(f"{dockapps} ilegível: fica como está")
-        doc = None
-    if isinstance(doc, dict):
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        # Sem marca: tenta de novo no próximo login.
+        da.log(f"{dockapps} ilegível ({e}): fica como está")
+        return 0
+    if doc is not None and not isinstance(doc, dict):
+        da.log(f"{dockapps} não é um dicionário: fica como está")
+        return 0
+    if doc is not None:
         new_doc, what = wayland_layout(doc)
         if new_doc is not None:
             da.write_atomic(dockapps, da.dumps(new_doc) + "\n")

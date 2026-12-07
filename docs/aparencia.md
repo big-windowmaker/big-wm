@@ -235,12 +235,18 @@ controle ligado a qualquer momento. No X11, com o diálogo ainda fechado, o
 `saver_big_wm` também lê o controle e o primeiro botão acorda o xsecurelock
 (`SIGUSR2`, o despertar remoto dele), que abre o diálogo. O X e o Y seguem os
 códigos do driver `xpad`; em outros drivers podem vir trocados.
+Controles virtuais ficam de fora (os do Sunshine e do Steam Input, pelo
+uinput ou por um uhid sem o endereço Bluetooth que o BlueZ dá), menos o do
+Big WM Virtual Keyboard; por isso o bloqueio não lê o Steam Deck nem o Steam
+Controller com o Steam aberto, nem um controle sob um remapeador
+(input-remapper, xboxdrv, AntiMicroX, joycond).
 
 Preferências (*Aparência > Tela de bloqueio*, seção *Teclado na tela*, no
 `lock.conf`): `VirtualKeyboard` (o teclado existe), `VirtualKeyboardButton`
 (o botão ⌨), `KeyboardTouch` (abrir com tela de toque), `KeyboardLayout`
 (`auto`, `br`, `us`, `us-intl`), `KeyboardSize` (`small`, `medium`,
-`large`) e `KeyboardTheme` (`light` OPENSTEP ou `dark`). Segue o Xft.dpi
+`large`) e `KeyboardTheme` (`light` OPENSTEP ou `dark`; sem a chave, o
+padrão *Automático*, segue o modo claro ou escuro da sessão). Segue o Xft.dpi
 (2× em 192 dpi) e aparece em cada monitor, sob o diálogo daquele monitor.
 
 Testes sem hardware: `tests/lockscreen/test-osk.c` (o teclado sem tela),
@@ -394,7 +400,8 @@ O `sync-gnome-theme-to-qt` (BigLinux, na lista da ISO) grava
 (`sync-gnome-theme-to-qt.service.d/big-wm.conf`) pula o serviço nas sessões
 Big WindowMaker (`big-wm-autostart-condition qt-theme-sync`), também no
 login, antes de a sessão exportar o `XDG_CURRENT_DESKTOP`: aí vale a sessão
-do logind (`Desktop=big-wm` ou `big-wm-wayland`, gravado pelo lightdm).
+do logind (`Desktop=big-wm` ou `big-wm-wayland`, gravado pelo lightdm;
+`WindowMaker` ou `wlmaker`, gravado pelo wdm).
 Plasma, GNOME, XFCE e Cinnamon continuam sincronizando.
 
 ### Processo extra do gtk-nocsd

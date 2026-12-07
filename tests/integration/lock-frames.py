@@ -3,8 +3,10 @@
 
 capture <dir> <largura> <altura>
     Lê a raiz do servidor (DISPLAY) em sequência, reduzida a 1/4, até existir
-    <dir>/stop. Cada quadro é marcado "l" (bloqueado) ou "u" (depois que
-    <dir>/unlock apareceu: a senha certa foi enviada).
+    <dir>/stop. Cada quadro é marcado "p" (antes de <dir>/locked, que o
+    xsecurelock cria ao bloquear), "l" (bloqueado) ou "u" (depois que
+    <dir>/unlock apareceu: a senha certa foi enviada). O primeiro quadro "u"
+    com a sessão cria <dir>/session.
 
 classify <dir> <largura>
     S = a sessão (a janela vermelha 600x400 em 100,100 sobre o fundo preto);
@@ -89,30 +91,42 @@ def capture(out, w, h):
             row = buf[y * bpl:(y + 1) * bpl]
             for x in range(0, w * 4, 16):
                 px += bytes((row[x + 2], row[x + 1], row[x]))
-        tag = "u" if os.path.exists(os.path.join(out, "unlock")) else "l"
+        if os.path.exists(os.path.join(out, "unlock")):
+            tag = "u"
+        elif os.path.exists(os.path.join(out, "locked")):
+            tag = "l"
+        else:
+            tag = "p"
         with open(os.path.join(out, f"f{n:05d}{tag}.ppm"), "wb") as f:
             f.write(b"P6 %d %d 255\n" % (w // 4, h // 4))
             f.write(px)
+        if tag == "u" and kind(px, w // 4) == "S":
+            open(os.path.join(out, "session"), "w").close()
         n += 1
+
+
+def kind(p, w):
+    """Tipo de um quadro (os pixels RGB, w de largura): S, G, W ou L."""
+    inside = p[(75 * w + 100) * 3:(75 * w + 100) * 3 + 3]
+    outside = p[(175 * w + 12) * 3:(175 * w + 12) * 3 + 3]
+    if inside == b"\xff\x00\x00" and outside == b"\x00\x00\x00":
+        return "S"
+    if inside == b"\x00\xff\x00" and outside == b"\x00\xff\x00":
+        return "G"
+    white = sum(1 for i in range(0, len(p), 3 * 37) if p[i:i + 3] == b"\xff\xff\xff")
+    return "W" if white * 37 * 3 > len(p) * 0.3 else "L"
 
 
 def classify(out, w):
     w //= 4
     frames = sorted(f for f in os.listdir(out) if f.endswith(".ppm"))
 
-    def kind(name):
-        data = open(os.path.join(out, name), "rb").read()
-        p = data[data.index(b"\n") + 1:]
-        inside = p[(75 * w + 100) * 3:(75 * w + 100) * 3 + 3]
-        outside = p[(175 * w + 12) * 3:(175 * w + 12) * 3 + 3]
-        if inside == b"\xff\x00\x00" and outside == b"\x00\x00\x00":
-            return "S"
-        if inside == b"\x00\xff\x00" and outside == b"\x00\xff\x00":
-            return "G"
-        white = sum(1 for i in range(0, len(p), 3 * 37) if p[i:i + 3] == b"\xff\xff\xff")
-        return "W" if white * 37 * 3 > len(p) * 0.3 else "L"
+    def frame(name):
+        with open(os.path.join(out, name), "rb") as f:
+            data = f.read()
+        return data[data.index(b"\n") + 1:]
 
-    c = [(kind(f), f[-5]) for f in frames]
+    c = [(kind(frame(f), w), f[-5]) for f in frames]
     print(f"quadros={len(c)}"
           f" exposicao={sum(1 for k, t in c if t == 'l' and k == 'S')}"
           f" aviso={sum(1 for k, t in c if t == 'u' and k == 'W')}"

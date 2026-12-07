@@ -12,6 +12,10 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
 APP_ID = "org.bigwindowmaker.Welcome"
 
@@ -51,85 +55,23 @@ def is_live_session(root="/"):
 
 
 # ---------------------------------------------------------------------------
-# Property lists (GNUstep / wlmaker), read only
+# Property lists (GNUstep / wlmaker), read only, by the session's reader
+# (big-wm-plist in BIGWM_LIBDIR, /usr/lib/big-wm), loaded without writing
+# __pycache__ next to it.
 
-_TOKEN = re.compile(r'''
-    (?P<space>\s+)
-  | (?P<comment>//[^\n]*|/\*.*?\*/)
-  | (?P<string>"(?:[^"\\]|\\.)*")
-  | (?P<data><[0-9a-fA-F\s]*>)
-  | (?P<word>[^\s{}()=;,"<>]+)
-  | (?P<punct>[{}()=;,])
-''', re.VERBOSE | re.DOTALL)
-
-
-class PlistError(ValueError):
-    pass
+sys.dont_write_bytecode = True
+_plist_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _plist_loader))
+_plist_loader.exec_module(plist)
 
 
-def plist_loads(text):
-    tokens = []
-    pos = 0
-    while pos < len(text):
-        m = _TOKEN.match(text, pos)
-        if not m:
-            raise PlistError(f"unexpected {text[pos]!r}")
-        if m.lastgroup not in ("space", "comment"):
-            tokens.append((m.lastgroup, m.group()))
-        pos = m.end()
-    i = 0
-
-    def take():
-        nonlocal i
-        if i >= len(tokens):
-            raise PlistError("unexpected end")
-        i += 1
-        return tokens[i - 1]
-
-    def peek():
-        if i >= len(tokens):
-            raise PlistError("unexpected end")
-        return tokens[i][1]
-
-    def string(kind, text):
-        if kind == "string":
-            return re.sub(r'\\(.)', r'\1', text[1:-1])
-        if kind in ("word", "data"):
-            return text
-        raise PlistError(f"invalid {text!r}")
-
-    def value():
-        kind, text = take()
-        if text == "{":
-            d = {}
-            while peek() != "}":
-                key = string(*take())
-                if take()[1] != "=":
-                    raise PlistError("expected =")
-                d[key] = value()
-                if peek() == ";":
-                    take()
-            take()
-            return d
-        if text == "(":
-            items = []
-            while peek() != ")":
-                items.append(value())
-                if peek() == ",":
-                    take()
-            take()
-            return items
-        return string(kind, text)
-
-    v = value()
-    return v
-
-
-def plist_load(path):
+def plist_load(path, dialect="wings"):
+    """The file's value, or None when it is missing or unreadable."""
     try:
         with open(path, encoding="utf-8") as f:
-            return plist_loads(f.read())
-    except (OSError, PlistError, UnicodeDecodeError):
+            return plist.loads(f.read(), dialect)
+    except (OSError, plist.PlistError, UnicodeDecodeError):
         return None
 
 
@@ -186,7 +128,7 @@ def _wlmaker_bindings(env):
     config_home = env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
     for path in (os.path.join(config_home, "wlmaker", "Config.plist"),
                  "/usr/share/big-wm/wlmaker/Config.plist.in"):
-        data = plist_load(path)
+        data = plist_load(path, "wlmaker")
         if isinstance(data, dict) and isinstance(data.get("KeyBindings"), dict):
             return data["KeyBindings"]
     return {}
@@ -194,7 +136,7 @@ def _wlmaker_bindings(env):
 
 def _wmaker_files(env):
     home = _home(env)
-    root = env.get("GNUSTEP_USER_ROOT") or os.path.join(home, "GNUstep")
+    root = env.get("WMAKER_USER_ROOT") or os.path.join(home, "GNUstep")
     return (os.path.join(root, "Defaults"),
             ["/etc/WindowMaker", "/usr/share/WindowMaker"])
 
@@ -387,15 +329,22 @@ class Preferences:
         return self.parser.getboolean("welcome", "show-at-login", fallback=False)
 
     def set(self, key, value):
+        # Read again: a key saved by another Preferences since this one read
+        # the file (seen, on the first run) must survive the rewrite.
+        self.parser.read(self.path, encoding="utf-8")
         self.parser.set("welcome", key, "true" if value else "false")
         self.save()
 
     def save(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            self.parser.write(f)
-        os.replace(tmp, self.path)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), prefix=".welcome.conf.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                self.parser.write(f)
+            os.replace(tmp, self.path)
+        except BaseException:
+            os.unlink(tmp)
+            raise
 
 
 def should_autostart(prefs, live=False):

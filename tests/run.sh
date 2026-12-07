@@ -13,6 +13,11 @@ cd "$(dirname "$0")/.." || exit 1
 # ferramentas do X11 (zoom, localizar o ponteiro) se recusavam: os testes
 # escolhem a sessão por conta própria.
 unset WAYLAND_DISPLAY XDG_SESSION_TYPE
+# Tudo o que os testes e os programas testados criam no diretório temporário
+# fica num só, apagado na saída.
+scratch=$(mktemp -d) || exit 1
+export TMPDIR=$scratch
+trap 'rm -rf "$scratch"' EXIT
 
 failures=0
 fail() {
@@ -56,7 +61,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -96,7 +101,6 @@ pass "autostart restrito às sessões Big WindowMaker"
 # 5. Instalação: nada fora dos caminhos permitidos. O Big WindowMaker não
 #    pode tocar /etc/skel, binários do Window Maker nem arquivos de outros pacotes.
 destdir=$(mktemp -d)
-trap 'rm -rf "$destdir"' EXIT
 if make -s install DESTDIR="$destdir" >/dev/null; then
 	pass "make install"
 	# As ferramentas leem as traduções do domínio big-wm daqui (não do
@@ -214,10 +218,16 @@ grreset() { # novo sistema falso; $1 = uefi|bios
 }
 cat >"$gr/mkconfig" <<'EOF'
 #!/bin/bash
+echo chamado >>"$RAIZ/../mkconfig.log"
 [ -n "${FALHAR:-}" ] && { echo "erro de teste" >&2; exit 1; }
 . "$RAIZ/etc/default/grub"
 for x in "$RAIZ"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
-printf 'set gfxmode=%s\nset gfxpayload=%s\n' "$GRUB_GFXMODE" "${GRUB_GFXPAYLOAD_LINUX:-}" >"$2"
+# como o 00_header: o gfxmode só com a saída gfxterm (a padrão)
+case " ${GRUB_TERMINAL:-${GRUB_TERMINAL_OUTPUT:-gfxterm}} " in
+*" gfxterm "*) printf 'set gfxmode=%s\n' "$GRUB_GFXMODE" >"$2" ;;
+*) : >"$2" ;;
+esac
+printf 'set gfxpayload=%s\n' "${GRUB_GFXPAYLOAD_LINUX:-}" >>"$2"
 EOF
 chmod +x "$gr/mkconfig"
 grrun() {
@@ -282,6 +292,49 @@ printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm
 FALHAR=1 grrun --auto
 [ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
 	fail "grub-resolucao: falha do grub-mkconfig não restaurou a configuração anterior"
+# Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
+# boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
+# volta a cada boot).
+for grterm in 'GRUB_TERMINAL_OUTPUT=console' 'GRUB_TERMINAL="serial console"' \
+	'GRUB_TERMINAL_OUTPUT="console" # menu em texto'; do
+	grreset uefi
+	monitor HDMI-A-1 1920x1080
+	echo "$grterm" >>"$gr/raiz/etc/default/grub"
+	# shellcheck disable=SC2016 # o $ é do arquivo do grub.d
+	printf 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX quiet"\n' >"$gr/raiz/etc/default/grub.d/50-outro.cfg"
+	rm -f "$gr/mkconfig.log"
+	grrun --primeiro-boot && [ -e "$gr/raiz/var/lib/big-wm/grub-resolucao/primeiro-boot" ] &&
+		[ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] && [ ! -e "$gr/mkconfig.log" ] ||
+		fail "grub-resolucao: menu em texto ($grterm) no primeiro boot: $(tail -n1 "$gr/log")"
+done
+# O grub.cfg gerado sem o gfxmode esperado: a configuração anterior volta.
+grreset uefi
+monitor HDMI-A-1 1920x1080
+printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+# shellcheck disable=SC2016 # o $2 é do script gerado
+printf '#!/bin/bash\nprintf "set gfxmode=auto\\n" >"$2"\n' >"$gr/mkconfig-errado"
+chmod +x "$gr/mkconfig-errado"
+env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig-errado" \
+	bash "$grtool" --raiz "$gr/raiz" --auto 2>>"$gr/log"
+[ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
+	fail "grub-resolucao: grub.cfg sem o gfxmode gravado não restaurou a configuração anterior"
+# Primeiro boot: uma vez só, mesmo que o grub.d mude depois (o usuário apagou
+# a configuração).
+grreset uefi
+monitor HDMI-A-1 1920x1080
+grrun --primeiro-boot
+rm "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg"
+grrun --primeiro-boot
+[ "$(nbackups)" = 1 ] && [ ! -e "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg" ] ||
+	fail "grub-resolucao --primeiro-boot gravou de novo depois da marca ($(nbackups) backups)"
+# Sem --raiz, só o root grava (saída 2, antes de tocar no sistema).
+if [ "$(id -u)" != 0 ]; then
+	grout=$(env BIG_WM_GRUB_SYSFS="$gr/sys" BIG_WM_GRUB_CMDLINE="$gr/cmdline" BIG_WM_GRUB_MKCONFIG="$gr/mkconfig" \
+		RAIZ="$gr/raiz" bash "$grtool" --auto 2>&1)
+	[ $? = 2 ] && [[ $grout == *root* ]] || fail "grub-resolucao sem root: $grout"
+else
+	echo "aviso: testes rodando como root, recusa do grub-resolucao sem root pulada" >&2
+fi
 # Sem GRUB: nada muda (saída 3).
 grreset uefi
 monitor HDMI-A-1 1920x1080
@@ -343,10 +396,34 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	[ "$(readlink "$home/GNUstep/Library/WindowMaker/Screenshots")" = "$pictures/Capturas de tela" ] &&
 		[ -d "$pictures/Capturas de tela" ] || fail "pasta de capturas não foi ligada a Imagens"
 	[ -e "$home/GNUstep/Library/WindowMaker/autostart" ] && fail "firstrun não deve criar autostart (o Window Maker chamaria system())"
+	# Sem LANG (o script roda com set -u): o menu em inglês e as etapas
+	# depois das pastas também rodam.
+	nolang=$(mktemp -d)
+	mkdir -p "$nolang/kvantum/QTStepOpenStep"
+	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" -e "s|^kvantumdir=.*|kvantumdir=$nolang/kvantum|" \
+		session/bin/big-wm-firstrun >"$nolang/firstrun"
+	env -u LANG -u LC_ALL HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
+		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm" BIGWM_FIREFOX_THEME="$nolang/nada" bash "$nolang/firstrun" x11 2>/dev/null
+	cmp -s "$nolang/GNUstep/Defaults/WMRootMenu" data/GNUstep/Defaults/WMRootMenu &&
+		grep -qx 'theme=QTStepOpenStep' "$nolang/.config/Kvantum/kvantum.kvconfig" ||
+		fail "firstrun sem LANG: sem o menu em inglês ou parou antes do Kvantum"
+	rm -rf "$nolang"
 	grep -q '@XKB_' "$home/.config/wlmaker/Config.plist" && fail "Config.plist com marcadores não substituídos"
 	python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" || fail "Config.plist gerado inválido"
 	grep -q 'GeneratePlistMenu, "big-wm-appmenu --wlmaker"' "$home/.config/wlmaker/RootMenu.plist" ||
 		fail "menu Wayland sem o submenu Aplicativos gerado"
+	# Efeitos visuais desligados por uma versão anterior: o login Wayland
+	# também passa o picom.desktop marcado ao big-wm-picom.desktop.
+	mkdir -p "$home/.config/autostart" "$home/stub"
+	printf '#!/bin/sh\nexit 0\n' >"$home/stub/systemctl"
+	chmod +x "$home/stub/systemctl"
+	printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\nX-BigWM-Compositor=off\n' \
+		>"$home/.config/autostart/picom.desktop"
+	PATH="$home/stub:$PATH" run_firstrun pt_BR.UTF-8 wayland
+	[ ! -e "$home/.config/autostart/picom.desktop" ] &&
+		grep -qx 'X-BigWM-Compositor=off' "$home/.config/autostart/big-wm-picom.desktop" ||
+		fail "firstrun wayland: Efeitos visuais desligados antes não passaram ao big-wm-picom.desktop"
+	rm -r "$home/stub" "$home/.config/autostart/big-wm-picom.desktop"
 	# Config.plist de uma versão anterior: só as linhas antigas mudam.
 	wlconfig=$home/.config/wlmaker/Config.plist
 	sed -i -e 's#"big-wm-open apps"#"rofi -show drun"#' \
@@ -505,6 +582,7 @@ EOF
 		sed -e '/big-wm-tabbed-dock --preferences/d' -e 's#(Monitores, EXEC, "big-wm-display-resolution")#(Monitores, EXEC, arandr)#' \
 			-e 's#^  (Navegador, EXEC, "big-wm-open browser"),$#&\n  ("Meu item", EXEC, "meu-programa"),#' >"$old_menu"
 	ws_env=(HOME="$home" XDG_CONFIG_HOME="$home/.config" LANG=pt_BR.UTF-8 BIGWM_DATADIR="$fakeroot/usr/share/big-wm"
+		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm"
 		BIGWM_WLMAKER="$home/wlmaker-zoom" BIGWM_WM_GLOBAL="$home/nada")
 	env "${ws_env[@]}" python3 -I session/bin/big-wm-wprefs-sync --no-reload 2>/dev/null
 	grep -q 'convertido do menu do Window Maker' "$wl_menu" && ! grep -q 'tabbed-dock --preferences' "$wl_menu" ||
@@ -558,6 +636,18 @@ open(sys.argv[2], "w", encoding="ascii").write("".join(c if ord(c) < 128 else ""
 		grep -q '"Organização de janelas"' "$wl_menu" && ! grep -q 'Ã' "$wl_menu" &&
 		python3 -I tests/plistcheck.py "$wl_menu" ||
 		fail "wprefs-sync: acentos em escapes octais estragados no menu do wlmaker: $(grep -n 'Ã' "$wl_menu" | head -3)"
+	# As migrações do X11 também leem os rótulos em escapes octais: o
+	# Configurações é reorganizado e os itens novos entram em português.
+	rm -rf "$home"/.config/big-wm/migrations
+	git show "6804286:data/GNUstep/Defaults/WMRootMenu.pt_BR" | sed '/RESET_DOCK/d' |
+		python3 -I -c 'import sys
+t = sys.stdin.read()
+sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.encode()) for c in t))' >"$old_menu"
+	mm_firstrun pt_BR.UTF-8 x11 2>/dev/null
+	[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-x11" ] &&
+		grep -q '("Restaurar posição do Dock", RESET_DOCK),' "$old_menu" && ! grep -q 'Restore Dock' "$old_menu" &&
+		grep -q '"Controle de Volume", EXEC, pavucontrol' "$old_menu" && python3 -I tests/plistcheck.py --wings "$old_menu" ||
+		fail "firstrun: WMRootMenu em escapes octais não migrado em português: $(grep -n -e RESET_DOCK -e pavucontrol "$old_menu")"
 	# Lançadores do Dock e do Clip do scrcpy, HPLIP e UxPlay originais passam
 	# aos do Big WindowMaker, uma vez, só com os .desktop novos instalados.
 	# As etapas anteriores rodam com o XDG_DATA_DIRS da máquina: com o
@@ -781,6 +871,13 @@ EOF
 	cp "$menu" "$home/menu-conflito"
 	run_firstrun pt_BR.UTF-8 x11
 	cmp -s "$menu" "$home/menu-conflito" || fail "firstrun: Super+V entrou num menu que já usava Mod4+v"
+	# Nem quando é um atalho do Window Maker (preferências) que usa Mod4+v.
+	grep -v 'big-wm-open clipboard' data/GNUstep/Defaults/WMRootMenu.pt_BR >"$menu"
+	cp "$home/GNUstep/Defaults/WindowMaker" "$home/prefs-antes"
+	sed -i 's/^}$/  WindowShortcut1Key = "Mod4+v";\n}/' "$home/GNUstep/Defaults/WindowMaker"
+	run_firstrun pt_BR.UTF-8 x11
+	grep -q 'big-wm-open clipboard' "$menu" && fail "firstrun: Super+V entrou com o Mod4+v nos atalhos do Window Maker"
+	cp "$home/prefs-antes" "$home/GNUstep/Defaults/WindowMaker"
 	cp data/GNUstep/Defaults/WMRootMenu.pt_BR "$menu"
 
 	# Terminal do Thunar/exo: sem o xfce4-mime-helper o exo só lê o
@@ -811,6 +908,29 @@ EOF
 	PATH=$wb:$PATH run_firstrun pt_BR.UTF-8 x11
 	[ "$(cat "$home/.wmcliphistrc")" = 'clipboard PRIMARY' ] || fail "firstrun: trocou o .wmcliphistrc do usuário"
 	rm -rf "$wb"
+	# Teclado do bloqueio: um lock.conf igual ao que a tela de Configurações
+	# anterior gravava com os padrões perde o KeyboardTheme=light, uma vez;
+	# com outra chave mudada, fica.
+	lockconf=$home/.config/big-wm/lock.conf lockmark=$home/.config/big-wm/migrations/lock-keyboard-theme
+	oldsave() { # chaves depois do KeyboardTheme
+		printf '%s\n' '[Lock]' Background=blur Image= Blur=4 Dim=45 ShowLogo=true ShowUser=true ShowClock=true \
+			ShowDate=true ShowCapsLock=true ShowKeyboardLayout=true VirtualKeyboard=true VirtualKeyboardButton=true \
+			KeyboardTouch=true KeyboardLayout=auto KeyboardSize=medium KeyboardTheme=light "$@"
+	}
+	for mask in "" PasswordMask=square PasswordMask=dot; do
+		oldsave ${mask:+"$mask"} >"$lockconf" && rm -f "$lockmark"
+		run_firstrun pt_BR.UTF-8 x11
+		[ "$(cat "$lockconf")" = "$(oldsave ${mask:+"$mask"} | grep -vx KeyboardTheme=light)" ] ||
+			fail "firstrun: lock.conf gravado com os padrões ($mask) ficou com o KeyboardTheme=light"
+	done
+	oldsave PasswordMask=dot >"$lockconf"
+	run_firstrun pt_BR.UTF-8 wayland
+	grep -qx KeyboardTheme=light "$lockconf" || fail "firstrun: tirou o KeyboardTheme=light de novo depois da marca"
+	oldsave PasswordMask=diamond >"$lockconf" && rm -f "$lockmark"
+	run_firstrun pt_BR.UTF-8 wayland
+	grep -qx KeyboardTheme=light "$lockconf" && [ -e "$lockmark" ] ||
+		fail "firstrun: tirou o KeyboardTheme=light de um lock.conf com outra chave mudada"
+	rm -f "$lockconf"
 	# Restaurar posição do Dock: um menu sem o item o ganha uma vez.
 	grep -v RESET_DOCK data/GNUstep/Defaults/WMRootMenu.pt_BR >"$home/GNUstep/Defaults/WMRootMenu"
 	run_firstrun pt_BR.UTF-8 x11
@@ -965,6 +1085,21 @@ assert b["browser"]["custom_chrome_frame"] is True and c == {}, (b, c)' \
 		"$home/.config/google-chrome/Profile 1/Preferences" \
 		"$home/.config/chromium/Default/Preferences" ||
 		fail "firstrun: barra de título do sistema no Chrome"
+	# VS Code e família: a barra do Window Maker uma vez, só sem a chave no
+	# settings.json; uma escolha do usuário fica.
+	mkdir -p "$home/.config/VSCodium/User" "$home/.config/Code/User"
+	printf '{\n    "editor.fontSize": 14\n}\n' >"$home/.config/VSCodium/User/settings.json"
+	printf '{\n    "window.titleBarStyle": "custom"\n}\n' >"$home/.config/Code/User/settings.json"
+	cp "$home/.config/Code/User/settings.json" "$home/code-antes"
+	run_firstrun en_US.UTF-8 x11
+	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {"window.titleBarStyle": "native", "editor.fontSize": 14}' \
+		"$home/.config/VSCodium/User/settings.json" && cmp -s "$home/.config/Code/User/settings.json" "$home/code-antes" ||
+		fail "firstrun: barra de título do VS Code (ou trocou a escolha do usuário)"
+	# --reset: a configuração atual vai para um .bak e os padrões voltam.
+	printf 'meu\n' >"$home/GNUstep/Defaults/meu"
+	run_firstrun en_US.UTF-8 "--reset x11"
+	compgen -G "$home/GNUstep.bak-*/Defaults/meu" >/dev/null && [ ! -e "$home/GNUstep/Defaults/meu" ] &&
+		[ -e "$home/GNUstep/Defaults/WMRootMenu" ] || fail "firstrun --reset x11: sem a cópia da configuração anterior"
 	pass big-wm-firstrun
 else
 	fail "big-wm-firstrun"
@@ -1069,8 +1204,8 @@ export BIGWM_TEST_PWD=$PWD
 export -f gsettings dconf systemctl dbus-update-activation-environment dunstctl pgrep logger big-wm-theme big-wm-wprefs-sync
 env -i DISPLAY=:bigwm-test sleep 600 </dev/null >/dev/null 2>&1 &
 export BIGWM_TEST_DUNST_PID=$!
-# shellcheck disable=SC2064 # $destdir e o PID valem já.
-trap "kill $BIGWM_TEST_DUNST_PID 2>/dev/null; rm -rf '$destdir'" EXIT
+# shellcheck disable=SC2064 # $scratch e o PID valem já.
+trap "kill $BIGWM_TEST_DUNST_PID 2>/dev/null; rm -rf '$scratch'" EXIT
 theme_env=(DISPLAY=:bigwm-test HOME="$th_home" XDG_CONFIG_HOME="$th_home/.config" XDG_DATA_HOME="$th_home/.local/share" XDG_RUNTIME_DIR="$th/run"
 	BIGWM_LIBDIR="$PWD/session/lib" BIGWM_DATADIR="$destdir/usr/share/big-wm"
 	BIGWM_WMSTYLES="$destdir/usr/share/WindowMaker/Styles" BIGWM_KVANTUMDIR="$th/kvantum"
@@ -1318,6 +1453,16 @@ printf '[Desktop Entry]\nType=Application\nName=TTS\nExec=python3 /usr/share/tts
 	>"$dock/data/applications/br.com.biglinux.tts.desktop"
 printf '[Desktop Entry]\nType=Application\nName=Telegram\nExec=Telegram\nStartupWMClass=TelegramDesktop\n' \
 	>"$dock/data/applications/org.telegram.desktop.desktop"
+# Atalho do Steam: o nome do .desktop tem espaços. O Window Maker passa o
+# comando pelo ExpandOptions ("\" escapa, "%" abre uma opção) e pelo
+# wtokensplit (dock.c), não pelo sh -c.
+printf '[Desktop Entry]\nType=Application\nName=SoR4\nExec=steam steam://rungameid/985890\nStartupWMClass=steam_app_985890\n' \
+	>"$dock/data/applications/Streets of Rage 4.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Cem\nExec=cem\nStartupWMClass=cem100\n' \
+	>"$dock/data/applications/Cem 100%s.desktop"
+# Um dockapp com .desktop: fica de fora mesmo assim.
+printf '[Desktop Entry]\nType=Application\nName=Foo\nExec=wmfoo\nStartupWMClass=wmfoo\n' \
+	>"$dock/data/applications/wmfoo.desktop"
 printf '#!/bin/sh\n' >"$dock/bin/gtk-launch"
 chmod +x "$dock/bin/gtk-launch"
 cat >"$dock/WMState" <<'PLIST'
@@ -1334,6 +1479,14 @@ cat >"$dock/WMState" <<'PLIST'
       {
         Name = "Telegram.TelegramDesktop";
         Command = "Telegram-que-nao-existe";
+      },
+      {
+        Name = steam_app_985890.steam_app_985890;
+        Command = "steam-que-nao-existe";
+      },
+      {
+        Name = cem100.Cem;
+        Command = "cem-que-nao-existe";
       },
       {
         Name = "sem\\.desktop.Sem";
@@ -1360,15 +1513,18 @@ if grep -q 'Command = "gtk-launch br.com.biglinux.tts.desktop";' "$dock/WMState"
 	grep -q 'PasteCommand = "gtk-launch br.com.biglinux.tts.desktop %s";' "$dock/WMState" &&
 	grep -q 'DropCommand = "meu-comando %d";' "$dock/WMState" &&
 	grep -q 'Command = "gtk-launch org.telegram.desktop.desktop";' "$dock/WMState" &&
+	grep -qF 'Command = "gtk-launch \"Streets of Rage 4.desktop\"";' "$dock/WMState" &&
+	grep -qF 'Command = "gtk-launch \"Cem 100\\%s.desktop\"";' "$dock/WMState" &&
 	grep -q 'Command = "programa-que-nao-existe";' "$dock/WMState" &&
 	grep -q 'Command = "sh";' "$dock/WMState" &&
 	grep -q 'Command = "wmfoo-que-nao-existe";' "$dock/WMState" &&
 	[ -f "$dock/WMState.bak-dock-commands" ] && [ -f "$dock/mark" ] &&
 	python3 -I tests/plistcheck.py --wings "$dock/WMState"; then
-	# Uma vez: um comando quebrado depois da marca fica.
-	sed -i 's/Command = "sh";/Command = "biglinux-tts main.py";/' "$dock/WMState"
+	# Uma vez: um comando quebrado depois da marca fica, mesmo com o
+	# .desktop que o consertaria.
+	sed -i 's/ Command = "gtk-launch br.com.biglinux.tts.desktop";/ Command = "biglinux-tts main.py";/' "$dock/WMState"
 	dockcmd
-	if grep -q 'Command = "biglinux-tts main.py";' "$dock/WMState"; then
+	if grep -q ' Command = "biglinux-tts main.py";' "$dock/WMState"; then
 		pass "comandos quebrados do Dock trocados pelo .desktop, uma vez"
 	else
 		fail "big-wm-dock-commands rodou de novo depois da marca"
@@ -1377,6 +1533,76 @@ else
 	fail "big-wm-dock-commands: $(tr -d '\n' <"$dock/WMState")"
 fi
 rm -rf "$dock"
+# Aspas e "\" como no appcommand_test do Window Maker (o mesmo literal em C).
+python3 -I -B - <<'PY' || fail "big-wm-dock-commands: argumento fora da regra do appcommand.c"
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("dock_commands", "session/lib/big-wm-dock-commands")
+dock_commands = module_from_spec(spec_from_loader("dock_commands", loader))
+loader.exec_module(dock_commands)
+got = dock_commands.dock_arg("echo \"50%\" \\")
+sys.exit(0 if got == "\"echo \\\\\"50\\%\\\\\" \\\\\\\\\"" else f"dock_arg: {got}")
+PY
+
+# 6a1a. big-wm-dock-reset: o ResetDock só vai a um Window Maker em execução,
+#       pela janela de verificação dele (_NET_SUPPORTING_WM_CHECK com o nome,
+#       como no wmspec.c). Saído o Window Maker, a raiz guarda a propriedade e
+#       os átomos dele (servidor sem reinício): o comando avisa e sai com 1.
+dr_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$dr_xvfb" ]; then
+	dr=$(mktemp -d)
+	"$dr_xvfb" -displayfd 3 -noreset -screen 0 640x480x24 -nolisten tcp 3>"$dr/dpy" >/dev/null 2>&1 &
+	dr_x=$!
+	for _ in $(seq 50); do [ -s "$dr/dpy" ] && break; sleep 0.1; done
+	dr_d=":$(cat "$dr/dpy")"
+	DISPLAY=$dr_d python3 -I - "$dr/pronto" <<'PY' &
+import ctypes, ctypes.util, sys, time
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XCreateSimpleWindow.restype = ctypes.c_ulong
+x.XCreateSimpleWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong] + [ctypes.c_int] * 4 + [ctypes.c_uint, ctypes.c_ulong, ctypes.c_ulong]
+x.XInternAtom.restype = ctypes.c_ulong
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int,
+                              ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+dpy = x.XOpenDisplay(None)
+root = x.XDefaultRootWindow(dpy)
+win = ctypes.c_ulong(x.XCreateSimpleWindow(dpy, root, 0, 0, 1, 1, 0, 0, 0))
+check = x.XInternAtom(dpy, b"_NET_SUPPORTING_WM_CHECK", 0)
+for target in (root, win.value):
+    x.XChangeProperty(dpy, target, check, 33, 32, 0, ctypes.byref(win), 1)   # XA_WINDOW, PropModeReplace
+name = b"WindowMaker 0.96.0"
+x.XChangeProperty(dpy, win.value, x.XInternAtom(dpy, b"_NET_WM_NAME", 0),
+                  x.XInternAtom(dpy, b"UTF8_STRING", 0), 8, 0, name, len(name))
+x.XInternAtom(dpy, b"_WINDOWMAKER_WM_PROTOCOLS", 0)
+x.XSync(dpy, 0)
+open(sys.argv[1], "w").close()
+time.sleep(60)
+PY
+	dr_wm=$!
+	for _ in $(seq 50); do [ -e "$dr/pronto" ] && break; sleep 0.1; done
+	DISPLAY=$dr_d python3 -I session/bin/big-wm-dock-reset 2>"$dr/err-up"
+	dr_up=$?
+	kill "$dr_wm"
+	wait "$dr_wm" 2>/dev/null
+	DISPLAY=$dr_d python3 -I session/bin/big-wm-dock-reset 2>"$dr/err-gone"
+	dr_gone=$?
+	kill "$dr_x"
+	wait "$dr_x" 2>/dev/null
+	if [ "$dr_up" = 0 ] && [ "$dr_gone" = 1 ] && grep -q 'não está em execução' "$dr/err-gone"; then
+		pass "big-wm-dock-reset: só com o Window Maker em execução; saído ele, avisa"
+	else
+		fail "big-wm-dock-reset: com o Window Maker $dr_up ($(cat "$dr/err-up")), sem ele $dr_gone ($(cat "$dr/err-gone"))"
+	fi
+	rm -rf "$dr"
+else
+	echo "aviso: big-wm-dock-reset não testado (sem Xvfb)" >&2
+fi
 
 # 6a1a. big-wm-exit (Wayland): "Salvar a sessão" guarda os aplicativos das
 #       janelas abertas (app_id ou WM_CLASS -> .desktop; os da própria
@@ -1401,7 +1627,7 @@ printf '[Desktop Entry]\nType=Application\nName=AshyTerm\nExec=ashyterm\nStartup
 	>"$bx/share/applications/com.fsmarques.ashyterm.desktop"
 bexit() {
 	env PATH="$bx/bin:$PATH" XDG_DATA_HOME="$bx/none" XDG_DATA_DIRS="$bx/share" XDG_STATE_HOME="$bx/state" \
-		GNUSTEP_USER_ROOT="$bx/gnustep" BIG_WM_EXIT_DRYRUN=1 python3 -I session/bin/big-wm-exit "$@"
+		WMAKER_USER_ROOT="$bx/gnustep" BIG_WM_EXIT_DRYRUN=1 python3 -I session/bin/big-wm-exit "$@"
 }
 saved=$(bexit --save | tr '\n' ,)
 want="org.gnome.Calculator.desktop,firefox.desktop,com.fsmarques.ashyterm.desktop,"
@@ -1424,7 +1650,7 @@ else
 fi
 # A caixa começa como o SaveSessionOnExit do Window Maker (X11).
 # shellcheck disable=SC2016 # o código Python entre aspas simples
-default_of() { env GNUSTEP_USER_ROOT="$bx/gnustep" python3 -I -c '
+default_of() { env WMAKER_USER_ROOT="$bx/gnustep" python3 -I -c '
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("bwe", "session/bin/big-wm-exit")
@@ -1480,6 +1706,104 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 else
 	fail "big-wm-menu-migrate com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
+# wlmaker-compat num wlmaker sem a ampliação e sem a caveira, com itens a
+# tirar ou trocar num submenu e no submenu dentro dele.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Aumentar Escala", ZoomIn),
+    ("Mais",
+      ("Forçar o fechamento", ForceCloseSelect),
+      ("Diminuir Escala", ZoomOut)),
+    ("Outro", ShellExecute, "x")),
+  ("Sair", Quit))
+MENU
+: >"$bx/caps"
+BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
+if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q -e Zoom -e ForceCloseSelect "$bx/menu.plist" &&
+	grep -q '("Forçar o fechamento", ShellExecute, "big-wm-kill")' "$bx/menu.plist" &&
+	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist"; then
+	pass "big-wm-menu-migrate wlmaker-compat: edições num submenu e no submenu dentro dele"
+else
+	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
+# Comentários entre os itens do Configurações reorganizado vão junto com o
+# item que vem depois deles.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    // o volume
+    ("Volume", ShellExecute, "pavucontrol"),
+    /* do usuário */
+    ("Meu item", ShellExecute, "meu"),
+    ("Window Maker", ShellExecute, "WPrefs")))
+MENU
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
+	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
+	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&
+	grep -q '("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))' "$bx/menu.plist"; then
+	pass "big-wm-menu-migrate: comentários do usuário ficam no Configurações reorganizado"
+else
+	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
+# Os comentários de um item que sai ficam, e um /* */ de várias linhas
+# guarda o recuo de dentro.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    /* do usuário
+       em duas linhas */
+    ("Meu item", ShellExecute, "meu"),
+    // a lupa antiga
+    ("Ampliar a tela", OutputMagnify),
+    ("Window Maker", ShellExecute, "WPrefs")))
+MENU
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+if out=$(diff - "$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Configurações",
+    /* do usuário
+       em duas linhas */
+    ("Meu item", ShellExecute, "meu"),
+    // a lupa antiga
+    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))
+MENU
+); then
+	pass "big-wm-menu-migrate: comentários de um item tirado do Configurações ficam"
+else
+	fail "big-wm-menu-migrate: comentários de um item tirado do Configurações: $out"
+fi
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Outro", ShellExecute, "x"),
+    // ampliar
+    ("Aumentar Escala", ZoomIn),
+    ("Diminuir Escala", ZoomOut),
+    ("Fim", ShellExecute, "y"),
+    // por último
+    ("Restaurar", ZoomReset)),
+  ("Sair", Quit))
+MENU
+BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
+if out=$(diff - "$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Aparência",
+    ("Outro", ShellExecute, "x"),
+    // ampliar
+    ("Fim", ShellExecute, "y")
+    // por último
+),
+  ("Sair", Quit))
+MENU
+); then
+	pass "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados ficam"
+else
+	fail "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados: $out"
+fi
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
@@ -1500,7 +1824,7 @@ PLIST
 run_dockapps() { # DISPLAY ou vazio
 	rm -f "$wld/log"
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -u WAYLAND_DISPLAY DISPLAY="$1" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu \
+	env -u WAYLAND_DISPLAY DISPLAY="$1" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIGWM_LIBDIR="$PWD/session/lib" \
 		BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		[ -n "$DISPLAY" ] || unset DISPLAY
 		for f in wlmcalclock wlmclock wlmmixer wlmcpugraph wlmmemgraph wlmnetgraph wlmbattery wlmeyes big-wm-tray wmake-zones-wl outro-programa \
@@ -1534,6 +1858,46 @@ if [ "$started" = "${want/wlmbattery,/}" ]; then
 else
 	fail "big-wm-dockapps sem bateria: iniciou '$started', esperado '${want/wlmbattery,/}'"
 fi
+# A lista do usuário: linhas de comentário saem; um "#" entre aspas fica.
+mkdir -p "$wld/cfg/big-wm"
+printf '# volume e música\nwmusic -c "big-wm-open music #2" # música\n  # recuado\nwlmclock\n' >"$wld/cfg/big-wm/dockapps"
+started=$(run_dockapps ":99")
+case $started in
+*"wlmclock,"*"wmusic -c big-wm-open music #2,"*) pass "big-wm-dockapps: lista do usuário com # entre aspas e comentários" ;;
+*) fail "big-wm-dockapps: lista do usuário com #: iniciou '$started'" ;;
+esac
+rm "$wld/cfg/big-wm/dockapps"
+# Os dockapps do X11 e os de GTK do big-wm-dockapps são os do catálogo do
+# menu: um que faltasse iniciaria como nativo, sem o XWayland garantido nem
+# a reabertura depois de uma queda dele.
+dl_bad=$(
+	x11_programs='' gtk_programs=''
+	eval "$(grep -E '^(x11_programs|gtk_programs)\+?=' session/bin/big-wm-dockapps)"
+	read -ra dl_x <<<"$x11_programs"
+	read -ra dl_g <<<"$gtk_programs"
+	n_x=0 n_g=0
+	while read -r kind p; do
+		case $kind in
+		X) n_x=$((n_x + 1)) list=$x11_programs ;;
+		*) n_g=$((n_g + 1)) list=$gtk_programs ;;
+		esac
+		case $list in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
+	done < <(python3 -I -B - <<'PY'
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
+menu = module_from_spec(spec_from_loader("menu", loader))
+loader.exec_module(menu)
+for p in sorted(menu.XWAYLAND_DOCKAPP_PROGRAMS):
+    print("X", p)
+for p in sorted(menu.GTK_DOCKAPPS):
+    print("G", p)
+PY
+	)
+	[ "${#dl_x[@]}" = "$n_x" ] && [ "${#dl_g[@]}" = "$n_g" ] || printf 'contagem %s/%s %s/%s' "${#dl_x[@]}" "$n_x" "${#dl_g[@]}" "$n_g"
+)
+[ -z "$dl_bad" ] && pass "big-wm-dockapps: dockapps do X11 e de GTK como no catálogo do menu" ||
+	fail "big-wm-dockapps: listas diferentes do big-wm-appmenu: $dl_bad"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
@@ -1637,6 +2001,11 @@ if out=$(python3 -I tests/dockapps/test_dock_controller.py 2>&1); then
 else
 	fail "big-wm-dock-controller: $out"
 fi
+if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
+	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
+else
+	fail "big-wm-dock-settings: $out"
+fi
 if out=$(python3 -I tests/doctor/test_doctor.py 2>&1); then
 	pass "big-wm-doctor: acha os problemas da auditoria (IconSize, estilo, autostart, temporários, binário antigo, dockapp em dobro); --repair só move"
 else
@@ -1674,15 +2043,35 @@ cb --clear history
 [ "$(cbdump)" = Ffavorito ] || fail "big-wm-clipboard: limpar mantendo os favoritos"
 cb --clear all
 [ -z "$(cbdump)" ] || fail "big-wm-clipboard: limpar tudo"
-printf 'lixo' >"$cbt/data/big-wm/clipboard.db" && rm -f "$cbt/data/big-wm/clipboard.db-"*
-printf 'depois' | cb --store
-[ "$(cbdump)" = Hdepois ] && compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" >/dev/null ||
+# Dois bancos estragados no mesmo segundo: cada um guardado com seu nome.
+for i in 1 2; do
+	printf 'lixo' >"$cbt/data/big-wm/clipboard.db" && rm -f "$cbt/data/big-wm/clipboard.db-"*
+	printf 'depois' | cb --store
+done
+[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 2 ] ||
 	fail "big-wm-clipboard: banco corrompido guardado ao lado e um novo criado"
+# Um erro que não é de corrupção (aqui, o banco sem permissão de leitura;
+# também disco cheio ou banco travado) deixa o banco no lugar.
+if [ "$(id -u)" != 0 ]; then
+	chmod 000 "$cbt/data/big-wm/clipboard.db"
+	printf 'agora não' | cb --store 2>/dev/null
+	chmod 600 "$cbt/data/big-wm/clipboard.db"
+	[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 2 ] ||
+		fail "big-wm-clipboard: banco ilegível por um momento foi trocado por um vazio"
+fi
+# Um SQLite de outro programa (versão 1, sem a tabela items) vai para o lado.
+python3 -I -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript("DROP TABLE items; PRAGMA user_version=1")' \
+	"$cbt/data/big-wm/clipboard.db"
+printf 'depois' | cb --store
+[ "$(cbdump)" = Hdepois ] && [ "$(compgen -G "$cbt/data/big-wm/clipboard.db.corrompido-*" | wc -l)" = 3 ] ||
+	fail "big-wm-clipboard: banco de outro programa guardado ao lado e um novo criado"
 python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("PRAGMA user_version=9"); d.commit()' \
 	"$cbt/data/big-wm/clipboard.db"
 printf 'x' | cb --store 2>/dev/null
-[ "$(python3 -I -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("PRAGMA user_version").fetchone()[0])' \
-	"$cbt/data/big-wm/clipboard.db")" = 9 ] || fail "big-wm-clipboard: banco de versão mais nova ficou intocado"
+[ "$(python3 -I -c 'import sqlite3, sys
+d = sqlite3.connect(sys.argv[1])
+print(d.execute("PRAGMA user_version").fetchone()[0], d.execute("SELECT count(*) FROM items WHERE text = ?", ("x",)).fetchone()[0])' \
+	"$cbt/data/big-wm/clipboard.db")" = "9 0" ] || fail "big-wm-clipboard: banco de versão mais nova ficou intocado"
 printf 'persist=false\n' >"$cbt/cfg/big-wm/clipboard.conf"
 printf 'só na memória' | cb --store
 [ -s "$cbt/rt/big-wm/clipboard.db" ] && ! cbdump | grep -q x ||
@@ -1690,6 +2079,35 @@ printf 'só na memória' | cb --store
 printf 'capture=false\n' >"$cbt/cfg/big-wm/clipboard.conf"
 printf 'não' | cb --store
 cbdump | grep -q 'não' && fail "big-wm-clipboard: com a gravação desligada nada entra"
+rm -rf "$cbt"
+# "Manter o histórico depois de reiniciar" leva os itens para o outro banco
+# e só então apaga o antigo; sem o banco novo (aqui, sem XDG_RUNTIME_DIR)
+# o histórico fica onde está e a preferência não muda.
+cbpersist() { # XDG_RUNTIME_DIR (vazio: sem ele), persist novo
+	local env=(env -u XDG_RUNTIME_DIR)
+	[ -n "$1" ] && env=(env XDG_RUNTIME_DIR="$1")
+	"${env[@]}" XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" python3 -I -c 'import sys
+sys.dont_write_bytecode = True
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("clipboard", "session/bin/big-wm-clipboard")
+cb = module_from_spec(spec_from_loader("clipboard", loader))
+loader.exec_module(cb)
+cb.save_preferences(cb.load_conf(), {"persist": sys.argv[1]})' "$2"
+}
+mkdir -p "$cbt/rt" "$cbt/cfg/big-wm"
+printf 'favorito' | cb --store && printf 'favorito' | cb --favorite on
+cbpersist "" false 2>/dev/null
+[ "$(cbdump)" = Ffavorito ] && [ ! -e "$cbt/rt/big-wm/clipboard.db" ] &&
+	grep -qx 'persist=true' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: sem o banco da memória, o histórico do disco foi apagado"
+cbpersist "$cbt/rt" false
+[ "$(cbdump)" = Ffavorito ] && [ -s "$cbt/rt/big-wm/clipboard.db" ] && [ ! -e "$cbt/data/big-wm/clipboard.db" ] &&
+	grep -qx 'persist=false' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: histórico não foi do disco para a memória"
+cbpersist "$cbt/rt" true
+[ "$(cbdump)" = Ffavorito ] && [ ! -e "$cbt/rt/big-wm/clipboard.db" ] && grep -qx 'persist=true' "$cbt/cfg/big-wm/clipboard.conf" ||
+	fail "big-wm-clipboard: histórico não voltou da memória para o disco"
 rm -rf "$cbt"
 # --copy: no Wayland, o texto vai para o wl-copy pela entrada padrão (o
 # wmcliphist do XWayland usa ao escolher um item); nunca na linha de comando.
@@ -1764,55 +2182,49 @@ if [ -n "$cbw_xvfb" ] && python3 -c 'import gi; gi.require_version("Gtk", "3.0")
 	rm -rf "$cbw"
 fi
 
-# 6a2. big-wm-clip-add: no Clip da área 1, na linha abaixo do Thunar, uma vez.
+# 6a2. big-wm-clip-add --remove: o ícone do Dock com Abas que a sessão punha
+#      no Clip da área 1 sai uma vez (o controlador no Dock já abre e oculta
+#      o dock), e o de baixo sobe; posto de volta pelo usuário, fica.
 clipt=$(mktemp -d)
-# Ícone do dock com abas: o padrão já o traz; uma entrada sem ícone (a
-# instalação de novembro, com o cubo padrão no Clip) ganha o ícone mesmo
-# depois de "já adicionado", sem perder as outras chaves.
+# Ícone da janela do Dock com Abas: o padrão o traz (sem ele, o cubo).
 grep -A3 '"big-wm-tabbed-dock.Big-wm-tabbed-dock" = {' data/GNUstep/Defaults/WMWindowAttributes |
-	grep -q 'Icon = "big-wm-tabbed-dock.png";' || fail "WMWindowAttributes: o dock com abas sem ícone (cubo no Clip)"
-printf '{\n  "big-wm-tabbed-dock.Big-wm-tabbed-dock" = {\n    DontSaveSession = YES;\n  };\n}\n' >"$clipt/WMWindowAttributes"
-echo big-wm-tabbed-dock.Big-wm-tabbed-dock >"$clipt/added"
-: >"$clipt/WMState"
-BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add \
-	big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock data/GNUstep/Defaults/WMState
-grep -q 'Icon = "data/GNUstep/Defaults/WMState"; AlwaysUserIcon = YES;' "$clipt/WMWindowAttributes" &&
-	grep -q 'DontSaveSession = YES;' "$clipt/WMWindowAttributes" &&
-	python3 -I tests/plistcheck.py --wings "$clipt/WMWindowAttributes" ||
-	fail "big-wm-clip-add: ícone do dock com abas numa entrada sem ícone"
-rm -f "$clipt/WMWindowAttributes" "$clipt/added" "$clipt/WMState"
-cp data/GNUstep/Defaults/WMState "$clipt/WMState"
-clipadd() { BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" \
-	python3 -I session/lib/big-wm-clip-add big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock; }
-clipadd && clipadd
-if [ "$(grep -c 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState")" = 1 ] &&
-	grep -A8 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
-	python3 -I tests/plistcheck.py --wings "$clipt/WMState"; then
-	sed -i '/big-wm-tabbed-dock.Big-wm-tabbed-dock/,/}/d' "$clipt/WMState"
-	clipadd
-	if grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState"; then
-		fail "big-wm-clip-add devolveu ao Clip um ícone tirado pelo usuário"
-	else
-		pass "Big Tabbed Dock no Clip abaixo do Thunar"
-	fi
-else
-	fail "big-wm-clip-add: $(grep -n -A9 'Applications' "$clipt/WMState" | tr -d '\n' | head -c 600)"
-fi
-# --remove: o ícone do dock com abas que a sessão punha no Clip sai uma vez
-# (o controlador no Dock já abre e oculta o dock); posto de volta, fica.
-rm -f "$clipt/added"
-cp data/GNUstep/Defaults/WMState "$clipt/WMState"
-clipadd
-# Um ícone abaixo dele sobe para o lugar (sem buraco no Clip).
-BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add outro.Outro outro
+	grep -q 'Icon = "big-wm-tabbed-dock.png";' || fail "WMWindowAttributes: o dock com abas sem ícone (cubo)"
+cat >"$clipt/WMState.posto" <<'PLIST'
+{
+  Workspaces = (
+    {
+      Name = "1";
+      Clip = {
+        Applications = (
+          {
+            Name = thunar.Thunar;
+            Command = thunar;
+            Position = "0,2";
+          },
+          {
+            Name = "big-wm-tabbed-dock.Big-wm-tabbed-dock";
+            Command = "big-wm-tabbed-dock";
+            Position = "0,3";
+          },
+          {
+            Name = "outro.Outro";
+            Command = outro;
+            Position = "0,4";
+          }
+        );
+      };
+    }
+  );
+}
+PLIST
+cp "$clipt/WMState.posto" "$clipt/WMState"
 clipdel() { BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_REMOVED="$clipt/removed" \
 	python3 -I session/lib/big-wm-clip-add --remove big-wm-tabbed-dock.Big-wm-tabbed-dock big-wm-tabbed-dock; }
 clipdel
 if ! grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" &&
-	grep -A8 'Name = "outro.Outro";' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
+	grep -A3 'Name = "outro.Outro";' "$clipt/WMState" | grep -q 'Position = "0,3";' &&
 	grep -q 'thunar.Thunar' "$clipt/WMState" && python3 -I tests/plistcheck.py --wings "$clipt/WMState"; then
-	rm -f "$clipt/added"
-	clipadd
+	cp "$clipt/WMState.posto" "$clipt/WMState"
 	clipdel
 	grep -q 'big-wm-tabbed-dock.Big-wm-tabbed-dock' "$clipt/WMState" &&
 		pass "Dock com Abas fora do Clip (uma vez; posto de volta pelo usuário, fica)" ||
@@ -1821,9 +2233,12 @@ else
 	fail "big-wm-clip-add --remove: $(grep -n -A9 'Applications' "$clipt/WMState" | tr -d '\n' | head -c 600)"
 fi
 cp "$clipt/WMState" "$clipt/WMState.antes"
-! BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_ADDED="$clipt/added" python3 -I session/lib/big-wm-clip-add \
-	--remove so-o-nome 2>/dev/null && cmp -s "$clipt/WMState" "$clipt/WMState.antes" ||
-	fail "big-wm-clip-add --remove sem o comando não recusou (ou mexeu no WMState)"
+for args in "--remove so-o-nome" "outro.Outro outro"; do
+	# shellcheck disable=SC2086 # as palavras de cada caso
+	! BIGWM_WMSTATE="$clipt/WMState" BIGWM_CLIP_REMOVED="$clipt/removed" python3 -I session/lib/big-wm-clip-add \
+		$args 2>/dev/null && cmp -s "$clipt/WMState" "$clipt/WMState.antes" ||
+		fail "big-wm-clip-add $args não recusou (ou mexeu no WMState)"
+done
 grep -q 'big-wm-clip-add --remove big-wm-tabbed-dock' session/bin/startbigwm &&
 	! grep -q 'big-wm-clip-add big-wm-tabbed-dock' session/bin/startbigwm ||
 	fail "startbigwm ainda põe o Dock com Abas no Clip"
@@ -1854,10 +2269,46 @@ desktop sys org.telegram.desktop 'Name=Telegram\nExec=x\nCategories=Network;'
 # Já no menu raiz (Configurações > Preferências do Dock com Abas): não se repete
 # em Aplicativos; o Buscar aplicativos continua mostrando.
 desktop sys btdprefs 'Name=Preferências do Dock com Abas\nExec=x\nCategories=Settings;\nX-BigWM-RootMenu=true'
+# IDs com espaço (atalhos do Steam), aspas, ";", "%" e "\": os dois
+# gerenciadores rodam o comando do menu pelo sh -c, o Window Maker depois do
+# ExpandOptions (misc.c: "\" escapa, "%" abre uma opção).
+desktop home 'Streets of Rage 4' 'Name=Streets of Rage 4\nExec=x\nCategories=Game;'
+desktop home "Tom's;touch x" 'Name=Aspas\nExec=x\nCategories=Game;'
+desktop home 'Cem 100%s\n' 'Name=Cem\nExec=x\nCategories=Game;'
 menu=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME=$apps/home \
 	XDG_DATA_DIRS=$apps/sys python3 -I session/bin/big-wm-appmenu --no-cache)
 printf '%s\n' "$menu" >"$apps/menu.plist"
 python3 -I tests/plistcheck.py --wings "$apps/menu.plist" || fail "big-wm-appmenu: plist inválido"
+python3 -I -B - "$apps/menu.plist" <<'PY' || fail "big-wm-appmenu: ID do .desktop sem as aspas do sh e do ExpandOptions no gtk-launch"
+import shlex, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+def expand_options(text):
+    out, i = "", 0
+    while i < len(text):
+        if text[i] == "%":
+            sys.exit(f"opção do ExpandOptions no comando: {text}")
+        if text[i] == "\\":
+            i += 1
+            out += {"n": "\n", "r": "\r", "t": "\t"}.get(text[i], text[i])
+        else:
+            out += text[i]
+        i += 1
+    return out
+commands = []
+def walk(node):
+    if isinstance(node, list):
+        if len(node) == 3 and node[1] == "EXEC":
+            commands.append(shlex.split(expand_options(node[2])))
+        for n in node:
+            walk(n)
+walk(plist.loads(open(sys.argv[1], encoding="utf-8").read()))
+want = [["gtk-launch", "Streets of Rage 4"], ["gtk-launch", "Tom's;touch x"], ["gtk-launch", "Cem 100%s\\n"]]
+sys.exit(0 if all(w in commands for w in want) else f"comandos: {commands}")
+PY
 expect() { grep -qF -- "$1" <<<"$menu" || fail "big-wm-appmenu: falta $1"; }
 reject() { grep -qF -- "$1" <<<"$menu" && fail "big-wm-appmenu: não devia ter $1"; }
 expect '"Aplicativos",'
@@ -2363,6 +2814,82 @@ if python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
 else
 	echo "aviso: sem GTK 3 (gi), tests/apps.py pulado" >&2
 fi
+# Configurar rede... e Fechar as portas do AirPlay (big-wm-airplay-setup,
+# pelo pkexec): sem root recusa; como root (uid 0 num namespace de usuário),
+# recusa a palavra desconhecida antes de agir, libera o perfil UxPlay só para
+# as redes privadas das interfaces Ethernet e Wi-Fi com rota padrão, trocando as
+# regras do UxPlay que já havia (a ponte do
+# Docker, a VPN com a rota padrão e uma rede pública não) e apaga só as
+# regras do UxPlay, também as das portas com o comentário UxPlay (versões
+# anteriores). O systemctl, o ufw e o ip falsos anotam cada chamada.
+as=$(mktemp -d)
+mkdir "$as/bin"
+printf '#!/bin/sh\necho "systemctl $*" >>"%s/chamadas"\n' "$as" >"$as/bin/systemctl"
+cat >"$as/bin/ufw" <<EOF
+#!/bin/sh
+echo "ufw \$*" >>"$as/chamadas"
+[ "\$*" = "show added" ] && printf '%s\n' "Added user rules (see 'ufw status' for running firewall):" \
+	'ufw allow 22/tcp' 'ufw allow UxPlay' 'ufw allow from 192.168.0.0/24 to any app UxPlay' \
+	"ufw allow 7000:7001/tcp comment 'UxPlay'" "ufw allow 7011/udp comment 'UxPlay'" "ufw allow 8080/tcp comment 'web'"
+exit 0
+EOF
+cat >"$as/bin/ip" <<'EOF'
+#!/bin/sh
+case "$*" in
+"-o route show default") printf '%s\n' 'default via 192.168.0.1 dev enp1s0 proto dhcp src 192.168.0.5 metric 100' \
+	'default dev tun0 scope link metric 50' 'default via 200.150.1.1 dev wlan0 proto dhcp metric 600' ;;
+"-o -4 route show proto kernel scope link dev enp1s0") echo '192.168.0.0/24 proto kernel scope link src 192.168.0.5' ;;
+"-o -4 route show proto kernel scope link dev docker0") echo '172.17.0.0/16 proto kernel scope link src 172.17.0.1' ;;
+"-o -4 route show proto kernel scope link dev tun0") echo '10.8.0.0/24 proto kernel scope link src 10.8.0.6' ;;
+"-o -4 route show proto kernel scope link dev wlan0") echo '200.150.1.0/24 proto kernel scope link src 200.150.1.7' ;;
+"-o -6 route show proto kernel dev enp1s0") printf '%s\n' 'fe80::/64 metric 1024 pref medium' '2804:14c:5b81:1::/64 metric 100' \
+	'fd12:3456:789a:1::/64 metric 100' ;;
+esac
+EOF
+for dev_tipo in enp1s0:1 docker0:1 wlan0:1 tun0:65534; do
+	mkdir -p "$as/net/${dev_tipo%:*}"
+	echo "${dev_tipo#*:}" >"$as/net/${dev_tipo%:*}/type"
+done
+chmod +x "$as/bin/systemctl" "$as/bin/ufw" "$as/bin/ip"
+echo IPV6=yes >"$as/ufw-default"
+setup() { PATH="$as/bin:$PATH" BIG_WM_UFW_DEFAULT="$as/ufw-default" BIG_WM_SYS_NET="$as/net" "$@" bash session/lib/big-wm-airplay-setup "${words[@]}"; }
+words=(avahi firewall)
+setup env 2>/dev/null
+[ $? = 1 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu sem root"
+if unshare -r true 2>/dev/null; then
+	words=(avahi qualquer)
+	setup unshare -r 2>/dev/null
+	[ $? = 2 ] && [ ! -e "$as/chamadas" ] || fail "big-wm-airplay-setup: agiu antes de recusar uma palavra desconhecida"
+	words=(avahi)
+	setup unshare -r
+	[ "$(cat "$as/chamadas")" = "systemctl enable --now avahi-daemon.service" ] ||
+		fail "big-wm-airplay-setup avahi: $(cat "$as/chamadas")"
+	rm "$as/chamadas"
+	words=(firewall)
+	setup unshare -r
+	[ "$(grep -v -e '^ufw app info' -e '^ufw show added' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw --force delete allow UxPlay' \
+		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw --force delete allow 7000:7001/tcp' \
+		'ufw --force delete allow 7011/udp' \
+		'ufw allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw allow from fd12:3456:789a:1::/64 to any app UxPlay' \
+		'ufw allow from fe80::/64 to any app UxPlay')" ] ||
+		fail "big-wm-airplay-setup firewall: $(cat "$as/chamadas")"
+	rm "$as/chamadas"
+	words=(firewall-off)
+	setup unshare -r
+	[ "$(grep -v '^ufw show added' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw --force delete allow UxPlay' \
+		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw --force delete allow 7000:7001/tcp' \
+		'ufw --force delete allow 7011/udp')" ] ||
+		fail "big-wm-airplay-setup firewall-off: $(cat "$as/chamadas")"
+else
+	echo "aviso: sem namespace de usuário (unshare -r), big-wm-airplay-setup como root pulado" >&2
+fi
+rm -rf "$as"
+pass "big-wm-airplay-setup: recusa sem root e palavras desconhecidas; portas só para a rede local privada, e fechadas"
 # O microfone na bandeja (big-wm-mic-tray, em C, do make install acima) com
 # CLI, wpctl e pactl falsos num dbus-daemon próprio: estado, item, menu.
 if out=$(env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY timeout -k 5 120 \
@@ -2375,27 +2902,47 @@ for f in data/applications/org.bigwindowmaker.*.desktop session/autostart/big-wm
 	grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' "$f" || fail "$f: só nas sessões Big WindowMaker"
 done
 
-# 6c. Autostarts cortados só nas sessões Big WindowMaker.
-cond() { env -i PATH="$PATH" XDG_CURRENT_DESKTOP="$1" XDG_SESSION_TYPE="${3:-x11}" \
-	bash session/lib/big-wm-autostart-condition "$2"; }
+# 6c. Autostarts cortados só nas sessões Big WindowMaker. Sem sessão do
+# logind: a de quem roda os testes não entra na conta.
+# shellcheck disable=SC2016 # expandido pelo bash -c
+cond() { env -i PATH="$PATH" XDG_CURRENT_DESKTOP="$1" XDG_SESSION_TYPE="${3:-x11}" bash -c \
+	'loginctl() { :; }; . session/lib/big-wm-autostart-condition "$1"' _ "$2"; }
 cond KDE plasma || fail "autostart: outro ambiente não pode ser afetado"
 cond XFCE bluetooth || fail "autostart: outro ambiente não pode ser afetado (bluetooth)"
 cond WindowMaker plasma && fail "autostart: big-preload-user deve ser pulado"
 # O Sound Switcher Indicator fica na bandeja das duas sessões: sem drop-in.
 compgen -G 'session/systemd/autostart-conditions/*sound*' >/dev/null &&
 	fail "autostart: indicator-sound-switcher não pode ser cortado"
-cond wlmaker x11 wayland && fail "autostart: picom não pode subir na sessão Wayland"
-cond WindowMaker x11 x11 || fail "autostart: picom deve subir na sessão X11"
+# picom.desktop: nas sessões Big WindowMaker o picom é o big-wm-picom.desktop
+# (OnlyShowIn=WindowMaker); nos outros desktops, o do pacote, com os
+# argumentos dele (nenhum drop-in troca o ExecStart da unidade).
+cond WindowMaker picom && fail "autostart: picom.desktop em dobro na sessão X11"
+cond wlmaker picom wayland && fail "autostart: picom não pode subir na sessão Wayland"
+cond KDE picom || fail "autostart: o picom.desktop do Plasma não pode ser cortado"
+grep -qx 'OnlyShowIn=WindowMaker;' session/autostart/big-wm-picom.desktop &&
+	grep -qx 'Exec=/usr/lib/big-wm/big-wm-picom' session/autostart/big-wm-picom.desktop ||
+	fail "autostart: big-wm-picom.desktop fora da sessão X11 do Window Maker"
+grep -q '^ExecStart' session/autostart/app-picom-condition.conf &&
+	fail "autostart: o drop-in do picom.desktop troca o ExecStart dos outros desktops"
 cond WindowMaker qt-theme-sync && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep"
 cond wlmaker qt-theme-sync wayland && fail "autostart: sync-gnome-theme-to-qt trocaria o QTStep (Wayland)"
 # Antes da sessão (default.target): vale o Desktop da sessão do logind.
 # shellcheck disable=SC2016 # expandido pelo bash -c
-logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" bash -c \
-	'loginctl() { case $1 in show-user) echo 7 ;; show-session) echo "$FAKE_DESKTOP" ;; esac; }
+logind_cond() { env -i PATH="$PATH" FAKE_DESKTOP="$1" FAKE_STATE="${2:-active}" bash -c \
+	'loginctl() { case $1 in show-user) echo 7 ;; show-session) printf "Desktop=%s\nState=%s\n" "$FAKE_DESKTOP" "$FAKE_STATE" ;; esac; }
 	. session/lib/big-wm-autostart-condition qt-theme-sync'; }
 logind_cond big-wm && fail "autostart: sync-gnome-theme-to-qt no login do big-wm"
 logind_cond big-wm-wayland && fail "autostart: sync-gnome-theme-to-qt no login do big-wm-wayland"
+# O wdm (o gerenciador da ISO) grava o primeiro DesktopNames da sessão.
+logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X11 pelo wdm"
+logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
+# Uma sessão Big WindowMaker encerrando (KillUserProcesses=no) não vale para
+# o login seguinte no Plasma; uma aberta em outro terminal (online) vale, e
+# a deste login ainda abrindo (opening, o job do scope pendente) também.
+logind_cond big-wm closing || fail "autostart: sessão Big WindowMaker encerrando cortou o sync-gnome-theme-to-qt"
+logind_cond WindowMaker online && fail "autostart: sync-gnome-theme-to-qt com uma sessão Big WindowMaker aberta"
+logind_cond WindowMaker opening && fail "autostart: sync-gnome-theme-to-qt no login do Big WindowMaker ainda abrindo"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
 cond WindowMaker pamac-servico && fail "autostart: pamac-tray em dobro no X11"
@@ -2406,7 +2953,7 @@ grep -q '^ExecStart=/usr/lib/big-wm/big-wm-pamac-tray$' session/systemd/user-dro
 	fail "pamac-tray.service: drop-in sem o atraso fora da fila de jobs"
 grep -q 'WindowMaker:\* | \*:wlmaker:\*) sleep' session/lib/big-wm-pamac-tray ||
 	fail "big-wm-pamac-tray: o atraso só vale nas sessões Big WindowMaker"
-for f in session/systemd/autostart-conditions/*.service; do
+for f in session/systemd/autostart-conditions/*.service session/autostart/app-picom-condition.conf; do
 	arg=$(sed -n 's|^ExecCondition=/usr/lib/big-wm/big-wm-autostart-condition ||p' "$f")
 	grep -q "^${arg})" session/lib/big-wm-autostart-condition || fail "$f: condição desconhecida '$arg'"
 done
@@ -2433,6 +2980,20 @@ cp -r "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
 mkdir -p "$fx/home/.mozilla/firefox/meu/chrome" && printf '/* meu */\n' >"$fx/home/.mozilla/firefox/meu/chrome/userChrome.css"
 sed -n '/^firefox_theme=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun |
 	sed "s#/usr/bin/firefox#$fx/firefox#g" >"$fx/lib.sh"
+# Com o Firefox aberto nada muda: ele regravaria o prefs.js ao sair.
+(
+	# shellcheck disable=SC2329,SC2034 # usados pelo setup_firefox carregado abaixo
+	log() { :; }
+	# shellcheck disable=SC2329
+	pgrep() { return 0; }
+	# shellcheck disable=SC2034
+	config_home=$fx/home/.config HOME=$fx/home BIGWM_FIREFOX_THEME=$fx/theme
+	# shellcheck source=/dev/null
+	. "$fx/lib.sh"
+	setup_firefox
+)
+[ -e "$fx/home/.mozilla/firefox/novo/prefs.js" ] || [ -e "$fx/home/.mozilla/firefox/novo/chrome" ] &&
+	fail "Firefox: perfil mudado com o Firefox aberto"
 (
 	# shellcheck disable=SC2329,SC2034 # usados pelo setup_firefox carregado abaixo
 	log() { :; }
@@ -2467,7 +3028,7 @@ pass "Firefox: tema Netscape só com o tema padrão; perfis do usuário respeita
 #     Firefox no formato do próprio WebApps; um editado pelo usuário fica.
 wa=$(mktemp -d)
 mkdir -p "$wa/skel" "$wa/home/.local/share/applications" "$wa/home/.local/share/biglinux-webapps"
-for site in web.whatsapp.com__ discord.com__; do
+for site in web.whatsapp.com__ discord.com__ www.youtube.com__; do
 	cat >"$wa/skel/brave-$site-Default.desktop" <<-EOF
 		[Desktop Entry]
 		Version=1.0
@@ -2488,10 +3049,26 @@ for site in web.whatsapp.com__ discord.com__; do
 	cp "$wa/skel/brave-$site-Default.desktop" "$wa/home/.local/share/applications/"
 done
 sed -i 's/^Name=Site$/Name=Meu Discord/' "$wa/home/.local/share/applications/brave-discord.com__-Default.desktop"
+# Um WebApp do Firefox já com o nome do novo fica como está.
+printf '[Desktop Entry]\nName=Meu YouTube\n' >"$wa/home/.local/share/applications/firefox-www.youtube.com__-Browser.desktop"
 printf '[{"browser": "brave", "app_file": "brave-web.whatsapp.com__-Default.desktop", "app_profile": "Default"}]\n' \
 	>"$wa/home/.local/share/biglinux-webapps/webapps.json"
 printf '#!/bin/sh\n' >"$wa/firefox" && chmod +x "$wa/firefox"
 sed -n '/^webapps_skel=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun >"$wa/lib.sh"
+# Com o Brave instalado, nada muda.
+cp -r "$wa/home" "$wa/home-antes"
+(
+	# shellcheck disable=SC2329
+	log() { :; }
+	# shellcheck disable=SC2034
+	data_home=$wa/home/.local/share BIGWM_WEBAPPS_SKEL=$wa/skel BIGWM_FIREFOX_BIN=$wa/firefox
+	# shellcheck source=/dev/null
+	. "$wa/lib.sh"
+	# shellcheck disable=SC2329
+	brave_installed() { return 0; }
+	setup_webapps
+)
+diff -r "$wa/home-antes" "$wa/home" >/dev/null || fail "WebApps: mudados com o Brave instalado"
 (
 	# shellcheck disable=SC2329
 	log() { :; }
@@ -2516,8 +3093,34 @@ python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))[0]; assert d == {
 	"$wa/home/.local/share/biglinux-webapps/webapps.json" "$new.desktop" || fail "WebApps: webapps.json não acompanhou"
 grep -q '^Name=Meu Discord$' "$wapps/brave-discord.com__-Default.desktop" && [ ! -e "$wapps/firefox-discord.com__-Browser.desktop" ] ||
 	fail "WebApps: WebApp editado pelo usuário foi trocado"
+[ -e "$wapps/brave-www.youtube.com__-Default.desktop" ] &&
+	[ "$(cat "$wapps/firefox-www.youtube.com__-Browser.desktop")" = "$(printf '[Desktop Entry]\nName=Meu YouTube')" ] ||
+	fail "WebApps: um WebApp do Firefox que já existia foi trocado"
 rm -rf "$wa"
 pass "WebApps do /etc/skel no Firefox (sem o Brave); os do usuário ficam"
+# O Brave do Clip (contas antigas) só passa ao Firefox depois que o Brave
+# sai do sistema.
+br=$(mktemp -d)
+printf '{\n  Clip = { Applications = ({ Name = "brave-browser.Brave-browser"; }); };\n}\n' >"$br/WMState"
+cp "$br/WMState" "$br/WMState.antes"
+sed -n -e '/^browser_moved() {/,/^}/p' -e '/^migrate_browser_x11() {/,/^}/p' session/bin/big-wm-firstrun >"$br/lib.sh"
+(
+	# shellcheck disable=SC2329
+	log() { :; }
+	# shellcheck disable=SC2329
+	clip_icon() { :; }
+	# shellcheck source=/dev/null
+	. "$br/lib.sh"
+	# shellcheck disable=SC2329
+	browser_moved() { return 1; }
+	migrate_browser_x11 "$br"
+	cmp -s "$br/WMState" "$br/WMState.antes" || exit 1
+	# shellcheck disable=SC2329
+	browser_moved() { return 0; }
+	migrate_browser_x11 "$br"
+	grep -q 'Name = Navigator.firefox;' "$br/WMState"
+) || fail "Clip: o Brave passou ao Firefox com o Brave instalado (ou não passou sem ele)"
+rm -rf "$br"
 
 # 7. Layout de teclado (big-wm-keyboard.sh) com localectl falso.
 kbd=$(mktemp -d)
@@ -2531,6 +3134,8 @@ keyboard() { # saída do localectl falso, conteúdo do vconsole.conf
 }
 got=$(keyboard '   X11 Layout: (unset)\n' 'KEYMAP=br-abnt2')
 [ "$got" = "br|abnt2||terminate:ctrl_alt_bksp" ] || fail "teclado: X11 sem layout deve seguir o console (obtido: $got)"
+got=$(keyboard '' "KEYMAP='br-abnt2'")
+[ "$got" = "br|abnt2||terminate:ctrl_alt_bksp" ] || fail "teclado: KEYMAP entre aspas simples (obtido: $got)"
 got=$(keyboard '   X11 Layout: de\n   X11 Variant: nodeadkeys\n' 'KEYMAP=br-abnt2')
 [ "$got" = "de|pc105|nodeadkeys|" ] || fail "teclado: layout X11 do localectl deve prevalecer (obtido: $got)"
 got=$(keyboard '' '')
@@ -2656,8 +3261,30 @@ expected="-u -S -f $wp/a b.png
 [ "$(cat "$wp/calls")" = "$expected" ] || fail "big-wm-wallpaper (X11): $(cat "$wp/calls")"
 [ "$(cat "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg
 fit" ] || fail "big-wm-wallpaper: escolha guardada errada: $(cat "$wp/cfg/big-wm/wallpaper")"
+# Wayland: uma imagem que o swaybg não abre (arquivo corrompido) é recusada
+# antes de trocar o papel de parede e de ser guardada, com uma notificação
+# (o menu não mostra o stderr).
+mkdir -p "$wp/run"
+printf '#!/bin/sh\necho "$*" >>"%s/units"\n' "$wp" >"$wp/bin/systemd-run"
+printf '#!/bin/sh\necho "$*" >>"%s/notified"\n' "$wp" >"$wp/bin/notify-send"
+printf '#!/bin/sh\nexit 0\n' >"$wp/bin/systemctl"
+cp "$wp/bin/systemctl" "$wp/bin/pgrep"
+chmod +x "$wp/bin/systemd-run" "$wp/bin/notify-send" "$wp/bin/systemctl" "$wp/bin/pgrep"
+printf 'não é uma imagem' >"$wp/ruim.png"
+python3 -I -c 'import sys, gi; gi.require_version("GdkPixbuf", "2.0"); from gi.repository import GdkPixbuf
+GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1, 1).savev(sys.argv[1], "png", [], [])' "$wp/boa.png"
+wwall() { PATH="$wp/bin:$PATH" XDG_CONFIG_HOME="$wp/cfg" XDG_RUNTIME_DIR="$wp/run" WAYLAND_DISPLAY=wayland-teste \
+	bash session/bin/big-wm-wallpaper "$@"; }
+wwall "$wp/ruim.png" 2>/dev/null && fail "big-wm-wallpaper (Wayland) aceitou uma imagem que não abre"
+[ ! -e "$wp/units" ] && [ "$(head -n1 "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg" ] ||
+	fail "big-wm-wallpaper (Wayland): imagem que não abre trocou o fundo: $(cat "$wp/units" "$wp/cfg/big-wm/wallpaper")"
+notified=$(cat "$wp/notified" 2>/dev/null)
+[[ $notified == "-a Big WindowMaker "*" $wp/ruim.png" ]] || fail "big-wm-wallpaper (Wayland): imagem recusada sem notificação"
+wwall "$wp/boa.png" && [[ $(<"$wp/units") == *"swaybg -m fit -i $wp/boa.png" ]] ||
+	fail "big-wm-wallpaper (Wayland): $(cat "$wp/units")"
+[ "$(cat "$wp/notified" 2>/dev/null)" = "$notified" ] || fail "big-wm-wallpaper (Wayland): imagem aceita notificou"
 rm -rf "$wp"
-pass "papel de parede: escala suave, modos de ajuste guardados"
+pass "papel de parede: escala suave, modos de ajuste guardados, imagem que não abre recusada"
 
 # big-wm-monitors: o layout salvo no ARandR é aplicado no início da sessão
 # só com todas as saídas dele conectadas; se o xrandr falhar, automático.
@@ -2721,6 +3348,18 @@ env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$i
 	grep -qx 'gtk-icon-theme-name=Papirus' "$it/cfg/gtk-3.0/settings.ini" &&
 	grep -qx 'gtk-icon-theme-name=Papirus' "$it/cfg/gtk-4.0/settings.ini" ||
 	fail "big-wm-theme icons não gravou o tema nos settings.ini"
+# Nome com & e \ (especiais na substituição do sed), inserido num
+# settings.ini sem a chave e depois trocado no lugar.
+ith "$it/sys/icons/A&B\\c" $'Name=AB\nDirectories=a'
+printf '[Settings]\n' >"$it/cfg/gtk-4.0/settings.ini"
+for _ in 1 2; do
+	env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$it/sys" XDG_CONFIG_HOME="$it/cfg" \
+		BIGWM_ICONSDIR="$it/none" BIGWM_LIBDIR="$PWD/session/lib" bash session/bin/big-wm-theme icons 'A&B\c' 2>/dev/null
+	grep -qxF 'gtk-icon-theme-name=A&B\c' "$it/cfg/gtk-4.0/settings.ini" ||
+		fail "big-wm-theme icons 'A&B\\c': $(cat "$it/cfg/gtk-4.0/settings.ini")"
+done
+env PATH="$it/bin:$PATH" HOME="$it/h" XDG_DATA_HOME="$it/home" XDG_DATA_DIRS="$it/sys" XDG_CONFIG_HOME="$it/cfg" \
+	BIGWM_ICONSDIR="$it/none" BIGWM_LIBDIR="$PWD/session/lib" bash session/bin/big-wm-theme icons Papirus 2>/dev/null
 # XSETTINGS (sessão X11 com xsettingsd): tema GTK do modo e ícones em uso.
 grep -qx 'Net/IconThemeName "Papirus"' "$it/cfg/big-wm/xsettingsd.conf" &&
 	grep -qx 'Net/ThemeName "OneStepBack"' "$it/cfg/big-wm/xsettingsd.conf" ||
@@ -2771,10 +3410,16 @@ term() { (cd "$tdir" && PATH="$tt:$PATH" FAKE_ID=$1 bash "$OLDPWD/session/bin/bi
 	fail "big-wm-terminal (linha de comando do exo): $(term org.communitybig.ashyterm.desktop 'ls -l "a b"')"
 [ "$(term kitty.desktop -- echo 'a b')" = "xdg-terminal-exec|$tdir|--dir=$tdir|--|echo|a b|" ] ||
 	fail "big-wm-terminal (xdg-terminal-exec): $(term kitty.desktop -- echo 'a b')"
+# Sem xdg-terminal-exec nem AshyTerm (PATH só com o xfce4-terminal falso): o
+# comando vai pelo -x, que recebe o resto dos argumentos.
+mkdir "$tt/xfce"
+cp "$tt/ashyterm" "$tt/xfce/xfce4-terminal"
+got=$(cd "$tdir" && PATH="$tt/xfce" /usr/bin/bash "$OLDPWD/session/bin/big-wm-terminal" -- echo 'a b' 2>/dev/null)
+[ "$got" = "xfce4-terminal|$tdir|-x|echo|a b|" ] || fail "big-wm-terminal (xfce4-terminal -x): $got"
 (cd / && PATH="$tt:$PATH" bash "$OLDPWD/session/bin/big-wm-terminal" --dir=/nao/existe >/dev/null 2>&1) &&
 	fail "big-wm-terminal aceitou uma pasta que não existe"
 rm -rf "$tt"
-pass "big-wm-terminal (pasta, AshyTerm, xdg-terminal-exec, linha de comando do exo)"
+pass "big-wm-terminal (pasta, AshyTerm, xdg-terminal-exec, xfce4-terminal, linha de comando do exo)"
 
 # Localizar o ponteiro ao sacudir: o detector (movimentos sintéticos, sem
 # X), o liga/desliga na configuração e a entrada nos dois menus X11.
@@ -2888,11 +3533,12 @@ for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR
 done
 pass "big-wm-locate-pointer (detector, liga/desliga, menu; com Xvfb: cursor do servidor, SIGTERM, SIGKILL)"
 
-# Efeitos visuais (big-wm-compositor): desligar grava o picom.desktop do
-# usuário com Hidden=true e a marca, e para o picom; ligar apaga só o
-# arquivo marcado; um picom.desktop do usuário nunca é tocado; no Wayland
-# só avisa. systemctl e notify-send falsos (anotam as chamadas). Os dois
-# menus têm o item, e a migração o põe uma vez num menu antigo.
+# Efeitos visuais (big-wm-compositor): desligar grava o big-wm-picom.desktop
+# do usuário com Hidden=true e a marca, e para o picom; ligar apaga só o
+# arquivo marcado; um big-wm-picom.desktop do usuário nunca é tocado, nem o
+# picom.desktop (o picom dos outros desktops); no Wayland só avisa.
+# systemctl e notify-send falsos (anotam as chamadas). Os dois menus têm o
+# item, e a migração o põe uma vez num menu antigo.
 cp=$(mktemp -d)
 mkdir -p "$cp/bin" "$cp/home"
 printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$cp" >"$cp/bin/systemctl"
@@ -2900,17 +3546,19 @@ printf '#!/bin/sh\nexit 0\n' >"$cp/bin/notify-send"
 chmod +x "$cp/bin/systemctl" "$cp/bin/notify-send"
 cp_run() { env -u WAYLAND_DISPLAY HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" XDG_SESSION_TYPE=x11 \
 	PATH="$cp/bin:$PATH" session/bin/big-wm-compositor "$@" >/dev/null 2>&1; }
-cp_file=$cp/home/.config/autostart/picom.desktop
+cp_file=$cp/home/.config/autostart/big-wm-picom.desktop
+cp_unit='app-big\x2dwm\x2dpicom@autostart.service'
 cp_run --disable && grep -qx 'Hidden=true' "$cp_file" && grep -qx 'X-BigWM-Compositor=off' "$cp_file" &&
-	grep -qx -- '--user stop app-picom@autostart.service' "$cp/systemctl.log" ||
+	[ ! -e "$cp/home/.config/autostart/picom.desktop" ] &&
+	grep -qxF -- "--user stop $cp_unit" "$cp/systemctl.log" ||
 	fail "big-wm-compositor --disable: $(cat "$cp_file" "$cp/systemctl.log" 2>&1)"
 [ "$(env -u WAYLAND_DISPLAY HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" XDG_SESSION_TYPE=x11 PATH="$cp/bin:$PATH" session/bin/big-wm-compositor --status 2>/dev/null)" = off ] ||
 	fail "big-wm-compositor --status não disse off"
-cp_run --toggle && [ ! -e "$cp_file" ] && grep -qx -- '--user start app-picom@autostart.service' "$cp/systemctl.log" ||
+cp_run --toggle && [ ! -e "$cp_file" ] && grep -qxF -- "--user start $cp_unit" "$cp/systemctl.log" ||
 	fail "big-wm-compositor --toggle não religou: $(cat "$cp/systemctl.log")"
 printf '[Desktop Entry]\nType=Application\nName=meu picom\nExec=picom --backend glx\n' >"$cp_file"
-cp_run --disable && fail "big-wm-compositor --disable aceitou um picom.desktop do usuário"
-grep -q 'meu picom' "$cp_file" || fail "big-wm-compositor sobrescreveu o picom.desktop do usuário"
+cp_run --disable && fail "big-wm-compositor --disable aceitou um big-wm-picom.desktop do usuário"
+grep -q 'meu picom' "$cp_file" || fail "big-wm-compositor sobrescreveu o big-wm-picom.desktop do usuário"
 rm -f "$cp_file"
 ln -s "$cp/nao-existe" "$cp_file"
 cp_run --disable && fail "big-wm-compositor --disable aceitou um link simbólico do usuário"
@@ -2922,7 +3570,7 @@ cp_run --enable && fail "big-wm-compositor --enable disse que religou com o syst
 rm -f "$cp_file"
 env WAYLAND_DISPLAY=wayland-0 HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" PATH="$cp/bin:$PATH" \
 	session/bin/big-wm-compositor --disable >/dev/null 2>&1 && fail "big-wm-compositor agiu no Wayland"
-[ ! -e "$cp_file" ] || fail "big-wm-compositor gravou o picom.desktop no Wayland"
+[ ! -e "$cp_file" ] || fail "big-wm-compositor gravou o big-wm-picom.desktop no Wayland"
 for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR; do
 	grep -q 'EXEC, "big-wm-compositor --toggle"),\?$' "$m" || fail "$m: falta Efeitos visuais (compositor)"
 done
@@ -2936,8 +3584,25 @@ bash -c 'log() { :; }; eval "$(sed -n "/^migrate_compositor_menu()/,/^}/p" sessi
 	grep -q '^    ("Efeitos visuais (compositor)", EXEC, "big-wm-compositor --toggle")$' "$cp/menu" &&
 	python3 -I tests/plistcheck.py --wings "$cp/menu" ||
 	fail "firstrun: migração de Efeitos visuais no menu antigo: $(grep -n -A1 'locate-pointer' "$cp/menu")"
+# Desligado por uma versão anterior (o picom.desktop marcado escondia o
+# picom de todos os desktops): o firstrun o passa ao big-wm-picom.desktop e
+# refaz as unidades; um picom.desktop do usuário fica.
+cp_old=$cp/home/.config/autostart/picom.desktop
+# shellcheck disable=SC2016 # expandido pelo bash -c
+cp_migrate() { env HOME="$cp/home" XDG_CONFIG_HOME="$cp/home/.config" PATH="$cp/bin:$PATH" bash -c \
+	'log() { :; }; config_home=$XDG_CONFIG_HOME; eval "$(sed -n "/^migrate_compositor_off()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_compositor_off'; }
+printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$cp" >"$cp/bin/systemctl"
+printf '[Desktop Entry]\nType=Application\nName=picom\nHidden=true\nX-BigWM-Compositor=off\n' >"$cp_old"
+: >"$cp/systemctl.log"
+cp_migrate
+[ ! -e "$cp_old" ] && grep -qx 'Hidden=true' "$cp_file" && grep -qx 'X-BigWM-Compositor=off' "$cp_file" &&
+	grep -qx -- '--user daemon-reload' "$cp/systemctl.log" ||
+	fail "firstrun: Efeitos visuais desligados antes não passaram ao big-wm-picom.desktop"
+printf '[Desktop Entry]\nType=Application\nName=meu picom\nExec=picom --config x.conf\n' >"$cp_old"
+cp_migrate
+grep -q 'meu picom' "$cp_old" || fail "firstrun: mexeu no picom.desktop do usuário"
 rm -rf "$cp"
-pass "big-wm-compositor (desliga, liga, status, picom.desktop do usuário intocado, Wayland, menus, migração)"
+pass "big-wm-compositor (desliga, liga, status, arquivo do usuário intocado, Wayland, menus, migrações)"
 
 # Forçar o fechamento no X11 (big-wm-xkill, Ctrl+Alt+Esc): compila sem
 # avisos; recusa a sessão (gerenciador, serviços, componentes, dockapps) e
@@ -2950,6 +3615,130 @@ if command -v cc >/dev/null && pkg-config --exists x11 xcursor xres 2>/dev/null;
 		[ "$("$xk/xk" --protected wmaker wmclock big-wm-tray wlmdock Xwayland systemd dbus-daemon pipewire firefox xterm python3 | tr '\n' ' ')" = \
 			"wmaker protegido wmclock protegido big-wm-tray protegido wlmdock protegido Xwayland protegido systemd protegido dbus-daemon protegido pipewire protegido firefox livre xterm livre python3 livre " ] ||
 			fail "big-wm-xkill: nomes protegidos"
+		# A mesma recusa por PID, que a lista do Wayland (big-wm-kill) usa: o
+		# PID 1, um ancestral, um serviço da sessão (comm cortado em 15 bytes,
+		# como o do diálogo do portal), outro usuário; um aplicativo passa. O
+		# big-wm-kill não adivinha entre duas instâncias nem aceita o PID que o
+		# D-Bus der de outro usuário ou de um proxy do Flatpak.
+		# O nome da instância é só deste teste: outra execução dos testes ao
+		# mesmo tempo teria outra instância com o mesmo nome.
+		xk_single=bwkill$$
+		for xk_name in xdg-desktop-portal-gtk firefox "$xk_single" xdg-dbus-proxy bwrap; do
+			ln -s "$(command -v sleep)" "$xk/$xk_name"
+		done
+		ln -s xk "$xk/big-wm-xkill"
+		"$xk/xdg-desktop-portal-gtk" 30 &
+		xk_portal=$!
+		"$xk/firefox" 30 &
+		xk_app=$!
+		# Um arquivo aberto com nome de programa da sessão não protege o
+		# aplicativo; o script de um interpretador, sim.
+		ln -s "$(command -v tail)" "$xk/mpv"
+		: >"$xk/big-wm-shot.png"
+		"$xk/mpv" -f "$xk/big-wm-shot.png" &
+		xk_data=$!
+		printf 'sleep 30\n' >"$xk/big-wm-tray"
+		bash "$xk/big-wm-tray" &
+		xk_script=$!
+		for _ in {1..50}; do
+			[ "$(<"/proc/$xk_portal/comm")" = xdg-desktop-por ] && [ "$(<"/proc/$xk_app/comm")" = firefox ] &&
+				[ "$(tr '\0' ' ' <"/proc/$xk_data/cmdline")" = "$xk/mpv -f $xk/big-wm-shot.png " ] &&
+				[ "$(tr '\0' ' ' <"/proc/$xk_script/cmdline")" = "bash $xk/big-wm-tray " ] && break
+			sleep 0.1
+		done
+		[ "$("$xk/xk" --protected-pid 1 $$ "$xk_portal" "$xk_app" "$xk_data" "$xk_script" 0 abc | tr '\n' ' ')" = \
+			"1 protegido $$ protegido $xk_portal protegido $xk_app livre $xk_data livre $xk_script protegido 0 protegido abc protegido " ] ||
+			fail "big-wm-xkill: recusa por PID (PID 1, ancestral, portal, firefox, arquivo com nome da sessão, script, inválidos)"
+		kill "$xk_data" "$xk_script" 2>/dev/null
+		xk_root=$(python3 -I -c '
+import os
+up, p = set(), os.getpid()
+while p > 1:
+    up.add(p)
+    with open(f"/proc/{p}/stat") as f:
+        p = int(f.read().rpartition(")")[2].split()[1])
+for e in os.listdir("/proc"):
+    try:
+        if e.isdigit() and int(e) > 1 and int(e) not in up and os.stat(f"/proc/{e}").st_uid != os.getuid():
+            print(e)
+            break
+    except FileNotFoundError:
+        pass
+')
+		if [ -n "$xk_root" ]; then
+			[ "$("$xk/xk" --protected-pid "$xk_root")" = "$xk_root protegido" ] ||
+				fail "big-wm-xkill: aceitou o processo $xk_root de outro usuário"
+		else
+			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
+		fi
+		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/$xk_single" <<'PY' ||
+import importlib.machinery, importlib.util, io, os, subprocess, sys
+loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
+kill = importlib.util.module_from_spec(importlib.util.spec_from_loader("big_wm_kill", loader))
+loader.exec_module(kill)
+portal, app = int(sys.argv[2]), int(sys.argv[3])
+single = os.path.basename(sys.argv[4])
+assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
+kill.pid_from_dbus = lambda _app_id: 1
+assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
+kill.pid_from_dbus = lambda _app_id: app
+assert kill.find_pid("org.mozilla.firefox") == app, "PID do D-Bus do próprio aplicativo recusado"
+# O servidor de um aplicativo pode ter outro nome (org.gnome.Terminal é o
+# gnome-terminal-server): o PID do D-Bus vale.
+assert kill.find_pid("org.example.BwKillProbe") == app, "PID do D-Bus de outro executável recusado"
+# Num Flatpak o dono do nome é um proxy: ele não vale e a busca pelo nome
+# acha o aplicativo.
+one = subprocess.Popen([sys.argv[4], "30"])
+bin_dir = os.path.dirname(sys.argv[4])
+for proxy_name in ("xdg-dbus-proxy", "bwrap"):
+    proxy = subprocess.Popen([os.path.join(bin_dir, proxy_name), "30"])
+    kill.pid_from_dbus = lambda _app_id, pid=proxy.pid: pid
+    assert kill.find_pid(f"org.example.{single}") == one.pid, f"PID do D-Bus do {proxy_name} aceito"
+    proxy.kill()
+    proxy.wait()
+real_open = open
+def flatpak_open(path, *args, **kwargs):
+    if path == f"/proc/{app}/cgroup":
+        return io.StringIO("0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                           f"app-flatpak-org.example.{single}-12345.scope\n")
+    return real_open(path, *args, **kwargs)
+kill.open = flatpak_open
+kill.pid_from_dbus = lambda _app_id: app
+assert kill.find_pid(f"org.example.{single}") == one.pid, "PID do D-Bus no cgroup app-flatpak-* aceito"
+del kill.open
+kill.pid_from_dbus = lambda _app_id: None
+two = subprocess.Popen([sys.argv[4], "30"])
+assert kill.find_pid(single) is None, "escolheu uma de duas instâncias"
+two.kill()
+two.wait()
+assert kill.find_pid(single) == one.pid, "instância única não encontrada"
+one.kill()
+one.wait()
+# Encerrar pelo pidfd: SIGTERM, e SIGKILL para quem o ignora; um pidfd de
+# processo que já saiu não sinaliza ninguém (o PID pode ter outro dono).
+term = subprocess.Popen([sys.argv[4], "30"])
+fd = os.pidfd_open(term.pid)
+kill.terminate(fd)
+os.close(fd)
+assert term.wait(timeout=1) == -15, "SIGTERM não encerrou"
+stubborn = subprocess.Popen([sys.executable, "-c", "import signal, time; signal.signal(signal.SIGTERM, "
+                             "signal.SIG_IGN); print(flush=True); time.sleep(30)"], stdout=subprocess.PIPE)
+stubborn.stdout.readline()
+fd = os.pidfd_open(stubborn.pid)
+kill.terminate(fd)
+os.close(fd)
+assert stubborn.wait(timeout=1) == -9, "quem ignora o SIGTERM não levou o SIGKILL"
+gone = subprocess.Popen(["true"])
+fd = os.pidfd_open(gone.pid)
+gone.wait()
+kill.terminate(fd)
+os.close(fd)
+os.environ["PATH"] = "/nonexistent"
+assert kill.protected(app), "sem o big-wm-xkill, encerrou mesmo assim"
+PY
+			fail "big-wm-kill: recusa e escolha do processo (Wayland)"
+		kill "$xk_portal" "$xk_app"
+		wait "$xk_portal" "$xk_app" 2>/dev/null
 	else
 		fail "big-wm-xkill não compila sem avisos"
 	fi
@@ -3129,7 +3918,7 @@ fi
 # tamanho, o ConfigureNotify é sintético.
 # shellcheck disable=SC2016 # $MAINPID é do systemd, não do shell
 grep -qx 'ExecStartPost=-/usr/lib/big-wm/big-wm-x11-repaint --picom-pid $MAINPID' \
-	session/systemd/autostart-conditions/app-picom@autostart.service ||
+	session/autostart/big-wm-picom-repaint.conf ||
 	fail "drop-in do picom não passa o \$MAINPID ao big-wm-x11-repaint"
 xr=$(mktemp -d)
 xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
@@ -3346,6 +4135,8 @@ EOF
 ln -s ../usr/lib/os-release "$nr/etc/os-release"
 printf 'DISTRIB_ID="BigCommunity based in Manjaro Linux"\nDISTRIB_RELEASE="1.8.0"\nDISTRIB_DESCRIPTION="BigCommunity"\n' >"$nr/etc/lsb-release"
 printf 'Manjaro Linux \\r (\\l)\n\n' >"$nr/etc/issue"
+mkdir "$nr/base"
+cp "$nr/usr/lib/os-release" "$nr/etc/lsb-release" "$nr/etc/issue" "$nr/base/"
 for _ in 1 2; do # o hook roda a cada atualização: o resultado não pode acumular
 	BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou"
 done
@@ -3361,14 +4152,48 @@ grep -qx 'DISTRIB_DESCRIPTION="Big WindowMaker, based on BigLinux"' "$nr/etc/lsb
 	fail "big-wm-name: lsb-release $(tr '\n' ' ' <"$nr/etc/lsb-release")"
 [ "$(head -n1 "$nr/etc/issue")" = 'Big WindowMaker, based on BigLinux \r (\l)' ] ||
 	fail "big-wm-name: /etc/issue $(head -n1 "$nr/etc/issue")"
-grep -rqi 'bigcommunity, based\|communitybig' "$nr" && fail "big-wm-name: sobrou a marca BigCommunity"
+grep -rqi 'bigcommunity, based\|communitybig' "$nr" --exclude-dir=base --exclude-dir=var &&
+	fail "big-wm-name: sobrou a marca BigCommunity"
+# Remover o pacote (pre_remove: --restore) devolve as versões dos pacotes
+# donos; uma atualização do filesystem no meio troca a versão guardada.
+sed -i 's/^BUILD_ID=rolling$/BUILD_ID=26.0/' "$nr/base/os-release"
+cp "$nr/base/os-release" "$nr/usr/lib/os-release"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou depois do filesystem"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-name --restore falhou"
+cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
+	cmp -s "$nr/etc/issue" "$nr/base/issue" ||
+	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
+[ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
+[ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+# Devolve só o que ainda tem o nome: um /etc/issue que o administrador
+# reescreveu fica, e a sobra de uma cópia interrompida não vai para o /etc.
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
+printf 'Meu servidor \\r\n' >"$nr/etc/issue"
+echo sobra >"$nr/var/lib/big-wm-name/etc/lsb-release.Ab12Cd"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-name --restore falhou"
+[ "$(cat "$nr/etc/issue")" = 'Meu servidor \r' ] && cmp -s "$nr/etc/lsb-release" "$nr/base/lsb-release" &&
+	[ ! -e "$nr/etc/lsb-release.Ab12Cd" ] && [ ! -e "$nr/var/lib/big-wm-name" ] ||
+	fail "big-wm-name --restore: trocou um arquivo reescrito depois ou copiou uma sobra"
+# Nome posto por uma versão que não guardava as cópias: o --restore avisa
+# qual arquivo continua com ele, em vez de sair calado.
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
+rm -rf "$nr/var/lib/big-wm-name"
+nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2>&1 >/dev/null) ||
+	fail "big-wm-name --restore falhou sem as cópias"
+[[ $nr_aviso == *"/usr/lib/os-release"* && $nr_aviso == *"/etc/lsb-release"* && $nr_aviso == *"/etc/issue"* ]] &&
+	grep -qF 'Big WindowMaker, based on BigLinux' "$nr/etc/issue" ||
+	fail "big-wm-name --restore sem as cópias não avisou: $nr_aviso"
+grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
+	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
+	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"
 rm -rf "$nr"
-pass "big-wm-name (os-release, lsb-release, /etc/issue)"
+pass "big-wm-name (os-release, lsb-release, /etc/issue; removido, devolve os da base)"
 
 # Tela de login de reserva (big-wm-display-manager): o estado de 2026-11-14,
 # display-manager.service apontando para o wdm que o pamac removeu, com o
 # lightdm ainda instalado. O hook tem de habilitar o lightdm; com a unidade no
-# lugar, ou sem gerenciador habilitado de propósito, não pode mexer em nada.
+# lugar, sem gerenciador habilitado de propósito ou com a tela de login de
+# outro desktop removida, não pode mexer em nada.
 dr=$(mktemp -d)
 mkdir -p "$dr/usr/lib/systemd/system" "$dr/etc/systemd/system"
 printf '[Service]\nExecStart=/usr/bin/lightdm\n[Install]\nAlias=display-manager.service\n' \
@@ -3382,6 +4207,13 @@ printf '[Service]\nExecStart=/usr/bin/wdm\n[Install]\nAlias=display-manager.serv
 BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 [ "$(readlink "$dr/etc/systemd/system/display-manager.service")" = /usr/lib/systemd/system/lightdm.service ] ||
 	fail "big-wm-display-manager: trocou uma tela de login que estava no lugar"
+# Em outro desktop (o sddm removido), a próxima tela de login é escolha de
+# quem removeu a dele: só o aviso.
+ln -sf /usr/lib/systemd/system/sddm.service "$dr/etc/systemd/system/display-manager.service"
+out=$(BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager 2>&1)
+[ "$(readlink "$dr/etc/systemd/system/display-manager.service")" = /usr/lib/systemd/system/sddm.service ] ||
+	fail "big-wm-display-manager: trocou a tela de login de outro desktop (sddm)"
+[[ $out == *sddm.service* ]] || fail "big-wm-display-manager: sem aviso do sddm removido ($out)"
 rm "$dr/etc/systemd/system/display-manager.service"
 BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 [ -e "$dr/etc/systemd/system/display-manager.service" ] &&
@@ -3389,26 +4221,86 @@ BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 rm -rf "$dr"
 pass "big-wm-display-manager: tela de login removida trocada pela instalada"
 
-# Blender com GPU AMD (big-wm-blender-hip): só pede o hip-runtime-amd com uma
-# GPU da AMD, nunca no modo live, e sem chamar o pacman dentro da transação.
+# Blender com GPU AMD (big-wm-blender-hip): só oferece o hip-runtime-amd com
+# uma GPU da AMD, nunca no modo live, e nunca chama o pacman: avisa na saída
+# do pacman e numa notificação para quem tem sessão aberta.
 hr=$(mktemp -d)
-hip() { BIG_WM_HIP_ROOT=$hr BIG_WM_HIP_RUN="echo AGENDADO" sh data/libalpm/big-wm-blender-hip 2>&1; }
+mkdir -p "$hr/bin" "$hr/run/user/1000" "$hr/run/user/1001" "$hr/run/user/969"
+for hr_uid in 1000 969; do
+	python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$hr/run/user/$hr_uid/bus"
+done
+# Duas sessões da ana (a dela e a do gerenciador de serviços, systemd 256);
+# a bia sem barramento; o lightdm (a tela de login) com barramento.
+cat >"$hr/bin/loginctl" <<'EOF'
+#!/bin/sh
+case $1 in
+list-sessions) printf '3 1000 ana seat0 10 user tty7 no -\n4 1000 ana - 11 manager - no -\n5 1001 bia - 12 user tty2 no -\n' ;;
+list-users) printf '969 lightdm no active\n1000 ana no active\n1001 bia no active\n' ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/runuser.log"\n' "$hr" >"$hr/bin/runuser"
+printf '#!/bin/sh\ntouch "%s/pacman"\n' "$hr" >"$hr/bin/pacman"
+printf '#!/bin/sh\nexit 0\n' >"$hr/bin/notify-send"
+chmod +x "$hr/bin/loginctl" "$hr/bin/runuser" "$hr/bin/pacman" "$hr/bin/notify-send"
+hip() {
+	rm -f "$hr/runuser.log"
+	BIG_WM_HIP_ROOT=$hr PATH="$hr/bin:$PATH" LANG=C sh data/libalpm/big-wm-blender-hip 2>&1
+}
 mkdir -p "$hr/proc" "$hr/sys/class/drm/card0/device" "$hr/sys/class/drm/card0-DP-1"
 echo 'BOOT_IMAGE=/vmlinuz root=UUID=x rw' >"$hr/proc/cmdline"
 echo 0x8086 >"$hr/sys/class/drm/card0/device/vendor"; echo 0x030000 >"$hr/sys/class/drm/card0/device/class"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: agendou numa máquina só com GPU Intel" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou numa máquina só com GPU Intel"
 mkdir -p "$hr/sys/class/drm/card1/device"
 echo 0x1002 >"$hr/sys/class/drm/card1/device/vendor"; echo 0x040300 >"$hr/sys/class/drm/card1/device/class"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: tomou o áudio HDMI da AMD por GPU" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: tomou o áudio HDMI da AMD por GPU"
 echo 0x030000 >"$hr/sys/class/drm/card1/device/class"
-case $(hip) in *"AGENDADO /usr/share/libalpm/scripts/big-wm-blender-hip --instalar"*) ;;
-*) fail "big-wm-blender-hip: não agendou com GPU AMD ($(hip))" ;; esac
+case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
+*) fail "big-wm-blender-hip: não ofereceu o hip-runtime-amd com GPU AMD ($(hip))" ;; esac
+[ "$(grep -c '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
+	fail "big-wm-blender-hip: $(grep -c . "$hr/runuser.log") notificações para quem tem sessão aberta (esperada 1)"
+grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
+grep -q -- '-u lightdm' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou a conta da tela de login"
+[ -e "$hr/pacman" ] && fail "big-wm-blender-hip: chamou o pacman"
 echo 'BOOT_IMAGE=/boot/vmlinuz misobasedir=bigcommunity' >"$hr/proc/cmdline"
-case $(hip) in *AGENDADO*) fail "big-wm-blender-hip: agendou no modo live" ;; esac
+[ -z "$(hip)" ] && [ ! -e "$hr/runuser.log" ] || fail "big-wm-blender-hip: avisou no modo live"
 grep -qx 'Target = blender' data/libalpm/big-wm-blender-hip.hook ||
 	fail "big-wm-blender-hip.hook sem Target = blender"
 rm -rf "$hr"
-pass "big-wm-blender-hip: hip-runtime-amd só com Blender + GPU AMD, fora do live"
+pass "big-wm-blender-hip: oferece o hip-runtime-amd só com Blender + GPU AMD, fora do live, sem chamar o pacman"
+
+# Tema do Plymouth (plymouth-theme-big-wm antes/depois): o big-wm volta quando
+# outro pacote o troca, o initramfs é refeito quando o próprio tema é
+# atualizado, e o tema que o usuário escolheu fica. O
+# plymouth-set-default-theme falso grava o tema e anota cada chamada.
+pr=$(mktemp -d)
+mkdir -p "$pr/bin" "$pr/etc/plymouth" "$pr/run"
+cat >"$pr/bin/plymouth-set-default-theme" <<EOF
+#!/bin/sh
+echo "\$*" >>"$pr/chamadas"
+printf '[Daemon]\nTheme=%s\n' "\$2" >"$pr/etc/plymouth/plymouthd.conf"
+EOF
+chmod +x "$pr/bin/plymouth-set-default-theme"
+ply() { # tema antes, tema que outro pacote põe, pacotes da transação
+	rm -f "$pr/chamadas"
+	printf '[Daemon]\nTheme=%s\n' "$1" >"$pr/etc/plymouth/plymouthd.conf"
+	BIG_WM_PLYMOUTH_ROOT=$pr PATH="$pr/bin:$PATH" bash themes/boot/plymouth/libalpm/plymouth-theme-big-wm antes
+	printf '[Daemon]\nTheme=%s\n' "$2" >"$pr/etc/plymouth/plymouthd.conf"
+	printf '%s\n' "$3" | BIG_WM_PLYMOUTH_ROOT=$pr PATH="$pr/bin:$PATH" \
+		bash themes/boot/plymouth/libalpm/plymouth-theme-big-wm depois >/dev/null
+	grep -h '^Theme=' "$pr/etc/plymouth/plymouthd.conf"
+	cat "$pr/chamadas" 2>/dev/null
+}
+[ "$(ply big-wm community plymouth-theme-community)" = "$(printf 'Theme=big-wm\n-R big-wm')" ] ||
+	fail "plymouth-theme-big-wm: o big-wm não voltou depois de outro pacote trocá-lo"
+[ "$(ply spinner community plymouth-theme-community)" = Theme=community ] ||
+	fail "plymouth-theme-big-wm: mexeu num tema que não era o big-wm"
+[ "$(ply big-wm big-wm plymouth-theme-big-wm)" = "$(printf 'Theme=big-wm\n-R big-wm')" ] ||
+	fail "plymouth-theme-big-wm: o initramfs não foi refeito com o tema atualizado"
+[ "$(ply big-wm big-wm plymouth)" = Theme=big-wm ] ||
+	fail "plymouth-theme-big-wm: refez o initramfs sem o tema mudar"
+[ -e "$pr/run/plymouth-theme-big-wm.ativo" ] && fail "plymouth-theme-big-wm: a marca ficou depois da transação"
+rm -rf "$pr"
+pass "plymouth-theme-big-wm: o big-wm volta, o tema escolhido pelo usuário fica"
 
 # Notificações (big-wm-notifications): funções puras (markup seguro, tempo
 # relativo, busca sem acentos); o servidor num barramento e num Xvfb
@@ -3454,6 +4346,9 @@ mkdir -p "$nt/home/.config/dunst" && : >"$nt/home/.config/dunst/dunstrc"
 nd=$(HOME=$nt/home XDG_CONFIG_HOME=$nt/home/.config PATH=$nt/bin:$PATH bash session/bin/big-wm-notifyd)
 [ "$nd" = "dunst " ] || fail "big-wm-notifyd: o dunstrc do usuário deveria manter o dunst ($nd)"
 rm "$nt/home/.config/dunst/dunstrc"
+# Sem sessão do logind: a de quem roda os testes não entra na conta.
+printf '#!/bin/sh\nexit 0\n' >"$nt/bin/loginctl"
+chmod +x "$nt/bin/loginctl"
 for d in WindowMaker wlmaker; do
 	HOME=$nt/home XDG_CONFIG_HOME=$nt/home/.config PATH=$nt/bin:$PATH XDG_CURRENT_DESKTOP=$d \
 		bash session/lib/big-wm-autostart-condition notifications &&
@@ -3505,7 +4400,7 @@ pass "big-wm-intel-gen4: SNA só na Intel Gen4, e só a configuração gerada sa
 # Xvfb, a conversa do módulo de autenticação com um authproto falso: senha
 # errada mantém o diálogo, a certa sai com 0 (o xsecurelock desbloqueia).
 ls_dir=$(mktemp -d)
-ls_libs=(x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 fontconfig libudev)
+ls_libs=(x11 xi xrandr cairo cairo-xlib pangocairo gdk-pixbuf-2.0 glycin-2 fontconfig libudev)
 # O teclado na tela (X11 e Wayland): o do big-keyboard (bk/) com o desenho e
 # as funções de senha do lock-osk.c, e o controle físico.
 ls_osk=(session/lockscreen/lock-osk.c session/lockscreen/bk/bk-keys.c session/lockscreen/bk/bk-geom.c
@@ -3518,6 +4413,66 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 		session/lockscreen/big-wm-gamepad.c "${ls_ldlibs[@]}" -lm &&
 		"$ls_dir/test-gamepad" >/dev/null ||
 		fail "big-wm-gamepad: botões, direcional, analógicos, gatilhos, repetição, desligar, navegação"
+	# Os controles de teste (tests/lockscreen/vpad.c) têm uma identidade que
+	# só o BIG_WM_LOCK_GAMEPAD=test aceita, mas o bloqueio instalado pode ser
+	# mais antigo: nenhum é criado com um bloqueio do usuário rodando.
+	user_lock() {
+		local pids
+		pids=$(pgrep -d ' ' -u "$UID" -x 'xsecurelock|gtklock|swaylock|i3lock') || return 1
+		echo "um bloqueio do usuário roda (PID $pids)"
+	}
+	if pad_skip=$(user_lock); then
+		:
+	elif [ "${BIG_WM_LOCK_GAMEPAD:-}" = 0 ]; then
+		pad_skip="BIG_WM_LOCK_GAMEPAD=0"
+	elif [ ! -w /dev/uhid ] || [ ! -w /dev/uinput ]; then
+		pad_skip="sem /dev/uhid e /dev/uinput graváveis"
+	elif ! cc -std=gnu11 -O2 -Wall -Wextra -Werror -o "$ls_dir/vpad" tests/lockscreen/vpad.c; then
+		fail "vpad (o controle de teste) não compila"
+		pad_skip="o vpad não compila"
+	fi
+	# Quem o bwg_open abre pelo udev: no modo de teste, o controle Bluetooth
+	# (uhid com o endereço do adaptador) e o do big-keyboard (uinput); nunca
+	# um uhid sem endereço Bluetooth (o Sunshine) nem outro do uinput. Fora
+	# do modo de teste, nenhum controle de teste.
+	if [ -z "$pad_skip" ]; then
+		mkfifo "$ls_dir/padin"
+		exec 9<>"$ls_dir/padin"
+		pad_pids=()
+		"$ls_dir/vpad" "Big WM test pad $$" <&9 2>/dev/null &
+		pad_pids+=($!)
+		"$ls_dir/vpad" --phys "libvirtualhid/uhid/1209:b16c/$$" "Big WM test pad $$ Sunshine" <&9 2>/dev/null &
+		pad_pids+=($!)
+		"$ls_dir/vpad" --uinput "Big WM test pad $$ uinput" <&9 2>/dev/null &
+		pad_pids+=($!)
+		"$ls_dir/vpad" --uinput "Big WM Virtual Gamepad $$" <&9 2>/dev/null &
+		pad_pids+=($!)
+		# O udev classificou os quatro (ID_INPUT_JOYSTICK) e deu o acesso.
+		for _ in $(seq 100); do
+			ready=0
+			for e in /sys/class/input/event*; do
+				[[ $(<"$e/device/name") == *" $$"* ]] && [ -r "/dev/input/${e##*/}" ] &&
+					[ "$(udevadm info -q property --property=ID_INPUT_JOYSTICK --value "$e")" = 1 ] &&
+					ready=$((ready + 1))
+			done
+			[ "$ready" = 4 ] && break
+			sleep 0.05
+		done
+		if [ "$ready" != 4 ]; then
+			echo "aviso: o udev não entregou os controles de teste em 5 s, abertura pelo udev pulada" >&2
+		else
+			opened=$(BIG_WM_LOCK_GAMEPAD="test" "$ls_dir/test-gamepad" --open | grep -F " $$" | sort)
+			[ "$opened" = "$(printf '%s\n' "Big WM test pad $$" "Big WM Virtual Gamepad $$" | sort)" ] ||
+				fail "big-wm-gamepad: no modo de teste, abriu [${opened//$'\n'/, }] (esperado o Bluetooth e o do big-keyboard)"
+			opened=$("$ls_dir/test-gamepad" --open | grep -F " $$")
+			[ -z "$opened" ] || fail "big-wm-gamepad: fora do modo de teste, abriu o controle de teste [${opened//$'\n'/, }]"
+		fi
+		kill "${pad_pids[@]}"
+		wait "${pad_pids[@]}" 2>/dev/null
+		exec 9>&-
+	else
+		echo "aviso: controles de teste pulados: $pad_skip" >&2
+	fi
 	# Teclado do big-keyboard na senha: só teclas de senha, Shift/AltGr de um
 	# toque e travados, Caps, teclas mortas, layouts, símbolos, repetição,
 	# controle (cursor e modo apontar) e a tecla morta apagada no fim.
@@ -3550,6 +4505,65 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 		{ printf 'P6 64 32 255\n'; head -c 10 /dev/zero; } >"$ls_dir/bad.ppm"
 		XDG_CONFIG_HOME=$ls_dir/cfg "$ls" background --ppm "$ls_dir/bad.ppm" "$ls_dir/bad.png" &&
 			[ -s "$ls_dir/bad.png" ] || fail "big-wm-lockscreen: captura curta não pode impedir o bloqueio (fundo de reserva)"
+		# 32768 px passa do maior lado de uma imagem do cairo (32767): na
+		# captura e numa imagem escolhida, fundo de reserva em vez de travar.
+		{ printf 'P6 32768 1 255\n'; head -c $((32768 * 3)) /dev/zero; } >"$ls_dir/wide.ppm"
+		XDG_CONFIG_HOME=$ls_dir/cfg "$ls" background --ppm "$ls_dir/wide.ppm" "$ls_dir/wide.png" &&
+			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: captura de 32768 px sem fundo de reserva"
+		python3 -I -c '
+import struct, sys, zlib
+w, h = 32768, 2
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = b"".join(b"\0" + bytes(3 * w) for _ in range(h))
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))' >"$ls_dir/wide-image.png"
+		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/wide-image.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/wide.png" &&
+			[ -s "$ls_dir/wide.png" ] || fail "big-wm-lockscreen: imagem de 32768 px sem fundo de reserva"
+		# Uma imagem de 9000 x 9000 (81 Mpx) passa do limite de 64 Mpx: o
+		# tamanho vem antes dos pixels, e o fundo liso sai sem decodificá-la
+		# (decodificada, o pico passaria de 500 MiB).
+		python3 -I -c '
+import struct, sys, zlib
+w = h = 9000
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = (b"\0" + bytes((w + 7) // 8)) * h
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 1, 0, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))' >"$ls_dir/huge.png"
+		printf '[Lock]\nBackground=image\nImage=%s\n' "$ls_dir/huge.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' python3 -I -c '
+import os, sys
+pid = os.posix_spawn(sys.argv[1], sys.argv[1:], os.environ)
+_, status, usage = os.wait4(pid, 0)
+sys.exit(0 if status == 0 and usage.ru_maxrss < 256 * 1024 else 1)' "$ls" background "$ls_dir/huge-bg.png" &&
+			[ -s "$ls_dir/huge-bg.png" ] || fail "big-wm-lockscreen: imagem de 81 Mpx decodificada (pico acima de 256 MiB) ou sem fundo de reserva"
+		# Uma imagem comum chega ao fundo pelo glycin: um glycin que falha
+		# (o bwrap sem user namespaces) deixaria o fundo liso, 20/2a/2e.
+		python3 -I -c '
+import struct, sys, zlib
+w, h = 64, 32
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+raw = (b"\0" + bytes((0xc8, 0x30, 0x10)) * w) * h
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))' >"$ls_dir/color.png"
+		printf '[Lock]\nBackground=image\nDim=0\nImage=%s\n' "$ls_dir/color.png" >"$ls_dir/cfg/big-wm/lock.conf"
+		# O primeiro pixel da primeira linha não depende do filtro do PNG.
+		XDG_CONFIG_HOME=$ls_dir/cfg XDG_RUNTIME_DIR='' "$ls" background "$ls_dir/color-bg.png" && python3 -I -c '
+import struct, sys, zlib
+d = open(sys.argv[1], "rb").read()
+i, idat = 8, b""
+while i < len(d):
+    n, kind = struct.unpack(">I4s", d[i:i + 8])
+    if kind == b"IDAT":
+        idat += d[i + 8:i + 8 + n]
+    i += 12 + n
+pixel = zlib.decompress(idat)[1:4]
+sys.exit(0 if d[25] == 2 and all(abs(a - b) <= 2 for a, b in zip(pixel, (0xc8, 0x30, 0x10))) else 1)' "$ls_dir/color-bg.png" ||
+			fail "big-wm-lockscreen: Background=image sem as cores da imagem (o glycin não a abriu?)"
+		printf '[Lock]\nBackground=blur\nBlur=4\nDim=45\n' >"$ls_dir/cfg/big-wm/lock.conf"
 		XDG_CONFIG_HOME=$ls_dir/cfg HOME=$ls_dir "$ls" preview "$ls_dir/preview.png" 320x180 && [ -s "$ls_dir/preview.png" ] ||
 			fail "big-wm-lockscreen preview"
 		grep -q 'capture_x11\|load_ppm' session/lockscreen/big-wm-lockscreen.c && ! grep -q 'cairo_surface_write_to_png(shot' session/lockscreen/big-wm-lockscreen.c ||
@@ -3558,9 +4572,23 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 		if [ -n "$xvfb" ] && command -v xwininfo >/dev/null; then
 			mkdir -p "$ls_dir/helpers"
 			ln -s "$ls" "$ls_dir/helpers/auth_big_wm"
+			# Cada authproto falso pede a senha com um U atrás: a resposta ao U
+			# mostra que o auth_big_wm já leu o pedido, e só então a linha vai
+			# para o $AUTH_LOG.prompts; o $AUTH_LOG.asked marca o pedido no
+			# pipe. Os testes digitam depois do pedido, sem esperar um tempo.
+			export AUTH_LOG=$ls_dir/auth.log
+			cat >"$AUTH_LOG.ask" <<-'EOP'
+				ask() {
+					printf 'P 10\nPassword: \nU 0\n\n'
+					: >"$AUTH_LOG.asked"
+					read -r hdr && IFS= read -r -N "${hdr#* }" _ && read -r _ || exit 1
+					echo P >>"$AUTH_LOG.prompts"
+				}
+			EOP
 			cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 				#!/bin/bash
-				printf 'P 10\nPassword: \n'
+				. "$AUTH_LOG.ask"
+				ask
 				read -r hdr || exit 1
 				type=${hdr%% *} len=${hdr#* }
 				IFS= read -r -N "$len" pw
@@ -3577,7 +4605,22 @@ if command -v cc >/dev/null && pkg-config --exists "${ls_libs[@]}" 2>/dev/null; 
 				# shellcheck disable=SC2031
 				DISPLAY=":$(cat "$ls_dir/dpy")"
 				# shellcheck disable=SC2031
-				export DISPLAY XDG_CONFIG_HOME=$ls_dir/cfg
+				# Nenhum controle da máquina: só o de teste.
+				export DISPLAY XDG_CONFIG_HOME=$ls_dir/cfg BIG_WM_LOCK_GAMEPAD=test
+				# Um teste novo: sem marcas nem registros do anterior.
+				auth_reset() {
+					rm -f "$AUTH_LOG.asked" "$AUTH_LOG.go" "$AUTH_LOG.started" "$AUTH_LOG.first"
+					: >"$AUTH_LOG"
+					: >"$AUTH_LOG.prompts"
+				}
+				# Espera o auth_big_wm ler o pedido de número $1 (até 5 s).
+				prompted() {
+					local _
+					for _ in $(seq 100); do
+						[ "$(grep -c P "$AUTH_LOG.prompts")" -ge "$1" ] && return
+						sleep 0.05
+					done
+				}
 				# Como o xsecurelock: a janela do auth chega sem mapear.
 				python3 -c '
 import ctypes, ctypes.util, sys, time
@@ -3595,13 +4638,17 @@ time.sleep(30)' >"$ls_dir/authwin" &
 				export XSCREENSAVER_WINDOW
 				mkfifo "$ls_dir/keys"
 				exec 7<>"$ls_dir/keys"
+				# Os testes do teclado não abrem controles: um da máquina (ou
+				# um virtual, como os do Sunshine) escreveria no campo.
+				printf '[Lock]\nVirtualKeyboard=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				xwininfo -id "$XSCREENSAVER_WINDOW" | grep -q 'Map State: IsViewable' ||
 					{ echo "FALHOU: auth_big_wm não mapeou a janela do auth (diálogo escondido)" >&2; kill "$holder" "$au"; exit 1; }
 				printf 'errada\r' >&7
-				sleep 0.8
+				prompted 2
 				kill -0 "$au" 2>/dev/null || { echo "FALHOU: auth_big_wm saiu com a senha errada" >&2; exit 1; }
 				printf 'certa\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
@@ -3613,8 +4660,9 @@ time.sleep(30)' >"$ls_dir/authwin" &
 				cp "$ls_dir/helpers/authproto_pam" "$ls_dir/authproto_sai"
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
+					. "$AUTH_LOG.ask"
 					while :; do
-						printf 'P 10\nPassword: \n'
+						ask
 						read -r hdr || exit 1
 						type=${hdr%% *} len=${hdr#* }
 						IFS= read -r -N "$len" pw
@@ -3623,42 +4671,243 @@ time.sleep(30)' >"$ls_dir/authwin" &
 						sleep 0.2
 					done
 				EOP
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				printf 'errada\r' >&7
-				sleep 0.8
+				prompted 2
+				# O desenho vem depois da leitura do pedido: até 2 s por ele.
 				python3 -c '
-import ctypes, ctypes.util, sys
+import ctypes, ctypes.util, sys, time
 X = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
 X.XOpenDisplay.restype = ctypes.c_void_p
 X.XGetImage.restype = ctypes.c_void_p
 X.XGetImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int]
 X.XGetPixel.restype = ctypes.c_ulong
 X.XGetPixel.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+X.XDestroyImage.argtypes = [ctypes.c_void_p]
 d = ctypes.c_void_p(X.XOpenDisplay(None))
-img = X.XGetImage(d, int(sys.argv[1]), 0, 0, 800, 600, 0xffffffff, 2)
-n = sum(1 for y in range(0, 600) for x in range(0, 800) if X.XGetPixel(img, x, y) & 0xffffff in (0x8b0000, 0xff7070))
-sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
+end = time.monotonic() + 2
+while True:
+    img = X.XGetImage(d, int(sys.argv[1]), 0, 0, 800, 600, 0xffffffff, 2)
+    n = sum(1 for y in range(0, 600) for x in range(0, 800) if X.XGetPixel(img, x, y) & 0xffffff in (0x8b0000, 0xff7070))
+    X.XDestroyImage(img)
+    if n >= 20 or time.monotonic() > end:
+        sys.exit(0 if n >= 20 else 1)
+    time.sleep(0.05)' "$XSCREENSAVER_WINDOW" ||
 					{ kill "$au"; echo "FALHOU: senha errada com o authproto que pede de novo, sem \"Senha incorreta\"" >&2; exit 1; }
 				printf 'certa\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha certa (authproto que pede de novo)" >&2; exit 1; }
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
-				# Só com um controle (uinput, onde o usuário pode criar um): o
-				# primeiro botão abre o teclado, o cursor vai a q e w, Start
-				# entrega "qw" ao authproto, que aceita.
-				# BIG_WM_LOCK_GAMEPAD=0: sem controles, nem o virtual.
-				if [ "${BIG_WM_LOCK_GAMEPAD:-}" != 0 ] && [ -w /dev/uinput ] && cc -std=gnu11 -O2 -Wall -Werror -o "$ls_dir/vpad" tests/lockscreen/vpad.c 2>/dev/null; then
+				# Recusas da entrada: a senha para em 1023 bytes, um segundo
+				# Enter enquanto o authproto confere não manda outra senha,
+				# e um XSECURELOCK_AUTHPROTO com barra não troca o authproto.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					. "$AUTH_LOG.ask"
+					ask
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					read -r -t 1 _ && echo segunda >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					printf 'e 22\nAuthentication failure\n'
+					exit 1
+				EOP
+				auth_reset
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				prompted 1
+				head -c 1100 /dev/zero | tr '\0' x >&7
+				printf '\r' >&7
+				prompted 2
+				printf 'certa\r\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de uma senha longa e da certa" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "1023 5 " ] ||
+					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 1023 5)" >&2; exit 1; }
+				mkdir -p "$ls_dir/outro"
+				printf '#!/bin/sh\nexit 0\n' >"$ls_dir/outro/sim"
+				chmod +x "$ls_dir/outro/sim"
+				auth_reset
+				XSECURELOCK_AUTHPROTO=../outro/sim "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				prompted 1
+				printf 'errada\r' >&7
+				prompted 2
+				printf '\033' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
+				# O PAM demora a pedir a senha: um Enter antes do pedido não
+				# manda nada; a senha digitada fica para o Enter depois dele.
+				# As teclas estão no pipe antes do pedido.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					. "$AUTH_LOG.ask"
+					: >"$AUTH_LOG.started"
+					for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+					ask
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					printf 'e 22\nAuthentication failure\n'
+					exit 1
+				EOP
+				auth_reset
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
+				printf 'certa\r' >&7
+				: >"$AUTH_LOG.go"
+				prompted 1
+				if ! kill -0 "$au" 2>/dev/null || [ -s "$AUTH_LOG" ]; then
+					kill "$au" 2>/dev/null
+					echo "FALHOU: o Enter antes do pedido do authproto mandou a senha" >&2
+					exit 1
+				fi
+				printf '\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 no Enter depois do pedido" >&2; exit 1; }
+				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
+				# Um Enter digitado enquanto o authproto confere uma senha
+				# errada chega no mesmo poll que o novo pedido (o auth_big_wm
+				# parado enquanto os dois chegam): não vira uma senha vazia.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					. "$AUTH_LOG.ask"
+					while :; do
+						ask
+						read -r hdr || exit 1
+						IFS= read -r -N "${hdr#* }" pw
+						read -r _
+						echo "${#pw}" >>"$AUTH_LOG"
+						[ "$pw" = certa ] && exit 0
+						for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+					done
+				EOP
+				auth_reset
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				prompted 1
+				printf 'errada\r' >&7
+				for _ in $(seq 100); do [ -s "$AUTH_LOG" ] && break; sleep 0.05; done
+				kill -STOP "$au"
+				printf '\r' >&7
+				rm -f "$AUTH_LOG.asked"
+				: >"$AUTH_LOG.go"
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.asked" ] && break; sleep 0.05; done
+				kill -CONT "$au"
+				prompted 2
+				printf 'certa\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois do Enter na conferência" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "6 5 " ] ||
+					{ echo "FALHOU: senhas entregues com um Enter na conferência: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 6 5)" >&2; exit 1; }
+				# O authproto sai com o pedido aberto e outro começa: a senha
+				# digitada antes do novo pedido só vai depois dele, no Enter.
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					. "$AUTH_LOG.ask"
+					if [ ! -e "$AUTH_LOG.first" ]; then
+						: >"$AUTH_LOG.first"
+						ask
+						for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+						exit 1
+					fi
+					: >"$AUTH_LOG.started"
+					read -r -t 1 _ && { echo antes >>"$AUTH_LOG"; exit 1; }
+					ask
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					exit 1
+				EOP
+				auth_reset
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				prompted 1
+				: >"$AUTH_LOG.go"
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
+				printf 'certa\r' >&7
+				prompted 2
+				printf '\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de um authproto novo" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "5 " ] ||
+					{ echo "FALHOU: senha para o authproto novo antes do pedido: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
+				# A janela do xsecurelock some (o holder sai) e chega uma
+				# tecla: o auth sai sozinho com 1, sem o "X Error" do Xlib.
+				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
+				python3 -c '
+import ctypes, ctypes.util, time
+X = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+X.XOpenDisplay.restype = ctypes.c_void_p
+X.XCreateSimpleWindow.restype = ctypes.c_ulong
+d = ctypes.c_void_p(X.XOpenDisplay(None))
+w = X.XCreateSimpleWindow(d, ctypes.c_ulong(X.XDefaultRootWindow(d)), 0, 0, 800, 600, 0, ctypes.c_ulong(0), ctypes.c_ulong(0))
+X.XFlush(d)
+print(w, flush=True)
+time.sleep(30)' >"$ls_dir/authwin2" &
+				holder2=$!
+				for _ in $(seq 50); do [ -s "$ls_dir/authwin2" ] && break; sleep 0.1; done
+				auth_reset
+				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" 2>"$ls_dir/gone.err" &
+				au=$!
+				prompted 1
+				kill "$holder2"
+				wait "$holder2" 2>/dev/null
+				for _ in $(seq 100); do xwininfo -id "$(cat "$ls_dir/authwin2")" >/dev/null 2>&1 || break; sleep 0.05; done
+				printf 'a' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				if kill -0 "$au" 2>/dev/null; then
+					kill -KILL "$au"
+					echo "FALHOU: auth_big_wm não saiu quando a janela do xsecurelock sumiu" >&2
+					exit 1
+				fi
+				wait "$au"
+				au_status=$?
+				[ "$au_status" = 1 ] ||
+					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
+				! grep -q 'X Error' "$ls_dir/gone.err" ||
+					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
+				# Com o controle de teste: o primeiro botão abre o teclado, o
+				# cursor vai a q e w, Start entrega "qw" ao authproto, que
+				# aceita. Os botões vão depois que o auth_big_wm abriu o
+				# controle (no modo de teste, o único que ele abre).
+				if [ -z "$pad_skip" ] && ! pad_skip=$(user_lock); then
 					sed -i 's/= certa ]/= qw ]/' "$ls_dir/helpers/authproto_pam"
 					printf '[Lock]\nKeyboardLayout=br\nKeyboardTouch=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
 					"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 					au=$!
-					printf 'press A\nsleep 300\nhat down\npress A\nhat right\npress A\npress START\nsleep 1500\n' |
-						"$ls_dir/vpad" 2>/dev/null
+					exec 8> >(exec "$ls_dir/vpad" "Big WM test pad $$" 2>/dev/null)
+					vp=$!
+					pad_open=
+					for _ in $(seq 100); do
+						for f in "/proc/$au/fd/"*; do
+							[[ $(readlink "$f") == /dev/input/event* ]] && pad_open=1
+						done
+						[ -n "$pad_open" ] && break
+						sleep 0.05
+					done
+					[ -n "$pad_open" ] || { kill "$au"; echo "FALHOU: auth_big_wm não abriu o controle de teste" >&2; exit 1; }
+					printf 'press A\nsleep 300\nhat down\npress A\nhat right\npress A\npress START\n' >&8
 					for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+					exec 8>&-
+					wait "$vp"
 					kill -0 "$au" 2>/dev/null && { kill "$au"; echo "FALHOU: o controle não desbloqueou (auth_big_wm continua)" >&2; exit 1; }
 					wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha digitada pelo controle" >&2; exit 1; }
+				else
+					echo "aviso: controle no auth_big_wm pulado: $pad_skip" >&2
 				fi
 				kill "$holder" 2>/dev/null
 			) || fail "big-wm-lockscreen: conversa do auth_big_wm com o authproto (teclado, controle)"
@@ -3690,6 +4939,9 @@ done
 grep -q 'handler="window_pw_check"' data/lock/gtklock-layout.ui.in || fail "gtklock: Enter não confere a senha"
 grep -q '<property name="visibility">0</property>' data/lock/gtklock-layout.ui.in || fail "gtklock: a senha não pode aparecer"
 grep -q 'view-reveal' data/lock/gtklock-layout.ui.in && fail "gtklock: sem botão de mostrar a senha"
+# O leitor de tela lê o rótulo "Senha:" no campo (relação labelled-by).
+grep -q '<property name="mnemonic-widget">input-field</property>' data/lock/gtklock-layout.ui.in ||
+	fail "gtklock: o campo de senha sem o rótulo para o leitor de tela"
 # O GtkBuilder lê o invisible-char como texto e usa o primeiro caractere:
 # "9642" mostrava a senha como "999". Vai o próprio caractere.
 grep -q '<property name="invisible-char">●</property>' data/lock/gtklock-layout.ui.in ||
@@ -3731,6 +4983,87 @@ bl_run sim "X11, suspensão com LockOnSuspend=true" x11 true XSS_SLEEP_LOCK_FD=9
 bl_run não "X11, suspensão com LockOnSuspend=false" x11 false XSS_SLEEP_LOCK_FD=9 --
 bl_run não "Wayland, suspensão (swayidle) com LockOnSuspend=0" wayland 0 -- --before-sleep
 bl_run sim "X11, menu (sem argumentos) com LockOnSuspend=false" x11 false --
+# Um bloqueador desta tela já rodando (o mesmo DISPLAY): nada de um segundo.
+cp /usr/bin/sleep "$bl_dir/i3lock"
+DISPLAY=:bl "$bl_dir/i3lock" 30 &
+bl_held=$!
+# Até o exec, o processo de fundo ainda é o bash: o big-wm-lock não o veria.
+while kill -0 "$bl_held" 2>/dev/null && [ "$(cat "/proc/$bl_held/comm" 2>/dev/null)" != i3lock ]; do sleep 0.01; done
+bl_run não "X11, tela já bloqueada" x11 true --
+kill "$bl_held"
+wait "$bl_held" 2>/dev/null
+# O layout do gtklock com & < > | e \ numa tradução e no nome do usuário e da
+# máquina: o XML continua válido e os textos saem sem esses caracteres.
+mkdir "$bl_dir/layout-bin"
+printf '#!/bin/sh\nprintf %%s %s\n' "'a&b<c>|d\\e'" >"$bl_dir/layout-bin/gettext"
+printf '#!/bin/sh\necho %s\n' "'ana<b>&c|d'" >"$bl_dir/layout-bin/id"
+printf '#!/bin/sh\necho %s\n' "'casa&|<x>'" >"$bl_dir/layout-bin/uname"
+chmod +x "$bl_dir/layout-bin/"*
+# shellcheck disable=SC2016 # o texto roda no bash de dentro
+got=$(PATH="$bl_dir/layout-bin:$PATH" XDG_CONFIG_HOME=$bl_dir/cfg bash -c '
+	source <(sed -n "/^_t() {/,/^}/p;/^_t_layout() {/,/^}/p;/^lock_opt() {/,/^}/p;/^gtklock_layout() {/,/^}/p" \
+		session/bin/big-wm-lock)
+	lockdir=$1 datadir=$PWD/data gtklock_layout' _ "$bl_dir" && python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+labels = {}
+for obj in ET.parse(sys.argv[1]).iter("object"):
+    props = {p.get("name"): p.text for p in obj.findall("property")}
+    labels[props.get("name")] = props.get("label")
+print(labels["os-user"], labels["os-host"], labels["input-label"])' "$bl_dir/layout.ui" 2>&1)
+[ "$got" = "anabcd casax abcde" ] || fail "big-wm-lock: layout do gtklock com caracteres do XML ou do sed: $got"
+# Booleanos do lock.conf pela regra dos outros leitores: false, 0 e no (em
+# qualquer caixa) desligam, e vale a última linha.
+printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDate=TRUE\n' >"$bl_dir/cfg/big-wm/lock.conf"
+# shellcheck disable=SC2016 # o laço roda no bash de dentro
+got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/p" session/bin/big-wm-lock)
+	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
+[ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
+# Wayland sem o swayidle: o "loginctl lock-session" pelo caminho que o logind
+# dá à sessão (o de um id "c2" não é "_3c2"). Parar a unidade (TERM no bash)
+# leva o gdbus monitor e deixa o bloqueio que ele iniciou.
+printf '#!/bin/sh\nexit 1\n' >"$bl_dir/bin/swayidle"
+cat >"$bl_dir/bin/gdbus" <<'EOS'
+#!/bin/sh
+case "$1 $*" in
+call*" c2") echo "(objectpath '/org/freedesktop/login1/session/c2',)" ;;
+monitor*)
+	echo "$*" >"$BL_DIR/monitor"
+	echo $$ >"$BL_DIR/monitor.pid"
+	echo "/org/freedesktop/login1/session/c2: org.freedesktop.login1.Session.Lock ()"
+	exec sleep 30
+	;;
+*) exit 1 ;;
+esac
+EOS
+cat >"$bl_dir/bin/swaylock" <<'EOS'
+#!/bin/sh
+echo $$ >"$BL_DIR/lock.pid"
+exec sleep 30
+EOS
+chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus" "$bl_dir/bin/swaylock"
+env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_SESSION_TYPE=wayland XDG_SESSION_ID=c2 \
+	XDG_RUNTIME_DIR="$bl_dir/run" BL_DIR="$bl_dir" bash session/bin/big-wm-lock --watch >/dev/null 2>&1 </dev/null &
+bl_watch=$!
+for _ in $(seq 100); do [ -s "$bl_dir/lock.pid" ] && break; sleep 0.05; done
+grep -qF -- "--object-path /org/freedesktop/login1/session/c2" "$bl_dir/monitor" 2>/dev/null ||
+	fail "big-wm-lock --watch: lock-session do logind num caminho errado"
+kill "$bl_watch"
+wait "$bl_watch" 2>/dev/null
+bl_alive() { # pid: vivo e não zumbi
+	local state
+	read -r _ _ state _ 2>/dev/null <"/proc/$1/stat" && [ "$state" != Z ]
+}
+bl_mon=$(cat "$bl_dir/monitor.pid" 2>/dev/null) bl_lock=$(cat "$bl_dir/lock.pid" 2>/dev/null)
+for _ in $(seq 40); do bl_alive "${bl_mon:-0}" || break; sleep 0.05; done
+if bl_alive "${bl_mon:-0}"; then
+	kill "$bl_mon"
+	fail "big-wm-lock --watch: o gdbus monitor ficou depois de a unidade parar"
+fi
+if bl_alive "${bl_lock:-0}"; then
+	kill "$bl_lock"
+else
+	fail "big-wm-lock --watch: parar a unidade levou o bloqueio"
+fi
 rm -rf "$bl_dir"
 # shellcheck disable=SC2016
 grep -qF 'XSECURELOCK_AUTH=$helpers/auth_big_wm' session/bin/big-wm-lock ||
@@ -3776,6 +5109,30 @@ grep -q 'lock_opt VirtualKeyboard && args+=(-m' session/bin/big-wm-lock &&
 rm -rf "$ls_dir"
 pass "tela de bloqueio (fundo, prévia, layout do gtklock, conversa com o authproto, controle físico)"
 
+# Configurações > Tela de bloqueio: o lock.conf (tema automático sem chave,
+# chaves que a tela não mostra, inteiros e booleanos lidos como a tela de
+# bloqueio) e, num Xvfb, os rótulos que dão nome aos controles.
+lst=$(mktemp -d)
+lst_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+lst_x=
+if [ -n "$lst_xvfb" ]; then
+	"$lst_xvfb" -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$lst/dpy" >/dev/null 2>&1 &
+	lst_x=$!
+	for _ in $(seq 50); do [ -s "$lst/dpy" ] && break; sleep 0.1; done
+fi
+if DISPLAY=${lst_x:+:$(cat "$lst/dpy")} timeout 60 python3 tests/lockscreen/test_lock_settings.py \
+	"$PWD/session/bin/big-wm-lock-settings" >"$lst/log" 2>&1; then
+	pass "big-wm-lock-settings (lock.conf, rótulos dos controles${lst_x:+ com Xvfb})"
+else
+	grep -E '^(FAIL|Traceback)|Error' "$lst/log" >&2
+	fail "big-wm-lock-settings (tests/lockscreen/test_lock_settings.py)"
+fi
+if [ -n "$lst_x" ]; then
+	kill "$lst_x" 2>/dev/null
+	wait "$lst_x" 2>/dev/null
+fi
+rm -rf "$lst"
+
 # Inatividade (big-wm-idle): pedidos para manter a tela ligada e o controle
 # como atividade, nas duas sessões; o tempo do bloqueio pelo idle.conf.
 id_dir=$(mktemp -d)
@@ -3787,6 +5144,15 @@ grep -qx 'OnlyShowIn=WindowMaker;wlmaker;' session/idle/big-wm-idle.desktop ||
 	fail "big-wm-idle.desktop: só nas sessões Big WindowMaker (o org.freedesktop.ScreenSaver é do Plasma, do XFCE...)"
 grep -rqs 'org.freedesktop.ScreenSaver' data/dbus-1 session/systemd 2>/dev/null &&
 	fail "big-wm-idle: sem ativação D-Bus do org.freedesktop.ScreenSaver (tomaria o nome nos outros desktops)"
+# O bloqueador iniciado pelo big-wm-idle fica no cgroup da unidade: uma queda
+# ou um Restart dele não pode encerrar a tela bloqueada.
+grep -qx 'KillMode=process' session/idle/big-wm-idle-restart.conf &&
+	grep -qx 'ExitType=main' session/idle/big-wm-idle-restart.conf ||
+	fail "app-big-wm-idle@autostart: sem KillMode=process e ExitType=main, religar o big-wm-idle desbloqueia o X11"
+grep -qx 'KillMode=process' session/autostart/big-wm-locker-restart.conf &&
+	grep -qx 'ExitType=main' session/autostart/big-wm-locker-restart.conf &&
+	[ -e "$destdir/usr/lib/systemd/user/app-big\x2dwm\x2dlocker@autostart.service.d/big-wm.conf" ] ||
+	fail "app-big-wm-locker@autostart: sem KillMode=process e ExitType=main, a queda do xss-lock desbloqueia o X11"
 if pkg-config --exists gio-unix-2.0 x11 xext xscrnsaver wayland-client libudev wayland-protocols 2>/dev/null &&
 	command -v wayland-scanner >/dev/null; then
 	if make -s session/idle/big-wm-idle CFLAGS="-O2 -Wall -Wextra -Werror" >"$id_dir/build.log" 2>&1 ||
@@ -3872,7 +5238,7 @@ for f in $(grep -v '^#' po/POTFILES); do
 	for l in pt_BR.UTF-8:Cancelar:Ampliação\ da\ tela en_US.UTF-8:Cancel:Screen\ zoom es_ES.UTF-8:Cancelar:Screen\ zoom; do
 		IFS=: read -r lang want1 want2 <<<"$l"
 		got=$(env -u DISPLAY -u WAYLAND_DISPLAY -u LANGUAGE -u LC_ALL -u LC_MESSAGES LANG="$lang" \
-			timeout 30 python3 -I - "$f" 2>/dev/null <<'EOF'
+			BIGWM_LIBDIR="$PWD/session/lib" timeout 30 python3 -I - "$f" 2>/dev/null <<'EOF'
 import runpy, sys
 _ = runpy.run_path(sys.argv[1], run_name="i18n_test")["_"]
 print(_("Cancel") + ":" + _("Screen zoom"))
@@ -3930,12 +5296,18 @@ done
 # aplicativos do D-Bus): LANG, LANGUAGE e os LC_* da sessão, nunca o LC_ALL;
 # sem LANG na sessão, o idioma do systemd fica como está; o "stop" não o apaga.
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
+	# O timeout falso faz o "stop" chamar o systemctl falso, não o de verdade.
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	env -i PATH="$PATH" HOME="$i18n" "$@" bash -c '
-		systemctl() { echo "systemctl $*"; [ "$2" != -q ]; }
+		systemctl() {
+			echo "systemctl $*"
+			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
+			[ "$2" != -q ]
+		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
-		export -f systemctl dbus-update-activation-environment
-		exec bash session/bin/big-wm-session-ctl start'
+		timeout() { shift; "$@"; }
+		export -f systemctl dbus-update-activation-environment timeout
+		exec bash session/bin/big-wm-session-ctl "${CTL_CMD:-start}"'
 }
 out=$(ctl LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_TIME=pt_BR.UTF-8 DISPLAY=:9)
 dbus_line=$(grep '^dbus' <<<"$out")
@@ -3947,10 +5319,36 @@ done
 [[ "$out" == *LC_ALL* ]] && fail "big-wm-session-ctl: não mexe no LC_ALL"
 out=$(ctl DISPLAY=:9)
 [[ " $out " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] && fail "big-wm-session-ctl: sem LANG na sessão, o idioma do systemd fica ($out)"
-# O "stop" chama o systemctl de verdade (pelo timeout): só o texto.
-# shellcheck disable=SC2016 # o texto literal do script
-grep -qx '	systemctl --user unset-environment "${vars\[@\]}"' session/bin/big-wm-session-ctl ||
-	fail "big-wm-session-ctl stop: só as variáveis da sessão saem (o idioma do systemd fica)"
+# O wayland-bin do PATH da sessão Wayland (mpv) vai para o systemd --user e
+# o D-Bus (Dock, Clip, Thunar) e sai numa sessão sem ele; o resto do PATH do
+# systemd --user fica.
+wb=/usr/lib/big-wm/wayland-bin
+out=$(ctl PATH="$wb:$PATH" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=$wb:/usr/local/bin:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: wayland-bin fora do PATH do systemd ($out)"
+out=$(ctl MGR_PATH="/opt/x:$wb:/usr/bin" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=/opt/x:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: wayland-bin da sessão anterior ficou ($out)"
+out=$(ctl MGR_PATH="$wb:/usr/bin" PATH="$wb:$PATH" DISPLAY=:9)
+[[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH já certo foi regravado ($out)"
+# O show-environment cita com $'...' um valor com espaço; com um escape
+# dentro, o PATH fica como está.
+out=$(ctl MGR_PATH="\$'/home/u/Meus Apps:/usr/bin'" PATH="$wb:$PATH" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=$wb:/home/u/Meus Apps:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: PATH citado com \$'...' gravado errado ($out)"
+out=$(ctl MGR_PATH="\$'/home/u/d\\'Ávila:/usr/bin'" PATH="$wb:$PATH" DISPLAY=:9)
+[[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH com escape foi regravado ($out)"
+# O "stop" encerra os serviços, tira o wayland-bin do PATH do systemd --user
+# e apaga só as variáveis da sessão (o idioma do systemd fica).
+out=$(ctl CTL_CMD=stop MGR_PATH="$wb:/opt/x" PATH="$wb:$PATH" LANG=pt_BR.UTF-8 DISPLAY=:9)
+grep -qx "systemctl --user stop graphical-session.target big-wm-session.target" <<<"$out" ||
+	fail "big-wm-session-ctl stop: os serviços da sessão não param ($out)"
+grep -qx "dbus --systemd PATH=/opt/x" <<<"$out" ||
+	fail "big-wm-session-ctl stop: wayland-bin ficou no PATH do systemd ($out)"
+unset_line=$(grep 'unset-environment' <<<"$out")
+[[ " $unset_line " == *" DISPLAY "* ]] || fail "big-wm-session-ctl stop: DISPLAY ficou ($unset_line)"
+[[ " $unset_line " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] &&
+	fail "big-wm-session-ctl stop: apagou o idioma do systemd ($unset_line)"
 rm -rf "$i18n"
 pass "traduções (catálogos, POTFILES, POT em dia, textos marcados, idioma das ferramentas)"
 

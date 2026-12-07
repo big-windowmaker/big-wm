@@ -57,6 +57,7 @@
 #include <fontconfig/fontconfig.h>
 #include <fcntl.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <glycin.h>
 #include <langinfo.h>
 #include <libintl.h>
 #include <libgen.h>
@@ -233,6 +234,10 @@ surface_from_pixbuf(GdkPixbuf *pb)
     int nch = gdk_pixbuf_get_n_channels(pb), rs = gdk_pixbuf_get_rowstride(pb);
     const guchar *px = gdk_pixbuf_read_pixels(pb);
     cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(s);
+        return NULL;
+    }
     unsigned char *d = cairo_image_surface_get_data(s);
     int ds = cairo_image_surface_get_stride(s);
     for (int y = 0; y < h; y++)
@@ -246,18 +251,34 @@ surface_from_pixbuf(GdkPixbuf *pb)
     return s;
 }
 
-/* Qualquer formato que o gdk-pixbuf leia (JPEG dos papéis de parede). */
+/* Maior imagem (papel de parede ou escolhida) que se decodifica: com a
+ * superfície do cairo, até 512 MiB. Uma foto de 20000 x 20000 passaria
+ * de 2,5 GiB e o OOM killer poderia levar o fundo do bloqueio; no lugar
+ * dela, o fundo liso. */
+#define MAX_IMAGE_PIXELS (8192 * 8192)
+
+/* Qualquer formato que o glycin leia (JPEG dos papéis de parede). Ele dá o
+ * tamanho antes de decodificar; o gdk-pixbuf decodifica a imagem inteira,
+ * seja qual for o tamanho pedido. */
 static cairo_surface_t *
 load_image(const char *path)
 {
     if (!path || !*path)
         return NULL;
-    GdkPixbuf *pb = gdk_pixbuf_new_from_file(path, NULL);
-    if (!pb)
+    g_autoptr(GFile) file = g_file_new_for_path(path);
+    g_autoptr(GlyLoader) loader = gly_loader_new(file);
+    gly_loader_set_accepted_memory_formats(loader, GLY_MEMORY_SELECTION_R8G8B8A8 | GLY_MEMORY_SELECTION_R8G8B8);
+    g_autoptr(GlyImage) image = gly_loader_load(loader, NULL);
+    if (!image || (guint64)gly_image_get_width(image) * gly_image_get_height(image) > MAX_IMAGE_PIXELS)
         return NULL;
-    cairo_surface_t *s = surface_from_pixbuf(pb);
-    g_object_unref(pb);
-    return s;
+    g_autoptr(GlyFrame) frame = gly_image_next_frame(image, NULL);
+    if (!frame)
+        return NULL;
+    g_autoptr(GdkPixbuf) pb = gdk_pixbuf_new_from_bytes(
+        gly_frame_get_buf_bytes(frame), GDK_COLORSPACE_RGB,
+        gly_memory_format_has_alpha(gly_frame_get_memory_format(frame)), 8, gly_frame_get_width(frame),
+        gly_frame_get_height(frame), gly_frame_get_stride(frame));
+    return surface_from_pixbuf(pb);
 }
 
 /* PPM binária (P6), como "grim -t ppm" escreve. */
@@ -265,7 +286,8 @@ static cairo_surface_t *
 load_ppm(FILE *f)
 {
     int w, h, maxv;
-    if (fscanf(f, "P6 %d %d %d", &w, &h, &maxv) != 3 || w <= 0 || h <= 0 || w > 32768 || h > 32768 ||
+    /* 32767: o maior lado de uma imagem do cairo. */
+    if (fscanf(f, "P6 %d %d %d", &w, &h, &maxv) != 3 || w <= 0 || h <= 0 || w > 32767 || h > 32767 ||
         maxv != 255)
         return NULL;
     fgetc(f);
@@ -273,7 +295,8 @@ load_ppm(FILE *f)
     unsigned char *d = cairo_image_surface_get_data(s);
     int ds = cairo_image_surface_get_stride(s);
     unsigned char *row = malloc((size_t)w * 3);
-    if (!row) {
+    if (!row || cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+        free(row);
         cairo_surface_destroy(s);
         return NULL;
     }
@@ -1516,6 +1539,9 @@ authproto_take(authproto *a, char *type, char *out, size_t outlen)
     if (sscanf(a->rbuf, "%c %zu", type, &len) != 2)
         return -1;
     size_t hdr = (size_t)(nl - a->rbuf) + 1;
+    /* Um pacote que não cabe no buffer nunca chega inteiro: erro do protocolo. */
+    if (hdr >= sizeof a->rbuf || len > sizeof a->rbuf - hdr - 1)
+        return -1;
     if (a->rlen < hdr + len + 1)
         return 0;
     size_t n = len < outlen - 1 ? len : outlen - 1;
@@ -1561,7 +1587,9 @@ auth_byte(auth_input *in, unsigned char ch)
 {
     panel_state *st = in->st;
     if (ch == '\r' || ch == '\n') {
-        if (st->input && !st->busy) {
+        /* Campo vazio: um Enter a mais (digitado na conferência) não vira
+         * uma tentativa do PAM. */
+        if (st->input && !st->busy && in->len > 0) {
             authproto_send(in->ap, 'p', in->pw, in->len);
             explicit_bzero(in->pw, in->cap);
             in->len = 0;
@@ -1790,7 +1818,10 @@ run_auth(const char *self)
                 snprintf(st.message, sizeof st.message, "%s", TR(T_WRONG));
                 st.error = 1;
                 st.busy = 0;
+                st.input = 0;
                 st.npw = 0;
+                explicit_bzero(pw, sizeof pw);
+                in.len = 0;
                 prompt[0] = 0;
                 if (authproto_start(&ap, self) != 0)
                     break;

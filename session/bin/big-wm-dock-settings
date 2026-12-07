@@ -35,6 +35,7 @@
 # O índice conta os lançadores que o wlmdock mostra: os com ícone
 # encontrado, como no wlmaker.
 
+import copy
 import gettext
 import os
 import re
@@ -42,9 +43,8 @@ import signal
 import subprocess
 import sys
 import tempfile
-
-# --- Property list (GNUstep, texto) -------------------------------------------
-
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -55,80 +55,16 @@ _TRANSLATION = gettext.translation("big-wm", os.environ.get("BIGWM_LOCALEDIR"), 
 _ = _TRANSLATION.gettext
 
 
-class PlistError(Exception):
-    pass
+# --- Property list (GNUstep, texto) -------------------------------------------
 
-
-_TOKEN = re.compile(r'\s+|//[^\n]*|/\*.*?\*/', re.S)
-_UNQUOTED = re.compile(r'[A-Za-z0-9_.$:/+\-]+')
-
-
-def loads(text):
-    pos = [0]
-
-    def skip():
-        while True:
-            m = _TOKEN.match(text, pos[0])
-            if not m or m.end() == pos[0]:
-                return
-            pos[0] = m.end()
-
-    def value():
-        skip()
-        if pos[0] >= len(text):
-            raise PlistError("fim inesperado")
-        c = text[pos[0]]
-        if c == '{':
-            pos[0] += 1
-            d = {}
-            while True:
-                skip()
-                if text[pos[0]] == '}':
-                    pos[0] += 1
-                    return d
-                k = value()
-                skip()
-                if text[pos[0]] != '=':
-                    raise PlistError("esperado '=' em %d" % pos[0])
-                pos[0] += 1
-                d[k] = value()
-                skip()
-                if text[pos[0]] == ';':
-                    pos[0] += 1
-        if c == '(':
-            pos[0] += 1
-            a = []
-            while True:
-                skip()
-                if text[pos[0]] == ')':
-                    pos[0] += 1
-                    return a
-                a.append(value())
-                skip()
-                if text[pos[0]] == ',':
-                    pos[0] += 1
-        if c == '"':
-            pos[0] += 1
-            out = []
-            while text[pos[0]] != '"':
-                if text[pos[0]] == '\\':
-                    pos[0] += 1
-                    out.append({'n': '\n', 't': '\t'}.get(text[pos[0]], text[pos[0]]))
-                else:
-                    out.append(text[pos[0]])
-                pos[0] += 1
-            pos[0] += 1
-            return ''.join(out)
-        m = _UNQUOTED.match(text, pos[0])
-        if not m:
-            raise PlistError("caractere inesperado %r em %d" % (c, pos[0]))
-        pos[0] = m.end()
-        return m.group(0)
-
-    v = value()
-    skip()
-    return v
-
+# O leitor é o big-wm-plist (BIGWM_LIBDIR, /usr/lib/big-wm), carregado sem
+# gravar __pycache__. State.plist e Dockapps.plist são do wlmaker (dialeto
+# "wlmaker"); o WMWindowAttributes, do Window Maker ("wings").
+sys.dont_write_bytecode = True
+_plist_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _plist_loader))
+_plist_loader.exec_module(plist)
 
 _BARE = re.compile(r'[A-Za-z0-9_.]+')
 
@@ -202,10 +138,11 @@ def set_window_icon(key, icon, path=None):
     except FileNotFoundError:
         text = ''
     if text.strip():
-        loads(text)  # um arquivo que não se entende não é regravado
+        plist.loads(text)  # um arquivo que não se entende não é regravado
     line = 'Icon = %s; AlwaysUserIcon = YES;' % quote(icon)
     quoted = '"' + key.replace('\\', '\\\\').replace('"', '\\"') + '"'
-    m = re.search(r'(^|[\s{;])(%s|%s)\s*=\s*\{' % (re.escape(quoted), re.escape(key)), text)
+    # As chaves de dicionário da WINGs não distinguem maiúsculas (proplist.c).
+    m = re.search(r'(^|[\s{;])(%s|%s)\s*=\s*\{' % (re.escape(quoted), re.escape(key)), text, re.IGNORECASE)
     if m:
         start = m.end() - 1
         depth, i = 0, start
@@ -223,27 +160,28 @@ def set_window_icon(key, icon, path=None):
                     break
             i += 1
         body = text[start + 1:i]
-        body = re.sub(r'\s*\b(Icon|AlwaysUserIcon)\s*=\s*("(\\.|[^"\\])*"|[^;]*);', '', body)
+        body = re.sub(r'\s*"?\b(Icon|AlwaysUserIcon)"?\s*=\s*("(\\.|[^"\\])*"|[^;]*);', '', body,
+                      flags=re.IGNORECASE)
         text = text[:start + 1] + '\n    ' + line + body + text[i:]
     elif text.strip().endswith('}'):
         i = text.rstrip().rfind('}')
         text = text[:i] + '  %s = {\n    %s\n  };\n' % (quote(key), line) + text[i:]
     else:
         text = '{\n  %s = {\n    %s\n  };\n}\n' % (quote(key), line)
-    loads(text)
+    plist.loads(text)
     write_atomic(path, text)
 
 
 def load_state():
     try:
         with open(STATE, encoding='utf-8') as f:
-            return loads(f.read())
+            return plist.loads(f.read(), 'wlmaker')
     except FileNotFoundError:
         for d in ['/usr/share/big-wm/wlmaker'] + [os.path.join(x, 'wlmaker') for x in data_dirs()]:
             p = os.path.join(d, 'State.plist')
             if os.path.isfile(p):
                 with open(p, encoding='utf-8') as f:
-                    return loads(f.read())
+                    return plist.loads(f.read(), 'wlmaker')
         raise
 
 
@@ -267,17 +205,53 @@ def shown_launchers(section_dict):
     return out
 
 
+def save_launcher(section, index, loaded, edited):
+    """Grava edited no lugar do lançador loaded (como foi lido ao abrir) no
+    State.plist lido de novo: o wlmaker pode ter reordenado, acrescentado
+    ou tirado lançadores nesse meio tempo. False quando ele não existe mais
+    (nada é gravado)."""
+    state = load_state()
+    sect = launcher_section(state, section)
+    launchers = (sect or {}).get('Launchers') or []
+    same = [i for i, d in enumerate(launchers) if d == loaded]
+    if not same:
+        return False
+    shown = shown_launchers(sect)
+    at = shown[index] if index < len(shown) and shown[index] in same else same[0]
+    launchers[at] = edited
+    write_atomic(STATE, dumps(state) + '\n')
+    return True
+
+
 def yes(v):
     return str(v or '').lower() in ('yes', 'true', '1', 'on')
 
 
-def removed_dockapps():
+def read_dockapps():
+    """O Dockapps.plist ({} sem o arquivo). O wlmaker guarda nele a ordem
+    do Dock, do Clip e das gavetas: um arquivo que não se lê nunca é
+    regravado, o erro sobe."""
     try:
         with open(DOCKAPPS, encoding='utf-8') as f:
-            d = loads(f.read())
-    except (OSError, PlistError):
-        return {}, []
-    return d, list(d.get('Removed') or [])
+            text = f.read()
+    except FileNotFoundError:
+        return {}
+    doc = plist.loads(text, 'wlmaker')
+    if doc is None:  # vazio ou só comentários
+        return {}
+    if not isinstance(doc, dict):
+        raise plist.PlistError('o documento não é um dicionário')
+    return doc
+
+
+def set_dockapp_autolaunch(name, enabled):
+    """Tira name da lista Removed do Dockapps.plist, ou põe nela."""
+    doc = read_dockapps()
+    removed = [r for r in doc.get('Removed') or [] if r != name]
+    if not enabled:
+        removed.append(name)
+    doc['Removed'] = removed
+    write_atomic(DOCKAPPS, dumps(doc) + '\n')
 
 
 def notify_wlmdock():
@@ -309,6 +283,9 @@ T = {
     'images': _('Images'),
     'chooser': _('Icon Chooser'),
     'noicon': _('Icon not found: %s'),
+    'gone': _('This launcher was changed or removed while the window was open. Nothing was saved.'),
+    'unreadable': _('Could not read %(path)s: %(error)s'),
+    'unsaved': _('Could not update %(path)s: %(error)s'),
     'error': _('Error'),
 }
 
@@ -331,6 +308,7 @@ def run_dialog(kind, args):
             print('big-wm-dock-settings: lançador %s %d não existe' % (section, index), file=sys.stderr)
             return 1
         entry = sect['Launchers'][shown[index]]
+        loaded = copy.deepcopy(entry)
         name = entry.get('AppID') or os.path.basename((entry.get('CommandLine') or '').split(' ')[0])
     else:
         name = args[0]
@@ -349,22 +327,32 @@ def run_dialog(kind, args):
     head.set_xalign(0)
     box.pack_start(head, False, False, 0)
 
-    def frame(title, child):
+    def show_error(text):
+        msg = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
+                                buttons=Gtk.ButtonsType.OK, text=T['error'])
+        msg.format_secondary_text(text)
+        msg.run()
+        msg.destroy()
+
+    def frame(title, child, field):
+        """child num quadro de título title; field (o campo de texto do
+        quadro) tem o título como nome acessível."""
         fr = Gtk.Frame(label=title)
         inner = Gtk.Box()
         inner.set_border_width(6)
         inner.pack_start(child, True, True, 0)
         fr.add(inner)
         box.pack_start(fr, False, False, 0)
+        field.get_accessible().set_name(title)
 
     autolaunch = Gtk.CheckButton(label=T['autolaunch'])
     if kind == 'launcher':
         cmd = Gtk.Entry(text=entry.get('CommandLine') or '')
         cmd.set_activates_default(True)
-        frame(T['command'], cmd)
+        frame(T['command'], cmd, cmd)
         appid = Gtk.Entry(text=entry.get('AppID') or '')
         appid.set_activates_default(True)
-        frame(T['appid'], appid)
+        frame(T['appid'], appid, appid)
 
         def hinted(text, hint):
             vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -377,9 +365,9 @@ def run_dialog(kind, args):
             vb.pack_start(lb, False, False, 0)
             return vb, e
         paste_box, paste = hinted(entry.get('PasteCommand'), T['paste_hint'])
-        frame(T['paste'], paste_box)
+        frame(T['paste'], paste_box, paste)
         drop_box, drop = hinted(entry.get('DropCommand'), T['drop_hint'])
-        frame(T['drop'], drop_box)
+        frame(T['drop'], drop_box, drop)
 
         ib = Gtk.Box(spacing=6)
         preview = Gtk.Image()
@@ -418,7 +406,7 @@ def run_dialog(kind, args):
         ib.pack_start(preview, False, False, 0)
         ib.pack_start(icon, True, True, 0)
         ib.pack_start(browse, False, False, 0)
-        frame(T['icon'], ib)
+        frame(T['icon'], ib, icon)
 
         autolaunch.set_active(yes(entry.get('AutoLaunch')))
         lock = Gtk.CheckButton(label=T['lock'])
@@ -426,7 +414,11 @@ def run_dialog(kind, args):
         box.pack_start(autolaunch, False, False, 0)
         box.pack_start(lock, False, False, 0)
     else:
-        doc, removed = removed_dockapps()
+        try:
+            removed = read_dockapps().get('Removed') or []
+        except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+            show_error(T['unreadable'] % {'path': DOCKAPPS, 'error': e})
+            return 1
         autolaunch.set_active(name not in removed)
         box.pack_start(autolaunch, False, False, 0)
 
@@ -437,11 +429,7 @@ def run_dialog(kind, args):
         if kind == 'launcher':
             icon_value = icon.get_text().strip()
             if not icon_path(icon_value):
-                msg = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
-                                        buttons=Gtk.ButtonsType.OK, text=T['error'])
-                msg.format_secondary_text(T['noicon'] % icon_value)
-                msg.run()
-                msg.destroy()
+                show_error(T['noicon'] % icon_value)
                 continue
             entry['CommandLine'] = cmd.get_text().strip()
             if appid.get_text().strip():
@@ -459,21 +447,16 @@ def run_dialog(kind, args):
                     entry[key] = 'Yes'
                 else:
                     entry.pop(key, None)
-            # Relê o arquivo: o wlmaker pode ter gravado algo nesse meio tempo.
-            fresh = load_state()
-            fresh_sect = launcher_section(fresh, section)
-            fresh_shown = shown_launchers(fresh_sect or {})
-            if index < len(fresh_shown):
-                fresh_sect['Launchers'][fresh_shown[index]] = entry
-            write_atomic(STATE, dumps(fresh) + '\n')
+            if not save_launcher(section, index, loaded, entry):
+                show_error(T['gone'])
+                return 1
             notify_wlmdock()
         else:
-            doc, removed = removed_dockapps()
-            removed = [r for r in removed if r != name]
-            if not autolaunch.get_active():
-                removed.append(name)
-            doc['Removed'] = removed
-            write_atomic(DOCKAPPS, dumps(doc) + '\n')
+            try:
+                set_dockapp_autolaunch(name, autolaunch.get_active())
+            except (OSError, ValueError) as e:
+                show_error(T['unsaved'] % {'path': DOCKAPPS, 'error': e})
+                return 1
         return 0
 
 

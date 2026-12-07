@@ -24,12 +24,12 @@
 
 import gettext
 import os
+import select
 import signal
 import socket
 import struct
 import subprocess
 import sys
-import time
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -45,14 +45,6 @@ def N_(text):
     return text
 
 
-# Processos da sessão que nunca são encerrados por aqui.
-PROTECTED = {
-    "wlmaker", "wlmdock", "Xwayland", "Xorg", "wmaker", "systemd", "dbus-daemon",
-    "dbus-broker", "pipewire", "wireplumber", "pipewire-pulse", "big-wm-tray",
-    "swaybg", "swaylock", "i3lock", "dunst", "big-wm-notifica", "xdg-desktop-portal",
-    "big-wm-kill",
-}
-
 TEXT = {
     "title": N_("Force quit"),
     "intro": N_("Choose the window of the application that stopped responding. "
@@ -64,7 +56,8 @@ TEXT = {
     "none": N_("No open windows."),
     "closing": N_("Asked “%s” to close (process not found)."),
     "killed": N_("“%s” was terminated."),
-    "refused": N_("“%s” is part of the session and is not terminated here."),
+    "refused": N_("“%s” is part of the session and is not terminated here; "
+                  "its window was asked to close."),
     "nowl": N_("The compositor does not report the open windows (wlr-foreign-toplevel)."),
 }
 
@@ -204,6 +197,14 @@ def comm(pid):
         return ""
 
 
+def parent(pid):
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
+            return int(f.read().rpartition(")")[2].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
 def processes():
     for entry in os.listdir("/proc"):
         if entry.isdigit() and own_process(int(entry)):
@@ -218,11 +219,23 @@ def pid_from_dbus(app_id):
             ["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus",
              "--object-path", "/org/freedesktop/DBus", "--method",
              "org.freedesktop.DBus.GetConnectionUnixProcessID", app_id],
-            capture_output=True, text=True, timeout=3).stdout
+            capture_output=True, text=True, timeout=3, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     digits = "".join(c for c in out.split(",")[0] if c.isdigit())
     return int(digits) if digits else None
+
+
+def dbus_proxy(pid):
+    """Num Flatpak o dono do nome no D-Bus é o xdg-dbus-proxy (ou o bwrap, ou
+    outro processo do sandbox): encerrá-lo deixaria o aplicativo travado."""
+    if comm(pid) in ("xdg-dbus-proxy", "bwrap"):
+        return True
+    try:
+        with open(f"/proc/{pid}/cgroup", encoding="utf-8") as f:
+            return any(line.rstrip().rpartition("/")[2].startswith("app-flatpak-") for line in f)
+    except OSError:
+        return True
 
 
 def desktop_executables(app_id):
@@ -268,45 +281,61 @@ def pid_from_x11(app_id):
         return None
     try:
         ids = subprocess.run(["xdotool", "search", "--class", f"^{app_id}$"], capture_output=True,
-                             text=True, timeout=3).stdout.split()
+                             text=True, timeout=3, check=False).stdout.split()
+        pids = set()
         for wid in ids:
             out = subprocess.run(["xprop", "-id", wid, "_NET_WM_PID"], capture_output=True,
-                                 text=True, timeout=3).stdout
+                                 text=True, timeout=3, check=False).stdout
             digits = out.rsplit("=", 1)[-1].strip()
             if digits.isdigit():
-                return int(digits)
+                pids.add(int(digits))
     except (OSError, subprocess.TimeoutExpired):
-        pass
-    return None
+        return None
+    # Janelas de duas instâncias: não há como saber qual é a escolhida.
+    return pids.pop() if len(pids) == 1 else None
 
 
 def find_pid(app_id):
     if not app_id:
         return None
-    pid = pid_from_dbus(app_id)
-    if pid and own_process(pid):
-        return pid
     wanted = {n[:15] for n in desktop_executables(app_id)}
     last = app_id.rsplit(".", 1)[-1]
     wanted |= {app_id[:15], app_id.lower()[:15], last[:15], last.lower()[:15]}
-    candidates = [p for p in processes() if comm(p) in wanted]
+    pid = pid_from_dbus(app_id)
+    if pid and own_process(pid) and not dbus_proxy(pid):
+        return pid
+    candidates = {p for p in processes() if comm(p) in wanted}
     if candidates:
-        # O mais antigo é o processo principal (os filhos vêm depois).
-        return min(candidates)
+        # O principal é o que não descende de outro com o mesmo nome. Com
+        # duas instâncias (dois mpv), qualquer escolha pode ser a errada.
+        roots = [p for p in candidates if parent(p) not in candidates]
+        return roots[0] if len(roots) == 1 else None
     return pid_from_x11(app_id)
 
 
-def terminate(pid):
+def protected(pid):
+    """Da sessão, de outro usuário ou um ancestral: a recusa do big-wm-xkill,
+    a mesma do X11. Sem resposta dele, nada é encerrado."""
     try:
-        os.kill(pid, signal.SIGTERM)
+        out = subprocess.run(["big-wm-xkill", "--protected-pid", str(pid)], capture_output=True,
+                             text=True, timeout=3, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return out.split() != [str(pid), "livre"]
+
+
+def terminate(pidfd):
+    """SIGTERM e, se o processo não sair em 2 s, SIGKILL, pelo pidfd: o sinal
+    nunca chega a outro processo que tenha recebido o mesmo PID."""
+    try:
+        signal.pidfd_send_signal(pidfd, signal.SIGTERM)
     except ProcessLookupError:
         return
-    for _ in range(20):
-        time.sleep(0.1)
-        if not os.path.exists(f"/proc/{pid}") or comm(pid) == "":
-            return
+    # O pidfd fica legível quando o processo termina.
+    if select.select([pidfd], [], [], 2)[0]:
+        return
     try:
-        os.kill(pid, signal.SIGKILL)
+        signal.pidfd_send_signal(pidfd, signal.SIGKILL)
     except ProcessLookupError:
         pass
 
@@ -399,15 +428,26 @@ def wayland_main(list_only):
         return 0
     name = top["title"] or top["app_id"]
     pid = find_pid(top["app_id"])
-    if pid and comm(pid) in PROTECTED:
-        notify(t["refused"] % name)
-        return 1
-    if pid:
-        terminate(pid)
-        notify(t["killed"] % name)
-    else:
+    # Aberto antes da recusa: o que for conferido é o que recebe o sinal.
+    try:
+        pidfd = os.pidfd_open(pid) if pid else None
+    except ProcessLookupError:
+        pidfd = None
+    if pidfd is None:
         wl.close(handle)
         notify(t["closing"] % name)
+        return 0
+    try:
+        if protected(pid):
+            # Fechar a janela, como o botão da barra de título, não encerra
+            # nada: um aplicativo que ainda responde (um big-wm-*) fecha.
+            wl.close(handle)
+            notify(t["refused"] % name)
+            return 1
+        terminate(pidfd)
+    finally:
+        os.close(pidfd)
+    notify(t["killed"] % name)
     return 0
 
 

@@ -29,7 +29,7 @@ license=('GPL-2.0-or-later')
 # teclado; json-glib e libdbusmenu-glib, os do big-wm-mic-tray.
 makedepends=('git' 'python' 'desktop-file-utils' 'librsvg' 'json-glib' 'libdbusmenu-glib'
 	'gtk3' 'gtk-layer-shell' 'wayland' 'wayland-protocols' 'pango' 'libx11' 'gettext'
-	'libxi' 'libxfixes' 'libxext' 'libxcursor' 'libxrandr' 'libxres' 'cairo' 'gdk-pixbuf2'
+	'libxi' 'libxfixes' 'libxext' 'libxcursor' 'libxrandr' 'libxres' 'cairo' 'gdk-pixbuf2' 'glycin'
 	'fontconfig' 'systemd-libs' 'libxss'
 	'libxcb' 'xcb-util-keysyms' 'libev' 'pixman'
 	'grub' 'freetype2' 'gsfonts')
@@ -48,7 +48,7 @@ pkgver() {
 	# Sem tag (clone raso, tag não enviada), parar com a causa, não com um
 	# pkgver vazio.
 	described=$(git describe --long --tags --match 'v[0-9]*') || {
-		error "sem tag vX.Y.Z no histórico: o pkgver vem do git describe"
+		printf '%s\n' "sem tag vX.Y.Z no histórico: o pkgver vem do git describe" >&2
 		return 1
 	}
 	sed 's/^v//; s/-0-g[0-9a-f]*$//; s/-\([0-9]*\)-g/.r\1.g/' <<<"$described"
@@ -58,7 +58,7 @@ build() {
 	make -C big-wm kwin-screenshot
 	make -C big-wm mic-tray
 	make -C big-wm locate-pointer
-	make -C big-wm notifications
+	make -C big-wm notifications BWN_VERSION="$pkgver"
 	make -C big-wm zoom
 	make -C big-wm lockscreen
 }
@@ -78,7 +78,9 @@ package_big-wm-session() {
 	        'etc/xdg/windowmaker-xdg-terminals.list' 'etc/xdg/wlmaker-xdg-terminals.list')
 	depends=(
 		'big-wm-themes'
-		'big-wm-locate-pointer' # sacudir o mouse para achar o ponteiro (menu Configurações)
+		# Sacudir o mouse para achar o ponteiro (menu Configurações); a mesma
+		# versão: o big-wm-kill recusa pelo big-wm-xkill --protected-pid.
+		"big-wm-locate-pointer=${epoch}:${pkgver}-${pkgrel}"
 		# Notificações: balões que nunca tiram o foco, central com histórico e
 		# Não perturbe no sininho da bandeja (o big-wm-notifyd escolhe)
 		'big-wm-notifications'
@@ -125,6 +127,9 @@ package_big-wm-session() {
 		'sqlite'
 		# startbigwm: xrdb -merge dos recursos do XTerm e do ~/.Xresources
 		'xorg-xrdb'
+		# big-wm-picom: o xrandr diz se o servidor X acelera o 2D (sem
+		# aceleração, o picom roda sem use-damage; ver docs/virtualization)
+		'xorg-xrandr'
 		# big-wm-mic-tray (C): menu da bandeja (servidor dbusmenu, sem GTK)
 		# e o JSON do biglinux-microphone-cli
 		'libdbusmenu-glib' 'json-glib'
@@ -183,7 +188,7 @@ package_big-wm-session() {
 		'indicator-sound-switcher: trocar a saída e a entrada de som pela bandeja'
 		'ashyterm: terminal padrão (Ctrl+Alt+T, Abrir terminal aqui no Thunar)'
 		'network-manager-applet: rede na bandeja'
-		'biglinux-noise-reduction-pipewire: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
+		'bigsound: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
 		'wireplumber: Silenciar microfone pela bandeja (wpctl)'
 		'python-pyqt5: janelas do HP Device Manager e do HP Scan (HPLIP)'
 		'scrcpy: espelhar e controlar Android (big-wm-scrcpy)'
@@ -233,7 +238,9 @@ package_big-wm-wayland() {
 	pkgdesc="Big WindowMaker: sessão Wayland experimental com o compositor wlmaker"
 	# x86_64 (o padrão): o big-wm-kwin-screenshot é um binário (C, GIO).
 	depends=(
-		'big-wm-session'
+		# A mesma versão: o wprefs-sync e o dock-settings carregam o
+		# /usr/lib/big-wm/big-wm-plist dela.
+		"big-wm-session=${epoch}:${pkgver}-${pkgrel}"
 		# 16: a ação Zones dos atalhos e do menu (wmake-zones); um wlmaker
 		# mais antigo não abre com o Config.plist desta sessão.
 		# 18: o mosaico acompanha a área útil e as saídas; algorithm next/prev
@@ -306,7 +313,10 @@ package_big-wm-welcome() {
 	pkgdesc="Big WindowMaker: boas-vindas do primeiro login (Apresentando o Big WindowMaker), X11 e Wayland"
 	# Só Python e dados, nenhum binário
 	arch=('any')
-	depends=('python' 'python-gobject' 'python-cairo' 'gtk3' 'glib2' 'gdk-pixbuf2' 'librsvg' 'xdg-utils')
+	# big-wm-session da mesma versão: o leitor de property lists
+	# (/usr/lib/big-wm/big-wm-plist) dos atalhos configurados.
+	depends=('python' 'python-gobject' 'python-cairo' 'gtk3' 'glib2' 'gdk-pixbuf2' 'librsvg' 'xdg-utils'
+	         "big-wm-session=${epoch}:${pkgver}-${pkgrel}")
 	optdepends=(
 		'big-wm-themes: o ícone e os ícones clássicos do Window Maker'
 		'windowmaker: o WPrefs'
@@ -320,7 +330,7 @@ package_big-wm-welcome() {
 
 package_big-wm-notifications() {
 	pkgdesc="Big WindowMaker: notificações (balões que não tiram o foco, central com histórico, Não perturbe e sininho na bandeja), X11 e Wayland"
-	depends=('glib2' 'gtk3' 'gtk-layer-shell' 'wayland' 'libx11' 'gdk-pixbuf2' 'cairo' 'pango')
+	depends=('glib2' 'gtk3' 'gtk-layer-shell' 'wayland' 'libx11' 'gdk-pixbuf2' 'glycin' 'cairo' 'pango')
 	optdepends=('libcanberra: som opcional das notificações (desligado por padrão)')
 	provides=('notification-daemon')
 
@@ -340,10 +350,10 @@ package_big-wm-locate-pointer() {
 package_big-wm-zoom() {
 	pkgdesc="Big WindowMaker: ampliação da tela com Ctrl+Alt+rolagem na sessão X11 (plugin do picom)"
 	# O plugin usa a API de plugins do picom 13 (backend 2.x); com outra
-	# versão o picom recusa o plugin e continua sem a ampliação. O xrandr
-	# diz ao big-wm-picom se o servidor X acelera o 2D (sem aceleração, o
-	# picom roda sem use-damage; ver docs/virtualization).
-	depends=('bash' 'glibc' 'libxcb' 'xcb-util-keysyms' 'libev' 'pixman' 'picom>=13' 'xorg-xrandr')
+	# versão o picom recusa o plugin e continua sem a ampliação. Quem o
+	# carrega é o big-wm-picom do big-wm-session da mesma versão.
+	depends=('glibc' 'libxcb' 'xcb-util-keysyms' 'libev' 'pixman' 'picom>=13'
+	         "big-wm-session=${epoch}:${pkgver}-${pkgrel}")
 
 	cd big-wm
 	make DESTDIR="$pkgdir" install-zoom
@@ -359,7 +369,7 @@ package_big-wm-lockscreen() {
 	# escreve com o Pango no X11 também; libxext: big-wm-lockscreen;
 	# at-spi2-core (atk) e zlib: o módulo do gtklock; libxss e wayland: o
 	# big-wm-idle (inatividade).
-	depends=('glibc' 'libx11' 'libxext' 'libxi' 'libxrandr' 'cairo' 'pango' 'harfbuzz' 'gdk-pixbuf2' 'glib2'
+	depends=('glibc' 'libx11' 'libxext' 'libxi' 'libxrandr' 'cairo' 'pango' 'harfbuzz' 'gdk-pixbuf2' 'glycin' 'glib2'
 		'fontconfig' 'hicolor-icon-theme' 'gtk3' 'at-spi2-core' 'zlib' 'systemd-libs' 'libxss' 'wayland')
 	optdepends=('xsecurelock: a tela de bloqueio na sessão X11'
 		'gtklock>=5: a tela de bloqueio na sessão Wayland (o módulo do teclado é da versão 5)'
@@ -389,9 +399,11 @@ package_big-wm-name() {
 	arch=('any')
 	depends=('bash' 'sed' 'grep')
 	# Faz o mesmo papel do bigcommunity-name, com o nome do Big WindowMaker.
+	# Sem replaces: só entra instalado de propósito (pela ISO), não por um
+	# -Syu de um sistema de outra edição com o repositório [big-wm].
 	provides=('bigcommunity-name')
 	conflicts=('bigcommunity-name')
-	replaces=('bigcommunity-name')
+	install=big-wm-name.install
 
 	cd big-wm
 	make DESTDIR="$pkgdir" install-name

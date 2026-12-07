@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # mpv na sessão Wayland do Big WindowMaker (o startbigwm-wayland põe este
-# diretório no começo do PATH).
+# diretório no começo do PATH, e o big-wm-session-ctl no do systemd --user e
+# do D-Bus).
 #
 # Em máquina sem aceleração 3D (VM com virtio-gpu sem 3D, placas antigas) o
 # OpenGL é o llvmpipe, por software. O mpv recusa renderizador por software

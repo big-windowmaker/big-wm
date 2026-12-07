@@ -47,6 +47,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 
@@ -65,6 +66,12 @@ SCHEMA_VERSION = 1
 
 class NewerDatabase(Exception):
     """Banco de uma versão mais nova do programa: fica intocado."""
+
+
+class UnusableDatabase(Exception):
+    """Banco corrompido ou de outro programa: vai para o lado."""
+
+
 DEFAULTS = {"capture": "true", "persist": "true", "limit": "200", "days": "0", "max_kib": "256"}
 LIMIT_RANGE = (10, 1000)
 
@@ -89,12 +96,22 @@ def load_conf():
     return conf
 
 
+def replace_file(path, text):
+    """path passa a ter text de uma vez: temporário no mesmo diretório,
+    trocado por rename (dois gravadores nunca dividem o temporário)."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=f".{os.path.basename(path)}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
 def save_conf(conf):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
-    tmp = CONF + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("[Clipboard]\n" + "".join(f"{k}={conf[k]}\n" for k in DEFAULTS))
-    os.replace(tmp, CONF)
+    replace_file(CONF, "[Clipboard]\n" + "".join(f"{k}={conf[k]}\n" for k in DEFAULTS))
 
 
 def flag(conf, key):
@@ -132,13 +149,17 @@ def connect(conf):
         except NewerDatabase:
             print("big-wm-clipboard: o banco é de uma versão mais nova; nada foi alterado", file=sys.stderr)
             return None
-        except sqlite3.DatabaseError:
-            # Corrompido ou de outro programa: guardado ao lado e começa vazio.
-            os.replace(path, f"{path}.corrompido-{int(time.time())}")
+        except UnusableDatabase:
+            # Guardado ao lado, com o -wal e o -shm, e começa vazio. O nome
+            # único mantém cada banco já guardado.
+            fd, aside = tempfile.mkstemp(prefix=f"{os.path.basename(path)}.corrompido-{int(time.time())}-",
+                                         dir=directory)
+            os.close(fd)
+            os.replace(path, aside)
             for suffix in ("-wal", "-shm"):
                 try:
-                    os.unlink(path + suffix)
-                except OSError:
+                    os.replace(path + suffix, aside + suffix)
+                except FileNotFoundError:
                     pass
             db = _open(path)
     finally:
@@ -152,6 +173,9 @@ def _open(path):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
             raise NewerDatabase(path)
+        if version and not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'items'").fetchone():
+            raise UnusableDatabase(path)
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("PRAGMA synchronous=NORMAL")
         if version < 1:
@@ -168,7 +192,14 @@ def _open(path):
                 PRAGMA user_version = 1;
             """)
         db.execute("SELECT count(*) FROM items").fetchone()
-    except (sqlite3.DatabaseError, NewerDatabase):
+    except sqlite3.DatabaseError as e:
+        db.close()
+        # Outro erro (disco cheio, banco travado por outro processo, E/S)
+        # não diz nada do arquivo: segue adiante.
+        if e.sqlite_errorcode & 0xFF in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            raise UnusableDatabase(path) from e
+        raise
+    except (NewerDatabase, UnusableDatabase):
         db.close()
         raise
     return db
@@ -207,9 +238,7 @@ def set_last_copy(text_hash):
     old = os.umask(0o077)
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        with open(path + ".tmp", "w", encoding="ascii") as f:
-            f.write(text_hash or "")
-        os.replace(path + ".tmp", path)
+        replace_file(path, text_hash or "")
     except OSError:
         pass
     finally:
@@ -876,14 +905,10 @@ def gui(conf):
                 area.pack_start(w, False, False, 0)
             dialog.show_all()
             if dialog.run() == Gtk.ResponseType.OK:
-                old_path = db_path(self.conf)
-                self.conf["capture"] = "true" if capture.get_active() else "false"
-                self.conf["persist"] = "true" if persist.get_active() else "false"
-                for key, spin in spins.items():
-                    self.conf[key] = str(int(spin.get_value()))
-                if old_path != db_path(self.conf):
-                    move_history(old_path, self.conf)
-                save_conf(self.conf)
+                new = {key: str(int(spin.get_value())) for key, spin in spins.items()}
+                new["capture"] = "true" if capture.get_active() else "false"
+                new["persist"] = "true" if persist.get_active() else "false"
+                save_preferences(self.conf, new)
                 notify_dockapp()
                 self.reload()
             dialog.destroy()
@@ -951,29 +976,50 @@ def single_instance():
     return fd
 
 
-def move_history(old_path, new_conf):
-    """Ao trocar entre disco e memória, os itens vão junto; o arquivo antigo some."""
+def copy_history(old_path, new_conf):
+    """Copia os itens de old_path para o banco de new_conf. False quando não
+    deu (banco antigo ilegível, novo indisponível ou de versão mais nova)."""
     if not old_path or not os.path.exists(old_path):
-        return
+        return True
     try:
         src = sqlite3.connect(old_path)
-        rows = src.execute("SELECT text, created, used, favorite FROM items").fetchall()
-        src.close()
-    except sqlite3.DatabaseError:
-        rows = []
-    db = connect(new_conf)
-    if db is not None:
-        with db:
-            for text, created, used, favorite in rows:
-                db.execute("""INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)
-                              ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite)""",
-                           (digest(text), text, created, used, favorite))
-        db.close()
-    for suffix in ("", "-wal", "-shm"):
         try:
-            os.unlink(old_path + suffix)
-        except OSError:
-            pass
+            rows = src.execute("SELECT text, created, used, favorite FROM items").fetchall()
+        finally:
+            src.close()
+        db = connect(new_conf)
+        if db is None:
+            return False
+        try:
+            with db:
+                for text, created, used, favorite in rows:
+                    db.execute("""INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)
+                                  ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite)""",
+                               (digest(text), text, created, used, favorite))
+        finally:
+            db.close()
+    except sqlite3.DatabaseError as e:
+        print(f"big-wm-clipboard: histórico não copiado de {old_path}: {e}", file=sys.stderr)
+        return False
+    return True
+
+
+def save_preferences(conf, new):
+    """Grava as preferências new em conf. Ao trocar entre disco e memória
+    (persist), os itens vão para o outro banco e o antigo só some depois
+    deles gravados lá e da configuração nova; sem isso, persist fica como
+    estava e o histórico onde está."""
+    old_path, old_persist = db_path(conf), conf["persist"]
+    conf.update(new)
+    if db_path(conf) != old_path and not copy_history(old_path, conf):
+        conf["persist"] = old_persist
+    save_conf(conf)
+    if old_path and db_path(conf) != old_path:
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.unlink(old_path + suffix)
+            except FileNotFoundError:
+                pass
 
 
 if __name__ == "__main__":

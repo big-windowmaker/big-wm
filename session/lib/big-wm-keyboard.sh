@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Layout de teclado do sistema para as sessões do Big WindowMaker.
@@ -21,7 +22,7 @@ big_wm_keyboard() {
 	[ "$XKB_LAYOUT" = "(unset)" ] && XKB_LAYOUT=
 
 	if [ -z "$XKB_LAYOUT" ]; then
-		keymap=$(sed -n 's/^KEYMAP=//p' "${BIGWM_VCONSOLE:-/etc/vconsole.conf}" 2>/dev/null | tr -d '"')
+		keymap=$(sed -n 's/^KEYMAP=//p' "${BIGWM_VCONSOLE:-/etc/vconsole.conf}" 2>/dev/null | tr -d "\"'")
 		local map=${BIGWM_KBD_MAP:-/usr/share/systemd/kbd-model-map}
 		if [ -n "$keymap" ] && [ -r "$map" ]; then
 			line=$(awk -v k="$keymap" '$1 == k {print $2, $3, $4, $5; exit}' "$map")

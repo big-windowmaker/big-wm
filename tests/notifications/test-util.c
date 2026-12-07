@@ -79,6 +79,15 @@ main(void)
     g_free(m);
     g_string_free(empty, TRUE);
 
+    /* Past 16 bytes per character the body is not read: cut, with the ellipsis. */
+    GString *dropped = g_string_new(NULL);
+    for (int i = 0; i < 100; i++)
+        g_string_append(dropped, "<img>"); /* 5 bytes: the cut falls between tags */
+    g_string_append(dropped, "tail");
+    CHECK_STR(bwn_markup_sanitize(dropped->str, 10), "…");
+    CHECK_STR(bwn_markup_sanitize(dropped->str, 100), "tail");
+    g_string_free(dropped, TRUE);
+
     CHECK_STR(bwn_markup_to_plain("<b>a</b> &amp; b"), "a & b");
 
     /* Summary: plain, newlines as spaces, controls dropped, limit. */
@@ -86,6 +95,17 @@ main(void)
     CHECK_STR(bwn_text_clean("  padded  ", 100), "padded");
     CHECK_STR(bwn_text_clean("abcdef", 4), "abcd…");
     CHECK_STR(bwn_text_clean("<b>not markup</b>", 100), "<b>not markup</b>");
+    /* Past 16 bytes per character the text is not read either. */
+    char controls[80];
+    memset(controls, '\x01', 70);
+    strcpy(controls + 70, "abc");
+    CHECK_STR(bwn_text_clean(controls, 4), "…");
+    CHECK_STR(bwn_text_clean(controls, 5), "abc");
+
+    /* A cut never ends inside a character: "é" is C3 A9. */
+    CHECK(bwn_utf8_head("a\xc3\xa9", 2) == 1);
+    CHECK(bwn_utf8_head("a\xc3\xa9", 3) == 3);
+    CHECK(bwn_utf8_head("ab", 10) == 2);
 
     /* Relative time (C locale: the English source strings). */
     gint64 now = g_get_real_time();

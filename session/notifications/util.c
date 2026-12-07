@@ -30,16 +30,17 @@ append_escaped_char(GString *out, gunichar c)
     }
 }
 
-/* Decodes an entity at p ('&'). Returns its length, or 0 if not valid. */
+/* Decodes an entity at p ('&'), avail bytes before the end. Returns its
+ * length, or 0 if not valid. */
 static gsize
-parse_entity(const char *p, gunichar *out)
+parse_entity(const char *p, gsize avail, gunichar *out)
 {
     static const struct { const char *name; gunichar c; } named[] = {
         { "amp", '&' }, { "lt", '<' }, { "gt", '>' }, { "quot", '"' },
         { "apos", '\'' }, { "nbsp", 0xa0 },
     };
-    const char *semi = strchr(p, ';');
-    if (!semi || semi - p > 10 || semi - p < 3)
+    const char *semi = memchr(p, ';', MIN(avail, 11));
+    if (!semi || semi - p < 3)
         return 0;
     gsize len = semi - p + 1;
     if (p[1] == '#') {
@@ -61,6 +62,20 @@ parse_entity(const char *p, gunichar *out)
     return 0;
 }
 
+/* Bytes of in up to max_bytes, not ending inside a character: the rest of a
+ * huge string is never read. */
+gsize
+bwn_utf8_head(const char *in, gsize max_bytes)
+{
+    gsize len = strnlen(in, max_bytes + 1);
+    if (len > max_bytes) {
+        len = max_bytes;
+        while (len > 0 && ((guchar)in[len] & 0xc0) == 0x80)
+            len--;
+    }
+    return len;
+}
+
 /* The freedesktop body markup: <b> <i> <u> <a href> <img> and <br>.
  * Kept: b, i, u (balanced). <br> becomes a newline. Links and images keep
  * only their text (no hyperlinks capability: nothing is opened from a
@@ -71,7 +86,12 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
 {
     if (!in)
         return g_strdup("");
-    char *valid = g_utf8_make_valid(in, -1);
+    /* The output stops at max_chars * 8 bytes; markup dropped from it (links,
+     * images) may take as much again. */
+    gsize in_len = bwn_utf8_head(in, max_chars * 16);
+    gboolean cut = in[in_len] != '\0';
+    char *valid = g_utf8_make_valid(in, in_len);
+    const char *end = valid + strlen(valid);
     GString *out = g_string_new(NULL);
     char stack[64];
     int depth = 0;
@@ -83,8 +103,8 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
         gboolean tag_start = *p == '<' && (g_ascii_isalpha(p[1]) || p[1] == '!' ||
                                            (p[1] == '/' && g_ascii_isalpha(p[2])));
         if (tag_start) {
-            const char *gt = strchr(p, '>');
-            if (gt && gt - p <= 256) {
+            const char *gt = memchr(p, '>', MIN((gsize)(end - p), 257));
+            if (gt) {
                 gboolean closing = p[1] == '/';
                 const char *name = p + 1 + (closing ? 1 : 0);
                 gsize nlen = 0;
@@ -125,7 +145,7 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
         gsize step = g_utf8_next_char(p) - p;
         if (c == '&') {
             gunichar e;
-            gsize elen = parse_entity(p, &e);
+            gsize elen = parse_entity(p, end - p, &e);
             if (elen) {
                 if (!is_control(e))
                     append_escaped_char(out, e), chars++;
@@ -139,7 +159,7 @@ bwn_markup_sanitize(const char *in, gsize max_chars)
         }
         p += step;
     }
-    if (*p)
+    if (*p || cut)
         g_string_append(out, "…");
     while (depth > 0)
         g_string_append_printf(out, "</%c>", stack[--depth]);
@@ -170,15 +190,13 @@ bwn_text_clean(const char *in, gsize max_chars)
 {
     if (!in)
         return g_strdup("");
-    char *valid = g_utf8_make_valid(in, -1);
+    gsize in_len = bwn_utf8_head(in, max_chars * 16);
+    char *valid = g_utf8_make_valid(in, in_len);
     GString *out = g_string_new(NULL);
     gsize chars = 0;
-    for (const char *p = valid; *p; p = g_utf8_next_char(p)) {
+    const char *p = valid;
+    for (; *p && chars < max_chars; p = g_utf8_next_char(p)) {
         gunichar c = g_utf8_get_char(p);
-        if (chars >= max_chars) {
-            g_string_append(out, "…");
-            break;
-        }
         if (c == '\n' || c == '\t')
             c = ' ';
         if (is_control(c))
@@ -186,6 +204,8 @@ bwn_text_clean(const char *in, gsize max_chars)
         g_string_append_unichar(out, c);
         chars++;
     }
+    if (*p || in[in_len])
+        g_string_append(out, "…");
     g_free(valid);
     return g_strstrip(g_string_free(out, FALSE));
 }

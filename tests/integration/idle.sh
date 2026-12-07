@@ -97,7 +97,8 @@ conf() { # grava o idle.conf como a janela grava (renomeando por cima)
 	mv "$dir/home/.config/big-wm/idle.conf.new" "$dir/home/.config/big-wm/idle.conf"
 }
 # Um programa que pede a tela ligada: segura por $1 s; "uninhibit" termina o
-# pedido e espera mais $3 s; "exit" sai sem terminar.
+# pedido e espera mais $3 s; "exit" sai sem terminar; "show" também, mas
+# escreve o cookie do pedido logo que o recebe.
 client() {
 	python3 -I - "$@" <<'EOF'
 import sys, time
@@ -108,6 +109,8 @@ def call(m, args, t):
                          "org.freedesktop.ScreenSaver", m, args,
                          GLib.VariantType(t) if t else None, 0, 3000, None)
 c = call("Inhibit", GLib.Variant("(ss)", ("idle-test", "video")), "(u)")[0]
+if sys.argv[2] == "show":
+    print(c, flush=True)
 time.sleep(float(sys.argv[1]))
 if sys.argv[2] == "uninhibit":
     call("UnInhibit", GLib.Variant("(u)", (c,)), None)
@@ -245,6 +248,20 @@ EOF2
 		saver "o programa saiu sem UnInhibit" off
 		sleep 3.5
 		saver "3,5 s depois do programa sair" on
+		# Só quem pediu termina o pedido: o UnInhibit de outro programa com
+		# o cookie dele não solta a tela.
+		xset s reset
+		client 5 show >"$dir/cookie" &
+		cpid=$!
+		for _ in $(seq 30); do [ -s "$dir/cookie" ] && break; sleep 0.1; done
+		python3 -I -c 'import sys
+from gi.repository import Gio, GLib
+Gio.bus_get_sync(Gio.BusType.SESSION).call_sync("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
+    "org.freedesktop.ScreenSaver", "UnInhibit", GLib.Variant("(u)", (int(sys.argv[1]),)), None, 0, 3000, None)' \
+			"$(cat "$dir/cookie")" || fail "X11: UnInhibit de outro programa respondeu com erro"
+		sleep 4
+		saver "UnInhibit de outro programa (o pedido continua)" off
+		wait "$cpid"
 		xset s reset
 		pad 3 0 900 # ruído do analógico perto do centro
 		sleep 3.5

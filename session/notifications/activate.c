@@ -137,7 +137,7 @@ x11_raise(BwnNotif *n, char **keys, guint32 timestamp)
     Atom gtk_app = XInternAtom(dpy, "_GTK_APPLICATION_ID", False);
     Atom utf8 = XInternAtom(dpy, "UTF8_STRING", False);
     Atom type;
-    int format;
+    int format = 0;
     unsigned long count, after;
     unsigned char *data = NULL;
     gdk_x11_display_error_trap_push(gd);
@@ -147,6 +147,10 @@ x11_raise(BwnNotif *n, char **keys, guint32 timestamp)
         XGetWindowProperty(dpy, root, client_list, 0, 4096, False, XA_WINDOW, &type, &format, &count,
                            &after, &data);
     }
+    /* Any client can set these properties in format 8 or 16, whose items
+     * are shorter than the Window and the PID read from them. */
+    if (format != 32)
+        count = 0;
     Window *wins = (Window *)data, found = None;
     /* From the top of the stack: the window the user saw last. */
     for (long i = (long)count - 1; data && i >= 0 && found == None; i--) {
@@ -156,7 +160,7 @@ x11_raise(BwnNotif *n, char **keys, guint32 timestamp)
         if (n->sender_pid &&
             XGetWindowProperty(dpy, w, pid_atom, 0, 1, False, XA_CARDINAL, &type, &format, &c, &after, &p) ==
                 Success && p) {
-            if (c == 1 && *(unsigned long *)p == n->sender_pid)
+            if (c == 1 && format == 32 && *(unsigned long *)p == n->sender_pid)
                 found = w;
             XFree(p);
             p = NULL;

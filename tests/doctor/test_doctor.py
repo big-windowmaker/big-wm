@@ -189,10 +189,13 @@ class Doctor(unittest.TestCase):
         fake = os.path.join(self.t, "bin")
         os.makedirs(fake, exist_ok=True)
         dirty = (f"{host} app[1]: falhou para fulano em {self.t}/Documentos/x.txt "
-                 f"de 192.168.7.2 e fe80:0:0:0:1:2:3:4, placa 3c:7c:3f:aa:bb:cc, fulano.silva@exemplo.com.br")
+                 f"de 192.168.7.2 e fe80:0:0:0:1:2:3:4, placa 3c:7c:3f:aa:bb:cc, fulano.silva@exemplo.com.br, "
+                 f"addr 2001:db8::7 rota 2804:14c:5b81::/48 às 12:34:56, mapeado ::ffff:192.168.1.10.")
+        monitors = ('DP-1 "Dell Inc. DELL U2415 7MT0172F0B9L (DP-1)"\n  Make: Dell Inc.\n'
+                    "  Model: DELL U2415\n  Serial: 7MT0172F0B9L\n  Enabled: yes")
         for name, out in (("journalctl", dirty), ("pacman", "big-wm-session 26.11.26-1"),
                           ("lspci", '03:00.0 "VGA compatible controller" "AMD" "Navi 44" -rc0 "X" "Y"'),
-                          ("systemctl", ""), ("coredumpctl", coredumps)):
+                          ("systemctl", ""), ("coredumpctl", coredumps), ("wlr-randr", monitors)):
             self.write(os.path.join(fake, name), f"#!/bin/sh\necho '{out}'\n", 0o755)
         env = dict(os.environ, HOME=self.t, USER="fulano", WMAKER_USER_ROOT=self.gs, XDG_CONFIG_HOME=self.cfg,
                    XDG_CACHE_HOME=os.path.join(self.t, "cache"), BIGWM_DOCTOR_PROC=self.proc,
@@ -215,10 +218,11 @@ class Doctor(unittest.TestCase):
             text = f.read()
         import socket
         for secret in ("fulano", socket.gethostname(), self.t, "192.168.7.2", "fe80:0:0", "3c:7c:3f",
-                       "@exemplo"):
+                       "@exemplo", "2001:db8", "2804:14c", "7MT0172F0B9L", "ffff", ".168.1.10"):
             self.assertNotIn(secret, text)
         for mark in ("<user>", "<host>", "~/Documentos/x.txt", "<ip>", "<mac>", "<email>",
-                     "big-wm-session 26.11.26-1", "AMD Navi 44"):
+                     "big-wm-session 26.11.26-1", "AMD Navi 44", "rota <ip>/48 às 12:34:56", "mapeado <ip>.",
+                     'DP-1 "Dell Inc. DELL U2415 (DP-1)"', "Model: DELL U2415"):
             self.assertIn(mark, text)
 
     def test_report_counts_crashes_by_program(self):

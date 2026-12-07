@@ -33,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FIXTURES = os.path.join(HERE, "fixtures")
 SCRIPT = os.path.join(ROOT, "session", "bin", "big-wm-wprefs-sync")
+# O leitor de property lists (big-wm-plist) deste repositório, não o instalado.
+os.environ["BIGWM_LIBDIR"] = os.path.join(ROOT, "session", "lib")
 
 
 def load_module():
@@ -61,7 +63,7 @@ class ParserTest(unittest.TestCase):
           Repetida = 1;
           Repetida = 2;
         }'''
-        v = ws.loads(text)
+        v = ws.plist.loads(text)
         self.assertEqual(v["Chave"], "valor.sem/aspas+")
         self.assertEqual(v["Com espaço"], 'texto "citado"\nA')
         self.assertEqual(v["Lista"], ["a", "b c", ["d", "e"], {"X": "1"}])
@@ -72,20 +74,20 @@ class ParserTest(unittest.TestCase):
     def test_wings_octal_escapes_are_utf8_bytes(self):
         # O Window Maker grava o menu com os bytes do UTF-8 em octal
         # ("Sess\303\243o"); cada byte virar um caractere dava "SessÃ£o".
-        v = ws.loads('("Sess\\303\\243o", "Organiza\\303\\247\\303\\243o", "\\101\\351")')
+        v = ws.plist.loads('("Sess\\303\\243o", "Organiza\\303\\247\\303\\243o", "\\101\\351")')
         self.assertEqual(v, ["Sessão", "Organização", "Aé"])
 
     def test_wlmaker_dialect(self):
         # No wlmaker "\x" vale x; vírgula final e ";" opcional no fim.
-        v = ws.loads('{ A = "x\\ny"; B = (1, 2,); C = { D = E } }', "wlmaker")
+        v = ws.plist.loads('{ A = "x\\ny"; B = (1, 2,); C = { D = E } }', "wlmaker")
         self.assertEqual(v, {"A": "xny", "B": ["1", "2"], "C": {"D": "E"}})
 
     def test_errors(self):
         for bad in ('{ A = 1 B = 2; }', '(a, b', '{ A = "x; }', '/* x', '{ = 1; }',
                     '(a) b', '<zz>'):
-            with self.assertRaises(ws.PlistError, msg=bad):
-                ws.loads(bad)
-        self.assertIsNone(ws.loads("  // nada\n"))
+            with self.assertRaises(ws.plist.PlistError, msg=bad):
+                ws.plist.loads(bad)
+        self.assertIsNone(ws.plist.loads("  // nada\n"))
 
     def test_shipped_files_parse(self):
         for d, dialect in (("data/GNUstep/Defaults", "wings"), ("data/wlmaker", "wlmaker")):
@@ -95,7 +97,7 @@ class ParserTest(unittest.TestCase):
                         text = f.read()
                     if name.endswith(".plist.in"):
                         text = text.replace("@", "")
-                    self.assertIsNotNone(ws.loads(text, dialect))
+                    self.assertIsNotNone(ws.plist.loads(text, dialect))
 
     def test_dumps_round_trip_and_quoting(self):
         value = {"Neg": "-0.5", "Key": "Ctrl+Alt+T", "Bare": "argb32", "Empty": "",
@@ -105,14 +107,14 @@ class ParserTest(unittest.TestCase):
         self.assertIn('Key = "Ctrl+Alt+T";', text)
         self.assertIn("Bare = argb32;", text)
         ws.check_wlmaker(text)
-        self.assertEqual(ws.loads(text, "wlmaker"), value)
-        with self.assertRaises(ws.PlistError):
+        self.assertEqual(ws.plist.loads(text, "wlmaker"), value)
+        with self.assertRaises(ws.plist.PlistError):
             ws.dumps({"B": b"\x00"})
 
     def test_check_wlmaker(self):
         ws.check_wlmaker('{ A = "/* não é comentário */"; }')
         for bad in ("{ A = Ctrl+T; }", "{ /* x */ A = 1; }", "{ A = <00>; }"):
-            with self.assertRaises(ws.PlistError, msg=bad):
+            with self.assertRaises(ws.plist.PlistError, msg=bad):
                 ws.check_wlmaker(bad)
 
 
@@ -149,7 +151,7 @@ class PlistDocTest(unittest.TestCase):
         doc.delete(("KeyBindings", "Alt+F4"))
         doc.set(("Mouse", "AccelSpeed"), "-0.25")
         doc.set(("Theme", "Window", "TitleBar", "Justify"), "Center")
-        v = ws.loads(doc.text, "wlmaker")
+        v = ws.plist.loads(doc.text, "wlmaker")
         self.assertEqual(v["KeyBindings"], {"F12": "RootMenu", "Logo+Q": "WindowClose"})
         self.assertEqual(v["Mouse"], {"AccelSpeed": "-0.25"})
         self.assertEqual(v["Theme"]["Window"]["TitleBar"]["Justify"], "Center")
@@ -160,10 +162,10 @@ class PlistDocTest(unittest.TestCase):
     def test_empty_dict_and_document(self):
         doc = ws.PlistDoc("{\n  A = {};\n}\n")
         doc.set(("A", "B"), "C")
-        self.assertEqual(ws.loads(doc.text, "wlmaker"), {"A": {"B": "C"}})
+        self.assertEqual(ws.plist.loads(doc.text, "wlmaker"), {"A": {"B": "C"}})
         doc = ws.PlistDoc("")
         doc.set(("X",), ["1", "2"])
-        self.assertEqual(ws.loads(doc.text, "wlmaker"), {"X": ["1", "2"]})
+        self.assertEqual(ws.plist.loads(doc.text, "wlmaker"), {"X": ["1", "2"]})
 
 
 class ConversionTest(unittest.TestCase):
@@ -333,6 +335,14 @@ class ConversionTest(unittest.TestCase):
                                 ["Sub", ["Info", "SHORTCUT", "Mod1+i", "EXEC", "xmessage oi"]],
                                 ["Sair", "EXIT"]])
 
+    def test_unbalanced_quote_keeps_menu(self):
+        # Aspas sem par num comando (o sh também o recusaria) não param a
+        # conversão do resto do menu.
+        out = ws.MenuConverter().menu(["Raiz", ["Eco", "EXEC", 'echo "oops'], ["Term", "EXEC", "xterm"],
+                                       ["Temas", "OPEN_MENU", '"/sem/fim WITH setstyle']])
+        self.assertEqual(out[1:3], [["Eco", "ShellExecute", 'echo "oops'], ["Term", "ShellExecute", "xterm"]])
+        self.assertEqual(ws.open_menu('"/sem/fim WITH setstyle'), [])
+
     def test_directory_menu(self):
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(os.path.join(d, "Azul.themed"))
@@ -435,6 +445,28 @@ class SessionTest(unittest.TestCase):
                     os.environ[k] = v
 
 
+    def test_reload_only_session_wlmaker_that_reloads(self):
+        # SIGHUP só ao wlmaker da sessão que recarrega a configuração:
+        # qualquer outro processo terminaria com ele.
+        sent = []
+        saved = (ws.session_compositor, ws.wlmaker_pids, ws.wlmaker_can_reload, ws.os.kill)
+        try:
+            ws.os.kill = lambda pid, sig: sent.append((pid, sig))
+            ws.session_compositor = lambda: 4242
+            ws.wlmaker_can_reload = lambda pid: True
+            ws.wlmaker_pids = lambda: [7]
+            self.assertFalse(ws.reload_wlmaker())
+            ws.wlmaker_pids = lambda: [4242]
+            ws.wlmaker_can_reload = lambda pid: False
+            self.assertFalse(ws.reload_wlmaker())
+            self.assertEqual(sent, [])
+            ws.wlmaker_can_reload = lambda pid: True
+            self.assertTrue(ws.reload_wlmaker())
+        finally:
+            ws.session_compositor, ws.wlmaker_pids, ws.wlmaker_can_reload, ws.os.kill = saved
+        self.assertEqual(sent, [(4242, ws.signal.SIGHUP)])
+
+
 class SyncTest(unittest.TestCase):
     """Sincronização completa numa conta temporária."""
 
@@ -480,7 +512,7 @@ class SyncTest(unittest.TestCase):
     def wl(self, name):
         text = self.read(f".config/wlmaker/{name}")
         ws.check_wlmaker(text)
-        return ws.loads(text, "wlmaker")
+        return ws.plist.loads(text, "wlmaker")
 
     def edit_wm(self, **changes):
         p = os.path.join(self.defaults, "WindowMaker")
@@ -577,6 +609,29 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.wl("Config.plist")["ThemeFile"],
                          os.path.join(ROOT, "data", "wlmaker", "Theme.plist"))
 
+    def test_restore_keeps_hand_edited_theme(self):
+        # De volta ao estilo padrão, o Theme.plist gerado sai; editado à mão,
+        # a versão do usuário fica num .bak.
+        def baks():
+            return [n for n in os.listdir(self.cfgdir) if n.startswith("Theme.plist.bak-")]
+        self.sync()
+        self.edit_wm(FTitleColor="#ffe060")
+        self.sync()
+        self.edit_wm(FTitleColor=None)
+        self.sync()
+        self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
+        self.assertEqual(baks(), [])
+        self.edit_wm(FTitleColor="#ffe060")
+        self.sync()
+        doc = ws.PlistDoc(self.read(".config/wlmaker/Theme.plist"))
+        doc.set(("Window", "TitleBar", "Height"), "30")
+        self.write(".config/wlmaker/Theme.plist", doc.text)
+        self.edit_wm(FTitleColor=None)
+        self.sync()
+        self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
+        self.assertEqual(len(baks()), 1)
+        self.assertEqual(self.read(".config/wlmaker/" + baks()[0]), doc.text)
+
     def test_generated_theme_follows_new_package_theme(self):
         # Theme.plist gerado (aparência personalizada): um tema padrão novo do
         # pacote (aqui, menus mais largos) chega a ele no próximo sync, com a
@@ -651,6 +706,51 @@ class SyncTest(unittest.TestCase):
         self.sync()
         self.assertEqual(self.read(".config/wlmaker/Theme.plist"), "// meu tema\n{ Name = Meu; }\n")
         self.assertEqual(self.wl("Config.plist")["ThemeFile"], "/usr/share/big-wm/wlmaker/Theme.plist")
+
+    def test_user_theme_file_untouched(self):
+        self.sync()
+        doc = ws.PlistDoc(self.read(".config/wlmaker/Config.plist"))
+        doc.set(("ThemeFile",), "/home/x/meu.plist")
+        self.write(".config/wlmaker/Config.plist", doc.text)
+        self.edit_wm(FTitleBack=["solid", "#ff0000"])
+        self.sync()
+        self.assertEqual(self.wl("Config.plist")["ThemeFile"], "/home/x/meu.plist")
+        self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
+
+    def test_invalid_result_skips_write(self):
+        # Um Config.plist que o wlmaker recusaria (aqui, com <data>) não é
+        # gravado: o wlmaker não abriria.
+        self.sync()
+        before = self.read(".config/wlmaker/Config.plist")
+        self.edit_wm(CloseKey="Mod4+Q")
+        saved = ws.dumps
+        ws.dumps = lambda v, indent=0, step=2: "<00>"
+        try:
+            self.sync()
+        finally:
+            ws.dumps = saved
+        self.assertEqual(self.read(".config/wlmaker/Config.plist"), before)
+
+    def test_hand_set_values_survive(self):
+        # Quando a chave do Window Maker some, sai do Config.plist só o valor
+        # que a sincronização pôs; um mudado à mão fica.
+        self.write("GNUstep/Defaults/WMWindowAttributes",
+                   '{ "Meu.App" = { NoCloseButton = Yes; }; "Outro.App" = { NoCloseButton = Yes; }; }\n')
+        self.edit_wm(CloseKey="Mod4+Q")
+        self.sync()
+        doc = ws.PlistDoc(self.read(".config/wlmaker/Config.plist"))
+        self.assertEqual(doc.get(("WindowAttributes", "Meu.App", "NoCloseButton")), "Yes")
+        doc.set(("WindowAttributes", "Meu.App", "NoCloseButton"), "No")
+        doc.set(("KeyBindings", "Logo+Q"), ["ShellExecute", "meu-programa"])
+        self.write(".config/wlmaker/Config.plist", doc.text)
+        self.write("GNUstep/Defaults/WMWindowAttributes", "{}\n")
+        self.edit_wm(CloseKey="Mod1+F4")
+        self.sync()
+        cfg = self.wl("Config.plist")
+        self.assertEqual(cfg["WindowAttributes"]["Meu.App"], {"NoCloseButton": "No"})
+        self.assertEqual(cfg["WindowAttributes"]["Outro.App"], {})
+        self.assertEqual(cfg["KeyBindings"]["Logo+Q"], ["ShellExecute", "meu-programa"])
+        self.assertEqual(cfg["KeyBindings"]["Alt+F4"], "WindowClose")
 
     def test_keybinding_change_and_user_bindings(self):
         self.sync()
@@ -753,7 +853,7 @@ class SyncTest(unittest.TestCase):
 
     def test_menu_edit_backup_and_restore(self):
         self.sync()
-        menu = ws.loads(open(os.path.join(self.defaults, "WMRootMenu"), encoding="utf-8").read())
+        menu = ws.plist.loads(open(os.path.join(self.defaults, "WMRootMenu"), encoding="utf-8").read())
         menu.insert(2, ["Meu editor", "SHORTCUT", "Mod4+F2", "EXEC", "featherpad"])
         with open(os.path.join(self.defaults, "WMRootMenu"), "w", encoding="utf-8") as f:
             f.write(ws.dumps(menu))
@@ -778,7 +878,7 @@ class SyncTest(unittest.TestCase):
         self.sync()
         self.edit_wm(WorkspaceBack=["tpixmap", "/usr/share/backgrounds/x.png", "black"],
                      DisableDock="YES")
-        state = ws.loads(open(os.path.join(self.defaults, "WMState"), encoding="utf-8").read())
+        state = ws.plist.loads(open(os.path.join(self.defaults, "WMState"), encoding="utf-8").read())
         state["Workspaces"][0]["Name"] = "Trabalho"
         with open(os.path.join(self.defaults, "WMState"), "w", encoding="utf-8") as f:
             f.write(ws.dumps(state))

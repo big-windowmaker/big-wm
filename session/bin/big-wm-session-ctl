@@ -52,6 +52,33 @@ stop_session() {
 	timeout 15 systemctl --user stop graphical-session.target big-wm-session.target
 }
 
+# Correções de aplicativos da sessão Wayland (wayland-bin, que o
+# startbigwm-wayland põe no PATH) valem também para o que o systemd --user e
+# o D-Bus iniciam: Dock, Clip, Thunar. Só esse diretório entra ou sai; o
+# resto do PATH do systemd --user fica como está.
+wayland_bin=/usr/lib/big-wm/wayland-bin
+set_wayland_bin() { # on|off
+	local old rest new
+	old=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
+	# Um valor com espaço ou caractere especial do shell vem como $'...',
+	# onde \ só começa um escape (\\, \', \n, \x..): com um deles, o PATH
+	# fica como está.
+	if [[ $old == "\$'"*"'" ]]; then
+		old=${old:2:-1}
+		[[ $old == *\\* ]] && return 0
+	fi
+	[ -n "$old" ] || return 0
+	rest=":$old:"
+	rest=${rest//:$wayland_bin:/:}
+	rest=${rest#:}
+	rest=${rest%:}
+	new=$rest
+	[ "$1" = on ] && new=$wayland_bin:$rest
+	[ "$new" = "$old" ] && return 0
+	dbus-update-activation-environment --systemd "PATH=$new" 2>/dev/null ||
+		systemctl --user set-environment "PATH=$new"
+}
+
 case "$1" in
 start)
 	# Uma sessão encerrada sem "stop" (lightdm reiniciado, X que caiu, novo
@@ -62,6 +89,10 @@ start)
 	[ ${#absent[@]} -gt 0 ] && systemctl --user unset-environment "${absent[@]}"
 	dbus-update-activation-environment --systemd "${present[@]}" 2>/dev/null ||
 		systemctl --user import-environment "${present[@]}"
+	case ":$PATH:" in
+	*":$wayland_bin:"*) set_wayland_bin on ;;
+	*) set_wayland_bin off ;;
+	esac
 	if systemctl --user -q is-active big-wm-session.target; then
 		stop_session
 	fi
@@ -84,6 +115,7 @@ start)
 stop)
 	stop_session
 	systemctl --user unset-environment "${vars[@]}"
+	set_wayland_bin off
 	;;
 *)
 	echo "uso: ${0##*/} start|stop" >&2

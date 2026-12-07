@@ -4,8 +4,13 @@
  * ~/.config/big-wm/theme as big-wm-theme writes it), icons, sound.
  */
 #include "bwn.h"
+#include <fcntl.h>
 #include <gio/gdesktopappinfo.h>
+#include <gio/gunixinputstream.h>
+#include <glycin.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
 #endif
@@ -176,7 +181,7 @@ fit(GdkPixbuf *pb, int px)
     if (!pb)
         return NULL;
     int w = gdk_pixbuf_get_width(pb), h = gdk_pixbuf_get_height(pb);
-    if (w == px && h == px)
+    if (MAX(w, h) == px)
         return pb;
     double s = (double)px / MAX(w, h); /* keep the aspect ratio */
     GdkPixbuf *r = gdk_pixbuf_scale_simple(pb, MAX(1, (int)(w * s + 0.5)), MAX(1, (int)(h * s + 0.5)),
@@ -185,16 +190,76 @@ fit(GdkPixbuf *pb, int px)
     return r;
 }
 
+/* Image data from a sender, decoded by glycin in its sandbox and scaled to
+ * fit px. A raster image comes back whole whatever size is asked for, so its
+ * declared size is checked before the pixels are decoded. */
+GdkPixbuf *
+bwn_pixbuf_from_bytes(GBytes *bytes, int px)
+{
+    if (g_bytes_get_size(bytes) > BWN_MAX_IMAGE_FILE)
+        return NULL;
+    g_autoptr(GlyLoader) loader = gly_loader_new_for_bytes(bytes);
+    gly_loader_set_accepted_memory_formats(loader, GLY_MEMORY_SELECTION_R8G8B8A8 | GLY_MEMORY_SELECTION_R8G8B8);
+    g_autoptr(GlyImage) image = gly_loader_load(loader, NULL);
+    if (!image)
+        return NULL;
+    /* SVG is rendered at the size asked for. */
+    if (!g_str_has_prefix(gly_image_get_mime_type(image), "image/svg") &&
+        (gly_image_get_width(image) > BWN_MAX_IMAGE_DECODE || gly_image_get_height(image) > BWN_MAX_IMAGE_DECODE))
+        return NULL;
+    g_autoptr(GlyFrameRequest) request = gly_frame_request_new();
+    gly_frame_request_set_scale(request, px, px);
+    g_autoptr(GlyFrame) frame = gly_image_get_specific_frame(image, request, NULL);
+    if (!frame)
+        return NULL;
+    GdkPixbuf *pb = gdk_pixbuf_new_from_bytes(gly_frame_get_buf_bytes(frame), GDK_COLORSPACE_RGB,
+                                              gly_memory_format_has_alpha(gly_frame_get_memory_format(frame)), 8,
+                                              gly_frame_get_width(frame), gly_frame_get_height(frame),
+                                              gly_frame_get_stride(frame));
+    return fit(pb, px);
+}
+
+/* An image file a sender names (absolute path or file:// URI), scaled to fit
+ * px. Only a regular file, checked before the open (a FIFO would hang the
+ * main loop, opening a serial device resets what is attached to it) and again
+ * on the descriptor, opened without blocking; read up to the size it had. */
+GdkPixbuf *
+bwn_pixbuf_from_file(const char *name, int px)
+{
+    if (!name || !*name)
+        return NULL;
+    g_autofree char *path = g_str_has_prefix(name, "file://") ? g_filename_from_uri(name, NULL, NULL)
+                                                              : g_strdup(name);
+    if (!path || !g_path_is_absolute(path))
+        return NULL;
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+        return NULL;
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return NULL;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > BWN_MAX_IMAGE_FILE) {
+        close(fd);
+        return NULL;
+    }
+    g_autoptr(GInputStream) in = g_unix_input_stream_new(fd, TRUE);
+    gsize size = st.st_size, got = 0;
+    guchar *data = g_malloc(size);
+    if (!g_input_stream_read_all(in, data, size, &got, NULL, NULL)) {
+        g_free(data);
+        return NULL;
+    }
+    g_autoptr(GBytes) bytes = g_bytes_new_take(data, got);
+    return bwn_pixbuf_from_bytes(bytes, px);
+}
+
 static GdkPixbuf *
 load_named(const char *name, int px)
 {
     if (!name || !*name)
         return NULL;
-    if (g_path_is_absolute(name) || g_str_has_prefix(name, "file://")) {
-        g_autofree char *file = g_str_has_prefix(name, "file://") ? g_filename_from_uri(name, NULL, NULL)
-                                                                  : g_strdup(name);
-        return file ? fit(gdk_pixbuf_new_from_file_at_size(file, px, px, NULL), px) : NULL;
-    }
+    if (g_path_is_absolute(name) || g_str_has_prefix(name, "file://"))
+        return fit(bwn_pixbuf_from_file(name, px), px);
     if (strchr(name, '/'))
         return NULL;
     return fit(gtk_icon_theme_load_icon(gtk_icon_theme_get_default(), name, px,

@@ -3,10 +3,11 @@
  * Notifications in memory, the history on disk and the settings.
  *
  * History: $XDG_STATE_HOME/big-wm/notifications-history, a GVariant written
- * atomically with mode 0600 (directory 0700). Images and actions are not
- * written (actions cannot be invoked once the sender is gone). Settings:
- * $XDG_CONFIG_HOME/big-wm/notifications.conf ([Notifications] group); only
- * keys that differ from the defaults are written.
+ * atomically with mode 0600 (its directory, when created here, 0700). Images
+ * and actions are not written (actions cannot be invoked once the sender is
+ * gone). Settings: $XDG_CONFIG_HOME/big-wm/notifications.conf
+ * ([Notifications] group), edited by hand; the server writes DoNotDisturb
+ * only.
  */
 #include "bwn.h"
 #include <glib/gstdio.h>
@@ -177,52 +178,32 @@ bwn_settings_load(void)
     settings.muted_apps = g_key_file_get_string_list(kf, "Notifications", "MutedApps", NULL, NULL);
 }
 
+/* Do not disturb is the one key the server writes: it is set or removed on
+ * the file as found on disk, so the keys the user edits by hand, maybe not
+ * reloaded yet, stay. A file that does not parse is left alone. */
 void
-bwn_settings_save(void)
+bwn_settings_save_dnd(void)
 {
-    BwnSettings def = { 0 };
-    BwnSettings cur = settings;
-    settings.position = NULL;
-    settings.muted_apps = NULL;
-    settings_defaults();
-    def = settings;
-    settings = cur;
-
     g_autofree char *path = settings_path();
     g_autoptr(GKeyFile) kf = g_key_file_new();
-    g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
-#define SET_BOOL(k, f)                                                                     \
-    if (cur.f != def.f) g_key_file_set_boolean(kf, "Notifications", k, cur.f);             \
-    else g_key_file_remove_key(kf, "Notifications", k, NULL);
-#define SET_INT(k, f)                                                                      \
-    if (cur.f != def.f) g_key_file_set_integer(kf, "Notifications", k, cur.f);             \
-    else g_key_file_remove_key(kf, "Notifications", k, NULL);
-    SET_BOOL("Toasts", toasts);
-    SET_INT("Timeout", timeout_s);
-    SET_INT("Monitor", monitor);
-    SET_INT("MaxVisible", max_visible);
-    SET_INT("MarginX", margin_x);
-    SET_INT("MarginY", margin_y);
-    SET_BOOL("DoNotDisturb", dnd);
-    SET_BOOL("DoNotDisturbAllowsCritical", dnd_critical);
-    SET_BOOL("History", history);
-    SET_INT("RetentionDays", retention_days);
-    SET_INT("MaxHistory", max_history);
-    SET_BOOL("Sound", sound);
-    SET_BOOL("Animations", animations);
-    SET_BOOL("HideOnLock", hide_on_lock);
-    if (g_strcmp0(cur.position, def.position) != 0)
-        g_key_file_set_string(kf, "Notifications", "Position", cur.position);
+    g_autoptr(GError) e = NULL;
+    if (!g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS | G_KEY_FILE_KEEP_TRANSLATIONS, &e)) {
+        if (!g_error_matches(e, G_FILE_ERROR, G_FILE_ERROR_NOENT)) {
+            g_warning("%s: %s; Do not disturb not saved", path, e->message);
+            return;
+        }
+        g_clear_error(&e);
+    }
+    if (settings.dnd)
+        g_key_file_set_boolean(kf, "Notifications", "DoNotDisturb", TRUE);
     else
-        g_key_file_remove_key(kf, "Notifications", "Position", NULL);
-    g_free(def.position);
-#undef SET_BOOL
-#undef SET_INT
+        g_key_file_remove_key(kf, "Notifications", "DoNotDisturb", NULL);
     g_autofree char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     gsize len;
     g_autofree char *data = g_key_file_to_data(kf, &len, NULL);
-    g_file_set_contents_full(path, data, len, G_FILE_SET_CONTENTS_CONSISTENT, 0644, NULL);
+    if (!g_file_set_contents_full(path, data, len, G_FILE_SET_CONTENTS_CONSISTENT, 0644, &e))
+        g_warning("%s; Do not disturb not saved", e->message);
 }
 
 /* == Store ================================================================= */
@@ -256,6 +237,7 @@ history_path(void)
 }
 
 static guint32 max_id;
+static gboolean history_newer; /* the file is a newer version's: never written */
 
 guint32 bwn_store_max_id(void);
 guint32
@@ -272,6 +254,17 @@ history_load(void)
     gsize len = 0;
     if (!g_file_get_contents(path, &data, &len, NULL))
         return;
+    /* Every format starts with its version (a leading u). A newer version's
+     * file is kept for it (a downgrade); a damaged one shows a number no
+     * version reaches, and is replaced. */
+    guint32 head = 0;
+    if (len >= sizeof head)
+        memcpy(&head, data, sizeof head);
+    if (head > HISTORY_VERSION && head <= 0xffff) {
+        history_newer = TRUE;
+        g_warning("%s is of a newer version (%u): kept, this session's history is not saved", path, head);
+        return;
+    }
     g_autoptr(GBytes) bytes = g_bytes_new_take(g_steal_pointer(&data), len);
     g_autoptr(GVariant) v =
         g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE(HISTORY_FORMAT), bytes, FALSE));
@@ -315,6 +308,8 @@ bwn_store_flush(void)
         g_unlink(path);
         return TRUE;
     }
+    if (history_newer)
+        return TRUE;
     GVariantBuilder b;
     g_variant_builder_init(&b, G_VARIANT_TYPE("a(usssssyxb)"));
     for (GList *l = items; l; l = l->next) {

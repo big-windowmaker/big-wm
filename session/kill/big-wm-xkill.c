@@ -49,7 +49,8 @@ static const char *protected_names[] = {
     "wmaker", "WindowMaker", "Xorg", "X", "Xwayland", "init", "dbus-daemon", "dbus-broker",
     "dbus-broker-lau", "pipewire", "pipewire-pulse", "wireplumber", "pulseaudio", "lightdm",
     "sddm", "gdm", "login", "polkitd", "gnome-keyring-d", "xsettingsd", "dunst", "picom",
-    "xss-lock", "xsecurelock", "startbigwm", "wlmaker", NULL,
+    "xss-lock", "xsecurelock", "startbigwm", "wlmaker", "swaybg", "swayidle", "swaylock", "gtklock",
+    "i3lock", NULL,
 };
 
 /* Pelo começo: componentes, serviços, dockapps. */
@@ -96,6 +97,15 @@ static pid_t parent_of(pid_t pid)
     return ppid;
 }
 
+static bool interpreter(const char *name)
+{
+    static const char *const names[] = { "sh", "bash", "dash", "zsh", "env", "perl" };
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+        if (!strcmp(name, names[i]))
+            return true;
+    return !strncmp(name, "python", 6);
+}
+
 /* O processo é da sessão (ou de outro usuário, ou um ancestral deste)? */
 static bool protected_pid(pid_t pid)
 {
@@ -122,14 +132,20 @@ static bool protected_pid(pid_t pid)
         if (protected_name(b ? b + 1 : buf))
             return true;
     }
-    /* scripts: os primeiros argumentos do interpretador */
+    /* O nome do programa e, num interpretador, o script dele; os arquivos
+     * que um programa comum abre ("mpv wm-intro.mkv") não contam. */
     n = read_proc(pid, "cmdline", buf, sizeof buf);
-    for (ssize_t i = 0, arg = 0; n > 0 && i < n && arg < 3; arg++) {
+    for (ssize_t i = 0; n > 0 && i < n;) {
         const char *a = &buf[i];
         const char *b = strrchr(a, '/');
-        if (*a != '-' && protected_name(b ? b + 1 : a))
-            return true;
+        const char *name = b ? b + 1 : a;
         i += (ssize_t)strlen(a) + 1;
+        if (*a == '-')
+            continue;
+        if (protected_name(name))
+            return true;
+        if (!interpreter(name))
+            break;
     }
     return false;
 }
@@ -328,6 +344,18 @@ int main(int argc, char **argv)
         /* para os testes: big-wm-xkill --protected NOME... */
         for (int i = 2; i < argc; i++)
             printf("%s %s\n", argv[i], protected_name(argv[i]) ? "protegido" : "livre");
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "--protected-pid")) {
+        /* big-wm-xkill --protected-pid PID...: a mesma recusa para a lista
+         * do Wayland (big-wm-kill) e para os testes */
+        for (int i = 2; i < argc; i++) {
+            char *end;
+            errno = 0;
+            long pid = strtol(argv[i], &end, 10);
+            bool valid = errno == 0 && end != argv[i] && !*end && pid > 0 && pid <= INT_MAX;
+            printf("%s %s\n", argv[i], !valid || protected_pid((pid_t)pid) ? "protegido" : "livre");
+        }
         return 0;
     }
     dpy = XOpenDisplay(NULL);

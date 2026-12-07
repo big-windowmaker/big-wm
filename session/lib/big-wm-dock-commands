@@ -56,6 +56,27 @@ def quote(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+# Vai sem aspas no comando do Dock (como no appcommand.c).
+DOCK_PLAIN = re.compile(r"[A-Za-z0-9_\-./:,+@=]+")
+
+
+def dock_arg(arg):
+    """Um argumento do comando de um ícone do Dock, como o appcommand.c do
+    Window Maker do Big WindowMaker o escreve: o Window Maker não usa o
+    sh -c, passa o comando pelo ExpandOptions (a barra invertida escapa, %
+    abre uma opção) e pelo wtokensplit (aspas duplas, com \\" e \\\\)."""
+    if DOCK_PLAIN.fullmatch(arg):
+        return arg
+    out = []
+    for c in arg:
+        if c in '"\\':
+            out.append("\\\\")
+        if c in "\\%":
+            out.append("\\")
+        out.append(c)
+    return '"' + "".join(out) + '"'
+
+
 def instance_class(name):
     """"inst\\.ancia.Classe" do WMState: instância e classe."""
     parts, cur, i = [], "", 0
@@ -213,7 +234,7 @@ def main():
         did = find_desktop(instance, wm_class, program)
         if not did:
             return entry
-        new = "gtk-launch " + did
+        new = "gtk-launch " + dock_arg(did)
         for key, suffix in (("Command", ""), ("PasteCommand", " %s"), ("DropCommand", " %d")):
             m = re.search(r"(?<![A-Za-z])" + key + VALUE, entry)
             if not m:

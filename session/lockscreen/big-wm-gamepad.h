@@ -8,6 +8,12 @@
  * como joystick (ID_INPUT_JOYSTICK, os que o logind entrega ao usuário do
  * assento ativo pela tag uaccess) e que têm botões de gamepad; qualquer
  * dispositivo com teclas de letras é recusado, para nunca ler um teclado.
+ * Controles virtuais (uinput: Sunshine, Steam Input; uhid sem o endereço
+ * Bluetooth que o BlueZ dá: Sunshine) ficam de fora, menos o do big-keyboard:
+ * os fantasmas de um streaming moviam o cursor e seguravam a inatividade.
+ * Por isso o bloqueio não lê um controle físico que só chega pelo uinput: o
+ * Steam Deck e o Steam Controller com o Steam aberto, nem um controle sob um
+ * remapeador (input-remapper, xboxdrv, AntiMicroX, joycond).
  * Nada é gravado nem registrado. Sem polling: descritores para o poll() ou
  * o laço do GLib, mais um prazo para a repetição de uma direção segurada.
  *
@@ -65,7 +71,14 @@ typedef struct bwg {
     unsigned generation;    /* muda quando um controle entra ou sai */
     int no_stick_nav;       /* o analógico esquerdo não move o cursor (modo apontar) */
     int last;               /* índice do controle que mandou o último evento */
+    int test_only;          /* BIG_WM_LOCK_GAMEPAD=test: só o controle de teste */
 } bwg;
+
+/* O controle de teste (tests/lockscreen/vpad.c) só entra com
+ * BIG_WM_LOCK_GAMEPAD=test, que recusa todos os outros: um teste nunca move
+ * o bloqueio de verdade, nem lê os controles da máquina. */
+#define BWG_TEST_VENDOR 0x1209 /* pid.codes */
+#define BWG_TEST_PRODUCT 0xb16c
 
 /* Abre os controles presentes e o monitor do udev. Retorna o número de
  * controles (0 é normal: o monitor avisa quando um for ligado), -1 sem udev
@@ -87,6 +100,19 @@ int bwg_handle(bwg *g, int fd, long long now_ms, enum bwg_action *out, int max);
 int bwg_timeout(const bwg *g, long long now_ms);
 /* A repetição vencida (no máximo uma ação). */
 int bwg_tick(bwg *g, long long now_ms, enum bwg_action *out, int max);
+
+/* Quem entra como controle: pelo udev, ID_INPUT_JOYSTICK=1 sem
+ * ID_INPUT_KEYBOARD=1 e um pai físico (o DEVPATH fora de
+ * /devices/virtual/input, onde o uinput cria os seus), ou o controle virtual
+ * do big-keyboard (name, o atributo "name" do dispositivo de entrada, começa
+ * com "Big WM Virtual Gamepad"); sob o uhid (/devices/virtual/misc/uhid),
+ * só com hid_phys (HID_PHYS do pai hid) no formato de um endereço Bluetooth;
+ * pelas teclas (o bitmap do EVIOCGBIT(EV_KEY), com KEY_MAX + 1 bits), um
+ * botão de gamepad e nenhuma de Q, A, Z e Enter. As recusas de teclado
+ * mantêm o bloqueio e o big-wm-idle longe de um teclado. */
+int bwg_udev_is_pad(const char *joystick, const char *keyboard, const char *devpath, const char *name,
+                    const char *hid_phys);
+int bwg_keys_are_pad(const unsigned long *keys);
 
 /* Para testes: um descritor que fala o protocolo evdev (sem udev). */
 int bwg_add_fd(bwg *g, int fd, int ax_min, int ax_max);

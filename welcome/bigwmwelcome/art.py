@@ -71,6 +71,17 @@ def text(cr, x, y, s, size=11, color=BLACK, bold=False, italic=False, family="Sa
     return cr.text_extents(s).x_advance
 
 
+def _fit(cr, s, size, width, bold=True):
+    """s shortened with an ellipsis to at most width pixels."""
+    cr.select_font_face("Sans", 0, 1 if bold else 0)
+    cr.set_font_size(size)
+    if cr.text_extents(s).x_advance <= width:
+        return s
+    while s and cr.text_extents(s + "…").x_advance > width:
+        s = s[:-1]
+    return s + "…"
+
+
 def wm_window(cr, x, y, w, h, title, focused=True, body=GRAY, content=None):
     """A Window Maker window: title bar with the two buttons, resize bar."""
     tb = 15
@@ -298,9 +309,16 @@ def background(cr, w, h, dark=False):
     cr.paint()
 
 
+def _headline_sizes(w, h):
+    """Title and subtitle font sizes: a low area (small screens) gets a
+    smaller title, so the scenes keep room below it."""
+    size = max(16, min(30, w / 20, h / 6))
+    return size, max(10, size * 0.42)
+
+
 def headline(cr, w, h, title, subtitle):
     """The large title of the illustration, with a hard shadow."""
-    size = max(16, min(30, w / 20))
+    size, sub_size = _headline_sizes(w, h)
     cr.select_font_face("Sans", 1, 1)
     cr.set_font_size(size)
     for dx, dy, col in ((2, 2, (0.05, 0.02, 0.12)), (0, 0, (1, 1, 1))):
@@ -308,7 +326,7 @@ def headline(cr, w, h, title, subtitle):
         cr.move_to(16 + dx, 14 + size + dy)
         cr.show_text(title)
     cr.select_font_face("Sans", 1, 0)
-    cr.set_font_size(max(10, size * 0.42))
+    cr.set_font_size(sub_size)
     cr.set_source_rgb(0.9, 1, 1)
     cr.move_to(18, 14 + size + 6 + size * 0.45)
     cr.show_text(subtitle)
@@ -319,8 +337,10 @@ def headline(cr, w, h, title, subtitle):
 # headline. ctx: logo painter, dark flag, texts.
 
 def _stage(w, h):
-    """The rectangle where scenes draw: below the headline."""
-    top = 64
+    """The rectangle where scenes draw: below the headline's subtitle (its
+    baseline, then the descent of the font, about 0.3 em, and a gap)."""
+    size, sub_size = _headline_sizes(w, h)
+    top = math.ceil(14 + size + 6 + size * 0.45 + sub_size * 0.3) + 4
     return 14, top, w - 28, h - top - 10
 
 
@@ -352,14 +372,16 @@ def _files(cr, x, y, w, h):
 def scene_menu(cr, w, h, t, ctx):
     x, y, sw, sh = _stage(w, h)
     px, py = x + sw * 0.35, y + sh * 0.12
+    # The title and the items, 15 px each, end above the stage bottom.
+    items = ctx["menu_items"][:max(1, int((y + sh - py) // 15) - 1)]
     k = phase(t, 0.0, 0.25)
     cx, cy = lerp(x + sw * 0.85, px, k), lerp(y + sh * 0.9, py, k)
     pressed = 0.25 <= t < 0.33
     if t >= 0.3:
         sel = int((t - 0.45) / 0.12) if t > 0.45 else -1
-        menu(cr, px, py, ctx["menu_items"], selected=min(sel, len(ctx["menu_items"]) - 1))
+        menu(cr, px, py, items, selected=min(sel, len(items) - 1))
         if t > 0.45:
-            cy = py + 15 * (min(sel, len(ctx["menu_items"]) - 1) + 1) + 7
+            cy = py + 15 * (min(sel, len(items) - 1) + 1) + 7
             cx = px + 50
     cursor(cr, cx, cy, pressed)
     text(cr, x, y + sh - 2, ctx["right_click"], 10, (1, 1, 1), bold=True)
@@ -400,7 +422,7 @@ def scene_window(cr, w, h, t, ctx):
 
 def scene_dock(cr, w, h, t, ctx):
     x, y, sw, sh = _stage(w, h)
-    s = min(34, sh / 4.2)
+    s = min(34, sh / 5.2)
     dx = x + sw - s - 2
     target = 2
     k = phase(t, 0.0, 0.3)
@@ -464,7 +486,8 @@ def scene_wprefs(cr, w, h, t, ctx):
             bevel(cr, tx, by + 6, 36, 36, LIGHT if i == sel else GRAY, i != sel)
             _app_glyph(cr, tx + 18, by + 24, 20, i)
         bevel(cr, bx + 8, by + 50, bw - 16, bh - 58, GRAY, False)
-        for j in range(3):
+        # The option rows that fit the sunken box (12 px each, 18 apart).
+        for j in range(max(0, min(3, int((bh - 82) // 18) + 1))):
             bevel(cr, bx + 16, by + 60 + j * 18, 12, 12, LIGHT if (sel + j) % 2 else GRAY,
                   False)
             cr.set_source_rgb(*DARK)
@@ -476,7 +499,11 @@ def scene_wprefs(cr, w, h, t, ctx):
 def scene_monitors(cr, w, h, t, ctx):
     x, y, sw, sh = _stage(w, h)
     k = phase(t, 0.15, 0.6) - phase(t, 0.75, 0.98)
-    for i, (mx, mw) in enumerate(((x + sw * 0.12, sw * 0.34), (lerp(x + sw * 0.6, x + sw * 0.47, k), sw * 0.26))):
+    # Narrower monitors when the stage is low: the first, with its stand,
+    # ends above the bottom (the second is smaller).
+    f = min(1, (sh * 0.82 - 8) / (sw * 0.34 * 0.62))
+    for i, (mx, mw) in enumerate(((x + sw * 0.12, sw * 0.34 * f),
+                                  (lerp(x + sw * 0.6, x + sw * 0.47, k), sw * 0.26 * f))):
         mh = mw * 0.62
         my = y + sh * 0.18 + (0 if i == 0 else mh * 0.2)
         bevel(cr, mx, my, mw, mh, (0.2, 0.2, 0.25))
@@ -492,10 +519,12 @@ def scene_access(cr, w, h, t, ctx):
     x, y, sw, sh = _stage(w, h)
     cx, cy = x + sw * 0.5, y + sh * 0.5
     shake = math.sin(t * 2 * math.pi * 6) * 14 * (1 - phase(t, 0.3, 0.4))
+    # The rings grow up to the stage edge (70 px when it is tall enough).
+    reach = max(10, min(70, sh / 2 - 8))
     if t > 0.35:
         for r in range(3):
-            rad = ((t - 0.35) * 160 + r * 22) % 70
-            cr.set_source_rgba(1, 1, 0.7, max(0, 1 - rad / 70))
+            rad = ((t - 0.35) * 160 + r * 22) % reach
+            cr.set_source_rgba(1, 1, 0.7, max(0, 1 - rad / reach))
             cr.set_line_width(3)
             cr.arc(cx, cy, rad + 6, 0, 2 * math.pi)
             cr.stroke()
@@ -541,7 +570,7 @@ def _lines(bg, fg):
         cr.set_source_rgb(*bg)
         cr.rectangle(x, y, w, h)
         cr.fill()
-        for i in range(4):
+        for i in range(max(0, min(4, int((h - 26) // 20) + 1))):  # the rows that fit
             bevel(cr, x + 10, y + 10 + i * 20, 14, 14, bg, i % 2 == 0)
             cr.set_source_rgb(*fg)
             cr.rectangle(x + 32, y + 15 + i * 20, w * 0.5, 4)
@@ -654,13 +683,18 @@ def scene_shutdown(cr, w, h, t, ctx):
 def scene_dockapps(cr, w, h, t, ctx):
     x, y, sw, sh = _stage(w, h)
     apps = ctx.get("dockapps") or []
-    s = 52
+    # Each row: the tile, then its name (baseline 12 px below, 15 with the
+    # descent), 22 px apart. A second row only when one does not hold them
+    # all and the tiles stay at least 40 px.
+    rows, s = 1, min(52, sh - 15)
+    if len(apps) > sw // (s + 10) and sh >= 2 * 40 + 22 + 15:
+        rows, s = 2, min(52, (sh - 15 - 22) / 2)
     per_row = max(1, int(sw // (s + 10)))
-    for i, (prog, name) in enumerate(apps[:per_row * 2]):
+    for i, (prog, name) in enumerate(apps[:per_row * rows]):
         col, row = i % per_row, i // per_row
         tx, ty = x + col * (s + 10), y + row * (s + 22)
         lcd_tile(cr, tx, ty, s, _dockapp_picture(prog, t))
-        text(cr, tx, ty + s + 12, name, 9, (1, 1, 1), bold=True)
+        text(cr, tx, ty + s + 12, _fit(cr, name, 9, s + 4), 9, (1, 1, 1), bold=True)
     if not apps:
         text(cr, x, y + 30, ctx["no_dockapps"], 12, (1, 1, 1), bold=True)
 
@@ -711,7 +745,8 @@ def _dockapp_picture(prog, t):
 
 def scene_community(cr, w, h, t, ctx):
     x, y, sw, sh = _stage(w, h)
-    size = min(sh * 0.9, 120)
+    # The orbit (half the logo size, tiles of 26 px) stays inside the stage.
+    size = max(20, min(120, sh - 28))
     cx = x + sw * 0.5
     logo(cr, ctx["logo"], cx - size / 2, y + (sh - size) / 2, size)
     for i in range(6):

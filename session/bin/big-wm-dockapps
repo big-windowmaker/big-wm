@@ -6,7 +6,8 @@
 #
 #   big-wm-dockapps
 #
-# A lista vem de ~/.config/big-wm/dockapps (um comando por linha; # comenta)
+# A lista vem de ~/.config/big-wm/dockapps (um comando por linha, como no
+# shell; # comenta, com um espaço antes quando vem depois do comando)
 # ou, sem o arquivo, do padrão: os dockapps do Dock da sessão X11, os
 # mesmos programas (o wlmaker põe a janela de ícone de um dockapp X11 num
 # ladrilho, pelo XWayland): relógio, volume (wmpulsemixer: saída e
@@ -34,10 +35,12 @@ program_of() {
 }
 
 # Dockapps do X11 (programas): só com o XWayland. Os do catálogo do menu
-# (big-wm-appmenu, XWAYLAND_DOCKAPPS) e os do padrão.
-x11_programs=" big-wm-tabbed-dock-dockapp wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist wmshutdown wmcube wmfsm wmglobe wmgtemp
- wmCalClock wmtime wmclockmon wmtz pclock minicontrol wmcpufreq wmmon wmtop wmwifi wmbattery wmapmload
- wmusic wmweather wmsun wmmoonclock wmcalc minidock wmudmount mount.app "
+# (big-wm-appmenu, XWAYLAND_DOCKAPPS), que inclui os do padrão; o teste
+# confere as duas listas. Cada nome entre espaços: o case procura " nome ".
+x11_programs=" big-wm-tabbed-dock-dockapp wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist"
+x11_programs+=" wmshutdown wmcube wmfsm wmglobe wmgtemp wmCalClock wmtime wmclockmon wmtz pclock minicontrol"
+x11_programs+=" wmcpufreq wmmon wmtop wmwifi wmbattery wmapmload wmusic wmweather wmsun wmmoonclock wmcalc"
+x11_programs+=" minidock wmudmount mount.app big-keyboard-dockapp "
 # Os de GTK só desenham a janela de ícone com o backend X11; os aplicativos
 # que eles abrem (big-wm-open) voltam ao Wayland (BIG_WM_DOCKAPP_X11).
 gtk_programs=" wmcliphist wmshutdown minidock minicontrol wmudmount "
@@ -89,7 +92,9 @@ power_supply=${BIG_WM_POWER_SUPPLY:-/sys/class/power_supply}
 has_battery() { compgen -G "$power_supply/BAT*" >/dev/null; }
 
 if [ -r "$list" ]; then
-	mapfile -t apps < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$list")
+	# Só as linhas de comentário saem: o eval de cada comando trata um
+	# " #" no fim da linha e mantém um "#" entre aspas.
+	mapfile -t apps < <(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$list")
 else
 	apps=()
 	for group in "${groups[@]}"; do
@@ -105,24 +110,30 @@ fi
 # serem abertos de novo pelo menu; "Order" (Clip) e "Dock" são os que estão
 # acoplados. Um dockapp do catálogo do menu que ficou acoplado inicia com a
 # sessão, como um dockapp acoplado no X11.
-mapfile -t state < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, re, sys
+mapfile -t state < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+sys.dont_write_bytecode = True
+def load(name, path):
+    loader = SourceFileLoader(name, path)
+    module = module_from_spec(spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+plist = load("big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
 try:
-    t = open(sys.argv[1], encoding="utf-8").read()
-except OSError:
+    doc = plist.loads(open(sys.argv[1], encoding="utf-8").read(), "wlmaker")
+except (OSError, plist.PlistError):
+    sys.exit(0)
+if not isinstance(doc, dict):
     sys.exit(0)
 def names(key):
-    m = re.search(r"(?:^|[\s{;])%s\s*=\s*\((.*?)\)" % key, t, re.S)
-    return [n.strip().strip("\"") for n in (m.group(1).split(",") if m else []) if n.strip()]
-catalog = set()
+    value = doc.get(key)
+    return [n for n in value if isinstance(n, str)] if isinstance(value, list) else []
+catalog = {}
 path = os.environ.get("BIG_WM_APPMENU")
 if path:
-    from importlib.machinery import SourceFileLoader
-    from importlib.util import module_from_spec, spec_from_loader
-    sys.dont_write_bytecode = True
     try:
-        loader = SourceFileLoader("big_wm_appmenu", path)
-        menu = module_from_spec(spec_from_loader("big_wm_appmenu", loader))
-        loader.exec_module(menu)
+        menu = load("big_wm_appmenu", path)
         catalog = {d[1]: d[0] for d in menu.WAYLAND_DOCKAPPS}
         if os.environ.get("DISPLAY"):
             catalog.update({d[1]: d[0] for d in menu.XWAYLAND_DOCKAPPS})
@@ -260,6 +271,10 @@ keep_x11() {
 for app in "${apps[@]}"; do
 	name=${app%% *}
 	program=$(program_of "$name")
+	if [[ $name == *'#'* ]]; then
+		logger -t big-wm-dockapps -- "$list: \"$app\" não inicia: o # de um comentário pede um espaço antes" 2>/dev/null
+		continue
+	fi
 	grep -qxF -- "$program" <<<"$removed" && continue
 	command -v "$name" >/dev/null || continue
 	if running_here "$program"; then
