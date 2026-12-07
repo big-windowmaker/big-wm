@@ -2,9 +2,9 @@
  *
  * vpad: um controle de teste (uhid) para o teclado da tela de bloqueio, sem
  * hardware. Pelo uhid, como o BlueZ liga um controle Bluetooth: o kernel o
- * cria com um dispositivo HID de pai e o udev o vê como físico (os do
- * uinput, virtuais, a tela de bloqueio não abre). Lê comandos da entrada
- * padrão:
+ * cria com um dispositivo HID de pai e o phys é um endereço Bluetooth (os do
+ * uinput, e os do uhid sem esse phys, a tela de bloqueio não abre). Lê
+ * comandos da entrada padrão:
  *   press A|B|X|Y|LB|RB|START|SELECT|L3   aperta e solta
  *   hat up|down|left|right                 direcional: aperta e solta
  *   stick X Y                              analógico esquerdo (-32768..32767)
@@ -136,6 +136,7 @@ main(void)
     memset(&ev, 0, sizeof ev);
     ev.type = UHID_CREATE2;
     snprintf((char *)ev.u.create2.name, sizeof ev.u.create2.name, "Big WM test pad");
+    snprintf((char *)ev.u.create2.phys, sizeof ev.u.create2.phys, "02:00:00:00:b1:6c");
     ev.u.create2.rd_size = sizeof descriptor;
     ev.u.create2.bus = BUS_BLUETOOTH;
     ev.u.create2.vendor = 0x1209;
