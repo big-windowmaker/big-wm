@@ -4443,9 +4443,23 @@ sys.exit(0 if d[25] == 2 and all(abs(a - b) <= 2 for a, b in zip(pixel, (0xc8, 0
 		if [ -n "$xvfb" ] && command -v xwininfo >/dev/null; then
 			mkdir -p "$ls_dir/helpers"
 			ln -s "$ls" "$ls_dir/helpers/auth_big_wm"
+			# Cada authproto falso pede a senha com um U atrás: a resposta ao U
+			# mostra que o auth_big_wm já leu o pedido, e só então a linha vai
+			# para o $AUTH_LOG.prompts; o $AUTH_LOG.asked marca o pedido no
+			# pipe. Os testes digitam depois do pedido, sem esperar um tempo.
+			export AUTH_LOG=$ls_dir/auth.log
+			cat >"$AUTH_LOG.ask" <<-'EOP'
+				ask() {
+					printf 'P 10\nPassword: \nU 0\n\n'
+					: >"$AUTH_LOG.asked"
+					read -r hdr && IFS= read -r -N "${hdr#* }" _ && read -r _ || exit 1
+					echo P >>"$AUTH_LOG.prompts"
+				}
+			EOP
 			cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 				#!/bin/bash
-				printf 'P 10\nPassword: \n'
+				. "$AUTH_LOG.ask"
+				ask
 				read -r hdr || exit 1
 				type=${hdr%% *} len=${hdr#* }
 				IFS= read -r -N "$len" pw
@@ -4463,6 +4477,20 @@ sys.exit(0 if d[25] == 2 and all(abs(a - b) <= 2 for a, b in zip(pixel, (0xc8, 0
 				DISPLAY=":$(cat "$ls_dir/dpy")"
 				# shellcheck disable=SC2031
 				export DISPLAY XDG_CONFIG_HOME=$ls_dir/cfg
+				# Um teste novo: sem marcas nem registros do anterior.
+				auth_reset() {
+					rm -f "$AUTH_LOG.asked" "$AUTH_LOG.go" "$AUTH_LOG.started" "$AUTH_LOG.first"
+					: >"$AUTH_LOG"
+					: >"$AUTH_LOG.prompts"
+				}
+				# Espera o auth_big_wm ler o pedido de número $1 (até 5 s).
+				prompted() {
+					local _
+					for _ in $(seq 100); do
+						[ "$(grep -c P "$AUTH_LOG.prompts")" -ge "$1" ] && return
+						sleep 0.05
+					done
+				}
 				# Como o xsecurelock: a janela do auth chega sem mapear.
 				python3 -c '
 import ctypes, ctypes.util, sys, time
@@ -4480,13 +4508,14 @@ time.sleep(30)' >"$ls_dir/authwin" &
 				export XSCREENSAVER_WINDOW
 				mkfifo "$ls_dir/keys"
 				exec 7<>"$ls_dir/keys"
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				xwininfo -id "$XSCREENSAVER_WINDOW" | grep -q 'Map State: IsViewable' ||
 					{ echo "FALHOU: auth_big_wm não mapeou a janela do auth (diálogo escondido)" >&2; kill "$holder" "$au"; exit 1; }
 				printf 'errada\r' >&7
-				sleep 0.8
+				prompted 2
 				kill -0 "$au" 2>/dev/null || { echo "FALHOU: auth_big_wm saiu com a senha errada" >&2; exit 1; }
 				printf 'certa\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
@@ -4498,8 +4527,9 @@ time.sleep(30)' >"$ls_dir/authwin" &
 				cp "$ls_dir/helpers/authproto_pam" "$ls_dir/authproto_sai"
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
+					. "$AUTH_LOG.ask"
 					while :; do
-						printf 'P 10\nPassword: \n'
+						ask
 						read -r hdr || exit 1
 						type=${hdr%% *} len=${hdr#* }
 						IFS= read -r -N "$len" pw
@@ -4508,23 +4538,31 @@ time.sleep(30)' >"$ls_dir/authwin" &
 						sleep 0.2
 					done
 				EOP
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				printf 'errada\r' >&7
-				sleep 0.8
+				prompted 2
+				# O desenho vem depois da leitura do pedido: até 2 s por ele.
 				python3 -c '
-import ctypes, ctypes.util, sys
+import ctypes, ctypes.util, sys, time
 X = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
 X.XOpenDisplay.restype = ctypes.c_void_p
 X.XGetImage.restype = ctypes.c_void_p
 X.XGetImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int]
 X.XGetPixel.restype = ctypes.c_ulong
 X.XGetPixel.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+X.XDestroyImage.argtypes = [ctypes.c_void_p]
 d = ctypes.c_void_p(X.XOpenDisplay(None))
-img = X.XGetImage(d, int(sys.argv[1]), 0, 0, 800, 600, 0xffffffff, 2)
-n = sum(1 for y in range(0, 600) for x in range(0, 800) if X.XGetPixel(img, x, y) & 0xffffff in (0x8b0000, 0xff7070))
-sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
+end = time.monotonic() + 2
+while True:
+    img = X.XGetImage(d, int(sys.argv[1]), 0, 0, 800, 600, 0xffffffff, 2)
+    n = sum(1 for y in range(0, 600) for x in range(0, 800) if X.XGetPixel(img, x, y) & 0xffffff in (0x8b0000, 0xff7070))
+    X.XDestroyImage(img)
+    if n >= 20 or time.monotonic() > end:
+        sys.exit(0 if n >= 20 else 1)
+    time.sleep(0.05)' "$XSCREENSAVER_WINDOW" ||
 					{ kill "$au"; echo "FALHOU: senha errada com o authproto que pede de novo, sem \"Senha incorreta\"" >&2; exit 1; }
 				printf 'certa\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
@@ -4535,7 +4573,8 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				# e um XSECURELOCK_AUTHPROTO com barra não troca o authproto.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
-					printf 'P 10\nPassword: \n'
+					. "$AUTH_LOG.ask"
+					ask
 					read -r hdr || exit 1
 					IFS= read -r -N "${hdr#* }" pw
 					read -r _
@@ -4545,13 +4584,13 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 					printf 'e 22\nAuthentication failure\n'
 					exit 1
 				EOP
-				export AUTH_LOG=$ls_dir/auth.log
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				head -c 1100 /dev/zero | tr '\0' x >&7
 				printf '\r' >&7
-				sleep 1.5
+				prompted 2
 				printf 'certa\r\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de uma senha longa e da certa" >&2; exit 1; }
@@ -4560,21 +4599,25 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				mkdir -p "$ls_dir/outro"
 				printf '#!/bin/sh\nexit 0\n' >"$ls_dir/outro/sim"
 				chmod +x "$ls_dir/outro/sim"
+				auth_reset
 				XSECURELOCK_AUTHPROTO=../outro/sim "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				printf 'errada\r' >&7
-				sleep 1.5
+				prompted 2
 				printf '\033' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				kill "$au" 2>/dev/null
 				wait "$au" && { echo "FALHOU: XSECURELOCK_AUTHPROTO com barra trocou o authproto (desbloqueou)" >&2; exit 1; }
 				# O PAM demora a pedir a senha: um Enter antes do pedido não
 				# manda nada; a senha digitada fica para o Enter depois dele.
+				# As teclas estão no pipe antes do pedido.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
-					sleep 1
-					printf 'P 10\nPassword: \n'
+					. "$AUTH_LOG.ask"
+					: >"$AUTH_LOG.started"
+					for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+					ask
 					read -r hdr || exit 1
 					IFS= read -r -N "${hdr#* }" pw
 					read -r _
@@ -4583,12 +4626,13 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 					printf 'e 22\nAuthentication failure\n'
 					exit 1
 				EOP
-				: >"$AUTH_LOG"
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.3
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
 				printf 'certa\r' >&7
-				sleep 1.5
+				: >"$AUTH_LOG.go"
+				prompted 1
 				if ! kill -0 "$au" 2>/dev/null || [ -s "$AUTH_LOG" ]; then
 					kill "$au" 2>/dev/null
 					echo "FALHOU: o Enter antes do pedido do authproto mandou a senha" >&2
@@ -4603,31 +4647,30 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				# parado enquanto os dois chegam): não vira uma senha vazia.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
-					printf 'P 10\nPassword: \n'
+					. "$AUTH_LOG.ask"
 					while :; do
+						ask
 						read -r hdr || exit 1
 						IFS= read -r -N "${hdr#* }" pw
 						read -r _
 						echo "${#pw}" >>"$AUTH_LOG"
 						[ "$pw" = certa ] && exit 0
 						for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
-						rm -f "$AUTH_LOG.go"
-						printf 'P 10\nPassword: \n'
-						: >"$AUTH_LOG.prompt"
 					done
 				EOP
-				: >"$AUTH_LOG"
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				sleep 0.3
+				prompted 1
 				printf 'errada\r' >&7
 				for _ in $(seq 100); do [ -s "$AUTH_LOG" ] && break; sleep 0.05; done
 				kill -STOP "$au"
 				printf '\r' >&7
+				rm -f "$AUTH_LOG.asked"
 				: >"$AUTH_LOG.go"
-				for _ in $(seq 100); do [ -e "$AUTH_LOG.prompt" ] && break; sleep 0.05; done
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.asked" ] && break; sleep 0.05; done
 				kill -CONT "$au"
-				sleep 0.3
+				prompted 2
 				printf 'certa\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				kill "$au" 2>/dev/null
@@ -4636,19 +4679,18 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 					{ echo "FALHOU: senhas entregues com um Enter na conferência: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 6 5)" >&2; exit 1; }
 				# O authproto sai com o pedido aberto e outro começa: a senha
 				# digitada antes do novo pedido só vai depois dele, no Enter.
-				rm -f "$AUTH_LOG.prompt"
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
+					. "$AUTH_LOG.ask"
 					if [ ! -e "$AUTH_LOG.first" ]; then
-						printf 'P 10\nPassword: \n'
 						: >"$AUTH_LOG.first"
+						ask
 						for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
 						exit 1
 					fi
 					: >"$AUTH_LOG.started"
 					read -r -t 1 _ && { echo antes >>"$AUTH_LOG"; exit 1; }
-					printf 'P 10\nPassword: \n'
-					: >"$AUTH_LOG.prompt"
+					ask
 					read -r hdr || exit 1
 					IFS= read -r -N "${hdr#* }" pw
 					read -r _
@@ -4656,14 +4698,14 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 					[ "$pw" = certa ] && exit 0
 					exit 1
 				EOP
-				: >"$AUTH_LOG"
+				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
-				for _ in $(seq 100); do [ -e "$AUTH_LOG.first" ] && break; sleep 0.05; done
+				prompted 1
 				: >"$AUTH_LOG.go"
 				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
 				printf 'certa\r' >&7
-				for _ in $(seq 100); do [ -e "$AUTH_LOG.prompt" ] && break; sleep 0.05; done
+				prompted 2
 				printf '\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				kill "$au" 2>/dev/null
@@ -4685,12 +4727,13 @@ print(w, flush=True)
 time.sleep(30)' >"$ls_dir/authwin2" &
 				holder2=$!
 				for _ in $(seq 50); do [ -s "$ls_dir/authwin2" ] && break; sleep 0.1; done
+				auth_reset
 				XSCREENSAVER_WINDOW=$(cat "$ls_dir/authwin2") "$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" 2>"$ls_dir/gone.err" &
 				au=$!
-				sleep 0.5
+				prompted 1
 				kill "$holder2"
 				wait "$holder2" 2>/dev/null
-				sleep 0.3
+				for _ in $(seq 100); do xwininfo -id "$(cat "$ls_dir/authwin2")" >/dev/null 2>&1 || break; sleep 0.05; done
 				printf 'a' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				if kill -0 "$au" 2>/dev/null; then
