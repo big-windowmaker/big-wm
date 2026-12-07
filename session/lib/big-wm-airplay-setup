@@ -10,7 +10,9 @@
 #   firewall      libera no ufw o perfil UxPlay (/etc/ufw/applications.d/
 #                 big-wm-uxplay: 7000, 7001, 7100/TCP e 6000, 6001, 7011/UDP)
 #                 só para as redes locais privadas de agora (as das interfaces
-#                 Ethernet e Wi-Fi com rota padrão), nunca para qualquer origem
+#                 Ethernet e Wi-Fi com rota padrão), nunca para qualquer origem;
+#                 antes apaga as regras do UxPlay que já existiam (as de
+#                 versões anteriores liberavam para qualquer origem)
 #   firewall-off  apaga do ufw todas as regras do perfil UxPlay e as das
 #                 portas com o comentário UxPlay
 #
@@ -33,6 +35,19 @@ for what in "$@"; do
 		;;
 	esac
 done
+# "ufw show added" lista cada regra como o comando que a criou: as do perfil
+# e as das portas com o comentário UxPlay (a reserva de versões anteriores,
+# sem o perfil). O ufw apaga a regra sem o comentário, que ele não aceita
+# entre aspas.
+apagar_regras_uxplay() {
+	local regra args
+	while read -r regra; do
+		regra=${regra% comment \'UxPlay\'}
+		read -ra args <<<"${regra#ufw }"
+		ufw --force delete "${args[@]}" || status=1
+	done < <(ufw show added | grep -E "^ufw allow ((.* app )?UxPlay|.* comment 'UxPlay')\$")
+}
+
 status=0
 for what in "$@"; do
 	case $what in
@@ -68,6 +83,7 @@ for what in "$@"; do
 		# Só redes privadas (RFC 1918, fc00::/7) ou de enlace local
 		# (169.254.0.0/16, fe80::/10), nunca maiores que o bloco: um modem
 		# em ponte ou um Wi-Fi público dão uma rede da internet.
+		apagar_regras_uxplay
 		n=0
 		while read -r rede; do
 			ufw allow from "$rede" to any app UxPlay || status=1
@@ -97,15 +113,7 @@ for what in "$@"; do
 		;;
 	firewall-off)
 		command -v ufw >/dev/null || continue
-		# "ufw show added" lista cada regra como o comando que a criou: as do
-		# perfil e as das portas com o comentário UxPlay (a reserva de
-		# versões anteriores, sem o perfil). O ufw apaga a regra sem o
-		# comentário, que ele não aceita entre aspas.
-		while read -r regra; do
-			regra=${regra% comment \'UxPlay\'}
-			read -ra args <<<"${regra#ufw }"
-			ufw --force delete "${args[@]}" || status=1
-		done < <(ufw show added | grep -E "^ufw allow ((.* app )?UxPlay|.* comment 'UxPlay')\$")
+		apagar_regras_uxplay
 		;;
 	esac
 done

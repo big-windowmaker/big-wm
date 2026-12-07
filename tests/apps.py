@@ -107,10 +107,15 @@ def test_airplay(tmp):
     rules(True, base + ["### tuple ### allow tcp 7000:7001 0.0.0.0/0 any 0.0.0.0/0 in comment=5578506c6179",
                         "-A ufw-user-input -p tcp -m multiport --dports 7000:7001 -j ACCEPT"])
     check(m.airplay_rules_present() is True, "big-wm-airplay: sem Fechar as portas com o comentário UxPlay")
+    check(m.airplay_open_to_any() is True, "big-wm-airplay: portas com o comentário UxPlay abertas sem aviso")
+    rules(True, base + ["-A ufw-user-input -p tcp -m multiport --dports 7000,7001,7100 -j ACCEPT "
+                        "-m comment --comment 'dapp_UxPlay'"])
+    check(m.airplay_open_to_any() is True, "big-wm-airplay: perfil UxPlay para qualquer origem sem aviso")
     # Configurar rede... libera só a rede local: vale na rede de casa, não em outra.
     lan = ["-A ufw-user-input -p tcp -m multiport --dports 7000,7001,7100 -s 192.168.0.0/24 -j ACCEPT "
            "-m comment --comment 'dapp_UxPlay'"]
     rules(True, base + lan)
+    check(m.airplay_open_to_any() is False, "big-wm-airplay: regra só da rede local tomada como aberta")
     # A rede local: só as privadas das interfaces Ethernet e Wi-Fi com rota
     # padrão (nem a VPN que tem a rota padrão, nem a rede pública de um modem
     # em ponte, nem a ponte do Docker).

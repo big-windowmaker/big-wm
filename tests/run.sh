@@ -2817,7 +2817,8 @@ fi
 # Configurar rede... e Fechar as portas do AirPlay (big-wm-airplay-setup,
 # pelo pkexec): sem root recusa; como root (uid 0 num namespace de usuário),
 # recusa a palavra desconhecida antes de agir, libera o perfil UxPlay só para
-# as redes privadas das interfaces Ethernet e Wi-Fi com rota padrão (a ponte do
+# as redes privadas das interfaces Ethernet e Wi-Fi com rota padrão, trocando as
+# regras do UxPlay que já havia (a ponte do
 # Docker, a VPN com a rota padrão e uma rede pública não) e apaga só as
 # regras do UxPlay, também as das portas com o comentário UxPlay (versões
 # anteriores). O systemctl, o ufw e o ip falsos anotam cada chamada.
@@ -2866,7 +2867,11 @@ if unshare -r true 2>/dev/null; then
 	rm "$as/chamadas"
 	words=(firewall)
 	setup unshare -r
-	[ "$(grep -v '^ufw app info' "$as/chamadas")" = "$(printf '%s\n' \
+	[ "$(grep -v -e '^ufw app info' -e '^ufw show added' "$as/chamadas")" = "$(printf '%s\n' \
+		'ufw --force delete allow UxPlay' \
+		'ufw --force delete allow from 192.168.0.0/24 to any app UxPlay' \
+		'ufw --force delete allow 7000:7001/tcp' \
+		'ufw --force delete allow 7011/udp' \
 		'ufw allow from 192.168.0.0/24 to any app UxPlay' \
 		'ufw allow from fd12:3456:789a:1::/64 to any app UxPlay' \
 		'ufw allow from fe80::/64 to any app UxPlay')" ] ||

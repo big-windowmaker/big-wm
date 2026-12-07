@@ -205,6 +205,27 @@ def airplay_rules_present():
     return False
 
 
+def airplay_open_to_any():
+    """Alguma regra do UxPlay (perfil ou portas com o comentário UxPlay) sem
+    origem, isto é, aberta para qualquer rede? As versões anteriores de
+    Configurar rede... liberavam assim; Configurar rede... troca por regras só
+    para a rede local."""
+    comment = " comment=" + "UxPlay".encode().hex()
+    for name in ("user.rules", "user6.rules"):
+        try:
+            with open(os.path.join(UFW_CONF, name), encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            if line.startswith("### tuple ###") and line.endswith(comment):
+                if " 0.0.0.0/0 in" in line or " ::/0 in" in line:
+                    return True
+            elif line.startswith("-A ufw") and "'dapp_UxPlay'" in line and " -s " not in line:
+                return True
+    return False
+
+
 def socket_inodes(pid):
     inodes = set()
     try:
@@ -332,6 +353,10 @@ class Window(Gtk.ApplicationWindow):
             need = True
             lines.append(_("The firewall (ufw) blocks the AirPlay ports "
                            "(7000, 7001, 7100/TCP and 6000, 6001, 7011/UDP)."))
+        elif airplay_open_to_any():
+            need = True
+            lines.append(_("The AirPlay ports are open to any network, public Wi-Fi included: "
+                           "<b>Set up network...</b> keeps them open only to the local network."))
         return lines, need
 
     def refresh_idle(self, extra=""):
@@ -464,7 +489,7 @@ class Window(Gtk.ApplicationWindow):
         words = []
         if shutil.which("avahi-daemon") is not None and not avahi_running():
             words.append("avahi")
-        if firewall_blocks():
+        if firewall_blocks() or airplay_open_to_any():
             words.append("firewall")
         self.run_setup(words)
 

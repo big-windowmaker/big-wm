@@ -2082,3 +2082,7 @@ msgstr[1] ""
 #: session/notifications/gtknotif.c:132
 msgid "Open"
 msgstr ""
+
+#: session/bin/big-wm-airplay
+msgid "The AirPlay ports are open to any network, public Wi-Fi included: <b>Set up network...</b> keeps them open only to the local network."
+msgstr ""
