@@ -252,7 +252,7 @@ surface_from_pixbuf(GdkPixbuf *pb)
 }
 
 /* Maior imagem (papel de parede ou escolhida) que se decodifica: com a
- * superfície do cairo, menos de 500 MiB. Uma foto de 20000 x 20000 passaria
+ * superfície do cairo, até 512 MiB. Uma foto de 20000 x 20000 passaria
  * de 2,5 GiB e o OOM killer poderia levar o fundo do bloqueio; no lugar
  * dela, o fundo liso. */
 #define MAX_IMAGE_PIXELS (8192 * 8192)
