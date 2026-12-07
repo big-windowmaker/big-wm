@@ -168,7 +168,7 @@ else
 	# do ponteiro abre outro, no mesmo bloqueio.
 	within auth_gone || fail "Cancelar não fechou o diálogo"
 	kill -0 "$xs" 2>/dev/null || fail "Cancelar desbloqueou a tela"
-	within open_dialog || fail "Cancelar desbloqueou a tela (o diálogo não abre de novo)"
+	within open_dialog || fail "depois do Cancelar, o diálogo não abriu de novo no mesmo bloqueio"
 fi
 xdotool type --delay 30 certa
 xdotool key Return

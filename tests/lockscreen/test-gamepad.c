@@ -7,6 +7,7 @@
 #include <linux/input.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
 static int fails;
@@ -35,9 +36,21 @@ pump(bwg *g, int r, long long now, enum bwg_action *out)
 }
 
 int
-main(void)
+main(int argc, char **argv)
 {
     bwg g;
+    /* --open: os controles que o bwg_open abre de verdade (pelo udev), um
+     * nome por linha, para os dispositivos do vpad */
+    if (argc > 1 && !strcmp(argv[1], "--open")) {
+        bwg_open(&g);
+        for (int i = 0; i < g.npads; i++) {
+            char name[256] = "";
+            ioctl(g.pad[i].fd, EVIOCGNAME(sizeof name), name);
+            printf("%s\n", name);
+        }
+        bwg_close(&g);
+        return 0;
+    }
     memset(&g, 0, sizeof g);
     int p[2];
     if (pipe2(p, O_NONBLOCK | O_CLOEXEC) != 0)
