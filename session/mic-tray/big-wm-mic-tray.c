@@ -18,8 +18,9 @@
  * O que aparece vem só de fontes confiáveis:
  *   - "biglinux-microphone-cli status" (o mesmo JSON do plasmoide):
  *     mic_enabled, mic_fault (o plugin que deixa o filtro do microfone de
- *     fora, ou null; mic_running é falso sempre que nada grava, com o filtro
- *     suspenso), output_enabled/output_running, audio_available;
+ *     fora, ou null; mic_running diz só se o microfone em uso passa pelo
+ *     filtro, falso também sem microfone, com um Bluetooth ou com os filtros
+ *     desligados), output_enabled/output_running, audio_available;
  *   - "wpctl get-volume @DEFAULT_AUDIO_SOURCE@": [MUTED] no microfone padrão.
  * Ícone: microfone (audio-input-microphone-symbolic) ou microfone silenciado
  * (microphone-sensitivity-muted-symbolic); com uma falha no filtro do
