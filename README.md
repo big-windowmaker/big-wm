@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.1.0-informational" alt="Versão 1.1.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.2.0-informational" alt="Versão 1.2.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta%201-2d85c6" alt="ISO Beta 1"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta%203-2d85c6" alt="ISO Beta 3"></a>
 </p>
 
 <p align="center">
@@ -175,9 +175,9 @@ Capturas da ISO em QEMU/KVM, feitas pelo pipeline do
 
 ## Baixar e instalar
 
-### ISO (Beta 2)
+### ISO (Beta 3)
 
-**Big WindowMaker Beta 2** (x86_64, BIOS e UEFI): o download, a gravação no
+**Big WindowMaker Beta 3** (x86_64, BIOS e UEFI): o download, a gravação no
 pendrive e a instalação passo a passo, com capturas de cada tela, estão no
 [**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
 da organização; as ISOs ficam nas
@@ -489,7 +489,13 @@ convertido do Window Maker na sessão Wayland ("SessÃ£o"). A 1.1.0
 (01/12/2026) traz a inatividade (`big-wm-idle`: vídeos, jogos e o controle
 mantêm a tela ligada; escurecer antes do bloqueio; monitor, bloqueio e
 suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
-`~/.cache/big-wm-crash`.
+`~/.cache/big-wm-crash`. A 1.2.0 (07/12/2026) é a revisão completa da sessão:
+bloqueio sem caminhos que desbloqueiem sem a senha e sem ler controles
+virtuais (Sunshine, Steam Input), notificações que não travam com imagens ou
+arquivos hostis, histórico da área de transferência que não se perde num erro
+passageiro, um só leitor de property lists, comandos dos menus e do Dock com
+aspas, picom e hooks que não mudam outros desktops, AirPlay só na rede local e
+"Relatar problema" sem IPs nem números de série.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -875,7 +881,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the Beta 1 ISO from
+- Try it: the Beta 3 ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or build the packages on a BigLinux/BigCommunity system
   ([Baixar e instalar](#baixar-e-instalar)).
