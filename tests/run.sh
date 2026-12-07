@@ -2896,9 +2896,11 @@ logind_cond WindowMaker && fail "autostart: sync-gnome-theme-to-qt no login do X
 logind_cond wlmaker && fail "autostart: sync-gnome-theme-to-qt no login do Wayland pelo wdm"
 logind_cond plasma || fail "autostart: sync-gnome-theme-to-qt deve rodar no Plasma"
 # Uma sessão Big WindowMaker encerrando (KillUserProcesses=no) não vale para
-# o login seguinte no Plasma; uma aberta em outro terminal (online) vale.
+# o login seguinte no Plasma; uma aberta em outro terminal (online) vale, e
+# a deste login ainda abrindo (opening, o job do scope pendente) também.
 logind_cond big-wm closing || fail "autostart: sessão Big WindowMaker encerrando cortou o sync-gnome-theme-to-qt"
 logind_cond WindowMaker online && fail "autostart: sync-gnome-theme-to-qt com uma sessão Big WindowMaker aberta"
+logind_cond WindowMaker opening && fail "autostart: sync-gnome-theme-to-qt no login do Big WindowMaker ainda abrindo"
 cond GNOME qt-theme-sync || fail "autostart: sync-gnome-theme-to-qt deve rodar no GNOME"
 # pamac: só o pamac-tray.service (com o atraso), nenhum autostart a mais.
 cond WindowMaker pamac-servico && fail "autostart: pamac-tray em dobro no X11"
