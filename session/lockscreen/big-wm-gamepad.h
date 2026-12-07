@@ -11,6 +11,9 @@
  * Controles virtuais (uinput: Sunshine, Steam Input; uhid sem o endereço
  * Bluetooth que o BlueZ dá: Sunshine) ficam de fora, menos o do big-keyboard:
  * os fantasmas de um streaming moviam o cursor e seguravam a inatividade.
+ * Por isso o bloqueio não lê um controle físico que só chega pelo uinput: o
+ * Steam Deck e o Steam Controller com o Steam aberto, nem um controle sob um
+ * remapeador (input-remapper, xboxdrv, AntiMicroX, joycond).
  * Nada é gravado nem registrado. Sem polling: descritores para o poll() ou
  * o laço do GLib, mais um prazo para a repetição de uma direção segurada.
  *

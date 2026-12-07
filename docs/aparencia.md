@@ -235,6 +235,11 @@ controle ligado a qualquer momento. No X11, com o diálogo ainda fechado, o
 `saver_big_wm` também lê o controle e o primeiro botão acorda o xsecurelock
 (`SIGUSR2`, o despertar remoto dele), que abre o diálogo. O X e o Y seguem os
 códigos do driver `xpad`; em outros drivers podem vir trocados.
+Controles virtuais ficam de fora (os do Sunshine e do Steam Input, pelo
+uinput ou por um uhid sem o endereço Bluetooth que o BlueZ dá), menos o do
+Big WM Virtual Keyboard; por isso o bloqueio não lê o Steam Deck nem o Steam
+Controller com o Steam aberto, nem um controle sob um remapeador
+(input-remapper, xboxdrv, AntiMicroX, joycond).
 
 Preferências (*Aparência > Tela de bloqueio*, seção *Teclado na tela*, no
 `lock.conf`): `VirtualKeyboard` (o teclado existe), `VirtualKeyboardButton`
