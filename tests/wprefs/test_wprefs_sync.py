@@ -717,7 +717,7 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.wl("Config.plist")["ThemeFile"], "/home/x/meu.plist")
         self.assertFalse(os.path.exists(self.path(".config/wlmaker/Theme.plist")))
 
-    def test_invalid_result_not_written(self):
+    def test_invalid_result_skips_write(self):
         # Um Config.plist que o wlmaker recusaria (aqui, com <data>) não é
         # gravado: o wlmaker não abriria.
         self.sync()
@@ -731,7 +731,7 @@ class SyncTest(unittest.TestCase):
             ws.dumps = saved
         self.assertEqual(self.read(".config/wlmaker/Config.plist"), before)
 
-    def test_hand_set_values_kept_when_key_goes(self):
+    def test_hand_set_values_survive(self):
         # Quando a chave do Window Maker some, sai do Config.plist só o valor
         # que a sincronização pôs; um mudado à mão fica.
         self.write("GNUstep/Defaults/WMWindowAttributes",

@@ -100,7 +100,7 @@ class DockSettings(unittest.TestCase):
                 doc = self.ds.plist.loads(self.read(self.ds.DOCKAPPS), "wlmaker")
                 self.assertEqual(doc, {"Removed": ["wmusic"]})
 
-    def test_unreadable_dockapps_not_rewritten(self):
+    def test_unreadable_dockapps_stay_intact(self):
         """Guards: persisted data: the Dock and Clip order wlmaker keeps there."""
         for before in (b'{\n  Order = (wmclock, "wmusic);\n}\n', b'{ Order = (\xff); }',
                        b'{\n  Order = (wmclock)\n  Dock = (wmnet);\n}\n', b'{ Order = (wmclock); } x',

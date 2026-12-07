@@ -105,7 +105,7 @@ for i in $(seq "$cycles"); do
 	((cycles < 5 && i == cycles)) && mode=attack
 	python3 "$here/lock-frames.py" capture "$c" "$W" "$H" &
 	cap=$!
-	# O xsecurelock roda o comando depois do -- quando a tela está bloqueada.
+	# O xsecurelock roda o comando que segue o separador quando a tela já está bloqueada.
 	LOCKC_AUTH_LOG=$c/auth.log XSECURELOCK_AUTH=$dir/helpers/auth_big_wm XSECURELOCK_SAVER=saver_blank \
 		XSECURELOCK_DISCARD_FIRST_KEYPRESS=0 XSECURELOCK_AUTH_TIMEOUT=60 \
 		XSECURELOCK_BLANK_TIMEOUT=600 XSECURELOCK_SHOW_DATETIME=0 \

@@ -179,7 +179,7 @@ bwn_settings_load(void)
 }
 
 /* Do not disturb is the one key the server writes: it is set or removed on
- * the file as it is now, so the keys the user edits by hand, maybe not
+ * the file as found on disk, so the keys the user edits by hand, maybe not
  * reloaded yet, stay. A file that does not parse is left alone. */
 void
 bwn_settings_save_dnd(void)

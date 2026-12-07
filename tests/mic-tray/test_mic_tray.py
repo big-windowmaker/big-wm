@@ -188,7 +188,7 @@ class State(Base):
             self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION, running)
             self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
 
-    def test_output_not_running_and_no_audio(self):
+    def test_stopped_output_or_audio_alerts(self):
         self.set_status(dict(OK, output_enabled=True))
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
         self.set_status(dict(OK, audio_available=False))
