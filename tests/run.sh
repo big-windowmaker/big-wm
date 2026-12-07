@@ -3257,12 +3257,14 @@ expected="-u -S -f $wp/a b.png
 [ "$(cat "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg
 fit" ] || fail "big-wm-wallpaper: escolha guardada errada: $(cat "$wp/cfg/big-wm/wallpaper")"
 # Wayland: uma imagem que o swaybg não abre (arquivo corrompido) é recusada
-# antes de trocar o papel de parede e de ser guardada.
+# antes de trocar o papel de parede e de ser guardada, com uma notificação
+# (o menu não mostra o stderr).
 mkdir -p "$wp/run"
 printf '#!/bin/sh\necho "$*" >>"%s/units"\n' "$wp" >"$wp/bin/systemd-run"
+printf '#!/bin/sh\necho "$*" >>"%s/notified"\n' "$wp" >"$wp/bin/notify-send"
 printf '#!/bin/sh\nexit 0\n' >"$wp/bin/systemctl"
 cp "$wp/bin/systemctl" "$wp/bin/pgrep"
-chmod +x "$wp/bin/systemd-run" "$wp/bin/systemctl" "$wp/bin/pgrep"
+chmod +x "$wp/bin/systemd-run" "$wp/bin/notify-send" "$wp/bin/systemctl" "$wp/bin/pgrep"
 printf 'não é uma imagem' >"$wp/ruim.png"
 python3 -I -c 'import sys, gi; gi.require_version("GdkPixbuf", "2.0"); from gi.repository import GdkPixbuf
 GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1, 1).savev(sys.argv[1], "png", [], [])' "$wp/boa.png"
@@ -3271,8 +3273,11 @@ wwall() { PATH="$wp/bin:$PATH" XDG_CONFIG_HOME="$wp/cfg" XDG_RUNTIME_DIR="$wp/ru
 wwall "$wp/ruim.png" 2>/dev/null && fail "big-wm-wallpaper (Wayland) aceitou uma imagem que não abre"
 [ ! -e "$wp/units" ] && [ "$(head -n1 "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg" ] ||
 	fail "big-wm-wallpaper (Wayland): imagem que não abre trocou o fundo: $(cat "$wp/units" "$wp/cfg/big-wm/wallpaper")"
+notified=$(cat "$wp/notified" 2>/dev/null)
+[[ $notified == "-a Big WindowMaker "*" $wp/ruim.png" ]] || fail "big-wm-wallpaper (Wayland): imagem recusada sem notificação"
 wwall "$wp/boa.png" && [[ $(<"$wp/units") == *"swaybg -m fit -i $wp/boa.png" ]] ||
 	fail "big-wm-wallpaper (Wayland): $(cat "$wp/units")"
+[ "$(cat "$wp/notified" 2>/dev/null)" = "$notified" ] || fail "big-wm-wallpaper (Wayland): imagem aceita notificou"
 rm -rf "$wp"
 pass "papel de parede: escala suave, modos de ajuste guardados, imagem que não abre recusada"
 
@@ -3400,10 +3405,16 @@ term() { (cd "$tdir" && PATH="$tt:$PATH" FAKE_ID=$1 bash "$OLDPWD/session/bin/bi
 	fail "big-wm-terminal (linha de comando do exo): $(term org.communitybig.ashyterm.desktop 'ls -l "a b"')"
 [ "$(term kitty.desktop -- echo 'a b')" = "xdg-terminal-exec|$tdir|--dir=$tdir|--|echo|a b|" ] ||
 	fail "big-wm-terminal (xdg-terminal-exec): $(term kitty.desktop -- echo 'a b')"
+# Sem xdg-terminal-exec nem AshyTerm (PATH só com o xfce4-terminal falso): o
+# comando vai pelo -x, que recebe o resto dos argumentos.
+mkdir "$tt/xfce"
+cp "$tt/ashyterm" "$tt/xfce/xfce4-terminal"
+got=$(cd "$tdir" && PATH="$tt/xfce" /usr/bin/bash "$OLDPWD/session/bin/big-wm-terminal" -- echo 'a b' 2>/dev/null)
+[ "$got" = "xfce4-terminal|$tdir|-x|echo|a b|" ] || fail "big-wm-terminal (xfce4-terminal -x): $got"
 (cd / && PATH="$tt:$PATH" bash "$OLDPWD/session/bin/big-wm-terminal" --dir=/nao/existe >/dev/null 2>&1) &&
 	fail "big-wm-terminal aceitou uma pasta que não existe"
 rm -rf "$tt"
-pass "big-wm-terminal (pasta, AshyTerm, xdg-terminal-exec, linha de comando do exo)"
+pass "big-wm-terminal (pasta, AshyTerm, xdg-terminal-exec, xfce4-terminal, linha de comando do exo)"
 
 # Localizar o ponteiro ao sacudir: o detector (movimentos sintéticos, sem
 # X), o liga/desliga na configuração e a entrada nos dois menus X11.
@@ -5193,6 +5204,7 @@ done
 # aplicativos do D-Bus): LANG, LANGUAGE e os LC_* da sessão, nunca o LC_ALL;
 # sem LANG na sessão, o idioma do systemd fica como está; o "stop" não o apaga.
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
+	# O timeout falso faz o "stop" chamar o systemctl falso, não o de verdade.
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	env -i PATH="$PATH" HOME="$i18n" "$@" bash -c '
 		systemctl() {
@@ -5201,8 +5213,9 @@ ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environme
 			[ "$2" != -q ]
 		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
-		export -f systemctl dbus-update-activation-environment
-		exec bash session/bin/big-wm-session-ctl start'
+		timeout() { shift; "$@"; }
+		export -f systemctl dbus-update-activation-environment timeout
+		exec bash session/bin/big-wm-session-ctl "${CTL_CMD:-start}"'
 }
 out=$(ctl LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_TIME=pt_BR.UTF-8 DISPLAY=:9)
 dbus_line=$(grep '^dbus' <<<"$out")
@@ -5226,10 +5239,24 @@ grep -qx "dbus --systemd PATH=/opt/x:/usr/bin" <<<"$out" ||
 	fail "big-wm-session-ctl start: wayland-bin da sessão anterior ficou ($out)"
 out=$(ctl MGR_PATH="$wb:/usr/bin" PATH="$wb:$PATH" DISPLAY=:9)
 [[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH já certo foi regravado ($out)"
-# O "stop" chama o systemctl de verdade (pelo timeout): só o texto.
-# shellcheck disable=SC2016 # o texto literal do script
-grep -qx '	systemctl --user unset-environment "${vars\[@\]}"' session/bin/big-wm-session-ctl ||
-	fail "big-wm-session-ctl stop: só as variáveis da sessão saem (o idioma do systemd fica)"
+# O show-environment cita com $'...' um valor com espaço; com um escape
+# dentro, o PATH fica como está.
+out=$(ctl MGR_PATH="\$'/home/u/Meus Apps:/usr/bin'" PATH="$wb:$PATH" DISPLAY=:9)
+grep -qx "dbus --systemd PATH=$wb:/home/u/Meus Apps:/usr/bin" <<<"$out" ||
+	fail "big-wm-session-ctl start: PATH citado com \$'...' gravado errado ($out)"
+out=$(ctl MGR_PATH="\$'/home/u/d\\'Ávila:/usr/bin'" PATH="$wb:$PATH" DISPLAY=:9)
+[[ $out == *PATH=* ]] && fail "big-wm-session-ctl start: PATH com escape foi regravado ($out)"
+# O "stop" encerra os serviços, tira o wayland-bin do PATH do systemd --user
+# e apaga só as variáveis da sessão (o idioma do systemd fica).
+out=$(ctl CTL_CMD=stop MGR_PATH="$wb:/opt/x" PATH="$wb:$PATH" LANG=pt_BR.UTF-8 DISPLAY=:9)
+grep -qx "systemctl --user stop graphical-session.target big-wm-session.target" <<<"$out" ||
+	fail "big-wm-session-ctl stop: os serviços da sessão não param ($out)"
+grep -qx "dbus --systemd PATH=/opt/x" <<<"$out" ||
+	fail "big-wm-session-ctl stop: wayland-bin ficou no PATH do systemd ($out)"
+unset_line=$(grep 'unset-environment' <<<"$out")
+[[ " $unset_line " == *" DISPLAY "* ]] || fail "big-wm-session-ctl stop: DISPLAY ficou ($unset_line)"
+[[ " $unset_line " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] &&
+	fail "big-wm-session-ctl stop: apagou o idioma do systemd ($unset_line)"
 rm -rf "$i18n"
 pass "traduções (catálogos, POTFILES, POT em dia, textos marcados, idioma das ferramentas)"
 

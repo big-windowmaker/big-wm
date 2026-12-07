@@ -18,8 +18,9 @@
  * O que aparece vem só de fontes confiáveis:
  *   - "biglinux-microphone-cli status" (o mesmo JSON do plasmoide):
  *     mic_enabled, mic_fault (o plugin que deixa o filtro do microfone de
- *     fora, ou null; mic_running é falso sempre que nada grava, com o filtro
- *     suspenso), output_enabled/output_running, audio_available;
+ *     fora, ou null; mic_running diz só se o microfone em uso passa pelo
+ *     filtro, falso também sem microfone, com um Bluetooth ou com os filtros
+ *     desligados), output_enabled/output_running, audio_available;
  *   - "wpctl get-volume @DEFAULT_AUDIO_SOURCE@": [MUTED] no microfone padrão.
  * Ícone: microfone (audio-input-microphone-symbolic) ou microfone silenciado
  * (microphone-sensitivity-muted-symbolic); com uma falha no filtro do
@@ -149,8 +150,11 @@ parse_status(const char *text, mic_status_t *st)
         return FALSE;
     gboolean v;
     JsonNode *fault = json_object_get_member(o, "mic_fault");
-    s.mic_fault = fault && JSON_NODE_HOLDS_VALUE(fault) && json_node_get_value_type(fault) == G_TYPE_STRING &&
-                  *json_node_get_string(fault);
+    if (fault)
+        s.mic_fault = JSON_NODE_HOLDS_VALUE(fault) && json_node_get_value_type(fault) == G_TYPE_STRING &&
+                      *json_node_get_string(fault);
+    else /* bigsound anterior ao mic_fault: a falha é o filtro ligado e parado */
+        s.mic_fault = s.mic_enabled && !(json_bool(o, "mic_running", &v) && v);
     s.output_running = json_bool(o, "output_running", &v) && v;
     s.audio_available = json_bool(o, "audio_available", &v) && v;
     *st = s;

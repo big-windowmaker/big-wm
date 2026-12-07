@@ -6,8 +6,9 @@
 # biglinux-microphone falsos (só comandos embutidos do sh, PATH só com eles)
 # e, para o item, um dbus-daemon próprio:
 #   - --state: JSON do CLI (esquema inválido, código de saída), [MUTED] do
-#     wpctl, sem wpctl não inventa o silêncio, filtro suspenso não pede
-#     atenção e a falha dele (mic_fault) pede, Hidden=true do autostart;
+#     wpctl, sem wpctl não inventa o silêncio, microfone sem filtro não pede
+#     atenção e a falha do filtro (mic_fault, ou sem ele o filtro ligado e
+#     parado) pede, Hidden=true do autostart;
 #   - StatusNotifierItem: propriedades, registro no StatusNotifierWatcher
 #     (também quando a bandeja aparece depois), clique esquerdo abre as
 #     configurações, o do meio silencia;
@@ -75,10 +76,13 @@ printf 'aberto\n' >>"$T/app.log"
 OK = {"audio_available": True, "mic_enabled": True, "mic_running": True, "mic_fault": None,
       "mic_state": "running", "output_enabled": False, "output_running": False,
       "settings": {"a": [1.5, None, "x"]}}
-# bigsound 5: o filtro do microfone fica suspenso enquanto nada grava, e o
-# problema dele vem em mic_fault (o plugin que o deixa de fora).
-SUSPENDED = dict(OK, mic_running=False, mic_state="suspended")
-FAULT = dict(SUSPENDED, mic_fault="deep_filter_ladspa")
+# bigsound (reconcile.rs): mic_running diz se o microfone em uso passa pelo
+# filtro, falso também sem microfone, com um Bluetooth ou com os filtros
+# desligados; a falha vem em mic_fault (o plugin que o deixa de fora).
+UNFILTERED = dict(OK, mic_running=False)
+FAULT = dict(UNFILTERED, mic_fault="deep_filter_net3_rs_mono")
+# bigsound anterior ao mic_fault: o filtro ligado e parado é a falha.
+LEGACY = {k: v for k, v in OK.items() if k != "mic_fault"}
 
 
 class Base(unittest.TestCase):
@@ -161,8 +165,8 @@ class State(Base):
         self.assertEqual(head, "status=Active icon=%s autostart=True" % ICON_LIVE)
         self.assertEqual(body[0], "Microphone filter: on")
 
-    def test_suspended_filter_is_ready(self):
-        self.set_status(SUSPENDED)
+    def test_unfiltered_microphone_is_ready(self):
+        self.set_status(UNFILTERED)
         head, body = self.state()
         self.assertEqual(head, "status=Active icon=%s autostart=True" % ICON_LIVE)
         self.assertEqual(body, ["Microphone active", "Microphone filter: on", "System sound filter: off"])
@@ -172,6 +176,17 @@ class State(Base):
         head, body = self.state()
         self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION)
         self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
+
+    def test_status_without_mic_fault(self):
+        self.set_status(LEGACY)
+        self.assertEqual(self.state()[0], "status=Active icon=%s autostart=True" % ICON_LIVE)
+        self.set_status(dict(LEGACY, mic_enabled=False, mic_running=False))
+        self.assertEqual(self.state()[0], "status=Active icon=%s autostart=True" % ICON_LIVE)
+        for running in (False, "true"):
+            self.set_status(dict(LEGACY, mic_running=running))
+            head, body = self.state()
+            self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION, running)
+            self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
 
     def test_output_not_running_and_no_audio(self):
         self.set_status(dict(OK, output_enabled=True))
@@ -185,7 +200,7 @@ class State(Base):
         self.assertTrue(self.state()[0].startswith("status=NeedsAttention "))
         # mic_fault só conta como texto não vazio, como no plasmoide
         for fault in ("", 1, True):
-            self.set_status(dict(SUSPENDED, mic_fault=fault))
+            self.set_status(dict(UNFILTERED, mic_fault=fault))
             self.assertTrue(self.state()[0].startswith("status=Active "), fault)
 
     def test_invalid_status(self):
