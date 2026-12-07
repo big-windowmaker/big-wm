@@ -38,6 +38,16 @@ state=${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/wallpaper
 default=/usr/share/backgrounds/big-wm/default.jpg
 unitfile=${XDG_RUNTIME_DIR:-/tmp}/big-wm-swaybg.unit
 
+# Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês.
+# BIGWM_LOCALEDIR: catálogos compilados fora de /usr/share/locale (testes).
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
 file='' saved_file='' saved_mode=''
 if [ -r "$state" ]; then
 	{
@@ -107,12 +117,18 @@ case ${1:-} in
 		file=$default
 	fi
 	# O swaybg abre a imagem pelo gdk-pixbuf e, se não conseguir, fica no ar
-	# sem fundo nenhum: a imagem é testada antes de trocar o fundo atual.
+	# sem fundo nenhum: a imagem é testada antes de trocar o fundo atual. A
+	# recusa vira notificação: quem escolheu pelo menu não vê o stderr.
 	if [ -n "${WAYLAND_DISPLAY:-}" ] && ! python3 -I -c 'import sys, gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
 GdkPixbuf.Pixbuf.new_from_file(sys.argv[1])' "$file" 2>/dev/null; then
-		echo "${0##*/}: não foi possível abrir a imagem: $1" >&2
+		# O formato vem do catálogo (o %s é conferido pelo msgfmt --check).
+		# shellcheck disable=SC2059
+		# xgettext: c-format
+		msg=$(printf "$(_t "Could not open the image: %s")" "$1")
+		echo "${0##*/}: $msg" >&2
+		notify-send -a "Big WindowMaker" -i preferences-desktop-wallpaper "$(_t "Wallpapers")" "$msg" 2>/dev/null
 		exit 1
 	fi
 	save "$file" "$mode"

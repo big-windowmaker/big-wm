@@ -3239,12 +3239,14 @@ expected="-u -S -f $wp/a b.png
 [ "$(cat "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg
 fit" ] || fail "big-wm-wallpaper: escolha guardada errada: $(cat "$wp/cfg/big-wm/wallpaper")"
 # Wayland: uma imagem que o swaybg não abre (arquivo corrompido) é recusada
-# antes de trocar o papel de parede e de ser guardada.
+# antes de trocar o papel de parede e de ser guardada, com uma notificação
+# (o menu não mostra o stderr).
 mkdir -p "$wp/run"
 printf '#!/bin/sh\necho "$*" >>"%s/units"\n' "$wp" >"$wp/bin/systemd-run"
+printf '#!/bin/sh\necho "$*" >>"%s/notified"\n' "$wp" >"$wp/bin/notify-send"
 printf '#!/bin/sh\nexit 0\n' >"$wp/bin/systemctl"
 cp "$wp/bin/systemctl" "$wp/bin/pgrep"
-chmod +x "$wp/bin/systemd-run" "$wp/bin/systemctl" "$wp/bin/pgrep"
+chmod +x "$wp/bin/systemd-run" "$wp/bin/notify-send" "$wp/bin/systemctl" "$wp/bin/pgrep"
 printf 'não é uma imagem' >"$wp/ruim.png"
 python3 -I -c 'import sys, gi; gi.require_version("GdkPixbuf", "2.0"); from gi.repository import GdkPixbuf
 GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 1, 1).savev(sys.argv[1], "png", [], [])' "$wp/boa.png"
@@ -3253,8 +3255,11 @@ wwall() { PATH="$wp/bin:$PATH" XDG_CONFIG_HOME="$wp/cfg" XDG_RUNTIME_DIR="$wp/ru
 wwall "$wp/ruim.png" 2>/dev/null && fail "big-wm-wallpaper (Wayland) aceitou uma imagem que não abre"
 [ ! -e "$wp/units" ] && [ "$(head -n1 "$wp/cfg/big-wm/wallpaper")" = "$wp/c.jpg" ] ||
 	fail "big-wm-wallpaper (Wayland): imagem que não abre trocou o fundo: $(cat "$wp/units" "$wp/cfg/big-wm/wallpaper")"
+notified=$(cat "$wp/notified" 2>/dev/null)
+[[ $notified == "-a Big WindowMaker "*" $wp/ruim.png" ]] || fail "big-wm-wallpaper (Wayland): imagem recusada sem notificação"
 wwall "$wp/boa.png" && [[ $(<"$wp/units") == *"swaybg -m fit -i $wp/boa.png" ]] ||
 	fail "big-wm-wallpaper (Wayland): $(cat "$wp/units")"
+[ "$(cat "$wp/notified" 2>/dev/null)" = "$notified" ] || fail "big-wm-wallpaper (Wayland): imagem aceita notificou"
 rm -rf "$wp"
 pass "papel de parede: escala suave, modos de ajuste guardados, imagem que não abre recusada"
 
