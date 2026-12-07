@@ -1824,7 +1824,7 @@ PLIST
 run_dockapps() { # DISPLAY ou vazio
 	rm -f "$wld/log"
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -u WAYLAND_DISPLAY DISPLAY="$1" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu \
+	env -u WAYLAND_DISPLAY DISPLAY="$1" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIGWM_LIBDIR="$PWD/session/lib" \
 		BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		[ -n "$DISPLAY" ] || unset DISPLAY
 		for f in wlmcalclock wlmclock wlmmixer wlmcpugraph wlmmemgraph wlmnetgraph wlmbattery wlmeyes big-wm-tray wmake-zones-wl outro-programa \

@@ -110,24 +110,30 @@ fi
 # serem abertos de novo pelo menu; "Order" (Clip) e "Dock" são os que estão
 # acoplados. Um dockapp do catálogo do menu que ficou acoplado inicia com a
 # sessão, como um dockapp acoplado no X11.
-mapfile -t state < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, re, sys
+mapfile -t state < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+sys.dont_write_bytecode = True
+def load(name, path):
+    loader = SourceFileLoader(name, path)
+    module = module_from_spec(spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+plist = load("big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
 try:
-    t = open(sys.argv[1], encoding="utf-8").read()
-except OSError:
+    doc = plist.loads(open(sys.argv[1], encoding="utf-8").read(), "wlmaker")
+except (OSError, plist.PlistError):
+    sys.exit(0)
+if not isinstance(doc, dict):
     sys.exit(0)
 def names(key):
-    m = re.search(r"(?:^|[\s{;])%s\s*=\s*\((.*?)\)" % key, t, re.S)
-    return [n.strip().strip("\"") for n in (m.group(1).split(",") if m else []) if n.strip()]
-catalog = set()
+    value = doc.get(key)
+    return [n for n in value if isinstance(n, str)] if isinstance(value, list) else []
+catalog = {}
 path = os.environ.get("BIG_WM_APPMENU")
 if path:
-    from importlib.machinery import SourceFileLoader
-    from importlib.util import module_from_spec, spec_from_loader
-    sys.dont_write_bytecode = True
     try:
-        loader = SourceFileLoader("big_wm_appmenu", path)
-        menu = module_from_spec(spec_from_loader("big_wm_appmenu", loader))
-        loader.exec_module(menu)
+        menu = load("big_wm_appmenu", path)
         catalog = {d[1]: d[0] for d in menu.WAYLAND_DOCKAPPS}
         if os.environ.get("DISPLAY"):
             catalog.update({d[1]: d[0] for d in menu.XWAYLAND_DOCKAPPS})
