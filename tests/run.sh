@@ -4508,6 +4508,9 @@ time.sleep(30)' >"$ls_dir/authwin" &
 				export XSCREENSAVER_WINDOW
 				mkfifo "$ls_dir/keys"
 				exec 7<>"$ls_dir/keys"
+				# Os testes do teclado não abrem controles: um da máquina (ou
+				# um virtual, como os do Sunshine) escreveria no campo.
+				printf '[Lock]\nVirtualKeyboard=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
 				auth_reset
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
