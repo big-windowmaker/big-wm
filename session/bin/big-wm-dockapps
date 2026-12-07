@@ -7,7 +7,7 @@
 #   big-wm-dockapps
 #
 # A lista vem de ~/.config/big-wm/dockapps (um comando por linha, como no
-# shell; # comenta)
+# shell; # comenta, com um espaço antes quando vem depois do comando)
 # ou, sem o arquivo, do padrão: os dockapps do Dock da sessão X11, os
 # mesmos programas (o wlmaker põe a janela de ícone de um dockapp X11 num
 # ladrilho, pelo XWayland): relógio, volume (wmpulsemixer: saída e
@@ -265,6 +265,10 @@ keep_x11() {
 for app in "${apps[@]}"; do
 	name=${app%% *}
 	program=$(program_of "$name")
+	if [[ $name == *'#'* ]]; then
+		logger -t big-wm-dockapps -- "$list: \"$app\" não inicia: o # de um comentário pede um espaço antes" 2>/dev/null
+		continue
+	fi
 	grep -qxF -- "$program" <<<"$removed" && continue
 	command -v "$name" >/dev/null || continue
 	if running_here "$program"; then
