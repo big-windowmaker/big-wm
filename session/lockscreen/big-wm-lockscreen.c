@@ -1587,7 +1587,9 @@ auth_byte(auth_input *in, unsigned char ch)
 {
     panel_state *st = in->st;
     if (ch == '\r' || ch == '\n') {
-        if (st->input && !st->busy) {
+        /* Campo vazio: um Enter a mais (digitado na conferência) não vira
+         * uma tentativa do PAM. */
+        if (st->input && !st->busy && in->len > 0) {
             authproto_send(in->ap, 'p', in->pw, in->len);
             explicit_bzero(in->pw, in->cap);
             in->len = 0;
@@ -1757,8 +1759,19 @@ run_auth(const char *self)
         }
         if (time(NULL) - last > timeout_s)
             break; /* sem teclas: o xsecurelock volta à tela de sessão */
-        /* O authproto antes das teclas: um pedido de senha que chega no
-         * mesmo poll que elas abre o campo antes de elas serem lidas. */
+        if (p[0].revents & (POLLIN | POLLHUP)) {
+            char kb[64];
+            ssize_t n = read(0, kb, sizeof kb);
+            if (n <= 0)
+                break;
+            last = time(NULL);
+            for (ssize_t i = 0; i < n; i++)
+                auth_byte(&in, (unsigned char)kb[i]);
+            explicit_bzero(kb, sizeof kb);
+            st.npw = (int)utf8_chars(pw, in.len);
+            keyboard_state(v.dpy, &st);
+            draw = 1;
+        }
         if (p[1].revents & (POLLIN | POLLHUP)) {
             ssize_t n = read(ap.from, ap.rbuf + ap.rlen, sizeof ap.rbuf - ap.rlen);
             if (n > 0)
@@ -1810,19 +1823,6 @@ run_auth(const char *self)
                 if (authproto_start(&ap, self) != 0)
                     break;
             }
-            draw = 1;
-        }
-        if (p[0].revents & (POLLIN | POLLHUP)) {
-            char kb[64];
-            ssize_t n = read(0, kb, sizeof kb);
-            if (n <= 0)
-                break;
-            last = time(NULL);
-            for (ssize_t i = 0; i < n; i++)
-                auth_byte(&in, (unsigned char)kb[i]);
-            explicit_bzero(kb, sizeof kb);
-            st.npw = (int)utf8_chars(pw, in.len);
-            keyboard_state(v.dpy, &st);
             draw = 1;
         }
         if (have_pad) {
