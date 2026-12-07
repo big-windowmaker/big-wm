@@ -7,7 +7,8 @@
 # e, para o item, um dbus-daemon próprio:
 #   - --state: JSON do CLI (esquema inválido, código de saída), [MUTED] do
 #     wpctl, sem wpctl não inventa o silêncio, microfone sem filtro não pede
-#     atenção e a falha do filtro (mic_fault) pede, Hidden=true do autostart;
+#     atenção e a falha do filtro (mic_fault, ou sem ele o filtro ligado e
+#     parado) pede, Hidden=true do autostart;
 #   - StatusNotifierItem: propriedades, registro no StatusNotifierWatcher
 #     (também quando a bandeja aparece depois), clique esquerdo abre as
 #     configurações, o do meio silencia;
@@ -80,6 +81,8 @@ OK = {"audio_available": True, "mic_enabled": True, "mic_running": True, "mic_fa
 # desligados; a falha vem em mic_fault (o plugin que o deixa de fora).
 UNFILTERED = dict(OK, mic_running=False)
 FAULT = dict(UNFILTERED, mic_fault="deep_filter_net3_rs_mono")
+# bigsound anterior ao mic_fault: o filtro ligado e parado é a falha.
+LEGACY = {k: v for k, v in OK.items() if k != "mic_fault"}
 
 
 class Base(unittest.TestCase):
@@ -173,6 +176,17 @@ class State(Base):
         head, body = self.state()
         self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION)
         self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
+
+    def test_status_without_mic_fault(self):
+        self.set_status(LEGACY)
+        self.assertEqual(self.state()[0], "status=Active icon=%s autostart=True" % ICON_LIVE)
+        self.set_status(dict(LEGACY, mic_enabled=False, mic_running=False))
+        self.assertEqual(self.state()[0], "status=Active icon=%s autostart=True" % ICON_LIVE)
+        for running in (False, "true"):
+            self.set_status(dict(LEGACY, mic_running=running))
+            head, body = self.state()
+            self.assertEqual(head, "status=NeedsAttention icon=%s autostart=True" % ICON_ATTENTION, running)
+            self.assertEqual(body[-1], "Some filters are not ready: open the settings.")
 
     def test_output_not_running_and_no_audio(self):
         self.set_status(dict(OK, output_enabled=True))

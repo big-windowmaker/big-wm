@@ -48,7 +48,8 @@ as duas versões.
 - **Ícone**: `audio-input-microphone-symbolic` (microfone ativo) ou
   `microphone-sensitivity-muted-symbolic` (silenciado); `Status
   NeedsAttention` + `dialog-warning-symbolic` quando o status não pode ser
-  lido, sem áudio, com uma falha no filtro do microfone (`mic_fault`) ou
+  lido, sem áudio, com uma falha no filtro do microfone (`mic_fault`; num
+  bigsound que ainda não o informa, o filtro do microfone ligado e parado) ou
   com o filtro do som do sistema ligado e parado. Nomes
   simbólicos: as duas bandejas os pintam na cor do tema (claro/escuro). Os
   `big-noise-reduction-*` do pacote são claros e somem no ladrilho cinza.
