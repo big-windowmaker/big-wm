@@ -4610,6 +4610,42 @@ sys.exit(0 if n >= 20 else 1)' "$XSCREENSAVER_WINDOW" ||
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois do Enter na conferência" >&2; exit 1; }
 				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "6 5 " ] ||
 					{ echo "FALHOU: senhas entregues com um Enter na conferência: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 6 5)" >&2; exit 1; }
+				# O authproto sai com o pedido aberto e outro começa: a senha
+				# digitada antes do novo pedido só vai depois dele, no Enter.
+				rm -f "$AUTH_LOG.prompt"
+				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
+					#!/bin/bash
+					if [ ! -e "$AUTH_LOG.first" ]; then
+						printf 'P 10\nPassword: \n'
+						: >"$AUTH_LOG.first"
+						for _ in $(seq 100); do [ -e "$AUTH_LOG.go" ] && break; sleep 0.05; done
+						exit 1
+					fi
+					: >"$AUTH_LOG.started"
+					read -r -t 1 _ && { echo antes >>"$AUTH_LOG"; exit 1; }
+					printf 'P 10\nPassword: \n'
+					: >"$AUTH_LOG.prompt"
+					read -r hdr || exit 1
+					IFS= read -r -N "${hdr#* }" pw
+					read -r _
+					echo "${#pw}" >>"$AUTH_LOG"
+					[ "$pw" = certa ] && exit 0
+					exit 1
+				EOP
+				: >"$AUTH_LOG"
+				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
+				au=$!
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.first" ] && break; sleep 0.05; done
+				: >"$AUTH_LOG.go"
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.started" ] && break; sleep 0.05; done
+				printf 'certa\r' >&7
+				for _ in $(seq 100); do [ -e "$AUTH_LOG.prompt" ] && break; sleep 0.05; done
+				printf '\r' >&7
+				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
+				kill "$au" 2>/dev/null
+				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de um authproto novo" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "5 " ] ||
+					{ echo "FALHOU: senha para o authproto novo antes do pedido: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
 				# A janela do xsecurelock some (o holder sai) e chega uma
 				# tecla: o auth sai sozinho com 1, sem o "X Error" do Xlib.
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"

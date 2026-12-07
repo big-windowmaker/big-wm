@@ -1818,7 +1818,10 @@ run_auth(const char *self)
                 snprintf(st.message, sizeof st.message, "%s", TR(T_WRONG));
                 st.error = 1;
                 st.busy = 0;
+                st.input = 0;
                 st.npw = 0;
+                explicit_bzero(pw, sizeof pw);
+                in.len = 0;
                 prompt[0] = 0;
                 if (authproto_start(&ap, self) != 0)
                     break;
