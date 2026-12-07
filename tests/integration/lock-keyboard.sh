@@ -9,7 +9,8 @@
 #     1.º monitor, Enter no 2.º) é uma só e desbloqueia;
 #  5. PasswordMask=none: nada aparece no campo enquanto se digita.
 # Os cliques vão pelo XTest (xdotool) só para simular o mouse no Xvfb de
-# teste; o authproto é falso (aceita "certa") e nunca fala com o PAM.
+# teste; o authproto é falso (aceita "certa") e nunca fala com o PAM. Cada
+# passo espera o que a tela ou o authproto mostram, nunca um tempo fixo.
 #
 # uso: lock-keyboard.sh <auth_big_wm>
 set -u
@@ -34,9 +35,11 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$dir/helpers" "$dir/cfg/big-wm"
 cp "$auth" "$dir/helpers/auth_big_wm"
+# Uma linha no $AUTH_LOG a cada pedido de senha (uma conversa nova).
 cat >"$dir/helpers/authproto_pam" <<'EOP'
 #!/bin/bash
 export LC_ALL=C
+echo P >>"$AUTH_LOG"
 printf 'P 10\nPassword: \n'
 read -r hdr || exit 1
 type=${hdr%% *} len=${hdr#* }
@@ -53,25 +56,69 @@ Xvfb -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$dir/dpy" >/de
 pids+=($!)
 for _ in $(seq 50); do [ -s "$dir/dpy" ] && break; sleep 0.1; done
 DISPLAY=:$(cat "$dir/dpy")
-export DISPLAY XDG_CONFIG_HOME=$dir/cfg LANG=pt_BR.UTF-8 BIG_WM_LOCK_GAMEPAD=0
+export DISPLAY XDG_CONFIG_HOME=$dir/cfg LANG=pt_BR.UTF-8 BIG_WM_LOCK_GAMEPAD=0 AUTH_LOG=$dir/auth.log
 frames=$here/lock-frames.py
 bad=0
 fail() {
 	echo "FALHOU: $*" >&2
 	bad=$((bad + 1))
 }
-click() { xdotool mousemove "${1%,*}" "${1#*,}" click 1; sleep "${2:-0.2}"; }
+click() { xdotool mousemove "${1%,*}" "${1#*,}" click 1; }
+# Repete o comando até ele dar certo, por no máximo 20 s.
+within() {
+	local end=$((SECONDS + 20))
+	until "$@"; do
+		[ "$SECONDS" -lt "$end" ] || return 1
+		sleep 0.1
+	done
+}
+# O campo branco: o diálogo aberto e o pedido de senha lido (antes dele, ou
+# conferindo uma senha, o campo fica cinza e as teclas não valem).
+field_ready() { [ "$(python3 "$frames" field "${1-}")" != none ]; }
+prompts() { [ "$(grep -c P "$AUTH_LOG")" -ge "$1" ]; }
+auth_gone() { ! pgrep -x -P "$xs" auth_big_wm >/dev/null; }
+unlocked() { ! kill -0 "$xs" 2>/dev/null; }
+# As teclas do texto no teclado na tela (find keys) em k, quando aparecem.
+keys_shown() {
+	read -ra k <<<"$(python3 "$frames" find keys "$1" "${2-}")"
+	[ "${k[0]}" != none ]
+}
+# O xsecurelock bloqueia e um movimento do ponteiro abre o diálogo.
+open_dialog() {
+	xdotool mousemove 500 300 mousemove 510 310
+	field_ready "${1-}"
+}
+
+# Os sinais da senha (pixels 0x1a1a1a à esquerda do ⌨) num monitor.
+mask_pixels() {
+	local icon y
+	icon=$(python3 "$frames" find icon "" "$1")
+	[ "$icon" = none ] && { echo none; return; }
+	y=${icon#*,}
+	python3 "$frames" count 0x1a1a1a "$((${icon%,*} - 300))-$((${icon%,*} - 20))" "$((y - 6))-$((y + 6))"
+}
+# Cada quadradinho padrão tem uns 40 pixels da cor: 25 por sinal separa n de n - 1.
+signs_at_least() {
+	local n
+	n=$(mask_pixels "$2")
+	[ "$n" != none ] && [ "$n" -ge $(($1 * 25)) ]
+}
+# O LED do Caps Lock (0xf0b030) no quadro das mensagens, abaixo do campo.
+caps_shown() {
+	local icon y
+	icon=$(python3 "$frames" find icon "" "$1")
+	[ "$icon" = none ] && return 1
+	y=${icon#*,}
+	[ "$(python3 "$frames" count 0xf0b030 "$1" "$y-$((y + 200))")" -gt 0 ]
+}
 
 lock() {
+	: >"$AUTH_LOG"
 	XSECURELOCK_AUTH=$dir/helpers/auth_big_wm XSECURELOCK_SAVER=saver_blank \
 		XSECURELOCK_DISCARD_FIRST_KEYPRESS=0 XSECURELOCK_AUTH_TIMEOUT=60 \
 		xsecurelock >>"$dir/xsl.log" 2>&1 &
 	xs=$!
-	sleep 1.2
-	xdotool mousemove 500 300 # o movimento abre o diálogo
-	sleep 0.3
-	xdotool mousemove 510 310
-	sleep 0.8
+	within open_dialog "${1-}" || fail "o diálogo de senha não abriu"
 }
 
 # 1. ⌨, senha errada, senha certa.
@@ -81,20 +128,25 @@ icon=$(python3 "$frames" find icon)
 if [ "$icon" = none ]; then
 	fail "sem o botão ⌨ no campo de senha"
 else
-	click "$icon" 0.6
-	read -ra k <<<"$(python3 "$frames" find keys errado)"
-	if [ "${k[0]}" = none ] || [ "${#k[@]}" -lt 8 ]; then
+	click "$icon"
+	if ! within keys_shown errado || [ "${#k[@]}" -lt 8 ]; then
 		fail "o teclado não abriu com o botão ⌨"
 	else
-		for i in 0 1 2 3 4 5; do click "${k[$i]}" 0.15; done
-		click "${k[6]}" 1.2
+		for i in 0 1 2 3 4 5 6; do click "${k[$i]}"; done
+		# Recusada, o auth_big_wm começa outra conversa (um 2.º pedido) e
+		# o campo volta a ficar branco; aceita, o xsecurelock sairia.
+		if ! within prompts 2 || ! within field_ready; then
+			fail "a senha errada da tela não voltou ao pedido de senha"
+		fi
 		kill -0 "$xs" 2>/dev/null || fail "desbloqueou com a senha errada da tela"
-		read -ra k <<<"$(python3 "$frames" find keys certa)"
-		for i in 0 1 2 3 4; do click "${k[$i]}" 0.15; done
-		click "${k[5]}" 0.2
+		if within keys_shown certa; then
+			for i in 0 1 2 3 4 5; do click "${k[$i]}"; done
+		else
+			fail "o teclado sumiu depois da senha errada"
+		fi
 	fi
 fi
-for _ in $(seq 40); do kill -0 "$xs" 2>/dev/null || break; sleep 0.1; done
+within unlocked
 if kill -0 "$xs" 2>/dev/null; then
 	fail "a senha certa digitada na tela não desbloqueou"
 	kill "$xs"
@@ -106,19 +158,21 @@ fi
 # 2. Cancelar: o diálogo some (o auth sai), a tela continua bloqueada.
 lock
 icon=$(python3 "$frames" find icon)
-click "$icon" 0.6
-read -ra k <<<"$(python3 "$frames" find keys c)"
-if [ "${k[0]}" = none ]; then
+click "$icon"
+if ! within keys_shown c; then
 	fail "teclado não abriu para o teste do Cancelar"
 else
-	click "${k[0]}" 0.2
-	click "${k[2]}" 1
+	click "${k[0]}"
+	click "${k[2]}"
+	# O diálogo fecha: o auth_big_wm sai sem desbloquear e um movimento
+	# do ponteiro abre outro, no mesmo bloqueio.
+	within auth_gone || fail "Cancelar não fechou o diálogo"
 	kill -0 "$xs" 2>/dev/null || fail "Cancelar desbloqueou a tela"
-	[ "$(python3 "$frames" find icon)" = none ] || fail "Cancelar não fechou o diálogo"
+	within open_dialog || fail "Cancelar desbloqueou a tela (o diálogo não abre de novo)"
 fi
 xdotool type --delay 30 certa
 xdotool key Return
-for _ in $(seq 40); do kill -0 "$xs" 2>/dev/null || break; sleep 0.1; done
+within unlocked
 kill -0 "$xs" 2>/dev/null && { fail "teclado físico não desbloqueou depois do Cancelar"; kill "$xs"; }
 wait "$xs" 2>/dev/null
 
@@ -128,7 +182,7 @@ lock
 [ "$(python3 "$frames" find icon)" = none ] || fail "VirtualKeyboard=false e o botão ⌨ continua no campo"
 xdotool type --delay 30 certa
 xdotool key Return
-for _ in $(seq 40); do kill -0 "$xs" 2>/dev/null || break; sleep 0.1; done
+within unlocked
 kill -0 "$xs" 2>/dev/null && { fail "teclado físico não desbloqueou (VirtualKeyboard=false)"; kill "$xs"; }
 wait "$xs" 2>/dev/null
 
@@ -146,26 +200,32 @@ if ! { xrandr --setmonitor M0 1024/270x768/203+0+0 screen >/dev/null &&
 	fail "xrandr --setmonitor no Xvfb"
 fi
 printf '[Lock]\nKeyboardLayout=us\n' >"$dir/cfg/big-wm/lock.conf"
-lock
 mon=(0-1024 1024-2048 2048-3072)
+lock "${mon[0]}"
 for m in 0 1 2; do
 	icons[m]=$(python3 "$frames" find icon "" "${mon[$m]}")
 	[ "${icons[$m]}" = none ] && fail "monitor $((m + 1)) sem o campo de senha com o botão ⌨"
 done
+# As teclas do teclado físico chegam pelo xsecurelock, as da tela direto
+# no auth_big_wm: o "ce" tem de estar no campo (dois sinais) antes delas.
 xdotool type --delay 30 ce
-click "${icons[2]}" 0.6
-read -ra k3 <<<"$(python3 "$frames" find keys rt "${mon[2]}")"
-read -ra k1 <<<"$(python3 "$frames" find keys a "${mon[0]}")"
-read -ra k2 <<<"$(python3 "$frames" find keys a "${mon[1]}")"
+within signs_at_least 2 "${mon[0]}" || fail "três monitores: o \"ce\" do teclado físico não chegou ao campo"
+click "${icons[2]}"
+within keys_shown rt "${mon[2]}"
+k3=("${k[@]}")
+within keys_shown a "${mon[0]}"
+k1=("${k[@]}")
+within keys_shown a "${mon[1]}"
+k2=("${k[@]}")
 if [ "${k3[0]}" = none ] || [ "${k1[0]}" = none ] || [ "${k2[0]}" = none ]; then
 	fail "o teclado não abriu nos três monitores"
 else
-	click "${k3[0]}" 0.15
-	click "${k3[1]}" 0.15
-	click "${k1[0]}" 0.15
-	click "${k2[1]}" 0.2 # Enter do 2.º monitor
+	click "${k3[0]}"
+	click "${k3[1]}"
+	click "${k1[0]}"
+	click "${k2[1]}" # Enter do 2.º monitor
 fi
-for _ in $(seq 40); do kill -0 "$xs" 2>/dev/null || break; sleep 0.1; done
+within unlocked
 if kill -0 "$xs" 2>/dev/null; then
 	fail "três monitores: a senha digitada em partes, em monitores diferentes, não desbloqueou"
 	kill "$xs"
@@ -176,27 +236,26 @@ fi
 
 # 5. Sinais da senha (cor 0x1a1a1a no campo): os quadradinhos padrão
 #    aparecem; com PasswordMask=none, nenhum.
-mask_pixels() { # monitor
-	local icon y
-	icon=$(python3 "$frames" find icon "" "$1")
-	[ "$icon" = none ] && { echo none; return; }
-	y=${icon#*,}
-	python3 "$frames" count 0x1a1a1a "$((${icon%,*} - 300))-$((${icon%,*} - 20))" "$((y - 6))-$((y + 6))"
-}
+sed -i 's/= certa ]/= certA ]/' "$dir/helpers/authproto_pam"
 for mask in square none; do
 	printf '[Lock]\nKeyboardLayout=us\nPasswordMask=%s\n' "$mask" >"$dir/cfg/big-wm/lock.conf"
-	lock
+	lock "${mon[1]}"
+	# Nada no campo mostra a senha com "none": o aviso do Caps Lock, que o
+	# auth_big_wm só relê ao ler uma tecla, mostra que o "A" (depois de
+	# "cert") chegou, e os sinais são desenhados no mesmo quadro.
 	xdotool type --delay 30 cert
-	sleep 0.4
+	xdotool key Caps_Lock
+	xdotool type a
+	within caps_shown "${mon[1]}" || fail "PasswordMask=$mask: o aviso do Caps Lock não apareceu"
 	n=$(mask_pixels "${mon[1]}")
 	case $mask:$n in
 	*:none) fail "PasswordMask=$mask: sem o campo de senha" ;;
 	square:*) [ "$n" -ge 100 ] || fail "PasswordMask=square: só $n pixels de sinais no campo" ;;
 	none:*) [ "$n" = 0 ] || fail "PasswordMask=none: $n pixels de sinais no campo" ;;
 	esac
-	xdotool type --delay 30 a
+	xdotool key Caps_Lock
 	xdotool key Return
-	for _ in $(seq 40); do kill -0 "$xs" 2>/dev/null || break; sleep 0.1; done
+	within unlocked
 	kill -0 "$xs" 2>/dev/null && { fail "PasswordMask=$mask: não desbloqueou"; kill "$xs"; }
 	wait "$xs" 2>/dev/null
 done
