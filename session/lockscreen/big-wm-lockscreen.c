@@ -543,7 +543,7 @@ typedef struct {
     int input;          /* campo ativo (diálogo de senha) */
     int caps;
     char layout[64];
-    char message[512];  /* informação do PAM, ou erro */
+    char message[4096]; /* informação do PAM (uma ou duas linhas), ou erro */
     int error;
     int busy;
     struct vkbd *vk;    /* teclado na tela (só no auth) */
@@ -1048,20 +1048,29 @@ draw_panel(cairo_t *cr, double cx, double cy, double s, const panel_state *st)
      * Caps Lock com um LED. */
     double my = top + auth_h + 10 * s, mh = 44 * s;
     etched(cr, rx, my, rw, mh, NULL, s);
-    const char *msg = st->message[0] ? st->message : st->busy ? TR(T_CHECKING) : NULL;
+    char msg[sizeof st->message];
+    snprintf(msg, sizeof msg, "%s", st->busy && !st->message[0] ? TR(T_CHECKING) : st->message);
+    char *second = strchr(msg, '\n');
+    if (second)
+        *second++ = 0;
     int caps = c->show_caps && st->caps;
-    double l1 = my + mh / 2 + 4 * s, l2 = l1;
-    if (msg && caps) {
-        l1 = my + 18 * s;
-        l2 = my + 35 * s;
+    int lines = (msg[0] != 0) + (second != NULL) + caps;
+    double step = (lines > 2 ? 13 : 16) * s;
+    double ly = my + mh / 2 + 4 * s - (lines - 1) * step / 2;
+    unsigned ink = st->error ? P->err : P->ink;
+    if (msg[0]) {
+        text_center_fit(cr, msg, mid, ly, 12 * s, 1, ink, rw - 16 * s);
+        ly += step;
     }
-    if (msg)
-        text_center(cr, msg, mid, l1, 12 * s, 1, st->error ? P->err : P->ink);
+    if (second) {
+        text_center_fit(cr, second, mid, ly, 12 * s, 1, ink, rw - 16 * s);
+        ly += step;
+    }
     if (caps) {
         double tw = text_width(cr, TR(T_CAPS), 11.5 * s, 1), lx = mid - (tw + 14 * s) / 2;
-        fillr(cr, lx, l2 - 8 * s, 8 * s, 8 * s, 0xf0b030);
-        bevel(cr, lx - 1 * s, l2 - 9 * s, 10 * s, 10 * s, 0, s);
-        text(cr, TR(T_CAPS), lx + 14 * s, l2, 11.5 * s, 1, P->ink);
+        fillr(cr, lx, ly - 8 * s, 8 * s, 8 * s, 0xf0b030);
+        bevel(cr, lx - 1 * s, ly - 9 * s, 10 * s, 10 * s, 0, s);
+        text(cr, TR(T_CAPS), lx + 14 * s, ly, 11.5 * s, 1, P->ink);
     }
     /* Embaixo, como a sessão e as opções do wdm: data e teclado em grupos,
      * e os botões (Esc e Enter) no canto. */
@@ -1165,8 +1174,11 @@ keyboard_state(Display *dpy, panel_state *st)
     }
     st->layout[0] = 0;
     XkbStateRec xs;
-    XkbDescPtr kb = XkbGetKeyboard(dpy, XkbGBN_AllComponentsMask, XkbUseCoreKbd);
-    if (kb && XkbGetState(dpy, XkbUseCoreKbd, &xs) == Success && kb->names && kb->names->groups[xs.group]) {
+    /* Só os nomes dos grupos, a cada tecla digitada: o XkbGetKeyboard pede o
+     * teclado inteiro e custa milissegundos. */
+    XkbDescPtr kb = XkbAllocKeyboard();
+    if (kb && XkbGetNames(dpy, XkbGroupNamesMask, kb) == Success &&
+        XkbGetState(dpy, XkbUseCoreKbd, &xs) == Success && kb->names->groups[xs.group]) {
         char *n = XGetAtomName(dpy, kb->names->groups[xs.group]);
         if (n) {
             snprintf(st->layout, sizeof st->layout, "%s", n);
@@ -1582,6 +1594,26 @@ typedef struct {
     authproto *ap;
 } auth_input;
 
+/* Um aviso do PAM. O pam_faillock manda dois (a conta bloqueada e quanto
+ * falta): ficam os dois últimos, um por linha. Em UTF-8 válido, porque um
+ * byte errado faz o cairo parar de desenhar o resto da janela. */
+static void
+pam_message(panel_state *st, const char *msg)
+{
+    char *line = g_utf8_make_valid(msg, -1);
+    g_strstrip(g_strdelimit(line, "\r\n", ' '));
+    if (*line) {
+        char *nl = strchr(st->message, '\n');
+        if (nl)
+            memmove(st->message, nl + 1, strlen(nl + 1) + 1);
+        size_t n = strlen(st->message);
+        if (!strcmp(st->message, TR(T_WAIT)) || !strcmp(st->message, TR(T_WRONG)))
+            n = 0;
+        snprintf(st->message + n, sizeof st->message - n, "%s%s", n ? "\n" : "", line);
+    }
+    g_free(line);
+}
+
 static void
 auth_byte(auth_input *in, unsigned char ch)
 {
@@ -1676,10 +1708,11 @@ run_auth(const char *self)
         return 1;
     lockcfg cfg;
     cfg_load(&cfg);
-    /* A senha fica numa página travada na memória (sem swap) e é apagada
-     * assim que vai para o helper. */
-    static char pw[1024];
+    /* A senha fica numa página só dela, travada na memória (sem swap) e fora
+     * de um core dump, e é apagada assim que vai para o helper. */
+    static _Alignas(4096) char pw[4096];
     mlock(pw, sizeof pw);
+    madvise(pw, sizeof pw, MADV_DONTDUMP);
     static vkbd vk;
     vk = (vkbd){ .enabled = cfg.vk, .button = cfg.vk_button, .pressed = -1, .key_kb = -1 };
     lock_osk_init(&vk.osk, vk_default_layout(v.dpy, &cfg), cfg.vk_dark < 0 ? mode_dark : cfg.vk_dark,
@@ -1780,8 +1813,10 @@ run_auth(const char *self)
             int k;
             while ((k = authproto_take(&ap, &type, msg, sizeof msg)) == 1) {
                 if (type == 'P') {
-                    /* Pede a senha: o campo fica ativo (sai o "Aguarde...";
-                     * um "Senha incorreta" fica). O authproto_pam não sai
+                    /* Pede a senha: o campo fica ativo e sai só o
+                     * "Aguarde...": um "Senha incorreta" ou um aviso do PAM
+                     * (conta bloqueada pelo pam_faillock, que vem antes
+                     * deste pedido) fica. O authproto_pam não sai
                      * quando a senha está errada: pede a mesma coisa de
                      * novo, sem mensagem. Um outro pedido (um segundo
                      * fator) não é erro. */
@@ -1793,13 +1828,13 @@ run_auth(const char *self)
                     snprintf(prompt, sizeof prompt, "%s", msg);
                     st.input = 1;
                     st.busy = 0;
-                    if (!st.error)
+                    if (!strcmp(st.message, TR(T_WAIT)))
                         st.message[0] = 0;
                 } else if (type == 'U') {
                     const char *u = st.user ? st.user : "";
                     authproto_send(&ap, 'u', u, strlen(u));
                 } else if (type == 'i' || type == 'e') {
-                    snprintf(st.message, sizeof st.message, "%s", msg);
+                    pam_message(&st, msg);
                     st.error = type == 'e';
                 }
             }
