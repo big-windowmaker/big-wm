@@ -434,7 +434,8 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		fail "firstrun não migrou o Config.plist do wlmaker"
 	# Atalhos novos (captura de janela, Forçar o fechamento) entram uma vez.
 	sed -i -e '/"Alt+Print"/d' -e '/"Ctrl+Alt+Escape"/d' -e '/"Logo+V"/d' \
-		-e '/"Logo+R"/d' -e '/"Alt+space"/d' -e '/"Ctrl+Shift+Escape"/d' "$wlconfig"
+		-e '/"Logo+R"/d' -e '/"Alt+space"/d' -e '/"Ctrl+Shift+Escape"/d' \
+		-e '/"Logo+O"/d' -e '/"Logo+Ctrl+9"/d' "$wlconfig"
 	run_firstrun pt_BR.UTF-8 wayland
 	run_firstrun pt_BR.UTF-8 wayland
 	if grep -qa ForceCloseSelect "$(command -v wlmaker || echo /nao/existe)" 2>/dev/null; then
@@ -448,6 +449,8 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		[ "$(grep -c '"Logo+R" = (ShellExecute, "big-wm-open run");' "$wlconfig")" = 1 ] &&
 		[ "$(grep -c '"Alt+space" = (ShellExecute, "big-wm-open apps");' "$wlconfig")" = 1 ] &&
 		[ "$(grep -c '"Ctrl+Shift+Escape" = (ShellExecute, "big-wm-open taskmanager");' "$wlconfig")" = 1 ] &&
+		[ "$(grep -c '"Logo+O" = (Zones, "overview toggle");' "$wlconfig")" = 1 ] &&
+		[ "$(grep -c '"Logo+Ctrl+9" = (Zones, "workspace move-column 9");' "$wlconfig")" = 1 ] &&
 		python3 -I tests/plistcheck.py "$wlconfig" || fail "firstrun não acrescentou os atalhos novos do wlmaker"
 	# Menu de uma versão anterior: só as linhas quebradas mudam.
 	old_menu=$home/GNUstep/Defaults/WMRootMenu
