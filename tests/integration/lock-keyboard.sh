@@ -7,7 +7,10 @@
 #  4. três monitores (RandR 1.5 no Xvfb): o campo e o botão ⌨ em cada um; a
 #     senha digitada aos pedaços (teclado físico, teclas da tela no 3.º e no
 #     1.º monitor, Enter no 2.º) é uma só e desbloqueia;
-#  5. PasswordMask=none: nada aparece no campo enquanto se digita.
+#  5. PasswordMask=none: nada aparece no campo enquanto se digita;
+#  6. os dois avisos do pam_faillock com a conta bloqueada, que vêm antes do
+#     pedido de senha, ficam no quadro das mensagens, um por linha; um aviso
+#     que não é UTF-8 não apaga o resto do diálogo.
 # Os cliques vão pelo XTest (xdotool) só para simular o mouse no Xvfb de
 # teste; o authproto é falso (aceita "certa") e nunca fala com o PAM. Cada
 # passo espera o que a tela ou o authproto mostram, nunca um tempo fixo.
@@ -110,6 +113,23 @@ caps_shown() {
 	[ "$icon" = none ] && return 1
 	y=${icon#*,}
 	[ "$(python3 "$frames" count 0xf0b030 "$1" "$y-$((y + 200))")" -gt 0 ]
+}
+
+# Onde há texto preto no quadro das mensagens, abaixo do campo, em
+# três faixas: nas duas de fora são duas linhas, só na do meio é uma.
+message_rows() {
+	local icon x y band rows=
+	icon=$(python3 "$frames" find icon "" "$1")
+	[ "$icon" = none ] && { echo none; return; }
+	x=${icon%,*} y=${icon#*,}
+	for band in "$((y + 40))-$((y + 48))" "$((y + 48))-$((y + 62))" "$((y + 62))-$((y + 72))"; do
+		if [ "$(python3 "$frames" count 0x000000 "$((x - 240))-$x" "$band")" = 0 ]; then
+			rows+="0"
+		else
+			rows+="1"
+		fi
+	done
+	echo "$rows"
 }
 
 lock() {
@@ -259,6 +279,27 @@ for mask in square none; do
 	kill -0 "$xs" 2>/dev/null && { fail "PasswordMask=$mask: não desbloqueou"; kill "$xs"; }
 	wait "$xs" 2>/dev/null
 done
+
+# 6. Sem aviso, o quadro das mensagens fica vazio depois do pedido de senha.
+printf '[Lock]\nKeyboardLayout=us\n' >"$dir/cfg/big-wm/lock.conf"
+lock "${mon[1]}"
+rows=$(message_rows "${mon[1]}")
+[ "$rows" = 000 ] || fail "sem nenhum aviso do PAM, o quadro das mensagens tem texto ($rows)"
+kill "$xs"
+wait "$xs" 2>/dev/null
+cp "$dir/helpers/authproto_pam" "$dir/authproto"
+notice() {
+	printf '%s\n' '#!/bin/bash' "printf '$1'" >"$dir/helpers/authproto_pam"
+	tail -n +2 "$dir/authproto" >>"$dir/helpers/authproto_pam"
+	lock "${mon[1]}"
+	rows=$(message_rows "${mon[1]}")
+	kill "$xs"
+	wait "$xs" 2>/dev/null
+}
+notice 'i 45\nThe account is locked due to 3 failed logins.\ni 27\n(10 minutes left to unlock)\n'
+[[ $rows == 1?1 ]] || fail "os dois avisos da conta bloqueada não estão no quadro das mensagens ($rows)"
+notice 'i 8\nsenha \351\n\n'
+[ "$rows" = 010 ] || fail "um aviso em Latin-1, com quebra de linha, não está no quadro das mensagens ($rows)"
 
 [ "$bad" = 0 ] || { echo "lock-keyboard: $bad falha(s)" >&2; exit 1; }
 echo "lock-keyboard: ok"
