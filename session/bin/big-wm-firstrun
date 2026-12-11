@@ -1636,6 +1636,7 @@ migrate_wayland_keys() {
 		'"Logo+Page_Down" = (Zones, "workspace next");' \
 		'"Logo+Ctrl+Page_Up" = (Zones, "workspace move-column previous");' \
 		'"Logo+Ctrl+Page_Down" = (Zones, "workspace move-column next");' \
+		'"Logo+Ctrl+Shift+Page_Up" = (Zones, "workspace move-column new-above");' \
 		'"Logo+Ctrl+Shift+Page_Down" = (Zones, "workspace move-column new");' \
 		'"Logo+1" = (Zones, "workspace 1");' \
 		'"Logo+2" = (Zones, "workspace 2");' \
