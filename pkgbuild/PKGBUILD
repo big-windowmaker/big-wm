@@ -266,8 +266,9 @@ package_big-wm-wayland() {
 		# fim do último inibidor (0187); r96-13: a sessão não cai quando um
 		# monitor volta com a tela bloqueada (0188); r96-16: os comandos
 		# overview, workspace e column dos atalhos da Rolagem (0191-0208);
-		# r96-17: a chave Monitors do wmake-zones 0.6.0 (0210)
-		'wlmaker>=1:0.8.r96.g5576886-17' 'xorg-xwayland' 'swaybg'
+		# r96-17: a chave Monitors do wmake-zones 0.6.0 (0210); r96-19:
+		# GeneratePlistMenuOnOpen, o menu Recentes refeito a cada abertura (0213)
+		'wlmaker>=1:0.8.r96.g5576886-19' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.

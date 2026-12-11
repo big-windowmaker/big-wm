@@ -253,6 +253,7 @@ class ConversionTest(unittest.TestCase):
               ["Monitores", "EXEC", "arandr"],
               ["Bloquear", "SHORTCUT", "Mod4+l", "EXEC", "big-wm-lock"],
               ["Apps", "OPEN_PLMENU", "|| big-wm-appmenu --dockapps"],
+              ["Recentes", "OPEN_PLMENU", "|| big-wm-appmenu --recent"],
               ["Outro", "OPEN_PLMENU", "|| meu-gerador"],
               ["Estilos", "OPEN_MENU", "-noext /usr/share/WindowMaker/Styles WITH setstyle"],
               ["Áreas", ["Áreas", "WORKSPACE_MENU"], ["Esconder", "HIDE_OTHERS"]],
@@ -273,7 +274,7 @@ class ConversionTest(unittest.TestCase):
         self.assertEqual(out[0], "Meu menu")
         labels = [x[0] for x in out[1:]]
         self.assertEqual(labels, ["Terminal", "Lupa", "Aumentar", "Diminuir", "Ponteiro", "Fechar",
-                                  "Monitores", "Bloquear", "Apps", "Outro", "Estilos", "Áreas",
+                                  "Monitores", "Bloquear", "Apps", "Recentes", "Outro", "Estilos", "Áreas",
                                   "Reiniciar", "Sair", "Desligar"])
         d = {x[0]: x[1:] for x in out[1:]}
         self.assertEqual(d["Terminal"], ["ShellExecute", "xterm"])
@@ -289,6 +290,8 @@ class ConversionTest(unittest.TestCase):
         self.assertEqual(d["Monitores"], ["ShellExecute", "wdisplays"])
         self.assertEqual(d["Bloquear"], ["LockScreen"])
         self.assertEqual(d["Apps"], ["GeneratePlistMenu", "big-wm-appmenu --wlmaker --dockapps"])
+        # Recentes muda a cada uso: refeito a cada abertura, como o "||".
+        self.assertEqual(d["Recentes"], ["GeneratePlistMenuOnOpen", "big-wm-appmenu --wlmaker --recent"])
         self.assertEqual(d["Outro"][0], "GeneratePlistMenu")
         self.assertIn("--open-plmenu", d["Outro"][1])
         self.assertIn("--open-menu", d["Estilos"][1])

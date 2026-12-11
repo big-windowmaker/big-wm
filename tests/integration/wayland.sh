@@ -156,7 +156,7 @@ check "wayland: menu raiz carregado (GeneratePlistMenu)" "wayland-wlmaker.log" \
 	bash -c "! grep -qiE 'Failed to (generate|load|create).*menu|Unknown menu definition' '$OUT/wayland-wlmaker.log'"
 big-wm-appmenu --wlmaker --no-cache >"$OUT/wayland-appmenu.plist" 2>&1
 check "wayland: menu Aplicativos (big-wm-appmenu --wlmaker)" "wayland-appmenu.plist" \
-	grep -q '"gtk-launch org.gnome.Calculator"' "$OUT/wayland-appmenu.plist"
+	grep -q '"big-wm-launch org.gnome.Calculator"' "$OUT/wayland-appmenu.plist"
 
 # Dockapps nativos do wlmaker.
 big-wm-dockapps >"$OUT/wayland-dockapps.log" 2>&1 &

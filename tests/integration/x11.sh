@@ -23,7 +23,7 @@ check "x11: Qt com o QTStep (Kvantum)" "kvantum.kvconfig" grep -qx theme=QTStepO
 # menu inteiro nesse caso), traduzido e com o aplicativo instalado.
 big-wm-appmenu --no-cache >"$OUT/x11-appmenu.plist" 2>"$OUT/x11-appmenu.err"
 check "x11: menu Aplicativos (big-wm-appmenu)" "x11-appmenu.plist" \
-	grep -q '"gtk-launch org.gnome.Calculator"' "$OUT/x11-appmenu.plist"
+	grep -q '"big-wm-launch org.gnome.Calculator"' "$OUT/x11-appmenu.plist"
 check "x11: categorias traduzidas no menu" "Acessórios" grep -q '"Acessórios"' "$OUT/x11-appmenu.plist"
 # Ícones do tema Window Maker em SVG (big-wm-themes): o Clip, o Netscape no
 # Firefox e a pasta no Thunar, todos existentes nos ícones do Window Maker

@@ -217,7 +217,9 @@ migrate_menu_default() {
 		35d653011a4a943afa23b40e070cae09c217c5d4654c7ef817e47ae619f310d6 | \
 		3024f1e66783b8fc357f4a153ad9f926198f6344567a10f7c40e91b351f1b03b | \
 		c2e9aa4be61aba5eb6bf16e8ff5dabc663e0eaa6e96cad5f3f8a7b26c674d1d9 | \
-		a2951eb4a18eab7b9032823cdf1d24c1f697363eb9115f2865046ca86f7e459f)
+		a2951eb4a18eab7b9032823cdf1d24c1f697363eb9115f2865046ca86f7e459f | \
+		3142c9d7fbb93fb6925350925247ab8f1c926c5384b42b167bffbdf46bab0b5e | \
+		4b16e5039b8453f2c9b4b19f4476d7abf15ab9b77738ee1df0ef3309fa4d344e)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu X11 antigo substituído: $menu"
 		;;
@@ -719,6 +721,19 @@ migrate_tabbed_dock_menu() {
 	command -v big-wm-tabbed-dock >/dev/null || return 0
 	[ -w "$menu" ] || return 0
 	"$libdir/big-wm-menu-migrate" add-tabbed "$menu" "$flavor" || return 0
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
+# Recentes (aplicativos abertos pelo menu, arquivos e pastas recentes) depois
+# de Área de transferência num menu existente; no do wlmaker, a Área de
+# transferência também. Uma vez por menu (a marca): tirado pelo usuário
+# depois, não volta.
+#   migrate_recent_menu MENU x11|wlmaker MARCA
+migrate_recent_menu() {
+	local menu=$1 flavor=$2 mark=$config_home/big-wm/migrations/recent-menu-$3
+	[ -e "$mark" ] && return 0
+	[ -w "$menu" ] || return 0
+	"$libdir/big-wm-menu-migrate" recent-2026-12 "$menu" "$flavor" || return 0
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
@@ -1368,6 +1383,7 @@ setup_wmrootmenu() {
 	migrate_report_menu "$menu" EXEC x11
 	migrate_settings_menu "$menu" x11 x11
 	migrate_tabbed_dock_menu "$menu" x11 x11
+	migrate_recent_menu "$menu" x11 x11
 	migrate_screen_reader_menu "$menu" x11
 }
 
@@ -1480,7 +1496,9 @@ migrate_wayland_menu() {
 		971a4e7110d3d614a69e0be072e51e653dad0e509f0a44a34409ec3c6c1bc6e0 | \
 		ff1945eb513718df5039923d601c6a8a9f87d56467c9a4fcade42dac6a23ae13 | \
 		0e482eee5ab2f11f44eec63bed49610851ba77ddb45a2abf3085ac02cd8a0b0c | \
-		adce665298d632b97d5305ff79a6c1ab71cd133379dd5c0a1543b9e617933742)
+		adce665298d632b97d5305ff79a6c1ab71cd133379dd5c0a1543b9e617933742 | \
+		c09e18709ecf3fea387104ba0bb0941f2170938efb1fd31519e3026cb2f43ab9 | \
+		e1255e9ff4f72e761d417234c255f18bf1f784f8c6071b960cc52a3468f1b4a1)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu Wayland antigo substituído: $menu"
 		;;
@@ -1816,6 +1834,7 @@ setup_wayland() {
 		migrate_display_menu "$dst/RootMenu.plist"
 		migrate_settings_menu "$dst/RootMenu.plist" wlmaker wayland
 		migrate_tabbed_dock_menu "$dst/RootMenu.plist" wlmaker wayland
+		migrate_recent_menu "$dst/RootMenu.plist" wlmaker wayland
 		migrate_force_close_menu "$dst/RootMenu.plist"
 		migrate_exit_menu "$dst/RootMenu.plist"
 		migrate_report_menu "$dst/RootMenu.plist" ShellExecute wayland

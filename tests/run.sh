@@ -497,7 +497,7 @@ EOF
 		big-driver-manager big-wm-display-resolution big-wm-theme; do
 		printf '#!/bin/sh\n' >"$mmbin/$p" && chmod +x "$mmbin/$p"
 	done
-	printf 'ZoomReset ForceCloseSelect' >"$home/wlmaker-zoom"
+	printf 'ZoomReset ForceCloseSelect GeneratePlistMenuOnOpen' >"$home/wlmaker-zoom"
 	printf 'nada' >"$home/wlmaker-old"
 	mm_firstrun() {
 		PATH=$mmbin:$PATH BIGWM_PROGRAM_PATH=${BIGWM_PROGRAM_PATH:-$mmbin} \
@@ -1719,13 +1719,15 @@ cat >"$bx/menu.plist" <<'MENU'
       ("Forçar o fechamento", ForceCloseSelect),
       ("Diminuir Escala", ZoomOut)),
     ("Outro", ShellExecute, "x")),
+  ("Recentes", GeneratePlistMenuOnOpen, "big-wm-appmenu --wlmaker --recent"),
   ("Sair", Quit))
 MENU
 : >"$bx/caps"
 BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
 if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q -e Zoom -e ForceCloseSelect "$bx/menu.plist" &&
 	grep -q '("Forçar o fechamento", ShellExecute, "big-wm-kill")' "$bx/menu.plist" &&
-	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist"; then
+	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist" &&
+	grep -q '("Recentes", GeneratePlistMenu, "big-wm-appmenu --wlmaker --recent"),' "$bx/menu.plist"; then
 	pass "big-wm-menu-migrate wlmaker-compat: edições num submenu e no submenu dentro dele"
 else
 	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
@@ -1807,6 +1809,27 @@ MENU
 else
 	fail "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados: $out"
 fi
+# Recentes nos menus padrão de antes dele: o resultado é o menu padrão de
+# agora (no wlmaker, com a Área de transferência), e a segunda vez não muda
+# nada.
+recent_ok=1
+for m in "GNUstep/Defaults/WMRootMenu x11" "GNUstep/Defaults/WMRootMenu.pt_BR x11" \
+	"wlmaker/RootMenu.plist wlmaker" "wlmaker/RootMenu.plist.pt_BR wlmaker"; do
+	read -r recent_menu flavor <<<"$m"
+	drop='OPEN_PLMENU, "|| big-wm-appmenu --recent"'
+	[ "$flavor" = wlmaker ] && drop='big-wm-appmenu --wlmaker --recent\|"big-wm-open clipboard"'
+	grep -v -e "$drop" -e '^//' "data/$recent_menu" >"$bx/menu.plist"
+	python3 -I session/lib/big-wm-menu-migrate recent-2026-12 "$bx/menu.plist" "$flavor" 2>/dev/null &&
+		cp "$bx/menu.plist" "$bx/once.plist" &&
+		python3 -I session/lib/big-wm-menu-migrate recent-2026-12 "$bx/menu.plist" "$flavor" 2>/dev/null &&
+		cmp -s "$bx/menu.plist" "$bx/once.plist" &&
+		diff -q <(grep -v '^//' "data/$recent_menu") "$bx/menu.plist" >/dev/null || {
+		recent_ok=0
+		echo "recent-2026-12 $recent_menu: $(diff <(grep -v '^//' "data/$recent_menu") "$bx/menu.plist" | tr '\n' ' ')"
+	}
+done
+[ "$recent_ok" = 1 ] && pass "big-wm-menu-migrate recent-2026-12: menus de antes ficam iguais aos padrões, uma vez" ||
+	fail "big-wm-menu-migrate recent-2026-12"
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
@@ -2407,16 +2430,16 @@ def walk(node):
         for n in node:
             walk(n)
 walk(plist.loads(open(sys.argv[1], encoding="utf-8").read()))
-want = [["gtk-launch", "Streets of Rage 4"], ["gtk-launch", "Tom's;touch x"], ["gtk-launch", "Cem 100%s\\n"]]
+want = [["big-wm-launch", "Streets of Rage 4"], ["big-wm-launch", "Tom's;touch x"], ["big-wm-launch", "Cem 100%s\\n"]]
 sys.exit(0 if all(w in commands for w in want) else f"comandos: {commands}")
 PY
 expect() { grep -qF -- "$1" <<<"$menu" || fail "big-wm-appmenu: falta $1"; }
 reject() { grep -qF -- "$1" <<<"$menu" && fail "big-wm-appmenu: não devia ter $1"; }
 expect '"Aplicativos",'
-expect '("Calculadora", EXEC, "gtk-launch calc")'
+expect '("Calculadora", EXEC, "big-wm-launch calc")'
 expect '"Acessórios",'
 expect '"Aplicativos web",'
-expect '("Ajustes", EXEC, "gtk-launch conf")'
+expect '("Ajustes", EXEC, "big-wm-launch conf")'
 expect '"Configurações",'
 expect '"Outros",'
 expect '"Do usuário"'
@@ -2424,9 +2447,9 @@ reject 'Oculto'
 reject 'Xfce'
 reject 'Sem programa'
 reject 'Do sistema'
-expect '("Narrador de Texto", EXEC, "gtk-launch tts")'
-expect '("Restauração de Snapshot", EXEC, "gtk-launch snap")'
-expect '("Telegram", EXEC, "gtk-launch org.telegram.desktop.desktop")'
+expect '("Narrador de Texto", EXEC, "big-wm-launch tts")'
+expect '("Restauração de Snapshot", EXEC, "big-wm-launch snap")'
+expect '("Telegram", EXEC, "big-wm-launch org.telegram.desktop.desktop")'
 reject 'BigLinux'
 reject 'BigCommunity'
 reject 'Sistema e Distribuição'
@@ -2482,7 +2505,7 @@ wlmenu=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=wlmaker XDG_DATA_HOME=$
 	XDG_DATA_DIRS=$apps/sys python3 -I session/bin/big-wm-appmenu --wlmaker --no-cache)
 printf '%s\n' "$wlmenu" >"$apps/wlmenu.plist"
 python3 -I tests/plistcheck.py "$apps/wlmenu.plist" || fail "big-wm-appmenu --wlmaker: plist inválido"
-grep -qF '("Calculadora", ShellExecute, "gtk-launch calc")' "$apps/wlmenu.plist" ||
+grep -qF '("Calculadora", ShellExecute, "big-wm-launch calc")' "$apps/wlmenu.plist" ||
 	fail "big-wm-appmenu --wlmaker: item sem ShellExecute"
 mkdir -p "$apps/home/GNUstep/Library/WindowMaker/Backgrounds"
 : >"$apps/home/GNUstep/Library/WindowMaker/Backgrounds/praia.jpg"
@@ -2537,6 +2560,67 @@ grep -q '"kb-cancel"' data/rofi/big-wm.rasi && grep -q 'button-close' data/rofi/
 	fail "rofi: tema sem o botão de fechar"
 # O rofi junta duas strings na mesma linha do tema: uma propriedade por linha.
 grep -n '"[^"]*";[^"]*"' data/rofi/big-wm.rasi && fail "rofi: duas strings numa linha do tema"
+# Recentes: os aplicativos abertos pelo big-wm-launch (o mais novo primeiro,
+# sem repetir, só os ainda instalados) e os arquivos e pastas recentes do GTK
+# (só os locais que existem, sem os privados de um aplicativo); desligado, o
+# big-wm-launch não guarda nada e o menu só oferece religar.
+rec=$apps/recent
+mkdir -p "$rec/bin" "$rec/data" "$rec/files/a" "$rec/files/b"
+printf '#!/bin/sh\n' >"$rec/bin/gtk-launch"
+chmod +x "$rec/bin/gtk-launch"
+recenv() {
+	env HOME="$rec" XDG_CONFIG_HOME="$rec/cfg" XDG_STATE_HOME="$rec/state" XDG_DATA_HOME="$rec/data" \
+		XDG_DATA_DIRS="$apps/sys" LANG=pt_BR.UTF-8 PATH="$rec/bin:$PATH" "$@"
+}
+for id in calc removido org.telegram.desktop.desktop calc; do recenv session/bin/big-wm-launch "$id"; done
+touch "$rec/files/a/nota.txt" "$rec/files/b/nota.txt" "$rec/files/a/com espaço.txt"
+cat >"$rec/data/recently-used.xbel" <<XBEL
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks">
+<bookmark href="file://$rec/files/b/nota.txt" added="2026-12-01T10:00:00Z" modified="2026-12-01T10:00:00Z" visited="2026-12-01T10:00:00Z"/>
+<bookmark href="file://$rec/files/a/com%20espa%C3%A7o.txt" added="2026-12-02T10:00:00Z" modified="2026-12-02T10:00:00Z" visited="2026-12-02T10:00:00Z"/>
+<bookmark href="file://$rec/files/a/nota.txt" added="2026-12-01T09:00:00Z" modified="2026-12-01T09:00:00Z" visited="2026-12-03T10:00:00Z"/>
+<bookmark href="file://$rec/files/sumiu.txt" added="2026-12-04T10:00:00Z" modified="2026-12-04T10:00:00Z" visited="2026-12-04T10:00:00Z"/>
+<bookmark href="sftp://servidor/remoto.txt" added="2026-12-04T10:00:00Z" modified="2026-12-04T10:00:00Z" visited="2026-12-04T10:00:00Z"/>
+<bookmark href="file://$rec/files/a" added="2026-12-04T10:00:00Z" modified="2026-12-04T10:00:00Z" visited="2026-12-04T10:00:00Z"><info><metadata owner="http://freedesktop.org"><bookmark:private/></metadata></info></bookmark>
+</xbel>
+XBEL
+recenv python3 -I session/bin/big-wm-appmenu --recent >"$apps/recent.plist"
+python3 -I tests/plistcheck.py --wings "$apps/recent.plist" || fail "big-wm-appmenu --recent: plist inválido"
+python3 -I -B - "$apps/recent.plist" "$rec" <<'PY' || fail "big-wm-appmenu --recent"
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+rec = sys.argv[2]
+got = plist.loads(open(sys.argv[1], encoding="utf-8").read())
+want = ["Recentes",
+        ["Aplicativos Recentes",
+         ["Calculadora", "EXEC", "big-wm-launch calc"],
+         ["Telegram", "EXEC", "big-wm-launch org.telegram.desktop.desktop"]],
+        ["Arquivos e Pastas",
+         ["nota.txt (a)", "EXEC", f"gio open file://{rec}/files/a/nota.txt"],
+         ["com espaço.txt", "EXEC", f"gio open file://{rec}/files/a/com\\%20espa\\%C3\\%A7o.txt"],
+         ["nota.txt (b)", "EXEC", f"gio open file://{rec}/files/b/nota.txt"]],
+        ["Limpar aplicativos recentes", "EXEC", "big-wm-appmenu --recent-clear"],
+        ["Parar de lembrar itens recentes", "EXEC", "big-wm-appmenu --recent-remember off"]]
+sys.exit(0 if got == want else f"{got}")
+PY
+recenv python3 -I session/bin/big-wm-appmenu --recent-remember off
+recenv session/bin/big-wm-launch outro
+[ "$(stat -c %a "$rec/cfg/big-wm/recent.conf" "$rec/state/big-wm/recent-apps" | tr '\n' ' ')" = "600 600 " ] ||
+	fail "big-wm-launch e --recent-remember: arquivos legíveis por outros usuários"
+grep -q outro "$rec/state/big-wm/recent-apps" && fail "big-wm-launch guardou um aplicativo com os recentes desligados"
+recent_off=$(recenv python3 -I session/bin/big-wm-appmenu --wlmaker --recent)
+grep -qF '("Lembrar itens recentes", ShellExecute, "big-wm-appmenu --recent-remember on")' <<<"$recent_off" &&
+	! grep -q -e big-wm-launch -e 'gio open' <<<"$recent_off" ||
+	fail "big-wm-appmenu --recent desligado: $recent_off"
+recenv python3 -I session/bin/big-wm-appmenu --recent-remember on
+recenv python3 -I session/bin/big-wm-appmenu --recent-clear
+recenv python3 -I session/bin/big-wm-appmenu --recent | grep -qF '("—", EXEC, "true")' ||
+	fail "big-wm-appmenu --recent-clear: aplicativos recentes ficaram"
 LANG=pt_BR.UTF-8 python3 -I session/bin/big-wm-appmenu --dockapps >"$apps/dockapps.plist"
 python3 -I tests/plistcheck.py --wings "$apps/dockapps.plist" || fail "big-wm-appmenu --dockapps: plist inválido"
 # Menu Dockapps do Wayland: os dockapps do X11 conferidos no XWayland só com

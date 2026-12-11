@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Abre um aplicativo pelo ID do .desktop (gtk-launch) e o guarda em
+# Recentes > Aplicativos Recentes do menu raiz, a não ser que o usuário
+# tenha desligado os recentes (big-wm-appmenu --recent-remember off).
+#
+#   big-wm-launch ID [ARQUIVO...]
+#
+# Uma linha por abertura, a mais nova no fim; o big-wm-appmenu --recent tira
+# os repetidos e encurta o arquivo. O append de uma linha curta é atômico.
+
+set -u
+[ $# -ge 1 ] || {
+	echo "uso: big-wm-launch ID [ARQUIVO...]" >&2
+	exit 2
+}
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/recent.conf
+if ! grep -qsx 'remember=false' "$conf"; then
+	state=${XDG_STATE_HOME:-$HOME/.local/state}/big-wm
+	(umask 077 && mkdir -p "$state" && printf '%s\n' "$1" >>"$state/recent-apps")
+fi
+exec gtk-launch "$@"

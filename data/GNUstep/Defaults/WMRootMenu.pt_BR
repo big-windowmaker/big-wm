@@ -7,6 +7,7 @@
   (Navegador, EXEC, "big-wm-open browser"),
   ("Executar...", SHORTCUT, "Mod4+r", EXEC, "big-wm-open run"),
   ("Área de transferência", SHORTCUT, "Mod4+v", EXEC, "big-wm-open clipboard"),
+  ("Recentes", OPEN_PLMENU, "|| big-wm-appmenu --recent"),
   (
     "Áreas de trabalho",
     ("Áreas de trabalho", WORKSPACE_MENU),

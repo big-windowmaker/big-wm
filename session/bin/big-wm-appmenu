@@ -17,6 +17,15 @@
 #                             instalados, o ativo marcado
 #   big-wm-appmenu --x11-dockapps-note
 #                             notificação: dockapps X11 só na sessão X11
+#   big-wm-appmenu --recent   menu "Recentes": os aplicativos abertos pelo
+#                             menu e pelo Buscar aplicativos (big-wm-launch)
+#                             e os arquivos e pastas recentes do GTK
+#                             (recently-used.xbel), refeito a cada abertura
+#   big-wm-appmenu --recent-clear
+#                             esquece os aplicativos recentes
+#   big-wm-appmenu --recent-remember on|off
+#                             lembrar os recentes ou não (desligado, o menu
+#                             mostra só a opção de religar)
 #
 # Com --wlmaker, os menus saem no formato do wlmaker (GeneratePlistMenu em
 # data/wlmaker/RootMenu.plist): a estrutura é a mesma, só a ação muda
@@ -27,10 +36,11 @@
 # $XDG_DATA_HOME e $XDG_DATA_DIRS (inclusive flatpak), o primeiro arquivo de
 # cada ID vence, respeita NoDisplay, Hidden, OnlyShowIn/NotShowIn e TryExec
 # (com os ajustes do Big WindowMaker por ID, ver desktop_overrides), e
-# usa o nome traduzido para o idioma da sessão. Os aplicativos abrem com
-# gtk-launch, que trata Exec, Terminal e DBusActivatable como o resto do
-# sistema. Substitui o "wmmenugen -parser:xdg", que abortava o menu inteiro
-# quando um dos diretórios não existia e não traduzia as categorias.
+# usa o nome traduzido para o idioma da sessão. Os aplicativos abrem pelo
+# big-wm-launch (guarda o aplicativo em Recentes e chama o gtk-launch, que
+# trata Exec, Terminal e DBusActivatable como o resto do sistema). Substitui
+# o "wmmenugen -parser:xdg", que abortava o menu inteiro quando um dos
+# diretórios não existia e não traduzia as categorias.
 
 import gettext
 import hashlib
@@ -41,6 +51,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+import urllib.parse
+import xml.etree.ElementTree as ET
 from configparser import ConfigParser, Error as ConfigError
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
@@ -58,7 +70,7 @@ def N_(text):
     return text
 
 
-CACHE_VERSION = "7"
+CACHE_VERSION = "8"
 
 # Categorias principais da especificação (e as dos webapps do BigLinux), na
 # ordem em que desempatam: um aplicativo com "Settings;System;" vai para
@@ -468,6 +480,157 @@ def render_wallpapers(action):
     return f"(\n  {quote(title)},\n" + ",\n".join(items) + "\n)\n"
 
 
+# == Recentes ================================================================
+RECENT_APPS = 10
+RECENT_FILES = 15
+# Arquivos recentes conferidos no disco (os que sumiram saem): um teto, para
+# o menu abrir na hora mesmo com montagens lentas.
+RECENT_CHECKS = 60
+# O big-wm-launch só acrescenta linhas; passado disto, o arquivo encurta.
+RECENT_LINES = 200
+XBEL_NS = "{http://www.freedesktop.org/standards/desktop-bookmarks}"
+
+
+def recent_conf_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "big-wm", "recent.conf")
+
+
+def recent_apps_path():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.path.join(base, "big-wm", "recent-apps")
+
+
+def remember_recent():
+    """Falso só com "remember=false" no recent.conf (o big-wm-launch lê a
+    mesma linha)."""
+    try:
+        with open(recent_conf_path(), encoding="utf-8") as f:
+            return "remember=false" not in f.read().splitlines()
+    except FileNotFoundError:
+        return True
+
+
+def replace_file(path, text):
+    """Troca o arquivo de uma vez, só do usuário."""
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def set_remember_recent(on):
+    replace_file(recent_conf_path(), "remember=true\n" if on else "remember=false\n")
+
+
+def recent_app_args():
+    """Argumentos do gtk-launch dos aplicativos abertos, o mais novo primeiro,
+    sem repetir. Uma abertura entre a leitura e a troca do arquivo encurtado
+    pode se perder: é só um item a menos na lista."""
+    path = recent_apps_path()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+    args = list(dict.fromkeys(reversed(lines)))
+    if len(lines) > RECENT_LINES:
+        replace_file(path, "".join(a + "\n" for a in reversed(args[:RECENT_APPS])))
+    return args
+
+
+def recent_apps(lang_keys):
+    """(nome, argumento do gtk-launch) dos aplicativos recentes ainda
+    instalados."""
+    args = recent_app_args()
+    if not args:
+        return []
+    files = desktop_files(data_dirs())
+    apps = []
+    for arg in args:
+        desktop_id = arg + ".desktop" if arg + ".desktop" in files else arg
+        entry = read_entry(files[desktop_id]) if desktop_id in files else None
+        if entry is None:
+            continue
+        apply_overrides(desktop_id, entry)
+        name = next((entry[f"Name[{k}]"] for k in lang_keys if entry.get(f"Name[{k}]")), entry.get("Name"))
+        if name:
+            apps.append((display_name(name, entry), arg))
+        if len(apps) == RECENT_APPS:
+            break
+    return apps
+
+
+def recent_files():
+    """(caminho, URI) dos arquivos e pastas recentes do GTK que ainda
+    existem, o mais novo primeiro. Só arquivos locais (nada de rede), sem os
+    marcados como privados de um aplicativo."""
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    try:
+        root = ET.parse(os.path.join(home, "recently-used.xbel")).getroot()
+    except FileNotFoundError:
+        return []
+    except ET.ParseError as e:
+        print(f"big-wm-appmenu: recently-used.xbel ilegível: {e}", file=sys.stderr)
+        return []
+    entries = []
+    for bookmark in root.iter("bookmark"):
+        uri = bookmark.get("href", "")
+        if not uri.startswith("file:///") or bookmark.find(f".//{XBEL_NS}private") is not None:
+            continue
+        # Datas ISO 8601 em UTC: a ordem do texto é a do tempo.
+        when = max(bookmark.get(k, "") for k in ("added", "modified", "visited"))
+        entries.append((when, uri))
+    entries.sort(reverse=True)
+    found, seen = [], set()
+    for _when, uri in entries[:RECENT_CHECKS]:
+        path = urllib.parse.unquote(urllib.parse.urlsplit(uri).path)
+        if path in seen or not os.path.exists(path):
+            continue
+        seen.add(path)
+        found.append((path, uri))
+        if len(found) == RECENT_FILES:
+            break
+    return found
+
+
+def file_labels(paths):
+    """Nome de cada arquivo; dois iguais levam o nome da pasta deles."""
+    names = [os.path.basename(p.rstrip("/")) or p for p in paths]
+    labels = []
+    for path, name in zip(paths, names):
+        if names.count(name) > 1:
+            name = f"{name} ({os.path.basename(os.path.dirname(path.rstrip('/'))) or '/'})"
+        labels.append(name if len(name) <= 60 else name[:59] + "…")
+    return labels
+
+
+def render_recent(lang_keys, action):
+    """Recentes: Aplicativos Recentes, Arquivos e Pastas, limpar e lembrar."""
+    def item(label, command, indent="  "):
+        return f"{indent}({quote(label)}, {action}, {quote(menu_command(command, action))})"
+
+    def submenu(title, entries):
+        body = [item(label, command, "    ") for label, command in entries] or [item("—", "true", "    ")]
+        return f"  (\n    {quote(title)},\n" + ",\n".join(body) + "\n  )"
+
+    items = []
+    if remember_recent():
+        apps = [(name, "big-wm-launch " + shlex.quote(arg)) for name, arg in recent_apps(lang_keys)]
+        files = recent_files()
+        opens = [(label, "gio open " + shlex.quote(uri))
+                 for label, (_path, uri) in zip(file_labels([p for p, _u in files]), files)]
+        items.append(submenu(_("Recent Applications"), apps))
+        items.append(submenu(_("Files and Folders"), opens))
+        items.append(item(_("Clear recent applications"), "big-wm-appmenu --recent-clear"))
+        items.append(item(_("Stop remembering recent items"), "big-wm-appmenu --recent-remember off"))
+    else:
+        items.append(item(_("Remember recent items"), "big-wm-appmenu --recent-remember on"))
+    return f"(\n  {quote(_('Recent'))},\n" + ",\n".join(items) + "\n)\n"
+
+
 def message_locale():
     for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
         value = os.environ.get(var)
@@ -859,7 +1022,7 @@ def render(apps, labels, action="EXEC"):
             # distinguíveis pelo ID.
             label = name if name not in seen else f"{name} ({app_id})"
             seen.add(name)
-            command = menu_command("gtk-launch " + shlex.quote(launch_id(app_id)), action)
+            command = menu_command("big-wm-launch " + shlex.quote(launch_id(app_id)), action)
             items.append(f"    ({quote(label)}, {action}, {quote(command)})")
         submenus.append((labels.get(category, category), items))
     # "Outros" sempre por último; o resto em ordem alfabética.
@@ -942,6 +1105,18 @@ def run(args, action):
         return
     if "--icon-themes" in args:
         sys.stdout.write(render_icon_themes(lang_keys, action, use_cache))
+        return
+    if "--recent" in args:
+        sys.stdout.write(render_recent(lang_keys, action))
+        return
+    if "--recent-clear" in args:
+        try:
+            os.unlink(recent_apps_path())
+        except FileNotFoundError:
+            pass
+        return
+    if "--recent-remember" in args:
+        set_remember_recent(args[args.index("--recent-remember") + 1:][:1] != ["off"])
         return
     desktops = set(split_list(os.environ.get("XDG_CURRENT_DESKTOP", "WindowMaker").replace(":", ";")))
     if "--icons" in args:

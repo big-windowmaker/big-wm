@@ -31,7 +31,7 @@
 # Aplicativos, com as mesmas regras de NoDisplay, OnlyShowIn, TryExec e
 # tradução), lidos a cada abertura (cerca de 0,15 s): um aplicativo
 # instalado ou removido aparece na hora, sem processo residente. Abrem com
-# gtk-launch. Os mais usados vêm primeiro.
+# big-wm-launch (que os guarda em Recentes). Os mais usados vêm primeiro.
 #
 # Preferências: ~/.config/big-wm/launcher (category=, run-history=yes|no,
 # run-shell=, run-terminal=). Uso: ~/.cache/big-wm/launcher-history.
@@ -351,7 +351,7 @@ def launch_app(app_id):
     remember("app:" + app_id)
     # Um ID que já termina em ".desktop" (org.telegram.desktop) vai como nome
     # de arquivo: o gtk-launch o tomaria por um e não acharia o aplicativo.
-    spawn(["gtk-launch", app_id + ".desktop" if app_id.endswith(".desktop") else app_id])
+    spawn(["big-wm-launch", app_id + ".desktop" if app_id.endswith(".desktop") else app_id])
 
 
 # ---- janela -----------------------------------------------------------------
