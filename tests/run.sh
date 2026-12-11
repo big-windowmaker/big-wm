@@ -4704,7 +4704,7 @@ while True:
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha certa (authproto que pede de novo)" >&2; exit 1; }
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
-				# Recusas da entrada: a senha para em 1023 bytes, um segundo
+				# Recusas da entrada: a senha para em 4095 bytes, um segundo
 				# Enter enquanto o authproto confere não manda outra senha,
 				# e um XSECURELOCK_AUTHPROTO com barra não troca o authproto.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
@@ -4724,14 +4724,14 @@ while True:
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
 				prompted 1
-				head -c 1100 /dev/zero | tr '\0' x >&7
+				head -c 4200 /dev/zero | tr '\0' x >&7
 				printf '\r' >&7
 				prompted 2
 				printf 'certa\r\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de uma senha longa e da certa" >&2; exit 1; }
-				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "1023 5 " ] ||
-					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 1023 5)" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "4095 5 " ] ||
+					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 4095 5)" >&2; exit 1; }
 				mkdir -p "$ls_dir/outro"
 				printf '#!/bin/sh\nexit 0\n' >"$ls_dir/outro/sim"
 				chmod +x "$ls_dir/outro/sim"
@@ -5300,8 +5300,9 @@ done
 # sem LANG na sessão, o idioma do systemd fica como está; o "stop" não o apaga.
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
 	# O timeout falso faz o "stop" chamar o systemctl falso, não o de verdade.
+	# O wayland-bin sai do PATH: rodado numa sessão Wayland, o teste o herda.
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -i PATH="$PATH" HOME="$i18n" "$@" bash -c '
+	env -i PATH="${PATH//\/usr\/lib\/big-wm\/wayland-bin:/}" HOME="$i18n" "$@" bash -c '
 		systemctl() {
 			echo "systemctl $*"
 			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
