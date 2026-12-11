@@ -23,7 +23,7 @@ posição, qualquer que seja a ordem em que os programas sobem):
 
 | X11 (Window Maker)   | Wayland                          | Sem XWayland / sem o programa |
 |----------------------|----------------------------------|-------------------------------|
-| wmclock (big-wm-clock) | o mesmo, pelo XWayland         | wlmcalclock, wlmclock         |
+| big-wm-clock-calendar (senão wmclock) | o mesmo, pelo XWayland | wlmcalclock, wlmclock |
 | wmsystemtray         | big-wm-tray                      | —                             |
 | wmix (big-wm-mixer)  | o mesmo, pelo XWayland           | wlmmixer                      |
 | wmcpuload            | o mesmo                          | wlmcpugraph                   |

@@ -314,13 +314,14 @@ class Wayland(Base):
         self.assertIn("Edge = RIGHT;", text)
 
     def test_restore(self):
-        self.write(self.dockapps(), '{\n  Dock = ("big-wm-tray", wmclock, wmusic);\n'
+        # o relógio já trocado pelo big-wm-dock-clock, que roda antes no login
+        self.write(self.dockapps(), '{\n  Dock = ("big-wm-tray", "big-wm-clock-calendar", wmusic);\n'
                    '  Order = (wmpulsemixer);\n  Removed = (wmix);\n}\n')
         self.run_helper("--restore")
         self.run_helper("wayland")
         lists = self.lists()
-        # Padrão (data/wlmaker/State.plist): wmclock ... wmusic, wmpulsemixer.
-        self.assertEqual(lists["Dock"], ["big-wm-tray", "wmclock", "wmusic", "wmpulsemixer"])
+        # Padrão (data/wlmaker/State.plist): big-wm-clock-calendar ... wmusic, wmpulsemixer.
+        self.assertEqual(lists["Dock"], ["big-wm-tray", "big-wm-clock-calendar", "wmusic", "wmpulsemixer"])
         self.assertEqual(lists.get("Order", []), [])
         self.assertEqual(lists.get("Removed", []), [])
 

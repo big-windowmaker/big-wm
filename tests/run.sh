@@ -61,7 +61,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -659,7 +659,7 @@ sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.
 	rm -f "$home"/.config/big-wm/migrations/app-launchers-*
 	x11_state=$home/GNUstep/Defaults/WMState wl_state=$home/.config/wlmaker/State.plist
 	cp "$x11_state" "$home/WMState.orig" && cp "$wl_state" "$home/State.orig"
-	sed -i 's#Command = "big-wm-clock";#Command = "gtk-launch scrcpy";#' "$x11_state"
+	sed -i 's#Command = "big-wm-clock-calendar";#Command = "gtk-launch scrcpy";#' "$x11_state"
 	sed -i 's#CommandLine = "/usr/bin/big-wm-open files";#CommandLine = "/usr/bin/uxplay";#' "$wl_state"
 	mkdir -p "$home/xdg/applications"
 	XDG_DATA_DIRS=$home/xdg mm_firstrun pt_BR.UTF-8 x11
@@ -1854,7 +1854,7 @@ run_dockapps() { # DISPLAY ou vazio
 		BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		[ -n "$DISPLAY" ] || unset DISPLAY
 		for f in wlmcalclock wlmclock wlmmixer wlmcpugraph wlmmemgraph wlmnetgraph wlmbattery wlmeyes big-wm-tray wmake-zones-wl outro-programa \
-			big-wm-tabbed-dock-dockapp big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe; do
+			big-wm-tabbed-dock-dockapp big-wm-clock-calendar big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe; do
 			eval "$f() { echo \"$f\${GDK_BACKEND:+:\$GDK_BACKEND}\${1:+ \$*}\" >>\"\$LOG\"; }"
 			export -f "$f"
 		done
@@ -1870,7 +1870,7 @@ else
 	fail "big-wm-dockapps sem XWayland: iniciou '$started', esperado '$want'"
 fi
 started=$(run_dockapps ":99")
-want="big-wm-clock,big-wm-tabbed-dock-dockapp,wlmbattery,wlmeyes --dockapp,wmake-zones-wl,wmcliphist:x11,wmcpuload,wmglobe,wmmemload,wmpulsemixer -w,wmshutdown:x11,wmusic -c big-wm-open music,"
+want="big-wm-clock-calendar,big-wm-tabbed-dock-dockapp,wlmbattery,wlmeyes --dockapp,wmake-zones-wl,wmcliphist:x11,wmcpuload,wmglobe,wmmemload,wmpulsemixer -w,wmshutdown:x11,wmusic -c big-wm-open music,"
 if [ "$started" = "$want" ]; then
 	pass "big-wm-dockapps com XWayland: os do Dock do X11 (wmnet tirado), volume pelo wmpulsemixer (sem wmix nem wlmmixer), música pelo wmusic"
 else
@@ -1884,6 +1884,17 @@ if [ "$started" = "${want/wlmbattery,/}" ]; then
 else
 	fail "big-wm-dockapps sem bateria: iniciou '$started', esperado '${want/wlmbattery,/}'"
 fi
+# O Relógio e Calendário tirado e o wmclock posto (a volta, ou a escolha
+# pelo menu): o tirado não impede o posto de mesma função.
+cp "$wld/cfg/wlmaker/Dockapps.plist" "$wld/Dockapps.plist"
+printf '{\n  Dock = (wmclock);\n  Removed = ("big-wm-clock-calendar");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+started=$(run_dockapps ":99")
+case $started in
+big-wm-clock,*big-wm-clock-calendar*) fail "big-wm-dockapps: iniciou o Relógio e Calendário tirado: '$started'" ;;
+big-wm-clock,*) pass "big-wm-dockapps: um dockapp tirado não impede o de mesma função posto pelo usuário" ;;
+*) fail "big-wm-dockapps: com o Relógio e Calendário tirado e o wmclock posto, iniciou '$started'" ;;
+esac
+mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
 # A lista do usuário: linhas de comentário saem; um "#" entre aspas fica.
 mkdir -p "$wld/cfg/big-wm"
 printf '# volume e música\nwmusic -c "big-wm-open music #2" # música\n  # recuado\nwlmclock\n' >"$wld/cfg/big-wm/dockapps"
@@ -2026,6 +2037,11 @@ if out=$(python3 -I tests/dockapps/test_dock_controller.py 2>&1); then
 	pass "big-wm-dock-controller: controlador do Dock com Abas logo acima da bandeja (X11 e Wayland), uma vez"
 else
 	fail "big-wm-dock-controller: $out"
+fi
+if out=$(python3 -I tests/dockapps/test_dock_clock.py 2>&1); then
+	pass "big-wm-dock-clock: Relógio e Calendário no lugar do wmclock (X11 e Wayland), uma vez, e a volta"
+else
+	fail "big-wm-dock-clock: $out"
 fi
 if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
 	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
@@ -2840,8 +2856,8 @@ printf 'icons=monochrome\nsmall=false\n' >"$tray/cfg2/big-wm/tray.conf"
 grep -q '^Exec=.*big-wm-tray --autostart$' session/autostart-wayland/big-wm-wayland-tray.desktop ||
 	fail "big-wm-tray: o autostart deve passar --autostart (respeita Removed)"
 sed -n '/^  Dock = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' |
-	grep -qF 'Dockapps=(wmclock,wmcpuload,wmmemload,wmnet,wmusic,wmpulsemixer,wmshutdown,"big-wm-tray");Launchers=();' ||
-	fail "State.plist: Dock com relógio, CPU, memória, rede, música, volume, desligar e a bandeja, sem lançadores"
+	grep -qF 'Dockapps=("big-wm-clock-calendar",wmcpuload,wmmemload,wmnet,wmusic,wmpulsemixer,wmshutdown,"big-wm-tray");Launchers=();' ||
+	fail "State.plist: Dock com Relógio e Calendário, CPU, memória, rede, música, volume, desligar e a bandeja, sem lançadores"
 # Clip: os olhos na primeira célula livre (0,1), os lançadores logo abaixo
 # (0,2 a 0,5) e os outros dockapps depois deles.
 sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' | grep -v '^//' |

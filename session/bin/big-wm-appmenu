@@ -121,6 +121,7 @@ def category_labels():
 # as letras querem dizer outra coisa: o wmusic vai sem -w).
 DOCKAPPS = (
     # Relógios e calendário
+    ("big-wm-clock-calendar", "big-wm-clock-calendar", N_("Clock, calendar and agenda"), "clock"),
     ("big-wm-clock", "wmclock", N_("Clock and calendar"), "clock"),
     ("wmCalClock", "wmCalClock", N_("Calendar and clock"), "clock"),
     ("wmtime", "wmtime", N_("Clock with date"), "clock"),

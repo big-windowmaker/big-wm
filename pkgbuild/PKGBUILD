@@ -158,6 +158,9 @@ package_big-wm-session() {
 		# Dock com abas e o controlador dele no Dock (logo acima da bandeja):
 		# pacote próprio (big-windowmaker/tabbed-dock).
 		'big-wm-tabbed-dock>=1:0.2.0'
+		# Relógio e Calendário no Dock (hora, agenda, lembretes, CalDAV);
+		# o wmclock fica para a volta (big-wm-dock-clock --undo).
+		'big-wm-clock-calendar>=0.1.0'
 		# Fontes bitmap do X usadas pelos dockapps; o xorg-mkfontscale gera o
 		# fonts.dir, sem o qual o servidor X não as encontra.
 		'xorg-fonts-misc' 'xorg-mkfontscale'

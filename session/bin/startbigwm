@@ -20,6 +20,9 @@ export DESKTOP_SESSION=big-wm
 big_wm_step 30 big-wm-monitors --restore
 
 big_wm_step 120 big-wm-firstrun x11
+# O Relógio e Calendário no lugar do wmclock (uma vez), ou a volta ao
+# wmclock pedida com big-wm-dock-clock --undo.
+[ -x /usr/bin/big-wm-clock-calendar ] && big_wm_step 30 /usr/lib/big-wm/big-wm-dock-clock x11
 # Volume (wmpulsemixer) e música (wmusic) logo abaixo da bandeja: uma vez
 # numa conta existente (o wmix dá lugar ao wmpulsemixer no mesmo lugar), e
 # a disposição recomendada quando pedida pelo menu Dockapps.

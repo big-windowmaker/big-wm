@@ -1,0 +1,224 @@
+#!/usr/bin/python3 -Is
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# O Relógio e Calendário (big-wm-clock-calendar: hora, data, próximo
+# compromisso e agenda) no lugar do wmclock, nas duas sessões. Contas novas
+# já vêm assim (WMState e State.plist padrão). Numa conta existente, uma vez
+# (marca em ~/.config/big-wm/migrations):
+#
+#   - X11: cada ladrilho do wmclock (Dock, Clip, gavetas, as listas do Dock
+#     por altura de tela) vira o Relógio e Calendário no mesmo lugar;
+#   - Wayland: o wmclock vira big-wm-clock-calendar nas listas do
+#     Dockapps.plist (Removed também: quem tirou o relógio continua sem) e
+#     em Dock.Dockapps do State.plist;
+#   - quem já tem o Relógio e Calendário fica como está.
+#
+# A volta (--undo) pede o wmclock de novo no próximo login: o Window Maker
+# regrava o WMState ao sair e o wlmaker o Dockapps.plist, então mexer neles
+# com a sessão aberta se perderia. No login, o Relógio e Calendário vira o
+# wmclock no mesmo lugar; no Wayland ele também entra na lista Removed, para
+# o big-wm-dockapps não iniciá-lo pelo padrão. A migração não volta depois.
+#
+#   big-wm-dock-clock x11 [WMState]
+#   big-wm-dock-clock wayland
+#   big-wm-dock-clock --undo
+#
+# Usa as funções do big-wm-dock-audio (listas do WMState, property list).
+
+import copy
+import os
+import re
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+_here = os.path.dirname(os.path.realpath(__file__))
+_path = os.environ.get("BIG_WM_DOCK_AUDIO") or os.path.join(_here, "big-wm-dock-audio")
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader("big_wm_dock_audio", _path)
+da = module_from_spec(spec_from_loader("big_wm_dock_audio", _loader))
+_loader.exec_module(da)
+_ = da._
+
+# X11: o WM_CLASS (instância.classe) e o comando de cada um; Wayland: o nome
+# do ladrilho (a instância).
+CLOCK = ("big-wm-clock-calendar.DockApp", "big-wm-clock-calendar")
+WMCLOCK = ("wmclock.WMClock", "big-wm-clock")
+W_CLOCK = "big-wm-clock-calendar"
+W_WMCLOCK = "wmclock"
+UNDO = os.path.join(da.CONFIG, "big-wm", "clock-calendar-undo")
+MARKS = {"x11": "clock-calendar-2026-12-x11", "wayland": "clock-calendar-2026-12-wayland"}
+
+COMMAND = re.compile(r'(?<![A-Za-z])Command\s*=\s*("(?:[^"\\]|\\.)*"|[^;\s]+)\s*;')
+
+
+def x11_layout(text, old, new):
+    """WMState com cada entrada old (nome, comando) trocada por new, no
+    mesmo lugar; None quando new já está lá ou não há old."""
+    entries = da.ENTRY_ALL(text)
+    if any(e.name == new[0] for e in entries):
+        return None
+    # WINGs: sem aspas só letras, números e . _ / + (o "-" pede aspas)
+    name = new[0] if re.fullmatch(r"[A-Za-z0-9._/+]+", new[0]) else f'"{new[0]}"'
+    edits = []
+    for e in entries:
+        if e.name == old[0]:
+            replaced = da.NAME.sub(f"Name = {name};", e.text, count=1)
+            edits.append((e.start, e.end, COMMAND.sub(f'Command = "{new[1]}";', replaced, count=1)))
+    return da.apply_edits(text, edits) if edits else None
+
+
+def x11(state, undo):
+    if not undo and os.path.exists(da.mark(MARKS["x11"])):
+        return 0
+    try:
+        with open(state, encoding="utf-8") as f:
+            text = f.read()
+    except FileNotFoundError:
+        text = None                     # conta nova: o padrão já vem assim
+    if text is not None:
+        old, new = (CLOCK, WMCLOCK) if undo else (WMCLOCK, CLOCK)
+        out = x11_layout(text, old, new)
+        if out is not None:
+            da.write_atomic(state, out)
+            da.log(f"Dock do X11: {old[1]} trocado por {new[1]}")
+    da.set_mark(MARKS["x11"])
+    if undo:
+        clear_undo("x11")
+    return 0
+
+
+def wayland_layout(doc, old, new, undo):
+    """Dockapps.plist com old trocado por new nas listas (ou None)."""
+    doc = copy.deepcopy(doc)
+    removed = doc.get("Removed") if isinstance(doc.get("Removed"), list) else []
+    placed = {k: v for k, v in doc.items() if isinstance(v, list) and k != "Removed"}
+    if any(new in v for v in placed.values()):
+        return None
+    if undo and old in removed:
+        return None                     # tirado pelo usuário: sem relógio
+    after = doc.get("AfterLaunchers") if isinstance(doc.get("AfterLaunchers"), dict) else {}
+    changed = False
+    for key, items in placed.items():
+        if old in items:
+            items[items.index(old)] = new
+            counts = after.get(key)
+            if isinstance(counts, dict) and old in counts:
+                counts[new] = counts.pop(old)
+            changed = True
+    if not undo:
+        if old in removed:              # quem tirou o relógio continua sem
+            removed[removed.index(old)] = new
+            changed = True
+        return doc if changed else None
+    # A volta: o big-wm-dockapps inicia o wmclock por estar posto e não o
+    # Relógio e Calendário, por estar em Removed.
+    if not changed:
+        doc.setdefault("Dock", []).append(new)
+    doc.setdefault("Removed", []).append(old)
+    return doc
+
+
+def state_plist_layout(text, old, new):
+    """Dock.Dockapps do State.plist com old trocado por new (ou None)."""
+    try:
+        doc = da.plist.loads(text, "wlmaker")
+    except da.plist.PlistError:
+        return None
+    dock = doc.get("Dock") if isinstance(doc, dict) else None
+    names = dock.get("Dockapps") if isinstance(dock, dict) else None
+    if not isinstance(names, list) or old not in names or new in names:
+        return None
+    # O padrão do big-wm (uma linha ou várias, com comentários): só o nome,
+    # na lista Dockapps do bloco Dock; fica o resto do arquivo.
+    block = re.search(r"^  Dock = \{\n(.*?)^  \}", text, re.MULTILINE | re.DOTALL)
+    items = block and re.search(r"Dockapps = \((.*?)\);", block.group(1), re.DOTALL)
+    if items:
+        start = block.start(1) + items.start(1)
+        token = re.compile(rf'(?<![\w"-])"?{re.escape(old)}"?(?![\w"-])')
+        for m in token.finditer(text, start, block.start(1) + items.end(1)):
+            if "//" not in text[text.rfind("\n", 0, m.start()) + 1:m.start()]:
+                return text[:m.start()] + da.quote(new) + text[m.end():]
+    # Regravado pelo wlmaker ou pelo big-wm-dock-settings (sem comentários).
+    names[names.index(old)] = new
+    return da.dumps(doc) + "\n"
+
+
+def wayland(undo):
+    if not undo and os.path.exists(da.mark(MARKS["wayland"])):
+        return 0
+    old, new = (W_CLOCK, W_WMCLOCK) if undo else (W_WMCLOCK, W_CLOCK)
+    wl = os.path.join(da.CONFIG, "wlmaker")
+    state = os.path.join(wl, "State.plist")
+    try:
+        with open(state, encoding="utf-8") as f:
+            text = f.read()
+        out = state_plist_layout(text, old, new)
+        if out is not None:
+            da.write_atomic(state, out)
+            da.log(f"State.plist do wlmaker: {old} trocado por {new} no Dock.Dockapps")
+    except FileNotFoundError:
+        pass
+    dockapps = os.path.join(wl, "Dockapps.plist")
+    try:
+        with open(dockapps, encoding="utf-8") as f:
+            doc = da.plist.loads(f.read(), "wlmaker")
+    except FileNotFoundError:
+        doc = {} if undo else None      # a volta grava um Dockapps.plist novo
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        # Sem marca: tenta de novo no próximo login.
+        da.log(f"{dockapps} ilegível ({e}): fica como está")
+        return 0
+    if doc is not None and not isinstance(doc, dict):
+        da.log(f"{dockapps} não é um dicionário: fica como está")
+        return 0
+    if doc is not None:
+        out = wayland_layout(doc, old, new, undo)
+        if out is not None:
+            os.makedirs(wl, exist_ok=True)
+            da.write_atomic(dockapps, da.dumps(out) + "\n")
+            da.log(f"Dock do wlmaker: {old} trocado por {new}")
+    da.set_mark(MARKS["wayland"])
+    if undo:
+        clear_undo("wayland")
+    return 0
+
+
+def undo_requests():
+    try:
+        with open(UNDO, encoding="utf-8") as f:
+            return [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def clear_undo(session):
+    rest = [s for s in undo_requests() if s != session]
+    if rest:
+        da.write_atomic(UNDO, "\n".join(rest) + "\n")
+    else:
+        os.unlink(UNDO)
+
+
+def request_undo():
+    os.makedirs(os.path.dirname(UNDO), exist_ok=True)
+    with open(UNDO, "w", encoding="utf-8") as f:
+        f.write("x11\nwayland\n")
+    print(_("The classic clock (wmclock) will be back in the Dock at the next login."))
+    return 0
+
+
+def main(argv):
+    if len(argv) >= 2 and argv[1] == "--undo":
+        return request_undo()
+    if len(argv) >= 2 and argv[1] == "x11":
+        state = argv[2] if len(argv) > 2 else os.path.join(da.GNUSTEP, "Defaults", "WMState")
+        return x11(state, "x11" in undo_requests())
+    if len(argv) >= 2 and argv[1] == "wayland":
+        return wayland("wayland" in undo_requests())
+    print("uso: big-wm-dock-clock x11 [WMState] | wayland | --undo", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -29,6 +29,7 @@ session/lockscreen/big-wm-lockscreen.c
 session/lockscreen/gtklock-keyboard.c
 session/mic-tray/big-wm-mic-tray.c
 session/lib/big-wm-dock-audio
+session/lib/big-wm-dock-clock
 session/notifications/main.c
 session/notifications/server.c
 session/notifications/sni.c

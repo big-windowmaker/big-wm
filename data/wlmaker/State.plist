@@ -19,7 +19,7 @@
     // PulseAudio/PipeWire), desligar e, por último, a bandeja
     // (big-wm-tray, no lugar do wmsystemtray). Os lançadores ficam no Clip.
     Dockapps = (
-      wmclock,
+      "big-wm-clock-calendar",
       wmcpuload,
       wmmemload,
       wmnet,

@@ -265,7 +265,7 @@ padrão). Dockapps padrão, de cima para baixo:
 
 | Dockapp | Função | X11 | Wayland |
 |---|---|---|---|
-| `wmclock` (`big-wm-clock`) | relógio com mês e dia da semana no idioma da sessão | ✅ | ✅ |
+| `big-wm-clock-calendar` | Relógio e Calendário: hora, data, próximo compromisso, agenda e lembretes; abre o calendário (local, ICS e CalDAV). O `wmclock` volta com `/usr/lib/big-wm/big-wm-dock-clock --undo` | ✅ | ✅ |
 | `big-wm-tabbed-dock-dockapp` | controlador do Dock com Abas: alinhamento, borda, monitor | ✅ | ✅ |
 | bandeja | `wmsystemtray` no X11, `big-wm-tray` no Wayland, com paginação | ✅ | ✅ |
 | `wmpulsemixer` | volume da saída e do microfone (PulseAudio/PipeWire) | ✅ | ✅ |
@@ -277,7 +277,7 @@ padrão). Dockapps padrão, de cima para baixo:
 
 No Wayland, a ordem padrão de uma conta nova é: Clip com `wlmeyes`,
 navegador, arquivos, terminal, aplicativos (`rofi`), `wmcliphist`,
-`wmake-zones-wl` e o controlador do Dock com Abas; Dock com `wmclock`,
+`wmake-zones-wl` e o controlador do Dock com Abas; Dock com `big-wm-clock-calendar`,
 `wmcpuload`, `wmmemload`, `wmnet`, `wmusic`, `wmpulsemixer`, `wmshutdown` e
 a bandeja. Soltar um ícone em cima de outro, no Dock ou no Clip, põe o ícone
 ali e empurra os de baixo uma posição (wlmaker `-11`).
@@ -543,7 +543,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Captura de tela, Ctrl+Alt+Esc e área de transferência | `scrot` `xorg-xkill` `xsel` `sqlite` |
 | Scripts Python | `python` `python-gobject` `python-cairo` `gtk3` `gdk-pixbuf2` `pango` `libx11` |
 | Modo claro/escuro e aparência NeXTSTEP | `glib2` `gtk-nocsd` `kvantum` `qtstep-kvantum` `onestepback-gtk-theme` `retrothemes-firefox` |
-| Dockapps padrão | `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
+| Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
 | Som e fontes dos dockapps | `alsa-lib` `alsa-utils` `xorg-fonts-misc` `xorg-mkfontscale` |
 
 Opcionais: `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,

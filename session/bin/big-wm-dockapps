@@ -37,7 +37,7 @@ program_of() {
 # Dockapps do X11 (programas): só com o XWayland. Os do catálogo do menu
 # (big-wm-appmenu, XWAYLAND_DOCKAPPS), que inclui os do padrão; o teste
 # confere as duas listas. Cada nome entre espaços: o case procura " nome ".
-x11_programs=" big-wm-tabbed-dock-dockapp wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist"
+x11_programs=" big-wm-tabbed-dock-dockapp big-wm-clock-calendar wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist"
 x11_programs+=" wmshutdown wmcube wmfsm wmglobe wmgtemp wmCalClock wmtime wmclockmon wmtz pclock minicontrol"
 x11_programs+=" wmcpufreq wmmon wmtop wmwifi wmbattery wmapmload wmusic wmweather wmsun wmmoonclock wmcalc"
 x11_programs+=" minidock wmudmount mount.app big-keyboard-dockapp "
@@ -68,7 +68,7 @@ first_available() {
 # música padrão no clique duplo do visor.
 # O controlador do Dock com Abas (X11, pelo XWayland; o menu dele no wlmaker
 # vem do Dockapps.d).
-groups=(big-wm-tabbed-dock-dockapp "big-wm-clock|wlmcalclock|wlmclock" "wmpulsemixer -w|big-wm-mixer|wlmmixer"
+groups=(big-wm-tabbed-dock-dockapp "big-wm-clock-calendar|big-wm-clock|wlmcalclock|wlmclock" "wmpulsemixer -w|big-wm-mixer|wlmmixer"
 	'wmusic -c "big-wm-open music"'
 	"wmcpuload|wlmcpugraph" "wmmemload|wlmmemgraph" "wmnet -w|wlmnetgraph"
 	wmake-zones-wl wmcliphist wmshutdown "wlmeyes --dockapp")
@@ -157,8 +157,11 @@ for line in "${state[@]}"; do
 	# não roda ao lado do dockapp do X11 que o substituiu).
 	known=0
 	mapfile -t same < <(same_function "$name")
+	# Um tirado do Dock (Removed) não conta: o posto é o que o usuário
+	# escolheu para a função.
 	for app in "${apps[@]}"; do
 		p=$(program_of "${app%% *}")
+		grep -qxF -- "$p" <<<"$removed" && continue
 		[ "$p" = "$name" ] && known=1
 		case $x11_programs in *" $p "*)
 			for s in "${same[@]}"; do [ "$p" = "$s" ] && known=1; done ;;

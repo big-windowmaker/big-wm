@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-11 05:51-0300\n"
+"POT-Creation-Date: 2026-12-11 19:34-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -233,7 +233,7 @@ msgstr "Aplicativos web"
 msgid "Internet"
 msgstr "Internet"
 
-#: session/bin/big-wm-appmenu:105 session/bin/big-wm-appmenu:179
+#: session/bin/big-wm-appmenu:105 session/bin/big-wm-appmenu:180
 #: session/bin/big-wm-doctor:504
 msgid "System"
 msgstr "Sistema"
@@ -247,254 +247,258 @@ msgid "Other"
 msgstr "Outros"
 
 #: session/bin/big-wm-appmenu:124
+msgid "Clock, calendar and agenda"
+msgstr "Relógio, calendário e agenda"
+
+#: session/bin/big-wm-appmenu:125
 msgid "Clock and calendar"
 msgstr "Relógio e calendário"
 
-#: session/bin/big-wm-appmenu:125
+#: session/bin/big-wm-appmenu:126
 msgid "Calendar and clock"
 msgstr "Calendário e relógio"
 
-#: session/bin/big-wm-appmenu:126
+#: session/bin/big-wm-appmenu:127
 msgid "Clock with date"
 msgstr "Relógio com data"
 
-#: session/bin/big-wm-appmenu:127
+#: session/bin/big-wm-appmenu:128
 msgid "Clock with alarms"
 msgstr "Relógio com alarmes"
 
-#: session/bin/big-wm-appmenu:128
+#: session/bin/big-wm-appmenu:129
 msgid "World clock"
 msgstr "Relógio mundial"
 
-#: session/bin/big-wm-appmenu:129
+#: session/bin/big-wm-appmenu:130
 msgid "Analog clock"
 msgstr "Relógio analógico"
 
-#: session/bin/big-wm-appmenu:130
+#: session/bin/big-wm-appmenu:131
 msgid "Clock, WPrefs and shutdown"
 msgstr "Relógio, WPrefs e desligar"
 
-#: session/bin/big-wm-appmenu:132 session/bin/big-wm-appmenu:217
+#: session/bin/big-wm-appmenu:133 session/bin/big-wm-appmenu:218
 msgid "CPU usage"
 msgstr "Uso da CPU"
 
-#: session/bin/big-wm-appmenu:133
+#: session/bin/big-wm-appmenu:134
 msgid "3D CPU cube"
 msgstr "Cubo 3D da CPU"
 
-#: session/bin/big-wm-appmenu:134
+#: session/bin/big-wm-appmenu:135
 msgid "CPU frequency"
 msgstr "Frequência da CPU"
 
-#: session/bin/big-wm-appmenu:135
+#: session/bin/big-wm-appmenu:136
 msgid "CPU, disk and memory"
 msgstr "CPU, disco e memória"
 
-#: session/bin/big-wm-appmenu:136
+#: session/bin/big-wm-appmenu:137
 msgid "Busiest processes"
 msgstr "Processos mais ativos"
 
-#: session/bin/big-wm-appmenu:137
+#: session/bin/big-wm-appmenu:138
 msgid "Memory and swap"
 msgstr "Memória e swap"
 
-#: session/bin/big-wm-appmenu:138
+#: session/bin/big-wm-appmenu:139
 msgid "Filesystem usage"
 msgstr "Uso dos discos"
 
-#: session/bin/big-wm-appmenu:139
+#: session/bin/big-wm-appmenu:140
 msgid "Temperature"
 msgstr "Temperatura"
 
-#: session/bin/big-wm-appmenu:141 session/bin/big-wm-appmenu:219
+#: session/bin/big-wm-appmenu:142 session/bin/big-wm-appmenu:220
 msgid "Network traffic"
 msgstr "Tráfego de rede"
 
-#: session/bin/big-wm-appmenu:142
+#: session/bin/big-wm-appmenu:143
 msgid "Wi-Fi signal"
 msgstr "Sinal do Wi-Fi"
 
-#: session/bin/big-wm-appmenu:143 session/bin/big-wm-appmenu:220
+#: session/bin/big-wm-appmenu:144 session/bin/big-wm-appmenu:221
 msgid "Battery"
 msgstr "Bateria"
 
-#: session/bin/big-wm-appmenu:144
+#: session/bin/big-wm-appmenu:145
 msgid "Battery (LCD display)"
 msgstr "Bateria (visor LCD)"
 
-#: session/bin/big-wm-appmenu:146
+#: session/bin/big-wm-appmenu:147
 msgid "Volume and microphone"
 msgstr "Volume e microfone"
 
-#: session/bin/big-wm-appmenu:147
+#: session/bin/big-wm-appmenu:148
 msgid "Volume"
 msgstr "Volume"
 
-#: session/bin/big-wm-appmenu:148
+#: session/bin/big-wm-appmenu:149
 msgid "Music player control"
 msgstr "Controle de música"
 
-#: session/bin/big-wm-appmenu:151
+#: session/bin/big-wm-appmenu:152
 msgid "Weather"
 msgstr "Clima"
 
-#: session/bin/big-wm-appmenu:153
+#: session/bin/big-wm-appmenu:154
 msgid "Sunrise and sunset"
 msgstr "Nascer e pôr do sol"
 
-#: session/bin/big-wm-appmenu:154
+#: session/bin/big-wm-appmenu:155
 msgid "Moon phase"
 msgstr "Fase da lua"
 
-#: session/bin/big-wm-appmenu:155
+#: session/bin/big-wm-appmenu:156
 msgid "Earth globe"
 msgstr "Globo terrestre"
 
-#: session/bin/big-wm-appmenu:157 session/bin/big-wm-appmenu:223
+#: session/bin/big-wm-appmenu:158 session/bin/big-wm-appmenu:224
 msgid "System tray"
 msgstr "Bandeja do sistema"
 
-#: session/bin/big-wm-appmenu:158
+#: session/bin/big-wm-appmenu:159
 msgid "Tabbed Dock controller"
 msgstr "Controlador do Dock com Abas"
 
-#: session/bin/big-wm-appmenu:159
+#: session/bin/big-wm-appmenu:160
 msgid "Clipboard history"
 msgstr "Histórico da área de transferência"
 
-#: session/bin/big-wm-appmenu:160
+#: session/bin/big-wm-appmenu:161
 msgid "Calculator"
 msgstr "Calculadora"
 
-#: session/bin/big-wm-appmenu:161
+#: session/bin/big-wm-appmenu:162
 msgid "Workspace pager"
 msgstr "Áreas de trabalho"
 
-#: session/bin/big-wm-appmenu:162
+#: session/bin/big-wm-appmenu:163
 msgid "4-button launcher"
 msgstr "Lançador de 4 botões"
 
-#: session/bin/big-wm-appmenu:163
+#: session/bin/big-wm-appmenu:164
 msgid "Disks and USB drives"
 msgstr "Discos e pendrives"
 
-#: session/bin/big-wm-appmenu:164
+#: session/bin/big-wm-appmenu:165
 msgid "Mount fstab partitions"
 msgstr "Montar partições do fstab"
 
-#: session/bin/big-wm-appmenu:165
+#: session/bin/big-wm-appmenu:166
 msgid "Shut down and restart"
 msgstr "Desligar e reiniciar"
 
-#: session/bin/big-wm-appmenu:166 session/bin/big-wm-appmenu:224
+#: session/bin/big-wm-appmenu:167 session/bin/big-wm-appmenu:225
 msgid "Window organization"
 msgstr "Organização de janelas"
 
-#: session/bin/big-wm-appmenu:169
+#: session/bin/big-wm-appmenu:170
 msgid "On-screen keyboard and gamepad"
 msgstr "Teclado e controle na tela"
 
-#: session/bin/big-wm-appmenu:172 session/bin/big-wm-appmenu:228
+#: session/bin/big-wm-appmenu:173 session/bin/big-wm-appmenu:229
 msgid "Eyes that follow the pointer"
 msgstr "Olhos que seguem o ponteiro"
 
-#: session/bin/big-wm-appmenu:178
+#: session/bin/big-wm-appmenu:179
 msgid "Clocks and calendar"
 msgstr "Relógios e calendário"
 
-#: session/bin/big-wm-appmenu:180
+#: session/bin/big-wm-appmenu:181
 msgid "Network and power"
 msgstr "Rede e energia"
 
-#: session/bin/big-wm-appmenu:181
+#: session/bin/big-wm-appmenu:182
 msgid "Sound and music"
 msgstr "Som e música"
 
-#: session/bin/big-wm-appmenu:182
+#: session/bin/big-wm-appmenu:183
 msgid "Weather and sky"
 msgstr "Clima e céu"
 
-#: session/bin/big-wm-appmenu:183
+#: session/bin/big-wm-appmenu:184
 msgid "Tools"
 msgstr "Ferramentas"
 
-#: session/bin/big-wm-appmenu:184
+#: session/bin/big-wm-appmenu:185
 msgid "Fun"
 msgstr "Diversão"
 
-#: session/bin/big-wm-appmenu:216
+#: session/bin/big-wm-appmenu:217
 msgid "Clock"
 msgstr "Relógio"
 
-#: session/bin/big-wm-appmenu:218
+#: session/bin/big-wm-appmenu:219
 msgid "Memory"
 msgstr "Memória"
 
-#: session/bin/big-wm-appmenu:303
+#: session/bin/big-wm-appmenu:304
 msgid "No dockapps installed"
 msgstr "Nenhum dockapp instalado"
 
-#: session/bin/big-wm-appmenu:308
+#: session/bin/big-wm-appmenu:309
 msgid "Restore volume and music in the Dock"
 msgstr "Restaurar volume e música no Dock"
 
-#: session/bin/big-wm-appmenu:312
+#: session/bin/big-wm-appmenu:313
 msgid "About X11 dockapps"
 msgstr "Sobre os dockapps do X11"
 
-#: session/bin/big-wm-appmenu:328
+#: session/bin/big-wm-appmenu:329
 #, python-format
 msgid ""
 "Without XWayland, X11 dockapps stay in the Window Maker (X11) session: %s."
 msgstr ""
 "Sem o XWayland, os dockapps do X11 ficam só na sessão Window Maker (X11): %s."
 
-#: session/bin/big-wm-appmenu:335
+#: session/bin/big-wm-appmenu:336
 msgid "wlmaker's workspaces do not reach X11 programs"
 msgstr "as áreas de trabalho do wlmaker não chegam aos programas do X11"
 
-#: session/bin/big-wm-appmenu:338
+#: session/bin/big-wm-appmenu:339
 #, python-format
 msgid "Here these have a Wayland equivalent, or stay on X11: %s."
 msgstr "Aqui, estes têm equivalente no Wayland ou ficam só no X11: %s."
 
-#: session/bin/big-wm-appmenu:339
+#: session/bin/big-wm-appmenu:340
 msgid "The other X11 ones run on XWayland."
 msgstr "Os outros do X11 rodam pelo XWayland."
 
-#: session/bin/big-wm-appmenu:443
+#: session/bin/big-wm-appmenu:444
 msgid "Icon sets"
 msgstr "Conjuntos de ícones"
 
-#: session/bin/big-wm-appmenu:451
+#: session/bin/big-wm-appmenu:452
 msgid "No icon themes installed"
 msgstr "Nenhum tema de ícones instalado"
 
-#: session/bin/big-wm-appmenu:462 session/bin/big-wm-wallpaper:131
+#: session/bin/big-wm-appmenu:463 session/bin/big-wm-wallpaper:131
 msgid "Wallpapers"
 msgstr "Papéis de parede"
 
-#: session/bin/big-wm-appmenu:625
+#: session/bin/big-wm-appmenu:626
 msgid "Recent Applications"
 msgstr "Aplicativos Recentes"
 
-#: session/bin/big-wm-appmenu:626
+#: session/bin/big-wm-appmenu:627
 msgid "Files and Folders"
 msgstr "Arquivos e Pastas"
 
-#: session/bin/big-wm-appmenu:627
+#: session/bin/big-wm-appmenu:628
 msgid "Clear recent applications"
 msgstr "Limpar aplicativos recentes"
 
-#: session/bin/big-wm-appmenu:628
+#: session/bin/big-wm-appmenu:629
 msgid "Stop remembering recent items"
 msgstr "Parar de lembrar itens recentes"
 
-#: session/bin/big-wm-appmenu:630
+#: session/bin/big-wm-appmenu:631
 msgid "Remember recent items"
 msgstr "Lembrar itens recentes"
 
-#: session/bin/big-wm-appmenu:631
+#: session/bin/big-wm-appmenu:632
 msgid "Recent"
 msgstr "Recentes"
 
@@ -1973,6 +1977,10 @@ msgstr "O volume e a música voltam ao lugar padrão no Dock na próxima sessão
 #: session/lib/big-wm-dock-audio:568
 msgid "Volume and music in the Dock"
 msgstr "Volume e música no Dock"
+
+#: session/lib/big-wm-dock-clock:198
+msgid "The classic clock (wmclock) will be back in the Dock at the next login."
+msgstr "O relógio clássico (wmclock) volta ao Dock na próxima sessão."
 
 #: session/bin/big-wm-compositor:46 session/bin/big-wm-compositor:61
 #: session/bin/big-wm-compositor:78 session/bin/big-wm-compositor:85
