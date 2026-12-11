@@ -320,7 +320,7 @@ pot:
 		*) case $$(head -n1 "$$f") in *python*) py="$$py $$f" ;; *) sh="$$sh $$f" ;; esac ;; \
 		esac; \
 	done; \
-	$(XGETTEXT) --package-name=big-wm -o $(POT) -L Python -k_ -kN_ -kngettext:1,2 $$py; \
+	$(XGETTEXT) --package-name=big-wm -o $(POT) -L Python -k_ -kN_ -kngettext:1,2 -kpgettext:1c,2 $$py; \
 	$(XGETTEXT) --package-name=big-wm -o $(POT) -j -L Shell -k_t -k_t_layout $$sh; \
 	$(XGETTEXT) --package-name=big-wm -o $(POT) -j -L C -k_ -kN_ $$c
 	@# O welcome guarda o POT sem posições (e o pt_BR.po sem quebra de linha).

@@ -118,8 +118,8 @@ package_big-wm-session() {
 		# Histórico da área de transferência (big-wm-clipboard): o xsel
 		# mantém o item escolhido depois que a janela fecha (X11); o dockapp
 		# wmcliphist grava as cópias do X11 e mostra os mesmos favoritos
-		# (14: a última cópia volta certa, nunca um favorito)
-		'xsel' 'wmcliphist>=20260412-15'
+		# (16: modo privado no menu; imagem, arquivos e HTML do X11)
+		'xsel' 'wmcliphist>=20260412-16'
 		# big-wm-appmenu e as preferências da tela de bloqueio (Python, GTK 3);
 		# GdkPixbuf e Pango pelo gi (appmenu, lock-settings, launcher, clipboard)
 		'python' 'python-gobject' 'python-cairo' 'gdk-pixbuf2' 'pango'
@@ -170,6 +170,9 @@ package_big-wm-session() {
 		'spectacle: Print, Alt+Print e Shift+Print abrem o Spectacle (sem ele, o scrot grava direto)'
 		'xfce4-taskmanager: Gerenciador de tarefas (Ctrl+Shift+Esc; sem ele, o htop no terminal)'
 		'picom: sombras e transições suaves (compositor X11)'
+		'qrencode: Área de transferência > Código QR (feito no computador, sem rede)'
+		'gtksourceview4: Área de transferência > Editar com cores de sintaxe'
+		'xdotool: Área de transferência > Ctrl+Enter cola o item no X11'
 		'xf86-video-intel: placas Intel Gen4 (GMA X3000/4500) sem travar a GPU (big-wm-intel-gen4)'
 		# Menu Configurações (big-wm-menu-migrate: cada item entra num menu
 		# existente só com o programa instalado)

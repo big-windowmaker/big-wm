@@ -2164,6 +2164,104 @@ PATH="$cbt/bin:$PATH" WAYLAND_DISPLAY=wayland-8 CLIPBOARD_STATE=nil cb --store <
 PATH="$cbt/bin:$PATH" WAYLAND_DISPLAY=wayland-9 XDG_SESSION_TYPE=wayland cb --watch </dev/null || :
 [ -z "$(gone)" ] || fail "big-wm-clipboard: o watcher novo devolveu a cópia de um watcher anterior"
 pass "big-wm-clipboard (histórico, favoritos, limites, privacidade, banco corrompido, --copy, última cópia)"
+# Imagem, arquivos e HTML no Wayland: os tipos vêm do wl-paste --list-types
+# e cada formato do wl-paste --type; a imagem copiada volta quando o
+# aplicativo fecha, como o texto. Nada com a marca de senha, nada no modo
+# privado; favoritos e fixados fora dos limites de itens e de espaço.
+rm -rf "$cbt"
+mkdir -p "$cbt/rt" "$cbt/cfg/big-wm" "$cbt/bin" "$cbt/fmt"
+cat >"$cbt/bin/wl-paste" <<EOF
+#!/bin/sh
+case "\$1" in
+--list-types) [ -s "$cbt/types" ] && cat "$cbt/types" ;;
+--no-newline) f="$cbt/fmt/\$(printf %s "\$3" | tr / _)"; [ -e "\$f" ] && cat "\$f" ;;
+*) exit 1 ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >"%s/args"; cat >"%s/copied"\n' "$cbt" "$cbt" >"$cbt/bin/wl-copy"
+chmod +x "$cbt/bin/wl-paste" "$cbt/bin/wl-copy"
+cbsql() { python3 -I -c 'import sqlite3, sys
+for row in sqlite3.connect(sys.argv[1]).execute(sys.argv[2]):
+    print("|".join(map(str, row)))' "$cbt/data/big-wm/clipboard.db" "$1"; }
+python3 -I -c 'import struct, sys, zlib
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = b"".join(b"\0" + b"\xff\x00\x00" * 3 for _ in range(2))
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 3, 2, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))' >"$cbt/fmt/image_png"
+printf 'image/png\n' >"$cbt/types"
+wcb data <"$cbt/fmt/image_png"
+[ "$(cbsql "SELECT kind, detail, text FROM items")" = "image|3×2|" ] &&
+	[ "$(cbsql "SELECT group_concat(mime, ' ') FROM (SELECT mime FROM formats ORDER BY mime)")" = "image/png x-big-wm/thumbnail" ] &&
+	[ -z "$(cbdump)" ] || fail "big-wm-clipboard: imagem copiada no Wayland (tipo, tamanho, miniatura, fora do --dump)"
+: >"$cbt/types"
+[ "$(gone | cmp - "$cbt/fmt/image_png" && cat "$cbt/args")" = "--type image/png" ] ||
+	fail "big-wm-clipboard: aplicativo fechou e a imagem copiada não voltou (wl-copy --type image/png)"
+printf 'not an image' >"$cbt/fmt/image_png"
+printf 'image/png\n' >"$cbt/types"
+wcb data <"$cbt/fmt/image_png"
+[ "$(cbsql "SELECT count(*) FROM items")" = 1 ] || fail "big-wm-clipboard: gravou uma imagem que não abre"
+printf 'x-special/gnome-copied-files\ntext/uri-list\ntext/plain;charset=utf-8\n' >"$cbt/types"
+printf 'copy\nfile:///tmp/a%%20b.txt' >"$cbt/fmt/x-special_gnome-copied-files"
+printf 'file:///tmp/a%%20b.txt\r\n' >"$cbt/fmt/text_uri-list"
+printf '/tmp/a b.txt' | wcb data
+[ "$(cbsql "SELECT kind, detail, (SELECT count(*) FROM formats WHERE item = items.id) FROM items WHERE text = '/tmp/a b.txt'")" = "files|1|2" ] ||
+	fail "big-wm-clipboard: arquivos copiados no Wayland (tipo e os dois formatos de arquivos)"
+rm -f "$cbt/fmt/"*
+printf 'text/html\ntext/plain;charset=utf-8\n' >"$cbt/types"
+printf '<b>Olá</b>' >"$cbt/fmt/text_html"
+printf 'Olá' >"$cbt/fmt/text_plain;charset=utf-8"
+# O wl-paste --watch passa o primeiro tipo text/* oferecido: o HTML.
+wcb data <"$cbt/fmt/text_html"
+[ "$(cbsql "SELECT kind, (SELECT CAST(data AS TEXT) FROM formats WHERE item = items.id AND mime = 'text/html') FROM items WHERE text = 'Olá'")" = "text|<b>Olá</b>" ] ||
+	fail "big-wm-clipboard: o HTML de uma cópia formatada não foi guardado"
+printf 'text/plain;charset=utf-8\nx-kde-passwordManagerHint\n' >"$cbt/types"
+printf 'segredo' | wcb data
+cbsql "SELECT text FROM items" | grep -q segredo && fail "big-wm-clipboard: gravou um texto com a marca de senha"
+: >"$cbt/types"
+cb --private on && [ "$(cb --private status)" = on ] && [ -e "$cbt/rt/big-wm/clipboard-private" ] ||
+	fail "big-wm-clipboard --private on"
+printf 'privado' | wcb data
+printf 'privado' | cb --store
+cbsql "SELECT text FROM items" | grep -q privado && fail "big-wm-clipboard: gravou no modo privado"
+[ -z "$(gone)" ] || fail "big-wm-clipboard: no modo privado devolveu uma cópia anterior por cima da privada"
+cb --private toggle && [ "$(cb --private status)" = off ] || fail "big-wm-clipboard --private toggle"
+python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("UPDATE items SET pinned = 1 WHERE text = ?", ("Olá",)); d.commit()' \
+	"$cbt/data/big-wm/clipboard.db"
+printf 'limit=10\nmax_kib=1024\nstorage_mib=1\n' >"$cbt/cfg/big-wm/clipboard.conf"
+for i in $(seq 20); do printf 'n%s' "$i" | cb --store; done
+cbdump | grep -qx FOlá && [ "$(cbsql "SELECT count(*) FROM items WHERE pinned = 0 AND favorite = 0")" = 10 ] ||
+	fail "big-wm-clipboard: limite de itens apagou um fixado ou deixou demais"
+for i in 1 2 3; do head -c 400000 /dev/zero | tr '\0' "$i" | cb --store; done
+[ "$(cbsql "SELECT count(*) FROM items WHERE size > 300000")" = 2 ] && cbdump | grep -q '^FOlá$' ||
+	fail "big-wm-clipboard: limite de espaço (os mais antigos saem, o fixado fica)"
+# O wl-paste --watch tira o tipo da extensão quando a saída é um arquivo
+# (o log da sessão) e então não vê as imagens copiadas.
+mkdir -p "$cbt/bin2"
+printf '#!/bin/sh\nreadlink /proc/$$/fd/1 >"%s/watch-out"\n' "$cbt" >"$cbt/bin2/wl-paste"
+chmod +x "$cbt/bin2/wl-paste"
+PATH="$cbt/bin2:$PATH" WAYLAND_DISPLAY=wayland-9 XDG_SESSION_TYPE=wayland cb --watch >"$cbt/session.log"
+[ "$(cat "$cbt/watch-out")" = /dev/null ] ||
+	fail "big-wm-clipboard --watch: o wl-paste escreve no log da sessão e deixa de ver as imagens"
+rm -rf "$cbt"
+# Banco da versão 1 (só texto): os itens e favoritos continuam, com o tipo de
+# cada um, e o banco passa à versão 2.
+mkdir -p "$cbt/rt" "$cbt/data/big-wm"
+python3 -I -c 'import hashlib, sqlite3, sys
+d = sqlite3.connect(sys.argv[1])
+d.executescript("""CREATE TABLE items (id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, text TEXT NOT NULL,
+    created REAL NOT NULL, used REAL NOT NULL, favorite INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX items_used ON items (favorite, used); PRAGMA user_version = 1;""")
+for i, (text, fav) in enumerate((("https://example.com/a", 1), ("def f(x):\n    return x\nimport os", 0), ("texto", 0))):
+    d.execute("INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)",
+              (hashlib.sha256(text.encode()).hexdigest(), text, i, i, fav))
+d.commit()' "$cbt/data/big-wm/clipboard.db"
+printf 'novo' | cb --store
+[ "$(cbsql "PRAGMA user_version")" = 2 ] &&
+	[ "$(cbsql "SELECT kind, detail, favorite FROM items ORDER BY id" | tr '\n' ' ')" = "link|example.com|1 code|Python|0 text||0 text||0 " ] ||
+	fail "big-wm-clipboard: migração do banco da versão 1 ($(cbsql "SELECT kind, detail, favorite FROM items ORDER BY id" | tr '\n' ' '))"
+rm -rf "$cbt"
+pass "big-wm-clipboard (imagem, arquivos, HTML, senha, modo privado, fixados, limite de espaço, migração)"
 # A janela (Super+V) num Xvfb: menu do botão direito (Copiar, Adicionar aos
 # favoritos/Remover dos favoritos, Excluir), a estrela e a janela que
 # acompanha o banco (o wmcliphist o muda com ela aberta).

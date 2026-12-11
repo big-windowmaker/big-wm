@@ -4,45 +4,59 @@
 # Histórico da área de transferência do Big WindowMaker, o mesmo nas duas
 # sessões: um banco SQLite em ~/.local/share/big-wm/clipboard.db (0600).
 #
-#   big-wm-clipboard               janela com busca, Histórico e Favoritos
-#                                  (Super+V)
+#   big-wm-clipboard               janela com busca, filtros, favoritos e
+#                                  itens fixados (Super+V)
 #   big-wm-clipboard --watch       grava o que é copiado: no Wayland, o
 #                                  wl-paste --watch (data-control do
 #                                  wlmaker); no X11 é o dockapp wmcliphist
 #                                  quem grava
-#   big-wm-clipboard --store       grava o texto da entrada padrão (vindo
-#                                  do wl-paste --watch, avisa o wmcliphist);
-#                                  quando o aplicativo que copiou fecha
-#                                  (CLIPBOARD_STATE=nil), devolve a última
-#                                  cópia, se ela era texto
+#   big-wm-clipboard --store       grava a cópia: o texto da entrada padrão
+#                                  (do wl-paste --watch ou do wmcliphist) e,
+#                                  no Wayland, imagem, arquivos e HTML pelo
+#                                  wl-paste --type; quando o aplicativo que
+#                                  copiou fecha (CLIPBOARD_STATE=nil),
+#                                  devolve a última cópia (texto ou imagem)
+#   big-wm-clipboard --capture     grava a cópia do X11 com imagem, arquivos
+#                                  ou HTML (o wmcliphist chama; o texto
+#                                  sozinho ele mesmo grava)
 #   big-wm-clipboard --copy        põe o texto da entrada padrão na área de
 #                                  transferência da sessão (no Wayland, o
 #                                  wmcliphist usa ao escolher um item)
 #   big-wm-clipboard --favorite on|off   marca o texto da entrada padrão
 #   big-wm-clipboard --delete      apaga o texto da entrada padrão
-#   big-wm-clipboard --dump N      os favoritos e os N itens mais recentes,
-#                                  do mais recente ao mais antigo, para o
-#                                  wmcliphist: "F" ou "H", o texto e um NUL
+#   big-wm-clipboard --dump N      os favoritos, os fixados e os N itens com
+#                                  texto mais recentes, do mais recente ao
+#                                  mais antigo, para o wmcliphist: "F" ou
+#                                  "H", o texto e um NUL
+#   big-wm-clipboard --private on|off|toggle|status
+#                                  modo privado: nada copiado é gravado até
+#                                  desligar ou a sessão acabar
 #   big-wm-clipboard --clear [history|all]
 #
 # Preferências em ~/.config/big-wm/clipboard.conf (pela janela):
-#   capture=true   grava o que é copiado
-#   persist=true   o histórico sobrevive a reinícios; com false fica em
-#                  $XDG_RUNTIME_DIR (memória) e some ao sair da sessão
-#   limit=200      itens no histórico (os favoritos não contam)
-#   days=0         apaga itens com mais de N dias (0: nunca)
-#   max_kib=256    itens maiores não são gravados
+#   capture=true      grava o que é copiado
+#   persist=true      o histórico sobrevive a reinícios; com false fica em
+#                     $XDG_RUNTIME_DIR (memória) e some ao sair da sessão
+#   limit=200         itens no histórico (favoritos e fixados não contam)
+#   days=0            apaga itens com mais de N dias (0: nunca)
+#   max_kib=256       textos (e o HTML deles) maiores não são gravados
+#   image_mib=16      imagens maiores não são gravadas
+#   storage_mib=256   espaço do histórico; os mais antigos saem antes
+#   sort, order       coluna e sentido da ordem na janela
 #
 # Nunca grava: conteúdo marcado como senha pelo gerenciador de senhas
 # (x-kde-passwordManagerHint, como o KeePassXC faz; no Wayland o wl-paste
-# avisa com CLIPBOARD_STATE=sensitive, no X11 o wmcliphist confere),
-# conteúdo que não é texto, texto só com espaços. O conteúdo nunca vai para
-# logs nem para a linha de comando de outros processos.
+# avisa com CLIPBOARD_STATE=sensitive, no X11 o wmcliphist e o --capture
+# conferem), nada no modo privado, texto só com espaços. O conteúdo nunca
+# vai para logs nem para a linha de comando de outros processos; o HTML e o
+# SVG guardados nunca são exibidos, só devolvidos a quem cola.
 """Histórico da área de transferência do Big WindowMaker."""
 
 import gettext
 import hashlib
+import json
 import os
+import re
 import signal
 import sqlite3
 import subprocess
@@ -50,6 +64,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+import urllib.parse
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -59,9 +74,10 @@ _TRANSLATION = gettext.translation("big-wm", os.environ.get("BIGWM_LOCALEDIR"), 
                                    languages=["C"] if _LOCALE.split(".")[0] in ("C", "POSIX") else None)
 _ = _TRANSLATION.gettext
 ngettext = _TRANSLATION.ngettext
+pgettext = _TRANSLATION.pgettext
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class NewerDatabase(Exception):
@@ -72,12 +88,27 @@ class UnusableDatabase(Exception):
     """Banco corrompido ou de outro programa: vai para o lado."""
 
 
-DEFAULTS = {"capture": "true", "persist": "true", "limit": "200", "days": "0", "max_kib": "256"}
+DEFAULTS = {"capture": "true", "persist": "true", "limit": "200", "days": "0", "max_kib": "256",
+            "image_mib": "16", "storage_mib": "256", "sort": "used", "order": "desc"}
 LIMIT_RANGE = (10, 1000)
 
 CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 CONF = os.path.join(CONFIG_HOME, "big-wm", "clipboard.conf")
+
+# Formatos guardados além do texto. A miniatura é feita na cópia, para a
+# janela abrir sem decodificar imagens.
+THUMBNAIL = "x-big-wm/thumbnail"
+FILE_TYPES = ("x-special/gnome-copied-files", "text/uri-list")
+HTML = "text/html"
+SENSITIVE_HINT = "x-kde-passwordManagerHint"
+# Os tipos de texto oferecidos com um item de outros formatos (o
+# Gtk.SelectionData.set_text converte para cada um).
+TEXT_TARGETS = ("UTF8_STRING", "text/plain;charset=utf-8", "text/plain", "STRING", "TEXT")
+THUMB_BOX = (80, 48)
+# Uma imagem com mais pixels que isto não é decodificada (bomba de
+# descompressão): o tamanho vem do cabeçalho.
+MAX_PIXELS = 100_000_000
 
 
 # ------------------------------------------------------------------ settings
@@ -125,15 +156,51 @@ def number(conf, key, low, high):
         return int(DEFAULTS[key])
 
 
+def runtime_path(name):
+    """Arquivo da sessão em $XDG_RUNTIME_DIR/big-wm, ou None sem ele."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime or not os.path.isdir(runtime):
+        return None
+    return os.path.join(runtime, "big-wm", name)
+
+
+def private_on():
+    path = runtime_path("clipboard-private")
+    return path is not None and os.path.exists(path)
+
+
+def set_private(on):
+    """O modo privado vale até desligar ou a sessão acabar (fica em
+    $XDG_RUNTIME_DIR, que o logind apaga)."""
+    path = runtime_path("clipboard-private")
+    if path is None:
+        return False
+    if on:
+        old = os.umask(0o077)
+        try:
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            with open(path, "a", encoding="utf-8"):
+                pass
+        finally:
+            os.umask(old)
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+    return True
+
+
+def capturing(conf):
+    return flag(conf, "capture") and not private_on()
+
+
 # ------------------------------------------------------------------ storage
 def db_path(conf):
     """Em disco, ou só na memória da sessão (persist=false)."""
     if flag(conf, "persist"):
         return os.path.join(DATA_HOME, "big-wm", "clipboard.db")
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime or not os.path.isdir(runtime):
-        return None
-    return os.path.join(runtime, "big-wm", "clipboard.db")
+    return runtime_path("clipboard.db")
 
 
 def connect(conf):
@@ -167,6 +234,58 @@ def connect(conf):
     return db
 
 
+ITEMS_V2 = """
+    CREATE TABLE items (
+        id INTEGER PRIMARY KEY,
+        hash TEXT NOT NULL UNIQUE,
+        text TEXT NOT NULL,
+        created REAL NOT NULL,
+        used REAL NOT NULL,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        kind TEXT NOT NULL DEFAULT 'text',
+        detail TEXT NOT NULL DEFAULT '',
+        pinned INTEGER NOT NULL DEFAULT 0,
+        label TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL DEFAULT 0
+    )"""
+FORMATS_V2 = """
+    CREATE TABLE formats (
+        item INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+        mime TEXT NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (item, mime)
+    )"""
+
+
+def _migrate(db):
+    """Do esquema da versão do banco ao SCHEMA_VERSION, numa transação só:
+    outro processo que abre ao mesmo tempo espera e encontra o banco pronto."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version < 1:
+            db.execute(ITEMS_V2)
+        elif version < 2:
+            for column in ("kind TEXT NOT NULL DEFAULT 'text'", "detail TEXT NOT NULL DEFAULT ''",
+                           "pinned INTEGER NOT NULL DEFAULT 0", "label TEXT NOT NULL DEFAULT ''",
+                           "size INTEGER NOT NULL DEFAULT 0"):
+                db.execute("ALTER TABLE items ADD COLUMN " + column)
+            rows = db.execute("SELECT id, text FROM items").fetchall()
+            for item_id, text in rows:
+                kind, detail = classify(text)
+                db.execute("UPDATE items SET kind = ?, detail = ?, size = ? WHERE id = ?",
+                           (kind, detail, len(text.encode("utf-8", "surrogatepass")), item_id))
+            db.execute("DROP INDEX IF EXISTS items_used")
+        if version < 2:
+            db.execute(FORMATS_V2)
+            db.execute("CREATE INDEX items_used ON items (used)")
+            db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
 def _open(path):
     db = sqlite3.connect(path, timeout=5)
     try:
@@ -178,19 +297,9 @@ def _open(path):
             raise UnusableDatabase(path)
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("PRAGMA synchronous=NORMAL")
-        if version < 1:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS items (
-                    id INTEGER PRIMARY KEY,
-                    hash TEXT NOT NULL UNIQUE,
-                    text TEXT NOT NULL,
-                    created REAL NOT NULL,
-                    used REAL NOT NULL,
-                    favorite INTEGER NOT NULL DEFAULT 0
-                );
-                CREATE INDEX IF NOT EXISTS items_used ON items (favorite, used);
-                PRAGMA user_version = 1;
-            """)
+        db.execute("PRAGMA foreign_keys=ON")
+        if version < SCHEMA_VERSION:
+            _migrate(db)
         db.execute("SELECT count(*) FROM items").fetchone()
     except sqlite3.DatabaseError as e:
         db.close()
@@ -210,35 +319,40 @@ def digest(text):
 
 
 def prune(db, conf, now=None):
+    """Favoritos e fixados ficam; dos outros saem os vencidos, os além do
+    limite de itens e, do mais antigo ao mais novo, os além do espaço."""
     now = time.time() if now is None else now
     days = number(conf, "days", 0, 3650)
     if days:
-        db.execute("DELETE FROM items WHERE favorite = 0 AND used < ?", (now - days * 86400,))
+        db.execute("DELETE FROM items WHERE favorite = 0 AND pinned = 0 AND used < ?", (now - days * 86400,))
     limit = number(conf, "limit", *LIMIT_RANGE)
-    db.execute("""DELETE FROM items WHERE favorite = 0 AND id NOT IN
-                  (SELECT id FROM items WHERE favorite = 0 ORDER BY used DESC LIMIT ?)""", (limit,))
+    db.execute("""DELETE FROM items WHERE favorite = 0 AND pinned = 0 AND id NOT IN
+                  (SELECT id FROM items WHERE favorite = 0 AND pinned = 0 ORDER BY used DESC LIMIT ?)""", (limit,))
+    kept = db.execute("SELECT coalesce(sum(size), 0) FROM items WHERE favorite = 1 OR pinned = 1").fetchone()[0]
+    budget = number(conf, "storage_mib", 1, 4096) * 1024 * 1024 - kept
+    db.execute("""DELETE FROM items WHERE id IN (
+                    SELECT id FROM (SELECT id, sum(size) OVER (ORDER BY used DESC, id DESC) AS total
+                                    FROM items WHERE favorite = 0 AND pinned = 0)
+                    WHERE total > ?)""", (budget,))
 
 
 def last_copy_path():
-    """Marca da última cópia da sessão (Wayland): o hash do texto, ou vazio
-    quando ela não era texto, era uma senha ou não foi gravada. Uma por
-    compositor (WAYLAND_DISPLAY): dois compositores do mesmo usuário
+    """Marca da última cópia da sessão (Wayland): a chave do item, ou vazio
+    quando ela era uma senha, foi feita no modo privado ou não foi gravada.
+    Uma por compositor (WAYLAND_DISPLAY): dois compositores do mesmo usuário
     dividem o XDG_RUNTIME_DIR, e um não pode devolver a cópia do outro."""
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime or not os.path.isdir(runtime):
-        return None
     display = os.environ.get("WAYLAND_DISPLAY", "").replace("/", "_") or "x"
-    return os.path.join(runtime, "big-wm", "clipboard-last-" + display)
+    return runtime_path("clipboard-last-" + display)
 
 
-def set_last_copy(text_hash):
+def set_last_copy(key):
     path = last_copy_path()
     if path is None:
         return
     old = os.umask(0o077)
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        replace_file(path, text_hash or "")
+        replace_file(path, key or "")
     except OSError:
         pass
     finally:
@@ -254,15 +368,6 @@ def get_last_copy():
         return None
 
 
-def text_by_hash(conf, text_hash):
-    db = connect(conf)
-    if db is None:
-        return None
-    row = db.execute("SELECT text FROM items WHERE hash = ?", (text_hash,)).fetchone()
-    db.close()
-    return row[0] if row else None
-
-
 def drain_stdin():
     """Lê o resto da entrada: o aplicativo que copiou escreve tudo (uma imagem
     grande) sem receber EPIPE."""
@@ -275,16 +380,14 @@ def clipboard_empty():
     nada depois que o aplicativo fechou)."""
     try:
         return subprocess.run(["wl-paste", "--list-types"], stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, timeout=2).returncode != 0
+                              stderr=subprocess.DEVNULL, timeout=2, check=False).returncode != 0
     except (OSError, subprocess.SubprocessError):
         return False
 
 
-def read_input(conf):
-    """Texto da entrada padrão, ou None (grande demais, binário, vazio)."""
-    max_bytes = number(conf, "max_kib", 1, 16384) * 1024
-    data = sys.stdin.buffer.read(max_bytes + 1)
-    if len(data) > max_bytes:
+def decode_text(data, max_bytes):
+    """Texto de data, ou None (grande demais, binário, vazio)."""
+    if data is None or len(data) > max_bytes:
         return None
     try:
         text = data.decode("utf-8")
@@ -295,18 +398,240 @@ def read_input(conf):
     return text
 
 
-def store(conf, text, now=None):
+def read_input(conf):
+    """Texto da entrada padrão, ou None (grande demais, binário, vazio)."""
+    max_bytes = number(conf, "max_kib", 1, 16384) * 1024
+    return decode_text(sys.stdin.buffer.read(max_bytes + 1), max_bytes)
+
+
+# ------------------------------------------------------------------ content
+LINK_RE = re.compile(r"(?:https?|ftp)://[^\s<>\"]+|mailto:[^\s<>\"]+@[^\s<>\"]+")
+COLOR_RE = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
+                      r"|(?:rgba?|hsla?)\(\s*[0-9.%,\s/deg-]+\)")
+# Linhas que dizem a linguagem de um trecho com mais de uma linha; o trecho
+# é código quando duas linhas (ou uma marca forte) concordam.
+CODE_LINES = (
+    ("Python", re.compile(r"^\s*(?:(?:async\s+)?def\s+\w+\s*\(.*\)\s*(?:->.*)?:|class\s+\w+.*:|"
+                          r"import\s+\w+|from\s+[\w.]+\s+import\s|elif\s.*:|except\b.*:)\s*$")),
+    ("C", re.compile(r"^\s*(?:#\s*include\s*[<\"]|#\s*define\s|(?:static\s+|const\s+)*"
+                     r"(?:int|void|char|unsigned|struct\s+\w+)\s+\**\w+\s*\(.*\)\s*\{?\s*$)")),
+    ("Rust", re.compile(r"^\s*(?:pub\s+)?(?:fn\s+\w+|impl\b|use\s+\w+::|let\s+mut\s|mod\s+\w+\s*[;{])")),
+    ("JavaScript", re.compile(r"^\s*(?:(?:const|let|var)\s+\w+\s*=|function\s+\w*\s*\(|"
+                              r"export\s+(?:default|const|function)|console\.\w+\(|.*=>\s*\{?\s*$)")),
+    ("Shell", re.compile(r"^\s*(?:if\s+\[|fi\s*$|done\s*$|for\s+\w+\s+in\s|echo\s|export\s+\w+=|"
+                         r"sudo\s|\w+=\$\(|case\s.+\s+in\s*$|esac\s*$)")),
+    ("SQL", re.compile(r"^\s*(?:SELECT\s.+\sFROM\s|INSERT\s+INTO\s|UPDATE\s+\w+\s+SET\s|DELETE\s+FROM\s|"
+                       r"CREATE\s+(?:TABLE|INDEX|VIEW)\s)", re.IGNORECASE)),
+    ("CSS", re.compile(r"^\s*(?:[.#:@\w-][^{};]*\{\s*$|[\w-]+\s*:\s*[^;{}]+;\s*$)")),
+)
+STRONG_MARKS = (("C", re.compile(r"^#\s*include\s*[<\"]", re.MULTILINE)),
+                ("Markdown", re.compile(r"^(?:```|#{1,6}\s+\S|\s*[-*]\s+\[[ xX]\]\s)", re.MULTILINE)))
+YAML_LINE = re.compile(r"^\s*(?:-\s+)?[\w.\"'-]+\s*:(?:\s+\S.*)?$|^\s*-\s+\S|^---\s*$|^\s*#")
+
+
+def code_language(s):
+    """A linguagem de um trecho de código, ou None para texto comum."""
+    if s[0] in "{[" and s[-1] in "}]":
+        try:
+            json.loads(s)
+            return "JSON"
+        except ValueError:
+            pass
+    head = s[:400].lower()
+    if s.startswith("<") and s.endswith(">"):
+        if "<svg" in head:
+            return "SVG"
+        if head.startswith(("<!doctype html", "<html")) or re.search(r"<(?:div|p|span|a|table|body)\b", head):
+            return "HTML"
+        return "XML"
+    lines = [line for line in s.splitlines() if line.strip()]
+    if lines[0].startswith("#!"):
+        return "Python" if "python" in lines[0] else "Shell"
+    for name, pattern in STRONG_MARKS:
+        if pattern.search(s):
+            return name
+    if len(lines) < 2:
+        return None
+    best, score = None, 1
+    for name, pattern in CODE_LINES:
+        n = sum(1 for line in lines if pattern.match(line))
+        if n > score:
+            best, score = name, n
+    if best:
+        return best
+    if all(YAML_LINE.match(line) for line in lines) and any(":" in line for line in lines):
+        return "YAML"
+    return None
+
+
+def classify(text):
+    """(tipo, detalhe) de um texto: link (o servidor), cor, código (a
+    linguagem) ou texto."""
+    s = text.strip()
+    if not s:
+        return "text", ""
+    if "\n" not in s:
+        if LINK_RE.fullmatch(s):
+            return "link", urllib.parse.urlsplit(s).hostname or ""
+        if COLOR_RE.fullmatch(s):
+            return "color", s
+    language = code_language(s)
+    if language:
+        return "code", language
+    return "text", ""
+
+
+def uris_of(formats):
+    """As URIs dos arquivos copiados (text/uri-list, ou o formato do GNOME,
+    cuja primeira linha é copy ou cut)."""
+    for mime in ("text/uri-list", "x-special/gnome-copied-files"):
+        data = formats.get(mime)
+        if not data:
+            continue
+        lines = data.decode("utf-8", "replace").splitlines()
+        if mime == "x-special/gnome-copied-files":
+            lines = lines[1:]
+        uris = [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+        if uris:
+            return uris
+    return []
+
+
+def path_of(uri):
+    if uri.startswith("file://"):
+        return urllib.parse.unquote(urllib.parse.urlsplit(uri).path)
+    return uri
+
+
+def primary_image(mimes):
+    """O formato de imagem guardado de uma cópia: PNG quando há; o SVG fica
+    de fora (vai como texto, quando o aplicativo o oferece assim)."""
+    if "image/png" in mimes:
+        return "image/png"
+    for mime in mimes:
+        if mime.startswith("image/") and mime != "image/svg+xml":
+            return mime
+    return None
+
+
+def is_text_type(mime):
+    return mime.startswith("text/plain") or mime in ("UTF8_STRING", "STRING", "TEXT", "COMPOUND_TEXT")
+
+
+def wanted_formats(types, has_text):
+    """Os formatos guardados além do texto: os de arquivos, o HTML e, numa
+    cópia sem texto, uma imagem."""
+    wanted = [mime for mime in FILE_TYPES if mime in types]
+    if HTML in types:
+        wanted.append(HTML)
+    if not has_text:
+        image = primary_image(types)
+        if image:
+            wanted.append(image)
+    return wanted
+
+
+def make_thumbnail(data):
+    """(miniatura PNG, largura, altura) de uma imagem, ou None quando ela não
+    abre ou é grande demais para decodificar."""
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, GLib
+    size = {}
+
+    def prepared(loader, width, height):
+        size["w"], size["h"] = width, height
+        if width * height > MAX_PIXELS:
+            loader.set_size(1, 1)
+            return
+        scale = min(1.0, THUMB_BOX[0] / max(1, width), THUMB_BOX[1] / max(1, height))
+        loader.set_size(max(1, round(width * scale)), max(1, round(height * scale)))
+
+    # Os decodificadores do gdk-pixbuf 2.44 (glycin) rodam isolados e com
+    # limite de memória; o tamanho reduzido é pedido antes dos pixels.
+    loader = GdkPixbuf.PixbufLoader()
+    loader.connect("size-prepared", prepared)
+    try:
+        loader.write(data)
+        loader.close()
+    except GLib.Error:
+        return None
+    pixbuf = loader.get_pixbuf()
+    if pixbuf is None or not size or size["w"] * size["h"] > MAX_PIXELS:
+        return None
+    ok, png = pixbuf.save_to_bufferv("png", [], [])
+    return (png, size["w"], size["h"]) if ok else None
+
+
+def store_item(conf, text, formats=None, now=None):
+    """Grava uma cópia (texto e outros formatos) e devolve a chave do item,
+    ou None quando nada foi gravado. Um item que já existe volta ao topo;
+    os formatos dele só mudam quando a cópia traz formatos."""
+    formats = {mime: data for mime, data in (formats or {}).items() if data}
+    image = None if text else primary_image(formats)
+    if image and len(formats[image]) > number(conf, "image_mib", 1, 1024) * 1024 * 1024:
+        del formats[image]
+        image = None
+    thumb = None
+    if image:
+        made = make_thumbnail(formats[image])
+        if made is None:
+            del formats[image]
+            image = None
+        else:
+            thumb, width, height = made
+    for mime in [m for m in formats if m.startswith("image/") and m != image]:
+        del formats[mime]
+    uris = uris_of(formats)
+    if not text and uris:
+        text = "\n".join(path_of(uri) for uri in uris)
+    if not text and not image:
+        return None
+    if image:
+        kind, detail = "image", f"{width}×{height}"
+        key = "image:" + hashlib.sha256(formats[image]).hexdigest()
+        text = ""
+    elif uris:
+        kind, detail = "files", str(len(uris))
+        key = digest(text)
+    else:
+        kind, detail = classify(text)
+        key = digest(text)
+    if thumb:
+        formats[THUMBNAIL] = thumb
+    size = len(text.encode("utf-8", "surrogatepass")) + sum(len(d) for d in formats.values())
     db = connect(conf)
     if db is None:
-        return False
+        return None
     now = time.time() if now is None else now
-    with db:
-        db.execute("""INSERT INTO items (hash, text, created, used) VALUES (?, ?, ?, ?)
-                      ON CONFLICT(hash) DO UPDATE SET used = excluded.used""",
-                   (digest(text), text, now, now))
+    try:
+        # Reservada já no começo: a leitura que decide o que gravar e a
+        # gravação veem o mesmo banco, com outro gravador ao lado.
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
+        if row is None:
+            item_id = db.execute("""INSERT INTO items (hash, text, kind, detail, created, used, size)
+                                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                 (key, text, kind, detail, now, now, size)).lastrowid
+        else:
+            item_id = row[0]
+            if formats:
+                db.execute("UPDATE items SET used = ?, kind = ?, detail = ?, size = ? WHERE id = ?",
+                           (now, kind, detail, size, item_id))
+                db.execute("DELETE FROM formats WHERE item = ?", (item_id,))
+            else:
+                db.execute("UPDATE items SET used = ? WHERE id = ?", (now, item_id))
+        db.executemany("INSERT INTO formats (item, mime, data) VALUES (?, ?, ?)",
+                       [(item_id, mime, data) for mime, data in formats.items()])
         prune(db, conf, now)
-    db.close()
-    return True
+        db.commit()
+    finally:
+        db.close()
+    return key
+
+
+def store(conf, text, now=None):
+    return store_item(conf, text, None, now) is not None
 
 
 def set_favorite(conf, text, on):
@@ -314,10 +639,13 @@ def set_favorite(conf, text, on):
     if db is None:
         return
     now = time.time()
+    kind, detail = classify(text)
     with db:
-        db.execute("""INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)
+        db.execute("""INSERT INTO items (hash, text, kind, detail, created, used, favorite, size)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                       ON CONFLICT(hash) DO UPDATE SET favorite = excluded.favorite""",
-                   (digest(text), text, now, now, int(on)))
+                   (digest(text), text, kind, detail, now, now, int(on),
+                    len(text.encode("utf-8", "surrogatepass"))))
         prune(db, conf, now)
     db.close()
 
@@ -331,12 +659,73 @@ def delete(conf, text):
     db.close()
 
 
+ITEM_UPDATES = {"favorite": "UPDATE items SET favorite = ? WHERE id = ?",
+                "pinned": "UPDATE items SET pinned = ? WHERE id = ?",
+                "label": "UPDATE items SET label = ? WHERE id = ?",
+                "used": "UPDATE items SET used = ? WHERE id = ?"}
+
+
+def update_item(conf, item_id, **fields):
+    """Muda favorite, pinned, label ou used de um item."""
+    db = connect(conf)
+    if db is None:
+        return
+    with db:
+        for column, value in fields.items():
+            db.execute(ITEM_UPDATES[column], (value, item_id))
+    db.close()
+
+
+def delete_item(conf, item_id):
+    db = connect(conf)
+    if db is None:
+        return
+    with db:
+        db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+    db.close()
+
+
+def replace_text(conf, item_id, text, as_new):
+    """O texto editado de um item: no lugar dele (com favorito, fixado e
+    etiqueta) ou como um item novo. Um texto que já está no histórico
+    junta-se a ele. Devolve o id do item com o texto."""
+    db = connect(conf)
+    if db is None:
+        return None
+    now = time.time()
+    kind, detail = classify(text)
+    key = digest(text)
+    size = len(text.encode("utf-8", "surrogatepass"))
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        old = db.execute("SELECT favorite, pinned, label, created FROM items WHERE id = ?", (item_id,)).fetchone()
+        same = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
+        if same is not None:
+            target = same[0]
+            db.execute("UPDATE items SET used = ? WHERE id = ?", (now, target))
+        else:
+            target = db.execute("""INSERT INTO items (hash, text, kind, detail, created, used, size)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                (key, text, kind, detail, now, now, size)).lastrowid
+        if not as_new and old is not None and target != item_id:
+            favorite, pinned, label, created = old
+            db.execute("""UPDATE items SET favorite = max(favorite, ?), pinned = max(pinned, ?),
+                          label = CASE label WHEN '' THEN ? ELSE label END, created = min(created, ?)
+                          WHERE id = ?""", (favorite, pinned, label, created, target))
+            db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        prune(db, conf, now)
+        db.commit()
+    finally:
+        db.close()
+    return target
+
+
 def clear(conf, keep_favorites):
     db = connect(conf)
     if db is None:
         return
     with db:
-        db.execute("DELETE FROM items" + (" WHERE favorite = 0" if keep_favorites else ""))
+        db.execute("DELETE FROM items" + (" WHERE favorite = 0 AND pinned = 0" if keep_favorites else ""))
     # Sem páginas livres com o texto apagado (não é apagamento físico do
     # disco: SSDs e cópias de segurança ficam fora do alcance).
     db.execute("VACUUM")
@@ -344,16 +733,60 @@ def clear(conf, keep_favorites):
     db.close()
 
 
-def items(conf, limit=None):
+class Item:
+    """Uma linha do histórico, com os tipos dos formatos guardados."""
+    __slots__ = ("created", "detail", "favorite", "id", "key", "kind", "label", "mimes", "pinned", "size",
+                 "text", "used")
+
+    def __init__(self, row):
+        (self.id, self.key, self.text, self.kind, self.detail, self.favorite, self.pinned,
+         self.label, self.created, self.used, self.size, mimes) = row
+        self.mimes = tuple(mimes.split()) if mimes else ()
+
+
+def items(conf):
     db = connect(conf)
     if db is None:
         return []
-    prune(db, conf)
-    db.commit()
-    rows = db.execute("SELECT text, favorite, used FROM items ORDER BY favorite DESC, used DESC"
-                      + (" LIMIT ?" if limit else ""), (limit,) if limit else ()).fetchall()
+    rows = db.execute("""SELECT id, hash, text, kind, detail, favorite, pinned, label, created, used, size,
+                                (SELECT group_concat(mime, ' ') FROM formats
+                                 WHERE item = items.id AND mime != ?)
+                         FROM items ORDER BY used DESC""", (THUMBNAIL,)).fetchall()
     db.close()
-    return rows
+    return [Item(row) for row in rows]
+
+
+def thumbnails(conf, known):
+    """As miniaturas dos itens que não estão em known: {id: PNG}."""
+    db = connect(conf)
+    if db is None:
+        return {}
+    rows = db.execute("SELECT item, data FROM formats WHERE mime = ?", (THUMBNAIL,)).fetchall()
+    db.close()
+    return {item: data for item, data in rows if item not in known}
+
+
+def format_data(conf, item_id):
+    """Os formatos de um item, sem a miniatura: {mime: bytes}."""
+    db = connect(conf)
+    if db is None:
+        return {}
+    rows = db.execute("SELECT mime, data FROM formats WHERE item = ? AND mime != ?",
+                      (item_id, THUMBNAIL)).fetchall()
+    db.close()
+    return dict(rows)
+
+
+def item_by_key(conf, key):
+    """(texto, formatos) do item com a chave, ou None."""
+    db = connect(conf)
+    if db is None:
+        return None
+    row = db.execute("SELECT id, text FROM items WHERE hash = ?", (key,)).fetchone()
+    formats = dict(db.execute("SELECT mime, data FROM formats WHERE item = ? AND mime != ?",
+                              (row[0], THUMBNAIL)).fetchall()) if row else {}
+    db.close()
+    return (row[1], formats) if row else None
 
 
 def same_session(pid):
@@ -369,18 +802,22 @@ def same_session(pid):
     return ("XDG_RUNTIME_DIR=" + runtime).encode() in env
 
 
-def notify_dockapp():
-    """O wmcliphist (X11) desta sessão recarrega o menu do banco (SIGUSR2)."""
+def wmcliphist_pids():
+    """Os wmcliphist (X11) desta sessão."""
     try:
         out = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "wmcliphist"],
-                             capture_output=True, text=True, timeout=2).stdout
+                             capture_output=True, encoding="utf-8", timeout=2, check=False).stdout
     except (OSError, subprocess.SubprocessError):
-        return
-    for pid in out.split():
+        return []
+    return [int(pid) for pid in out.split() if pid.isdigit() and same_session(int(pid))]
+
+
+def notify_dockapp():
+    """O wmcliphist recarrega o menu e o modo privado do banco (SIGUSR2)."""
+    for pid in wmcliphist_pids():
         try:
-            if same_session(int(pid)):
-                os.kill(int(pid), signal.SIGUSR2)
-        except (OSError, ValueError):
+            os.kill(pid, signal.SIGUSR2)
+        except OSError:
             pass
 
 
@@ -389,15 +826,26 @@ def fold(text):
     return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
 
 
-def copy_to_clipboard(text):
-    """Põe o texto na área de transferência e a mantém depois que a janela fecha."""
-    wayland = os.environ.get("XDG_SESSION_TYPE") == "wayland" or os.environ.get("WAYLAND_DISPLAY")
-    for cmd in ((["wl-copy"],) if wayland else (["xclip", "-selection", "clipboard"],
-                                                 ["xsel", "--clipboard", "--input"])):
+def wayland_session():
+    return os.environ.get("XDG_SESSION_TYPE") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY"))
+
+
+def copy_to_clipboard(data, mime=None):
+    """Põe o texto (ou data do tipo mime, só no Wayland) na área de
+    transferência e a mantém depois que a janela fecha."""
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    if wayland_session():
+        commands = (["wl-copy"] + (["--type", mime] if mime else []),)
+    elif mime:
+        return False
+    else:
+        commands = (["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"])
+    for cmd in commands:
         try:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, start_new_session=True)
-            proc.communicate(text.encode("utf-8"), timeout=5)
+            proc.communicate(data, timeout=5)
             if proc.returncode == 0:
                 return True
         except (OSError, subprocess.SubprocessError):
@@ -405,50 +853,151 @@ def copy_to_clipboard(text):
     return False
 
 
+def wl_paste(mime, max_bytes):
+    """O conteúdo do tipo mime da área de transferência do Wayland, ou None
+    (não há, ou passa de max_bytes)."""
+    try:
+        proc = subprocess.Popen(["wl-paste", "--no-newline", "--type", mime], stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    try:
+        data = proc.stdout.read(max_bytes + 1)
+    finally:
+        proc.stdout.close()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    if proc.returncode != 0 or len(data) > max_bytes:
+        return None
+    return data
+
+
+def wl_types():
+    try:
+        out = subprocess.run(["wl-paste", "--list-types"], capture_output=True, encoding="utf-8",
+                             errors="replace", timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return out.stdout.split() if out.returncode == 0 else []
+
+
 # ------------------------------------------------------------------ commands
 def cmd_watch():
-    if os.environ.get("XDG_SESSION_TYPE") != "wayland" and not os.environ.get("WAYLAND_DISPLAY"):
+    if not wayland_session():
         return 0                            # X11: o wmcliphist grava
     self = os.path.abspath(sys.argv[0])
     # Marca de um watcher anterior (compositor reiniciado na mesma sessão):
     # ao iniciar não se devolve nada (o primeiro evento pode ser "nil").
     set_last_copy(None)
-    # Só texto; o wl-paste avisa conteúdo sensível em CLIPBOARD_STATE.
     # Todo tipo (sem --type text): uma imagem copiada também é a última
-    # cópia, e o texto de antes não volta no lugar dela (--store).
+    # cópia, e o texto de antes não volta no lugar dela (--store). O
+    # wl-paste avisa conteúdo sensível em CLIPBOARD_STATE. Com a saída num
+    # arquivo (o log da sessão) ele tira o tipo da extensão dele e deixa de
+    # ver as imagens: a saída, que ninguém usa, vai para /dev/null.
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.close(null)
     os.execvp("wl-paste", ["wl-paste", "--no-newline", "--watch", self, "--store"])
     return 1
+
+
+def give_back_last(conf):
+    """A área de transferência ficou vazia: o aplicativo que copiou fechou (o
+    wlroots a limpa). Volta a última cópia, se ela foi gravada e ninguém
+    copiou outra coisa nesse meio-tempo. Nunca um favorito ou item mais
+    antigo do histórico."""
+    last = get_last_copy()
+    item = item_by_key(conf, last) if last and flag(conf, "capture") else None
+    if item is None or not clipboard_empty():
+        return
+    text, formats = item
+    image = primary_image(formats) if last.startswith("image:") else None
+    if image:
+        copy_to_clipboard(formats[image], image)
+    elif text:
+        copy_to_clipboard(text)
 
 
 def cmd_store(conf):
     state = os.environ.get("CLIPBOARD_STATE", "data")
     watching = "CLIPBOARD_STATE" in os.environ
     if watching and state in ("nil", "clear"):
-        # A área de transferência ficou vazia: o aplicativo que copiou fechou
-        # (o wlroots a limpa). Volta a última cópia, se era texto e ninguém
-        # copiou outra coisa nesse meio-tempo. Nunca um favorito ou item mais
-        # antigo do histórico.
         sys.stdin.buffer.read()
-        last = get_last_copy()
-        text = text_by_hash(conf, last) if last and flag(conf, "capture") else None
-        if text is not None and clipboard_empty():
-            copy_to_clipboard(text)
+        give_back_last(conf)
         return 0
-    if not flag(conf, "capture") or state == "sensitive":
+    if not capturing(conf) or state == "sensitive":
         drain_stdin()
         if watching:
             set_last_copy(None)
         return 0
-    text = read_input(conf)
-    if text is None:
+    # No Wayland, os tipos da cópia dizem o que mais gravar. O wl-paste
+    # --watch passa na entrada o primeiro tipo text/* oferecido, que num
+    # navegador é o text/html: então o texto simples é pedido pelo tipo.
+    types = wl_types() if watching else []
+    if SENSITIVE_HINT in types:
         drain_stdin()
+        set_last_copy(None)
+        return 0
+    max_text = number(conf, "max_kib", 1, 16384) * 1024
+    plain = next((mime for mime in TEXT_TARGETS if mime in types), None)
+    if plain and any(mime.startswith("text/") and not is_text_type(mime) for mime in types):
+        text = decode_text(wl_paste(plain, max_text), max_text)
+    elif not types or plain:
+        text = read_input(conf)
+    else:
+        text = None
+    drain_stdin()
+    formats = {}
+    for mime in wanted_formats(types, text is not None):
+        limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
+        data = wl_paste(mime, limit)
+        if data is not None:
+            formats[mime] = data
+    key = store_item(conf, text, formats)
     if watching:
-        set_last_copy(digest(text) if text is not None else None)
-    if text is not None and store(conf, text) and watching:
+        set_last_copy(key)
+    if key is not None and text is not None and watching:
         # Uma cópia de um cliente Wayland (wl-paste --watch): o wmcliphist
         # (XWayland) não a vê, pois o wlroots só passa a área de
         # transferência a um cliente X11 com o foco; ele a pega do banco.
         notify_dockapp()
+    return 0
+
+
+def cmd_capture(conf):
+    """Cópia do X11 com imagem, arquivos ou HTML: lida pelo GTK como um
+    aplicativo que cola. O wmcliphist grava o texto também; os dois caem no
+    mesmo item (mesma chave)."""
+    if not capturing(conf) or wayland_session():
+        return 0
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, Gtk
+    if not Gtk.init_check(None)[0]:
+        return 1
+    clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    ok, atoms = clipboard.wait_for_targets()
+    types = [atom.name() for atom in atoms] if ok and atoms else []
+    if not types or SENSITIVE_HINT in types:
+        return 0
+    max_text = number(conf, "max_kib", 1, 16384) * 1024
+    text = None
+    if any(is_text_type(mime) for mime in types):
+        raw = clipboard.wait_for_text()
+        text = decode_text(raw.encode("utf-8"), max_text) if raw else None
+    formats = {}
+    for mime in wanted_formats(types, text is not None):
+        limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
+        selection = clipboard.wait_for_contents(Gdk.Atom.intern(mime, False))
+        data = selection.get_data() if selection is not None else None
+        if data and len(data) <= limit:
+            formats[mime] = bytes(data)
+    if formats:
+        store_item(conf, text, formats)
     return 0
 
 
@@ -461,16 +1010,16 @@ def cmd_copy(conf):
 
 
 def recent_items(conf, count):
-    """Os favoritos e os `count` itens mais recentes, do mais recente ao mais
-    antigo: a ordem das cópias, como o menu do wmcliphist mostra."""
+    """Os favoritos, os fixados e os `count` itens com texto mais recentes,
+    do mais recente ao mais antigo: a ordem das cópias, como o menu do
+    wmcliphist mostra."""
     db = connect(conf)
     if db is None:
         return []
-    prune(db, conf)
-    db.commit()
-    rows = db.execute("""SELECT text, favorite, used FROM items
-                         WHERE favorite = 1 OR id IN
-                           (SELECT id FROM items WHERE favorite = 0 ORDER BY used DESC LIMIT ?)
+    rows = db.execute("""SELECT text, favorite OR pinned, used FROM items
+                         WHERE text != '' AND (favorite = 1 OR pinned = 1 OR id IN
+                           (SELECT id FROM items WHERE favorite = 0 AND pinned = 0 AND text != ''
+                            ORDER BY used DESC LIMIT ?))
                          ORDER BY used DESC""", (count,)).fetchall()
     db.close()
     return rows
@@ -484,6 +1033,22 @@ def cmd_dump(conf, count):
     return 0
 
 
+def cmd_private(argv):
+    mode = argv[0] if argv else "status"
+    if mode == "status":
+        print("on" if private_on() else "off")
+        return 0
+    if mode not in ("on", "off", "toggle"):
+        print("uso: big-wm-clipboard --private on|off|toggle|status", file=sys.stderr)
+        return 2
+    on = not private_on() if mode == "toggle" else mode == "on"
+    if not set_private(on):
+        print("big-wm-clipboard: sem XDG_RUNTIME_DIR, o modo privado não pode ser ligado", file=sys.stderr)
+        return 1
+    notify_dockapp()
+    return 0
+
+
 def main(argv):
     conf = load_conf()
     if not argv:
@@ -493,10 +1058,14 @@ def main(argv):
         return cmd_watch()
     if cmd == "--store":
         return cmd_store(conf)
+    if cmd == "--capture":
+        return cmd_capture(conf)
     if cmd == "--copy":
         return cmd_copy(conf)
     if cmd == "--dump":
         return cmd_dump(conf, int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 30)
+    if cmd == "--private":
+        return cmd_private(argv[1:])
     if cmd in ("--favorite", "--delete"):
         text = read_input({**conf, "max_kib": "16384"})
         if text is not None:
@@ -510,8 +1079,8 @@ def main(argv):
         notify_dockapp()
         return 0
     if cmd in ("-h", "--help"):
-        print(__doc__ + "\nuso: big-wm-clipboard [--watch|--store|--copy|--dump N|--favorite on|off|--delete|"
-              "--clear [history|all]]")
+        print(__doc__ + "\nuso: big-wm-clipboard [--watch|--store|--capture|--copy|--dump N|"
+              "--favorite on|off|--delete|--private on|off|toggle|status|--clear [history|all]]")
         return 0
     print(f"big-wm-clipboard: opção desconhecida {cmd}", file=sys.stderr)
     return 2
@@ -519,28 +1088,142 @@ def main(argv):
 
 # ------------------------------------------------------------------ window
 def gui(conf):
+    import locale
+
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
-    from gi.repository import Gdk, GLib, Gtk, Pango
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+    try:
+        gi.require_version("GtkSource", "4")
+        from gi.repository import GtkSource
+    except (ImportError, ValueError):
+        GtkSource = None            # o editor fica sem cores de sintaxe
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        pass
 
-    # Colunas do modelo de cada lista: índice em self.data, estrela, prévia,
-    # data, dica (texto escapado) e se é favorito.
-    COL_INDEX, COL_STAR, COL_PREVIEW, COL_WHEN, COL_TIP, COL_FAV = range(6)
+    COL_ID, COL_ICON, COL_STAR, COL_CONTENT, COL_WHEN, COL_TIP = range(6)
+    KINDS = {"text": (_("Text"), ("text-x-generic",)),
+             "link": (_("Link"), ("text-html", "applications-internet")),
+             "code": (_("Code"), ("text-x-script", "text-x-generic")),
+             "color": (_("Color"), ("applications-graphics", "image-x-generic")),
+             "files": (_("Files"), ("folder", "inode-directory")),
+             "image": (_("Image"), ("image-x-generic",))}
+    FILTERS = (("all", _("All")), ("favorites", _("Favorites")), ("pinned", _("Pinned")),
+               ("text", _("Text")), ("link", _("Links")), ("image", _("Images")),
+               ("files", _("Files")), ("code", _("Code")), ("color", _("Colors")))
+    # Linguagens do classify() com o id do GtkSourceView.
+    SOURCE_IDS = {"Python": "python3", "C": "c", "Rust": "rust", "JavaScript": "js", "Shell": "sh",
+                  "SQL": "sql", "CSS": "css", "JSON": "json", "XML": "xml", "SVG": "xml", "HTML": "html",
+                  "YAML": "yaml", "Markdown": "markdown"}
+    ICON_SIZE = 32
+    x11 = not wayland_session()
+    can_paste = x11 and GLib.find_program_in_path("xdotool") is not None
+    can_qr = GLib.find_program_in_path("qrencode") is not None
+
+    def when(ts):
+        moment, now = time.localtime(ts), time.localtime()
+        clock = time.strftime("%H:%M", moment)
+        if moment[:3] == now[:3]:
+            return _("Today {time}").format(time=clock)
+        if moment[:3] == time.localtime(time.time() - 86400)[:3]:
+            return _("Yesterday {time}").format(time=clock)
+        return time.strftime("%x %H:%M", moment)
+
+    def load_pixbuf(data, box=None):
+        """A imagem de data, reduzida para caber em box (o tamanho vem do
+        cabeçalho: só a versão reduzida é decodificada por inteiro)."""
+        loader = GdkPixbuf.PixbufLoader()
+        if box:
+            def prepared(ld, width, height):
+                scale = min(1.0, box[0] / max(1, width), box[1] / max(1, height))
+                ld.set_size(max(1, round(width * scale)), max(1, round(height * scale)))
+            loader.connect("size-prepared", prepared)
+        try:
+            loader.write(data)
+            loader.close()
+        except GLib.Error:
+            return None
+        return loader.get_pixbuf()
+
+    def paste_now(window):
+        """Ctrl+V na janela que recebeu o foco quando esta sumiu."""
+        try:
+            subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=5, check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if window.serving is None:
+            window.destroy()
+        return GLib.SOURCE_REMOVE
+
+    class UndoStack:
+        """Desfazer e refazer de um Gtk.TextBuffer: um passo por pausa na
+        digitação."""
+
+        def __init__(self, buffer):
+            self.buffer = buffer
+            self.undo = []
+            self.redo = []
+            self.state = self.snapshot()
+            self.last = 0.0
+            self.applying = False
+            buffer.connect("changed", self.on_changed)
+
+        def snapshot(self):
+            start, end = self.buffer.get_bounds()
+            cursor = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+            return self.buffer.get_text(start, end, True), cursor
+
+        def on_changed(self, _buffer):
+            if self.applying:
+                return
+            now = time.monotonic()
+            if now - self.last > 0.8 or not self.undo:
+                self.undo.append(self.state)
+            self.last = now
+            self.state = self.snapshot()
+            self.redo.clear()
+
+        def apply(self, source, target):
+            if not source:
+                return
+            target.append(self.state)
+            self.state = source.pop()
+            self.applying = True
+            self.buffer.set_text(self.state[0])
+            self.buffer.place_cursor(self.buffer.get_iter_at_offset(self.state[1]))
+            self.applying = False
+            self.last = 0.0
+
+        def do_undo(self):
+            self.apply(self.undo, self.redo)
+
+        def do_redo(self):
+            self.apply(self.redo, self.undo)
 
     class Window(Gtk.Window):
         """Painel no jeito do Window Maker: cabeçalho com ícone e explicação,
-        abas, tabela com colunas e os botões embaixo à direita."""
+        busca e filtro, tabela com colunas e os botões embaixo à direita."""
 
         def __init__(self):
             super().__init__(title=_("Clipboard"))
             self.set_wmclass("big-wm-clipboard", "Big-wm-clipboard")
             self.set_icon_name("klipper")  # o mesmo do .desktop
-            self.set_default_size(640, 520)
+            self.set_default_size(720, 560)
             self.conf = load_conf()
             self.data = []
-            self.folded = []
-            self.signature = None
+            self.by_id = {}
+            self.folded = {}
+            self.collated = {}
+            self.pixbufs = {}
+            self.icons = {}
+            self.serving = None         # (texto, formatos) entregues pela janela oculta
+            self.reload_source = 0
+            self.filter = "all"
             outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.add(outer)
 
@@ -557,53 +1240,72 @@ def gui(conf):
             title.set_attributes(attrs)
             texts.pack_start(title, False, False, 0)
             about = Gtk.Label(xalign=0, wrap=True, max_width_chars=70)
-            about.set_text(_("Double-click an item to copy it. The right mouse button opens the options: "
-                             "add to or remove from the favorites, delete and copy. Favorites stay when the "
-                             "history is cleared."))
+            about.set_text(_("Enter or a double-click copies the item. The right mouse button opens the "
+                             "options: edit, view, favorites, pin, label and delete. Favorites and pinned "
+                             "items stay when the history is cleared."))
             texts.pack_start(about, False, False, 0)
             header.pack_start(texts, True, True, 0)
+            self.private_button = Gtk.ToggleButton(valign=Gtk.Align.START)
+            private_box = Gtk.Box(spacing=6)
+            private_box.pack_start(Gtk.Image.new_from_icon_name("security-high", Gtk.IconSize.BUTTON),
+                                   False, False, 0)
+            private_box.pack_start(Gtk.Label(label=_("Private mode")), False, False, 0)
+            self.private_button.add(private_box)
+            self.private_button.set_tooltip_text(_("While on, nothing copied is recorded, until it is turned "
+                                                   "off or the session ends (Ctrl+Shift+P)"))
+            self.private_button.set_active(private_on())
+            self.private_button.connect("toggled", self.on_private)
+            header.pack_end(self.private_button, False, False, 0)
             outer.pack_start(header, False, False, 0)
 
             body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                            margin_start=14, margin_end=14, margin_top=6, margin_bottom=8)
             outer.pack_start(body, True, True, 0)
+            row = Gtk.Box(spacing=6)
             self.search = Gtk.SearchEntry(placeholder_text=_("Search the history"))
-            self.search.connect("search-changed", lambda *_: self.fill())
+            self.search.connect("search-changed", lambda *_: self.fill(self.selected_id()))
             self.search.connect("activate", lambda *_: self.copy_selected())
-            body.pack_start(self.search, False, False, 0)
+            row.pack_start(self.search, True, True, 0)
+            self.filter_combo = Gtk.ComboBoxText()
+            for key, label in FILTERS:
+                self.filter_combo.append(key, label)
+            self.filter_combo.set_active_id("all")
+            self.filter_combo.set_tooltip_text(_("Show only one kind of item"))
+            self.filter_combo.connect("changed", self.on_filter)
+            row.pack_start(self.filter_combo, False, False, 0)
+            body.pack_start(row, False, False, 0)
 
-            self.notebook = Gtk.Notebook()
-            self.lists = {}
-            for key in ("history", "favorites"):
-                store = Gtk.ListStore(int, str, str, str, str, bool)
-                view = Gtk.TreeView(model=store, headers_visible=True, enable_search=False)
-                view.set_tooltip_column(COL_TIP)
-                view.get_selection().set_mode(Gtk.SelectionMode.BROWSE)
-                star = Gtk.TreeViewColumn("★", Gtk.CellRendererText(xalign=0.5), text=COL_STAR)
-                star.set_min_width(34)
-                view.append_column(star)
-                content = Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END)
-                col = Gtk.TreeViewColumn(_("Content"), content, text=COL_PREVIEW)
-                col.set_expand(True)
-                view.append_column(col)
-                view.append_column(Gtk.TreeViewColumn(_("Copied on"), Gtk.CellRendererText(), text=COL_WHEN))
-                view.connect("row-activated", lambda *_: self.copy_selected())
-                view.connect("button-press-event", self.on_button)
-                view.connect("popup-menu", lambda v: self.popup(None, v) or True)
-                sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, shadow_type=Gtk.ShadowType.IN)
-                sw.add(view)
-                placeholder = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, margin=24,
-                                        no_show_all=True, valign=Gtk.Align.CENTER)
-                placeholder.get_style_context().add_class("dim-label")
-                overlay = Gtk.Overlay()
-                overlay.add(sw)
-                overlay.add_overlay(placeholder)
-                overlay.set_overlay_pass_through(placeholder, True)
-                tab = Gtk.Label()
-                self.notebook.append_page(overlay, tab)
-                self.lists[key] = (view, store, placeholder, tab)
-            self.notebook.connect("switch-page", lambda *_: GLib.idle_add(self.fill))
-            body.pack_start(self.notebook, True, True, 0)
+            self.store = Gtk.ListStore(int, GdkPixbuf.Pixbuf, str, str, str, str)
+            view = Gtk.TreeView(model=self.store, headers_visible=True, enable_search=False)
+            self.tree = view
+            view.set_tooltip_column(COL_TIP)
+            view.get_selection().set_mode(Gtk.SelectionMode.BROWSE)
+            view.get_selection().connect("changed", lambda *_: self.update_buttons())
+            view.append_column(Gtk.TreeViewColumn("", Gtk.CellRendererPixbuf(xpad=4, ypad=2), pixbuf=COL_ICON))
+            star = Gtk.TreeViewColumn("★", Gtk.CellRendererText(xalign=0.5), text=COL_STAR)
+            star.set_min_width(34)
+            content = Gtk.TreeViewColumn(_("Content"), Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END),
+                                         markup=COL_CONTENT)
+            content.set_expand(True)
+            copied = Gtk.TreeViewColumn(_("Copied on"), Gtk.CellRendererText(), text=COL_WHEN)
+            self.sort_columns = {"favorite": star, "content": content, "used": copied}
+            for key, column in self.sort_columns.items():
+                column.set_clickable(True)
+                column.connect("clicked", lambda _c, k=key: self.sort_by(k))
+                view.append_column(column)
+            view.connect("row-activated", lambda *_: self.copy_selected())
+            view.connect("button-press-event", self.on_button)
+            view.connect("popup-menu", lambda _v: self.popup(None) or True)
+            sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, shadow_type=Gtk.ShadowType.IN)
+            sw.add(view)
+            self.placeholder = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, margin=24,
+                                         no_show_all=True, valign=Gtk.Align.CENTER)
+            self.placeholder.get_style_context().add_class("dim-label")
+            overlay = Gtk.Overlay()
+            overlay.add(sw)
+            overlay.add_overlay(self.placeholder)
+            overlay.set_overlay_pass_through(self.placeholder, True)
+            body.pack_start(overlay, True, True, 0)
 
             self.status = Gtk.Label(xalign=0, wrap=True)
             self.status.get_style_context().add_class("dim-label")
@@ -613,8 +1315,8 @@ def gui(conf):
             buttons = Gtk.Box(spacing=6, margin=10)
             clear_btn = Gtk.MenuButton(label=_("Clear"))
             menu = Gtk.Menu()
-            for label, keep in ((_("Clear the history (keep favorites)"), True),
-                                (_("Clear the history and favorites"), False)):
+            for label, keep in ((_("Clear the history (keep favorites and pinned)"), True),
+                                (_("Clear the history, favorites and pinned"), False)):
                 item = Gtk.MenuItem(label=label)
                 item.connect("activate", lambda _i, k=keep: self.clear(k))
                 menu.append(item)
@@ -628,118 +1330,210 @@ def gui(conf):
             self.copy_button.connect("clicked", lambda *_: self.copy_selected())
             self.copy_button.set_can_default(True)
             close = Gtk.Button(label=_("Close"))
-            close.connect("clicked", lambda *_: self.destroy())
+            close.connect("clicked", lambda *_: self.close_window())
             buttons.pack_end(self.copy_button, False, False, 0)
             buttons.pack_end(close, False, False, 0)
             outer.pack_start(buttons, False, False, 0)
 
             self.connect("key-press-event", self.on_key)
+            self.connect("delete-event", lambda *_: self.close_window() or True)
+            self.connect("selection-get", self.on_selection_get)
+            self.connect("selection-clear-event", self.on_selection_clear)
+            self.show_sort()
+            db = connect(self.conf)
+            if db is not None:
+                with db:
+                    prune(db, self.conf)
+                db.close()
             self.reload()
-            # O wmcliphist e as cópias novas mudam o banco com a janela
-            # aberta: ela acompanha (só lê o tamanho e a data dos arquivos).
-            GLib.timeout_add(800, self.poll)
+            # O wmcliphist, as cópias novas e o modo privado mudam o banco e a
+            # pasta da sessão com a janela aberta: ela acompanha pelo inotify.
+            self.monitors = []
+            for directory in {os.path.dirname(p) for p in (db_path(self.conf), runtime_path("x")) if p}:
+                os.makedirs(directory, mode=0o700, exist_ok=True)
+                monitor = Gio.File.new_for_path(directory).monitor_directory(Gio.FileMonitorFlags.NONE, None)
+                monitor.connect("changed", self.on_file_changed)
+                self.monitors.append(monitor)
 
         # -------------------------------------------------- data
-        def db_signature(self):
-            path = db_path(self.conf)
-            if not path:                # sem XDG_RUNTIME_DIR com persist=false
-                return None
-            sig = []
-            for suffix in ("", "-wal"):
-                try:
-                    st = os.stat(path + suffix)
-                    sig.append((st.st_mtime_ns, st.st_size))
-                except OSError:
-                    sig.append(None)
-            return tuple(sig)
+        def on_file_changed(self, _monitor, file, _other, _event):
+            if file.get_basename().startswith("clipboard") and not self.reload_source:
+                self.reload_source = GLib.timeout_add(150, self.reload_later)
 
-        def poll(self):
-            if self.db_signature() != self.signature:
-                self.reload()
-            return True
+        def reload_later(self):
+            self.reload_source = 0
+            self.reload()
+            return GLib.SOURCE_REMOVE
 
         def reload(self):
-            keep = self.selected()
-            keep_text = self.data[keep][0] if keep is not None else None
-            # A assinatura antes das linhas: uma mudança no meio (wmcliphist)
-            # deixa a assinatura velha e o próximo poll recarrega.
-            self.signature = self.db_signature()
-            rows = items(self.conf)
-            # Histórico na ordem das cópias (o favorito leva a estrela).
-            self.data = sorted(rows, key=lambda r: -r[2])
-            self.folded = [fold(text) for text, _f, _u in self.data]
-            self.fill(keep_text)
+            keep = self.selected_id()
+            self.data = items(self.conf)
+            self.by_id = {it.id: it for it in self.data}
+            self.folded = {it.id: fold(it.text + " " + it.label) for it in self.data}
+            self.collated = {it.id: locale.strxfrm(fold(it.text.strip()[:200] or _("Image"))) for it in self.data}
+            for item_id in [i for i in self.pixbufs if i not in self.by_id]:
+                del self.pixbufs[item_id]
+            for item_id, png in thumbnails(self.conf, self.pixbufs).items():
+                self.pixbufs[item_id] = load_pixbuf(png)
+            self.private_button.handler_block_by_func(self.on_private)
+            self.private_button.set_active(private_on())
+            self.private_button.handler_unblock_by_func(self.on_private)
+            self.fill(keep)
 
-        def current(self):
-            return ("history", "favorites")[max(0, self.notebook.get_current_page())]
+        def icon_for(self, it):
+            if it.kind == "image" and self.pixbufs.get(it.id) is not None:
+                return self.pixbufs[it.id]
+            if it.kind == "color":
+                rgba = Gdk.RGBA()
+                if rgba.parse(it.text.strip()):
+                    swatch = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, ICON_SIZE, ICON_SIZE)
+                    swatch.fill(round(rgba.red * 255) << 24 | round(rgba.green * 255) << 16
+                                | round(rgba.blue * 255) << 8 | round(rgba.alpha * 255))
+                    return swatch
+            names = KINDS.get(it.kind, KINDS["text"])[1]
+            if it.kind == "files" and it.detail == "1":
+                content_type, _uncertain = Gio.content_type_guess(it.text.strip(), None)
+                names = tuple(Gio.content_type_get_icon(content_type).get_names()) + names
+            if names not in self.icons:
+                info = Gtk.IconTheme.get_default().choose_icon(list(names), ICON_SIZE, 0)
+                self.icons[names] = info.load_icon() if info else None
+            return self.icons[names]
 
-        def fill(self, keep_text=None):
+        def describe(self, it):
+            """A segunda linha do item, em markup: fixado, tipo, tamanho e
+            etiqueta."""
+            parts = []
+            if it.pinned:
+                parts.append(pgettext("item state", "Pinned"))
+            kind = KINDS.get(it.kind, KINDS["text"])[0]
+            if it.kind == "files":
+                n = int(it.detail or 0)
+                parts.append(ngettext("{n} file", "{n} files", n).format(n=n))
+            elif it.detail and it.kind in ("code", "image", "link"):
+                parts.append(GLib.markup_escape_text(f"{kind} · {it.detail}"))
+            else:
+                parts.append(kind)
+            if HTML in it.mimes:
+                parts.append(_("formatted"))
+            parts.append(GLib.format_size(it.size))
+            if it.label:
+                parts.append(f"<b>{GLib.markup_escape_text(it.label)}</b>")
+            return " · ".join(parts)
+
+        def matches(self, it, query):
+            if self.filter == "favorites" and not it.favorite:
+                return False
+            if self.filter == "pinned" and not it.pinned:
+                return False
+            if self.filter not in ("all", "favorites", "pinned") and it.kind != self.filter:
+                return False
+            return not query or query in self.folded[it.id]
+
+        def fill(self, keep_id=None):
             query = fold(self.search.get_text().strip())
-            n_fav = sum(1 for _t, f, _u in self.data if f)
-            names = {"history": (_("History"), len(self.data)), "favorites": (_("Favorites"), n_fav)}
-            for key, (view, store, placeholder, tab) in self.lists.items():
-                tab.set_text("%s (%d)" % names[key])
-                store.clear()
-                shown = 0
-                select = None
-                for index, ((text, favorite, used), folded) in enumerate(zip(self.data, self.folded)):
-                    if key == "favorites" and not favorite:
-                        continue
-                    if query and query not in folded:
-                        continue
-                    preview = " ⏎ ".join(line.strip() for line in text.strip().splitlines()[:3])
-                    it = store.append((index, "★" if favorite else "☆", preview[:300],
-                                       time.strftime("%d/%m %H:%M", time.localtime(used)),
-                                       GLib.markup_escape_text(text[:1500]), bool(favorite)))
-                    if keep_text is not None and text == keep_text:
-                        select = it
-                    shown += 1
-                    if shown >= 500:
-                        break
-                if shown:
-                    placeholder.hide()
-                    view.get_selection().select_iter(select or store.get_iter_first())
-                    if select is not None:
-                        view.scroll_to_cell(store.get_path(select), None, False, 0, 0)
+            rows = [it for it in self.data if self.matches(it, query)]
+            sort, descending = self.conf["sort"], self.conf["order"] == "desc"
+            if sort == "content":
+                rows.sort(key=lambda it: self.collated[it.id], reverse=descending)
+            elif sort == "favorite":
+                rows.sort(key=lambda it: (it.favorite, it.used), reverse=descending)
+            else:
+                rows.sort(key=lambda it: it.used, reverse=descending)
+            rows.sort(key=lambda it: not it.pinned)     # fixados sempre em cima
+            self.store.clear()
+            select = None
+            for it in rows[:1000]:
+                if it.kind == "image":
+                    preview = _("Image")
+                    tip = f"{_('Image')} {it.detail}"
                 else:
-                    if query:
-                        placeholder.set_text(_("Nothing found."))
-                    elif key == "favorites":
-                        placeholder.set_text(_("No favorites.\nRight-click an item and choose "
-                                               "Add to favorites (Ctrl+D)."))
-                    elif not flag(self.conf, "capture"):
-                        placeholder.set_text(_("Recording is off (Preferences)."))
-                    else:
-                        placeholder.set_text(_("The history is empty.\nWhat you copy shows up here."))
-                    placeholder.show()
-            self.copy_button.set_sensitive(self.selected() is not None)
-            self.update_status()
-            return False
+                    preview = " ⏎ ".join(line.strip() for line in it.text.strip().splitlines()[:3])[:300]
+                    tip = it.text[:1500]
+                markup = f"{GLib.markup_escape_text(preview)}\n<small>{self.describe(it)}</small>"
+                row = self.store.append((it.id, self.icon_for(it), "★" if it.favorite else "☆", markup,
+                                         when(it.used), GLib.markup_escape_text(tip)))
+                if it.id == keep_id:
+                    select = row
+            if len(self.store):
+                self.placeholder.hide()
+                self.tree.get_selection().select_iter(select or self.store.get_iter_first())
+                if select is not None:
+                    self.tree.scroll_to_cell(self.store.get_path(select), None, False, 0, 0)
+            else:
+                if query or self.filter != "all":
+                    self.placeholder.set_text(_("Nothing found."))
+                elif private_on():
+                    self.placeholder.set_text(_("Private mode: nothing copied is recorded."))
+                elif not flag(self.conf, "capture"):
+                    self.placeholder.set_text(_("Recording is off (Preferences)."))
+                else:
+                    self.placeholder.set_text(_("The history is empty.\nWhat you copy shows up here."))
+                self.placeholder.show()
+            self.update_buttons()
+            self.update_status(len(rows))
 
-        def update_status(self):
-            n = len(self.data)              # como a aba Histórico
-            favs = sum(1 for _t, f, _u in self.data if f)
-            where = (_("saved on disk") if flag(self.conf, "persist")
-                     else _("this session only"))
-            parts = [ngettext("{n} item", "{n} items", n).format(n=n),
-                     ngettext("{n} favorite", "{n} favorites", favs).format(n=favs),
-                     where]
-            if not flag(self.conf, "capture"):
+        def update_buttons(self):
+            self.copy_button.set_sensitive(self.selected() is not None)
+
+        def update_status(self, shown):
+            n = len(self.data)
+            favs = sum(1 for it in self.data if it.favorite)
+            pinned = sum(1 for it in self.data if it.pinned)
+            where = (_("saved on disk") if flag(self.conf, "persist") else _("this session only"))
+            parts = [ngettext("{n} item", "{n} items", n).format(n=n)]
+            if shown != n:
+                parts.append(ngettext("{n} shown", "{n} shown", shown).format(n=shown))
+            parts += [ngettext("{n} favorite", "{n} favorites", favs).format(n=favs),
+                      ngettext("{n} pinned", "{n} pinned", pinned).format(n=pinned),
+                      GLib.format_size(sum(it.size for it in self.data)), where]
+            if private_on():
+                parts.append(_("private mode: nothing is recorded"))
+            elif not flag(self.conf, "capture"):
                 parts.append(_("recording off"))
-            elif os.environ.get("XDG_SESSION_TYPE") != "wayland" and subprocess.run(
-                    ["pgrep", "-u", str(os.getuid()), "-x", "wmcliphist"], capture_output=True).returncode != 0:
+            elif x11 and not wmcliphist_pids():
                 parts.append(_("on X11 the wmcliphist dockapp records what is copied: it is not running"))
             self.status.set_text(" · ".join(parts))
 
-        def view(self):
-            return self.lists[self.current()][0]
-
         def selected(self):
-            """Índice em self.data do item selecionado na aba visível."""
-            if not hasattr(self, "notebook"):
-                return None
-            model, it = self.view().get_selection().get_selected()
-            return model[it][COL_INDEX] if it is not None else None
+            """O item selecionado, ou None."""
+            model, row = self.tree.get_selection().get_selected()
+            return self.by_id.get(model[row][COL_ID]) if row is not None else None
+
+        def selected_id(self):
+            it = self.selected() if hasattr(self, "tree") else None
+            return it.id if it else None
+
+        def select_id(self, item_id):
+            for row in self.store:
+                if row[COL_ID] == item_id:
+                    self.tree.get_selection().select_iter(row.iter)
+                    self.tree.scroll_to_cell(row.path, None, False, 0, 0)
+                    return
+
+        # -------------------------------------------------- sorting and filter
+        def show_sort(self):
+            for key, column in self.sort_columns.items():
+                column.set_sort_indicator(key == self.conf["sort"])
+                column.set_sort_order(Gtk.SortType.DESCENDING if self.conf["order"] == "desc"
+                                      else Gtk.SortType.ASCENDING)
+
+        def sort_by(self, key):
+            """Clique no título da coluna: ordena por ela; de novo, inverte.
+            A escolha fica nas preferências."""
+            if self.conf["sort"] == key:
+                self.conf["order"] = "asc" if self.conf["order"] == "desc" else "desc"
+            else:
+                self.conf["sort"] = key
+                self.conf["order"] = "asc" if key == "content" else "desc"
+            stored = load_conf()
+            stored.update(sort=self.conf["sort"], order=self.conf["order"])
+            save_conf(stored)
+            self.show_sort()
+            self.fill(self.selected_id())
+
+        def on_filter(self, combo):
+            self.filter = combo.get_active_id() or "all"
+            self.fill(self.selected_id())
 
         # -------------------------------------------------- menu
         def on_button(self, view, event):
@@ -752,9 +1546,9 @@ def gui(conf):
                 if single:
                     view.grab_focus()
                     view.set_cursor(path, None, False)
-                    self.popup(event, view)
+                    self.popup(event)
                 return True
-            if event.button == 1 and column is view.get_column(0):
+            if event.button == 1 and column is self.sort_columns["favorite"]:
                 # A estrela: cada clique marca ou desmarca o favorito; o
                 # clique duplo nela não copia o item.
                 if single:
@@ -763,103 +1557,362 @@ def gui(conf):
                 return True
             return False
 
-        def popup(self, event, view):
-            index = self.selected()
-            if index is None:
+        def popup(self, event):
+            it = self.selected()
+            if it is None:
                 return
             # As ações valem para este item, mesmo que a lista recarregue
-            # (o poll) com o menu aberto.
-            text, favorite, _used = self.data[index]
+            # com o menu aberto.
             menu = Gtk.Menu()
-            menu.attach_to_widget(view, None)
+            menu.attach_to_widget(self.tree, None)
+            ctrl = Gdk.ModifierType.CONTROL_MASK
 
-            def add(label, key, mods, callback):
+            def add(label, key, mods, callback, sensitive=True):
                 item = Gtk.MenuItem(label=label)
                 if key:
                     item.get_child().set_accel(Gdk.keyval_from_name(key), mods)
+                item.set_sensitive(sensitive)
                 item.connect("activate", lambda *_: callback())
                 menu.append(item)
 
-            ctrl = Gdk.ModifierType.CONTROL_MASK
-            add(_("Copy"), "Return", 0, lambda: self.copy_text(text))
+            add(_("Copy"), "Return", 0, lambda: self.copy_item(it))
+            if can_paste:
+                add(_("Paste"), "Return", ctrl, lambda: self.copy_item(it, paste=True))
+            if it.mimes and it.text and it.kind != "image":
+                add(_("Copy as plain text"), None, 0, lambda: self.copy_item(it, plain=True))
             menu.append(Gtk.SeparatorMenuItem())
-            if favorite:
-                add(_("Remove from favorites"), "d", ctrl, lambda: self.set_fav(text, False))
+            if it.kind != "image":
+                add(_("Edit..."), "e", ctrl, lambda: self.edit(it))
+            add(_("View..."), "space", 0, lambda: self.view_item(it))
+            if it.kind == "link":
+                add(_("Open link"), None, 0, lambda: self.open_uri(it.text.strip()))
+            if it.kind == "files":
+                uri = self.first_file_uri(it)
+                add(_("Open file"), None, 0, lambda: self.open_uri(uri), uri is not None)
+                add(_("Open folder"), None, 0, lambda: self.open_folder(uri), uri is not None)
+            if it.kind == "image":
+                add(_("Save image as..."), None, 0, lambda: self.save_image(it))
+            if can_qr and it.kind != "image":
+                add(_("QR code..."), None, 0, lambda: self.qr_code(it), len(it.text.encode("utf-8")) <= 2900)
+            menu.append(Gtk.SeparatorMenuItem())
+            if it.favorite:
+                add(_("Remove from favorites"), "d", ctrl, lambda: self.set_flag(it, favorite=0))
             else:
-                add(_("Add to favorites"), "d", ctrl, lambda: self.set_fav(text, True))
+                add(_("Add to favorites"), "d", ctrl, lambda: self.set_flag(it, favorite=1))
+            if it.pinned:
+                add(_("Unpin"), "s", ctrl, lambda: self.set_flag(it, pinned=0))
+            else:
+                add(_("Pin to the top"), "s", ctrl, lambda: self.set_flag(it, pinned=1))
+            add(_("Label..."), None, 0, lambda: self.edit_label(it))
             menu.append(Gtk.SeparatorMenuItem())
-            add(_("Delete"), "Delete", 0, lambda: self.delete_text(text))
+            add(_("Delete"), "Delete", 0, lambda: self.delete_item(it))
             menu.show_all()
             if event is not None:
                 menu.popup_at_pointer(event)
             else:
-                model, it = view.get_selection().get_selected()
-                rect = view.get_cell_area(model.get_path(it), view.get_column(1))
+                model, row = self.tree.get_selection().get_selected()
+                rect = self.tree.get_cell_area(model.get_path(row), self.sort_columns["content"])
                 rect.y += rect.height
                 rect.height = 1
-                bx, by = view.convert_bin_window_to_widget_coords(rect.x, rect.y)
-                rect.x, rect.y = bx, by
-                menu.popup_at_rect(view.get_window(), rect, Gdk.Gravity.NORTH_WEST,
+                rect.x, rect.y = self.tree.convert_bin_window_to_widget_coords(rect.x, rect.y)
+                menu.popup_at_rect(self.tree.get_window(), rect, Gdk.Gravity.NORTH_WEST,
                                    Gdk.Gravity.NORTH_WEST, None)
                 menu.select_first(False)    # Enter escolhe "Copiar"
 
-        # -------------------------------------------------- actions
+        # -------------------------------------------------- copy
         def copy_selected(self):
-            index = self.selected()
-            if index is not None:
-                self.copy_text(self.data[index][0])
+            it = self.selected()
+            if it is not None:
+                self.copy_item(it)
 
-        def copy_text(self, text):
-            if copy_to_clipboard(text):
-                store(self.conf, text)      # volta ao topo
-                self.destroy()
-            else:
-                self.status.set_text(_("Could not copy: install wl-clipboard (Wayland) or xclip (X11)."))
-
-        def toggle_favorite(self):
-            index = self.selected()
-            if index is None:
+        def copy_item(self, it, plain=False, paste=False):
+            """O item volta à área de transferência e ao topo do histórico.
+            Só texto: o wl-copy/xsel o mantém depois que a janela fecha. Com
+            outros formatos (imagem, arquivos, HTML) a própria janela, oculta,
+            os entrega até outra cópia tomar o lugar."""
+            formats = {} if plain else format_data(self.conf, it.id)
+            ok = self.own_selection(it.text, formats) if formats else copy_to_clipboard(it.text)
+            if not ok:
+                self.status.set_text(_("Could not copy: install wl-clipboard (Wayland) or xsel (X11)."))
                 return
-            text, favorite, _used = self.data[index]
-            self.set_fav(text, not favorite)
+            update_item(self.conf, it.id, used=time.time())
+            if paste:
+                self.hide()
+                # O foco volta à janela de antes quando esta some.
+                GLib.timeout_add(200, paste_now, self)
+            elif formats:
+                self.hide()
+            else:
+                self.destroy()
 
-        def set_fav(self, text, on):
-            set_favorite(self.conf, text, on)
+        def own_selection(self, text, formats):
+            clipboard = Gdk.SELECTION_CLIPBOARD
+            # O Wayland só aceita a posse com o serial de um clique ou tecla:
+            # a hora do evento que pediu a cópia.
+            if not Gtk.selection_owner_set(self, clipboard, Gtk.get_current_event_time()):
+                image = primary_image(formats)
+                return image is not None and copy_to_clipboard(formats[image], image)
+            Gtk.selection_clear_targets(self, clipboard)
+            self.serving = (text, formats)
+            mimes = list(formats)
+            for info, mime in enumerate(mimes):
+                Gtk.selection_add_target(self, clipboard, Gdk.Atom.intern(mime, False), info)
+            if text:
+                for mime in TEXT_TARGETS:
+                    Gtk.selection_add_target(self, clipboard, Gdk.Atom.intern(mime, False), len(mimes))
+            return True
+
+        def on_selection_get(self, _widget, selection, info, _time):
+            if self.serving is None:
+                return
+            text, formats = self.serving
+            mimes = list(formats)
+            target = selection.get_target()
+            if info < len(mimes):
+                selection.set(Gdk.Atom.intern(mimes[info], False), 8, formats[mimes[info]])
+            elif target.name() == "text/plain":
+                # O GTK 3 entrega text/plain em ASCII com escapes \uXXXX; o
+                # wl-copy, o Qt e os navegadores esperam UTF-8.
+                selection.set(target, 8, text.encode())
+            else:
+                selection.set_text(text, -1)
+
+        def on_selection_clear(self, *_args):
+            self.serving = None
+            if not self.get_visible():
+                self.destroy()
+            return False
+
+        def close_window(self):
+            """Esc, Fechar: só oculta enquanto a janela entrega uma cópia."""
+            if self.serving is not None:
+                self.hide()
+            else:
+                self.destroy()
+
+        # -------------------------------------------------- item actions
+        def toggle_favorite(self):
+            it = self.selected()
+            if it is not None:
+                self.set_flag(it, favorite=0 if it.favorite else 1)
+
+        def toggle_pinned(self):
+            it = self.selected()
+            if it is not None:
+                self.set_flag(it, pinned=0 if it.pinned else 1)
+
+        def set_flag(self, it, **fields):
+            update_item(self.conf, it.id, **fields)
             notify_dockapp()
-            self.reload_keeping(text)
+            self.reload()
+            self.select_id(it.id)
 
         def delete_selected(self):
-            """Apaga o item do histórico e dos favoritos (uma linha só no banco)."""
-            index = self.selected()
-            if index is not None:
-                self.delete_text(self.data[index][0])
+            it = self.selected()
+            if it is not None:
+                self.delete_item(it)
 
-        def delete_text(self, text):
-            view = self.view()
-            model, it = view.get_selection().get_selected()
-            row = model.get_path(it).get_indices()[0] if it is not None else 0
-            delete(self.conf, text)
+        def delete_item(self, it):
+            model, row = self.tree.get_selection().get_selected()
+            index = model.get_path(row).get_indices()[0] if row is not None else 0
+            delete_item(self.conf, it.id)
+            self.pixbufs.pop(it.id, None)
             notify_dockapp()
             self.reload()
-            view, model = self.view(), self.view().get_model()
-            n = len(model)
+            n = len(self.store)
             if n:
-                path = Gtk.TreePath.new_from_indices([min(row, n - 1)])
-                view.get_selection().select_path(path)
-                view.scroll_to_cell(path, None, False, 0, 0)
+                path = Gtk.TreePath.new_from_indices([min(index, n - 1)])
+                self.tree.get_selection().select_path(path)
+                self.tree.scroll_to_cell(path, None, False, 0, 0)
 
-        def reload_keeping(self, text):
-            self.reload()
-            view = self.view()
-            for r in view.get_model():
-                if self.data[r[COL_INDEX]][0] == text:
-                    view.get_selection().select_iter(r.iter)
-                    break
+        def first_file_uri(self, it):
+            for uri in uris_of(format_data(self.conf, it.id)):
+                if uri.startswith("file://"):
+                    return uri
+            return None
+
+        def open_uri(self, uri):
+            try:
+                # O contexto da tela leva o token de ativação: o programa
+                # aberto vem para a frente.
+                Gio.AppInfo.launch_default_for_uri(uri, self.get_display().get_app_launch_context())
+            except GLib.Error as e:
+                self.status.set_text(_("Could not open: {error}").format(error=e.message))
+
+        def open_folder(self, uri):
+            parent = Gio.File.new_for_uri(uri).get_parent()
+            if parent is not None:
+                self.open_uri(parent.get_uri())
+
+        def dialog(self, title, *buttons):
+            dialog = Gtk.Dialog(title=title, transient_for=self, modal=True)
+            dialog.add_buttons(*buttons)
+            area = dialog.get_content_area()
+            area.set_spacing(6)
+            area.set_border_width(10)
+            return dialog, area
+
+        def text_view(self, text, editable, monospace, language=None):
+            if GtkSource is not None:
+                buffer = GtkSource.Buffer()
+                buffer.set_max_undo_levels(0)       # o UndoStack desfaz
+                lang = SOURCE_IDS.get(language)
+                if lang:
+                    buffer.set_language(GtkSource.LanguageManager.get_default().get_language(lang))
+                view = GtkSource.View(buffer=buffer)
+                view.set_show_line_numbers(monospace and editable)
+            else:
+                buffer = Gtk.TextBuffer()
+                view = Gtk.TextView(buffer=buffer)
+            buffer.set_text(text)
+            buffer.place_cursor(buffer.get_start_iter())
+            view.set_editable(editable)
+            view.set_monospace(monospace)
+            view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+            view.set_left_margin(6)
+            view.set_right_margin(6)
+            sw = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN)
+            sw.set_vexpand(True)
+            sw.add(view)
+            return sw, view, buffer
+
+        def edit(self, it):
+            """Editar: Salvar troca o texto do item; Salvar como novo deixa o
+            original no histórico. Ctrl+Z e Ctrl+Shift+Z desfazem e refazem."""
+            dialog, area = self.dialog(_("Edit item"), _("Cancel"), Gtk.ResponseType.CANCEL,
+                                       _("Save as new"), 1, _("Save"), Gtk.ResponseType.OK)
+            dialog.set_default_size(640, 440)
+            sw, view, buffer = self.text_view(it.text, True, it.kind == "code", it.detail)
+            undo = UndoStack(buffer)
+            tools = Gtk.Box(spacing=6)
+            ctrl = Gdk.ModifierType.CONTROL_MASK
+            undo_button = Gtk.Button(label=_("Undo"), tooltip_text=Gtk.accelerator_get_label(Gdk.KEY_z, ctrl))
+            redo_button = Gtk.Button(label=_("Redo"), tooltip_text=Gtk.accelerator_get_label(
+                Gdk.KEY_z, ctrl | Gdk.ModifierType.SHIFT_MASK))
+            all_button = Gtk.Button(label=_("Select all"), tooltip_text=Gtk.accelerator_get_label(Gdk.KEY_a, ctrl))
+            for button in (undo_button, redo_button, all_button):
+                tools.pack_start(button, False, False, 0)
+            area.pack_start(tools, False, False, 0)
+            area.pack_start(sw, True, True, 0)
+
+            def current():
+                return buffer.get_text(*buffer.get_bounds(), True)
+
+            def update(*_):
+                changed = current() != it.text and bool(current().strip())
+                dialog.set_response_sensitive(Gtk.ResponseType.OK, changed)
+                dialog.set_response_sensitive(1, changed)
+                undo_button.set_sensitive(bool(undo.undo))
+                redo_button.set_sensitive(bool(undo.redo))
+
+            def on_key(_w, event):
+                state = event.state & Gtk.accelerator_get_default_mod_mask()
+                key = Gdk.keyval_name(event.keyval).lower()
+                if key == "y" and state == Gdk.ModifierType.CONTROL_MASK or \
+                        key == "z" and state == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK:
+                    undo.do_redo()
+                elif key == "z" and state == Gdk.ModifierType.CONTROL_MASK:
+                    undo.do_undo()
+                else:
+                    return False
+                update()
+                return True
+
+            undo_button.connect("clicked", lambda *_: (undo.do_undo(), update()))
+            redo_button.connect("clicked", lambda *_: (undo.do_redo(), update()))
+            all_button.connect("clicked", lambda *_: (buffer.select_range(*buffer.get_bounds()), view.grab_focus()))
+            buffer.connect("changed", update)
+            dialog.connect("key-press-event", on_key)
+            update()
+            dialog.show_all()
+            view.grab_focus()
+            response = dialog.run()
+            text = current()
+            dialog.destroy()
+            if response in (Gtk.ResponseType.OK, 1):
+                target = replace_text(self.conf, it.id, text, as_new=response == 1)
+                notify_dockapp()
+                self.reload()
+                if target is not None:
+                    self.select_id(target)
+
+        def view_item(self, it):
+            dialog, area = self.dialog(_("View item"), _("Close"), Gtk.ResponseType.CLOSE)
+            dialog.set_default_size(640, 440)
+            if it.kind == "image":
+                formats = format_data(self.conf, it.id)
+                image = primary_image(formats)
+                pixbuf = load_pixbuf(formats[image], (1200, 900)) if image else None
+                sw = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN)
+                sw.set_vexpand(True)
+                sw.add(Gtk.Image.new_from_pixbuf(pixbuf) if pixbuf else Gtk.Label(label=_("Image")))
+            else:
+                sw = self.text_view(it.text, False, it.kind in ("code", "files"), it.detail)[0]
+            if it.kind == "color":
+                area.pack_start(Gtk.Image.new_from_pixbuf(self.icon_for(it).scale_simple(
+                    96, 48, GdkPixbuf.InterpType.NEAREST)), False, False, 0)
+            info = Gtk.Label(xalign=0)
+            info.set_markup(f"{self.describe(it)} · {GLib.markup_escape_text(when(it.created))}")
+            area.pack_start(info, False, False, 0)
+            area.pack_start(sw, True, True, 0)
+            dialog.show_all()
+            dialog.run()
+            dialog.destroy()
+
+        def save_image(self, it):
+            formats = format_data(self.conf, it.id)
+            image = primary_image(formats)
+            if image is None:
+                return
+            chooser = Gtk.FileChooserNative(title=_("Save image as"), transient_for=self,
+                                            action=Gtk.FileChooserAction.SAVE, modal=True)
+            chooser.set_do_overwrite_confirmation(True)
+            chooser.set_current_name(_("image") + "." + image.split("/")[1].split("+")[0])
+            pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+            if pictures:
+                chooser.set_current_folder(pictures)
+            if chooser.run() == Gtk.ResponseType.ACCEPT:
+                try:
+                    chooser.get_file().replace_contents(formats[image], None, False,
+                                                        Gio.FileCreateFlags.NONE, None)
+                except GLib.Error as e:
+                    self.status.set_text(_("Could not save: {error}").format(error=e.message))
+            chooser.destroy()
+
+        def qr_code(self, it):
+            """Código QR feito aqui (qrencode, sem rede), do texto pela entrada."""
+            try:
+                png = subprocess.run(["qrencode", "--type=PNG", "--size=6", "--margin=2", "--output=-"],
+                                     input=it.text.encode("utf-8"), capture_output=True, timeout=5, check=False)
+            except (OSError, subprocess.SubprocessError):
+                png = None
+            pixbuf = load_pixbuf(png.stdout) if png is not None and png.returncode == 0 else None
+            if pixbuf is None:
+                self.status.set_text(_("Could not make a QR code of this item (too long?)."))
+                return
+            dialog, area = self.dialog(_("QR code"), _("Close"), Gtk.ResponseType.CLOSE)
+            area.pack_start(Gtk.Image.new_from_pixbuf(pixbuf), True, True, 0)
+            dialog.show_all()
+            dialog.run()
+            dialog.destroy()
+
+        def edit_label(self, it):
+            dialog, area = self.dialog(_("Label"), _("Cancel"), Gtk.ResponseType.CANCEL,
+                                       _("Save"), Gtk.ResponseType.OK)
+            area.pack_start(Gtk.Label(label=_("A short name to find the item in the search:"), xalign=0),
+                            False, False, 0)
+            entry = Gtk.Entry(text=it.label, activates_default=True, max_length=60)
+            area.pack_start(entry, False, False, 0)
+            dialog.set_default_response(Gtk.ResponseType.OK)
+            dialog.show_all()
+            if dialog.run() == Gtk.ResponseType.OK:
+                self.set_flag(it, label=entry.get_text().strip())
+            dialog.destroy()
 
         def clear(self, keep_favorites):
-            text = (_("Delete the whole history? Favorites stay.")
+            text = (_("Delete the whole history? Favorites and pinned items stay.")
                     if keep_favorites else
-                    _("Delete the whole history and all favorites?"))
+                    _("Delete the whole history, all favorites and pinned items?"))
             dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
                                        buttons=Gtk.ButtonsType.NONE, text=text)
             dialog.add_buttons(_("Cancel"), Gtk.ResponseType.CANCEL,
@@ -869,19 +1922,22 @@ def gui(conf):
             dialog.destroy()
             if ok:
                 clear(self.conf, keep_favorites)
+                self.pixbufs.clear()
                 notify_dockapp()
                 self.reload()
 
+        def on_private(self, button):
+            set_private(button.get_active())
+            notify_dockapp()
+            self.fill(self.selected_id())
+
         def preferences(self):
-            dialog = Gtk.Dialog(title=_("Clipboard preferences"),
-                                transient_for=self, modal=True)
-            dialog.add_buttons(_("Cancel"), Gtk.ResponseType.CANCEL,
-                               _("Save"), Gtk.ResponseType.OK)
-            area = dialog.get_content_area()
-            area.set_spacing(6)
-            area.set_border_width(10)
+            dialog, area = self.dialog(_("Clipboard preferences"), _("Cancel"), Gtk.ResponseType.CANCEL,
+                                       _("Save"), Gtk.ResponseType.OK)
             capture = Gtk.CheckButton(label=_("Record what is copied"))
             capture.set_active(flag(self.conf, "capture"))
+            private = Gtk.CheckButton(label=_("Private mode until the session ends"))
+            private.set_active(private_on())
             persist = Gtk.CheckButton(label=_("Keep the history after restarting the computer"))
             persist.set_active(flag(self.conf, "persist"))
             grid = Gtk.Grid(row_spacing=6, column_spacing=10)
@@ -889,8 +1945,9 @@ def gui(conf):
             for row, (key, label, low, high) in enumerate((
                     ("limit", _("Items in the history:"), *LIMIT_RANGE),
                     ("days", _("Delete items older than (days, 0 = never):"), 0, 3650),
-                    ("max_kib", _("Do not record items larger than (KiB):"),
-                     1, 16384))):
+                    ("max_kib", _("Do not record texts larger than (KiB):"), 1, 16384),
+                    ("image_mib", _("Do not record images larger than (MiB):"), 1, 1024),
+                    ("storage_mib", _("Space for the history (MiB):"), 1, 4096))):
                 grid.attach(Gtk.Label(label=label, xalign=1), 0, row, 1, 1)
                 spin = Gtk.SpinButton.new_with_range(low, high, 1)
                 spin.set_value(number(self.conf, key, low, high))
@@ -898,10 +1955,12 @@ def gui(conf):
                 spins[key] = spin
             note = Gtk.Label(xalign=0, wrap=True, max_width_chars=58)
             note.set_text(_("Passwords copied from managers that mark them (such as KeePassXC) are not recorded. "
-                            "Other passwords copied as plain text cannot be recognized: use \"Record what is "
-                            "copied\" to pause and Delete to remove an item. The database lives in "
-                            "~/.local/share/big-wm (readable only by your user)."))
-            for w in (capture, persist, grid, note):
+                            "Other passwords copied as plain text cannot be recognized: use the private mode "
+                            "(Ctrl+Shift+P) and Delete to remove an item. Favorites and pinned items do not count "
+                            "in the limits. The database lives in ~/.local/share/big-wm (readable only by your "
+                            "user); without keeping the history it lives in memory and goes away when the "
+                            "session ends."))
+            for w in (capture, private, persist, grid, note):
                 area.pack_start(w, False, False, 0)
             dialog.show_all()
             if dialog.run() == Gtk.ResponseType.OK:
@@ -909,37 +1968,52 @@ def gui(conf):
                 new["capture"] = "true" if capture.get_active() else "false"
                 new["persist"] = "true" if persist.get_active() else "false"
                 save_preferences(self.conf, new)
+                set_private(private.get_active())
                 notify_dockapp()
                 self.reload()
             dialog.destroy()
 
         def on_key(self, _w, event):
-            ctrl = event.state & Gdk.ModifierType.CONTROL_MASK
+            state = event.state & Gtk.accelerator_get_default_mod_mask()
+            ctrl = state == Gdk.ModifierType.CONTROL_MASK
+            ctrl_shift = state == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
             key = Gdk.keyval_name(event.keyval)
+            in_list = self.tree.has_focus()
+            it = self.selected()
             if key == "Escape":
-                self.destroy()
+                self.close_window()
+            elif ctrl_shift and key in ("p", "P"):
+                self.private_button.set_active(not self.private_button.get_active())
+            elif ctrl and key in ("f", "F"):
+                self.search.grab_focus()
             elif ctrl and key in ("d", "D"):
                 self.toggle_favorite()
-            elif key == "Delete" and not self.search.has_focus():
+            elif ctrl and key in ("s", "S"):
+                self.toggle_pinned()
+            elif ctrl and key in ("e", "E") and it is not None and it.kind != "image":
+                self.edit(it)
+            elif ctrl and key in ("Return", "KP_Enter") and can_paste and it is not None:
+                self.copy_item(it, paste=True)
+            elif key == "Delete" and in_list:
                 self.delete_selected()
-            elif ctrl and key in ("Tab", "ISO_Left_Tab"):
-                self.notebook.set_current_page(1 - max(0, self.notebook.get_current_page()))
-            elif key in ("Down", "Up") and self.search.has_focus():
-                view = self.view()
-                model, it = view.get_selection().get_selected()
-                n = len(model)
+            elif key == "space" and in_list and it is not None:
+                self.view_item(it)
+            elif key in ("Down", "Up", "Page_Down", "Page_Up") and self.search.has_focus():
+                n = len(self.store)
                 if n:
-                    row = model.get_path(it).get_indices()[0] if it is not None else -1
-                    row = min(n - 1, max(0, row + (1 if key == "Down" else -1)))
-                    path = Gtk.TreePath.new_from_indices([row])
-                    view.get_selection().select_path(path)
-                    view.scroll_to_cell(path, None, False, 0, 0)
-                return True
+                    model, row = self.tree.get_selection().get_selected()
+                    index = model.get_path(row).get_indices()[0] if row is not None else -1
+                    step = {"Down": 1, "Up": -1, "Page_Down": 10, "Page_Up": -10}[key]
+                    index = min(n - 1, max(0, index + step))
+                    path = Gtk.TreePath.new_from_indices([index])
+                    self.tree.get_selection().select_path(path)
+                    self.tree.scroll_to_cell(path, None, False, 0, 0)
             else:
                 return False
             return True
 
-    # Uma janela só: Super+V de novo traz a aberta para a frente (SIGUSR1).
+    # Uma janela só: Super+V de novo traz a aberta para a frente (SIGUSR1),
+    # também quando ela está oculta entregando uma cópia.
     lock = single_instance()
     if lock is None:
         return 0
@@ -948,8 +2022,14 @@ def gui(conf):
     win.show_all()
     win.search.grab_focus()
     win.copy_button.grab_default()
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
-                         lambda: (win.present(), win.search.grab_focus(), True)[-1])
+
+    def reopen():
+        win.reload()
+        win.show()
+        win.present()
+        win.search.grab_focus()
+        return GLib.SOURCE_CONTINUE
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, reopen)
     Gtk.main()
     return 0
 
@@ -977,14 +2057,17 @@ def single_instance():
 
 
 def copy_history(old_path, new_conf):
-    """Copia os itens de old_path para o banco de new_conf. False quando não
-    deu (banco antigo ilegível, novo indisponível ou de versão mais nova)."""
+    """Copia os itens de old_path (com os formatos) para o banco de new_conf.
+    False quando não deu (banco antigo ilegível, novo indisponível ou de
+    versão mais nova)."""
     if not old_path or not os.path.exists(old_path):
         return True
     try:
-        src = sqlite3.connect(old_path)
+        src = _open(old_path)
         try:
-            rows = src.execute("SELECT text, created, used, favorite FROM items").fetchall()
+            rows = src.execute("""SELECT id, hash, text, created, used, favorite, kind, detail, pinned, label, size
+                                  FROM items""").fetchall()
+            formats = src.execute("SELECT item, mime, data FROM formats").fetchall()
         finally:
             src.close()
         db = connect(new_conf)
@@ -992,13 +2075,18 @@ def copy_history(old_path, new_conf):
             return False
         try:
             with db:
-                for text, created, used, favorite in rows:
-                    db.execute("""INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)
-                                  ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite)""",
-                               (digest(text), text, created, used, favorite))
+                ids = {}
+                for old_id, *row in rows:
+                    db.execute("""INSERT INTO items (hash, text, created, used, favorite, kind, detail, pinned,
+                                                     label, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite),
+                                                                  pinned = max(pinned, excluded.pinned)""", row)
+                    ids[old_id] = db.execute("SELECT id FROM items WHERE hash = ?", (row[0],)).fetchone()[0]
+                db.executemany("INSERT OR REPLACE INTO formats (item, mime, data) VALUES (?, ?, ?)",
+                               [(ids[item], mime, data) for item, mime, data in formats if item in ids])
         finally:
             db.close()
-    except sqlite3.DatabaseError as e:
+    except (sqlite3.DatabaseError, NewerDatabase, UnusableDatabase) as e:
         print(f"big-wm-clipboard: histórico não copiado de {old_path}: {e}", file=sys.stderr)
         return False
     return True
