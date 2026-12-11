@@ -60,9 +60,12 @@ mudam no WPrefs (menu **Configurações**).
   numa delas para encaixá-la. Esc cancela.
 - **Super+Z** escolhe a zona pelo teclado. **Super+Shift+Z** liga ou desliga o
   mosaico automático, que arruma as janelas sozinho. **Super+Shift+R** liga a
-  Rolagem: as janelas ficam lado a lado numa faixa que rola.
-- O ladrilho **Z / M / R** no Dock mostra o modo atual; as setas dele trocam
-  o layout. As opções ficam em **Configurações > Organização de janelas**.
+  Rolagem: as janelas ficam lado a lado numa faixa que rola. Na sessão Wayland,
+  **Super+O** mostra todas de uma vez e **Super+Page Up/Page Down** mudam de
+  área de trabalho.
+- O ladrilho **Z / M / R** no Dock mostra o modo atual: as teclas escolhem o
+  modo e um clique na tela dele troca o layout. As opções ficam em
+  **Configurações > Organização de janelas**.
 
 ## Aparência
 

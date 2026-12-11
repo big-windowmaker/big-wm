@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.2.0-informational" alt="Versão 1.2.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.0-informational" alt="Versão 1.3.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta%203-2d85c6" alt="ISO Beta 3"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta-2d85c6" alt="ISO Beta"></a>
 </p>
 
 <p align="center">
@@ -60,7 +60,8 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
   (OneStepBack + barra de título do Window Maker), Firefox (Netscape 4) e
   ícones redesenhados em SVG.
 - **Modo claro e escuro** com um comando ou pelo menu Aparência.
-- **Organização de janelas**: zonas de encaixe e mosaico automático
+- **Organização de janelas**: zonas de encaixe, mosaico automático e Rolagem,
+  a faixa de colunas que rola
   ([wmake-zones](https://github.com/big-windowmaker/wmake-zones)).
 - **Tela de bloqueio OPENSTEP** com teclado na tela e desbloqueio por um
   controle de videogame.
@@ -78,7 +79,7 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
   - [Sessões X11 e Wayland](#sessões-x11-e-wayland)
   - [Dock, Clip e dockapps](#dock-clip-e-dockapps)
   - [Dock com Abas](#dock-com-abas)
-  - [Organização de janelas (zonas e mosaico)](#organização-de-janelas-zonas-e-mosaico)
+  - [Organização de janelas (zonas, mosaico e Rolagem)](#organização-de-janelas-zonas-mosaico-e-rolagem)
   - [Modo claro e modo escuro](#modo-claro-e-modo-escuro)
   - [Tela de bloqueio e teclado na tela](#tela-de-bloqueio-e-teclado-na-tela)
   - [Área de transferência (Super+V)](#área-de-transferência-superv)
@@ -175,9 +176,9 @@ Capturas da ISO em QEMU/KVM, feitas pelo pipeline do
 
 ## Baixar e instalar
 
-### ISO (Beta 3)
+### ISO (Beta)
 
-**Big WindowMaker Beta 3** (x86_64, BIOS e UEFI): o download, a gravação no
+**Big WindowMaker Beta** (x86_64, BIOS e UEFI): o download, a gravação no
 pendrive e a instalação passo a passo, com capturas de cada tela, estão no
 [**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
 da organização; as ISOs ficam nas
@@ -271,7 +272,7 @@ padrão). Dockapps padrão, de cima para baixo:
 | `wmpulsemixer` | volume da saída e do microfone (PulseAudio/PipeWire) | ✅ | ✅ |
 | `wmusic` | controle de música (MPRIS) | ✅ | ✅ |
 | `wmcpuload`, `wmmemload`, `wmnet` | CPU, memória e rede | ✅ | ✅ |
-| `wmake-zones` | modo da organização de janelas (Zonas, Mosaico, desligado) | ✅ | ✅ (`wmake-zones-wl`) |
+| `wmake-zones` | modo da organização de janelas (Zonas, Mosaico, Rolagem, desligado) | ✅ | ✅ (`wmake-zones-wl`) |
 | `wmcliphist` | histórico da área de transferência (os mesmos favoritos da janela do Super+V); vem com o `big-wm-session` e entra no Dock | ✅ | ✅ |
 | `wmshutdown`, `wlmeyes` | desligar e os olhos que seguem o ponteiro | — | ✅ |
 
@@ -280,7 +281,7 @@ navegador, arquivos, terminal, aplicativos (`rofi`), `wmcliphist`,
 `wmake-zones-wl` e o controlador do Dock com Abas; Dock com `big-wm-clock-calendar`,
 `wmcpuload`, `wmmemload`, `wmnet`, `wmusic`, `wmpulsemixer`, `wmshutdown` e
 a bandeja. Soltar um ícone em cima de outro, no Dock ou no Clip, põe o ícone
-ali e empurra os de baixo uma posição (wlmaker `-11`).
+ali e empurra os de baixo uma posição.
 
 Outros 27 dockapps (calendário, bateria, clima, Wi-Fi, cubo 3D, discos...)
 entram pelo menu **Configurações > Dockapps** quando instalados. Um dockapp
@@ -301,7 +302,7 @@ Preferências (também em **Configurações > Preferências do Dock com Abas**).
 Super+Alt+1…9 escolhem a aba. Repositório e pacote próprios:
 [big-windowmaker/tabbed-dock](https://github.com/big-windowmaker/tabbed-dock).
 
-### Organização de janelas (zonas e mosaico)
+### Organização de janelas (zonas, mosaico e Rolagem)
 
 O [wmake-zones](https://github.com/big-windowmaker/wmake-zones) junta zonas
 de encaixe e mosaico automático ao Window Maker (serviço X11 de ~3 MiB que não
@@ -310,8 +311,17 @@ atalhos. Arrastar uma janela mostra as regiões do layout, e soltar a encaixa
 (Esc cancela); Super+Shift+Z liga o mosaico automático (master, colunas,
 linhas, grade, BSP, espiral...). Fica em **Áreas de trabalho > Organização de
 janelas**, em **Configurações > Organização de janelas** e no ladrilho do Dock
-(as setas trocam o layout ou o algoritmo). O mosaico acompanha os monitores,
-a área útil e o Dock.
+(as teclas Z, M e R escolhem o modo; um clique na tela dele troca o layout, o
+algoritmo ou a largura da coluna). O mosaico acompanha os monitores, a área
+útil e o Dock.
+
+Super+Shift+R liga a **Rolagem**: as janelas viram colunas de uma faixa mais
+larga que a tela, e abrir uma janela não redimensiona as outras. No Wayland a
+faixa é contínua, como a do [niri](https://github.com/niri-wm/niri): colunas
+que entram e saem pela borda, áreas de trabalho que aparecem quando precisam,
+visão geral (Super+O), gestos de três e quatro dedos, abas numa coluna
+(Super+W) e, se quiser, os monitores numa faixa só e os atalhos do niri
+(Preferências > Rolagem). Cada modo guarda a sua organização.
 
 ### Modo claro e modo escuro
 
@@ -450,6 +460,21 @@ tecla do Windows (Mod4); Alt é Mod1.
 | Restaurar tamanho e posição / flutuar | Super+Ctrl+0 / Super+Ctrl+F |
 | Promover a principal / aumentar / diminuir | Super+Ctrl+Enter / Super+Ctrl+= / Super+Ctrl+- |
 | Desfazer / refazer | Super+Ctrl+Backspace / Super+Ctrl+Shift+Backspace |
+| Mover / redimensionar de qualquer ponto da janela | Ctrl+Alt + arrastar com o botão esquerdo / direito |
+| Rolagem | Super+Shift+R |
+| Rolagem: primeira / última coluna, centralizar | Super+Ctrl+Home / End, Super+Ctrl+C |
+| Rolagem: juntar à coluna da esquerda / separar | Super+Ctrl+[ / Super+Ctrl+] |
+
+**Rolagem no Wayland** (além dos de cima):
+
+| Ação | Atalho |
+|---|---|
+| Visão geral das áreas e colunas | Super+O |
+| Coluna em abas / coluna na largura toda / tela cheia | Super+W / Super+F / Super+Shift+F |
+| Área de trabalho acima / abaixo | Super+PgUp / Super+PgDn |
+| Levar a coluna para a área acima / abaixo | Super+Ctrl+PgUp / Super+Ctrl+PgDn |
+| Levar a coluna para uma área nova, acima / abaixo | Super+Ctrl+Shift+PgUp / PgDn |
+| Ir para a área N / levar a coluna para a área N | Super+1…9 / Super+Ctrl+1…9 |
 
 Os atalhos do X11 se mudam no WPrefs; no Wayland, o `big-wm-wprefs-sync`
 leva ao wlmaker os que ele tem.
@@ -471,7 +496,8 @@ wlmaker ainda não tem tudo o que o Window Maker tem. Limites conhecidos:
 | Compartilhar a tela pelo portal | ✅ | ⚠️ só com GPU (o portal wlr exige linux-dmabuf) |
 | Localizar o ponteiro sacudindo o mouse | ✅ | ✅ |
 | Autologin na sessão Wayland | ✅ | ⚠️ exige o grupo `autologin` |
-| Dockapps, bandeja, Dock com Abas, zonas, bloqueio, Super+V, modo escuro | ✅ | ✅ |
+| Rolagem | ⚠️ só colunas inteiras na tela | ✅ faixa contínua, visão geral, gestos, abas e monitores juntos |
+| Dockapps, bandeja, Dock com Abas, zonas, mosaico, bloqueio, Super+V, modo escuro | ✅ | ✅ |
 
 Comparação item a item, com evidências e pendências:
 [docs/wayland-parity.md](docs/wayland-parity.md).
@@ -494,7 +520,10 @@ suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
 notificações e o histórico da área de transferência contra imagens, arquivos e
 erros que os travavam ou apagavam, põe aspas nos comandos dos menus e do Dock,
 não muda o picom nem o login de outros desktops, abre o AirPlay só para a rede
-local e tira IPs e números de série do "Relatar problema".
+local e tira IPs e números de série do "Relatar problema". A 1.3.0
+(11/12/2026) traz os atalhos da Rolagem contínua na sessão Wayland (visão
+geral, abas e áreas de trabalho dinâmicas) e mostra no bloqueio do X11 o aviso
+de conta bloqueada por tentativas erradas.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -535,7 +564,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 
 | Função | Pacotes |
 |---|---|
-| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.3.1-3` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
+| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.5.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
 | Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
 | Notificações, polkit e bandeja | `dunst` `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
@@ -562,7 +591,7 @@ e os 27 dockapps do menu **Configurações > Dockapps** (`wmcalclock`,
 
 | Função | Pacotes |
 |---|---|
-| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-9` `xorg-xwayland` `bash` |
+| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-17` `xorg-xwayland` `bash` |
 | Papel de parede, bloqueio e inatividade | `swaybg` `gtklock` (5 ou mais novo: o módulo do teclado é da versão 5) `swaylock` (reserva) `swayidle` |
 | Portal, captura de tela e área de transferência | `xdg-desktop-portal-wlr` `grim` `slurp` `wl-clipboard` |
 | Bandeja e Sobre (Python); Spectacle (`big-wm-kwin-screenshot`, em C, GIO) | `python` `python-gobject` `python-cairo` `gtk3` `gtk-layer-shell` `libdbusmenu-gtk3` `glib2` `gdk-pixbuf2` `pango` |
@@ -817,7 +846,7 @@ relatórios datados: [docs/README.md](docs/README.md).
 | Repositório | Conteúdo |
 |---|---|
 | [big-windowmaker/tabbed-dock](https://github.com/big-windowmaker/tabbed-dock) | Dock horizontal com abas e o controlador no Dock (X11 e Wayland) |
-| [big-windowmaker/wmake-zones](https://github.com/big-windowmaker/wmake-zones) | Zonas de encaixe e mosaico automático (X11 e Wayland) |
+| [big-windowmaker/wmake-zones](https://github.com/big-windowmaker/wmake-zones) | Zonas de encaixe, mosaico automático e Rolagem (X11 e Wayland) |
 | [big-windowmaker/big-wm-display-resolution](https://github.com/big-windowmaker/big-wm-display-resolution) | Configurações > Monitores (X11 e Wayland) |
 | [big-windowmaker/packages](https://github.com/big-windowmaker/packages) | PKGBUILDs do Window Maker, wlmaker, dockapps, temas retrô e gtk-nocsd, com os patches |
 | [big-windowmaker/build-iso](https://github.com/big-windowmaker/build-iso) | Pipeline da ISO e testes de instalação em VM |
@@ -872,15 +901,15 @@ papéis de parede, [`CREDITS.md`](CREDITS.md).
 **Big WindowMaker** is the Window Maker desktop of BigLinux/BigCommunity: the
 NeXTSTEP-style window manager with what a current desktop needs around it
 (generated application menu, tray, notifications, OPENSTEP screen lock with an
-on-screen keyboard, screenshots, clipboard history on Super+V, window zones and
-tiling, dark mode, GTK and Qt apps with one look), in two sessions: **X11**
+on-screen keyboard, screenshots, clipboard history on Super+V, window zones,
+tiling and a scrolling strip of columns, dark mode, GTK and Qt apps with one look), in two sessions: **X11**
 with Window Maker (stable) and **Wayland** with the
 [wlmaker](https://github.com/phkaeser/wlmaker) compositor (experimental; see
 [X11 × Wayland](#x11--wayland-o-que-muda) for what it still lacks). It runs
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the Beta 3 ISO from
+- Try it: the Beta ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or build the packages on a BigLinux/BigCommunity system
   ([Baixar e instalar](#baixar-e-instalar)).
