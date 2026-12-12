@@ -18,9 +18,10 @@
 #   big-wm-appmenu --x11-dockapps-note
 #                             notificação: dockapps X11 só na sessão X11
 #   big-wm-appmenu --recent   menu "Recentes": os aplicativos abertos pelo
-#                             menu e pelo Buscar aplicativos (big-wm-launch)
-#                             e os arquivos e pastas recentes do GTK
-#                             (recently-used.xbel), refeito a cada abertura
+#                             menu e pelo Buscar aplicativos (big-wm-launch),
+#                             os arquivos e pastas recentes do GTK
+#                             (recently-used.xbel) e os aplicativos mais
+#                             abertos, refeito a cada abertura
 #   big-wm-appmenu --recent-clear
 #                             esquece os aplicativos recentes
 #   big-wm-appmenu --recent-remember on|off
@@ -489,8 +490,10 @@ RECENT_FILES = 15
 # um servidor que não responde travaria o menu, e no X11 o Window Maker.
 RECENT_CHECKS = 60
 NETWORK_FS = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "afs", "ceph", "glusterfs"}
-# O big-wm-launch só acrescenta linhas; passado disto, o arquivo encurta.
-RECENT_LINES = 200
+# O big-wm-launch só acrescenta linhas; passado disto, o arquivo fica com as
+# RECENT_KEEP últimas, que são também a conta dos Mais usados.
+RECENT_LINES = 400
+RECENT_KEEP = 200
 XBEL_NS = "{http://www.freedesktop.org/standards/desktop-bookmarks}"
 
 
@@ -528,26 +531,34 @@ def set_remember_recent(on):
     replace_file(recent_conf_path(), "remember=true\n" if on else "remember=false\n")
 
 
-def recent_app_args():
-    """Argumentos do gtk-launch dos aplicativos abertos, o mais novo primeiro,
-    sem repetir. Uma abertura entre a leitura e a troca do arquivo encurtado
-    pode se perder: é só um item a menos na lista."""
+def recent_launches():
+    """Aplicativos abertos (argumento do gtk-launch), um por abertura, o mais
+    antigo primeiro. Uma abertura entre a leitura e a troca do arquivo
+    encurtado pode se perder: é só uma abertura a menos na conta."""
     path = recent_apps_path()
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             lines = [line.strip() for line in f if line.strip()]
     except FileNotFoundError:
         return []
-    args = list(dict.fromkeys(reversed(lines)))
     if len(lines) > RECENT_LINES:
-        replace_file(path, "".join(a + "\n" for a in reversed(args[:RECENT_APPS])))
-    return args
+        lines = lines[-RECENT_KEEP:]
+        replace_file(path, "".join(a + "\n" for a in lines))
+    return lines
 
 
-def recent_apps(lang_keys):
-    """(nome, argumento do gtk-launch) dos aplicativos recentes ainda
-    instalados."""
-    args = recent_app_args()
+def most_used(launches):
+    """Os abertos mais de uma vez, do mais aberto ao menos; no empate, o
+    aberto por último primeiro."""
+    count, last = {}, {}
+    for i, arg in enumerate(launches):
+        count[arg] = count.get(arg, 0) + 1
+        last[arg] = i
+    return sorted((a for a in count if count[a] > 1), key=lambda a: (-count[a], -last[a]))
+
+
+def app_entries(args, lang_keys):
+    """(nome, argumento do gtk-launch) dos aplicativos ainda instalados."""
     if not args:
         return []
     files = desktop_files(data_dirs())
@@ -630,7 +641,8 @@ def file_labels(paths):
 
 
 def render_recent(lang_keys, action):
-    """Recentes: Aplicativos recentes, Arquivos e pastas, limpar e lembrar."""
+    """Recentes: Aplicativos recentes, Arquivos e pastas, Mais usados, limpar e
+    lembrar."""
     def item(label, command, indent="  "):
         return f"{indent}({quote(label)}, {action}, {quote(menu_command(command, action))})"
 
@@ -638,14 +650,18 @@ def render_recent(lang_keys, action):
         body = [item(label, command, "    ") for label, command in entries] or [item("—", "true", "    ")]
         return f"  (\n    {quote(title)},\n" + ",\n".join(body) + "\n  )"
 
+    def launch(args):
+        return [(name, "big-wm-launch " + shlex.quote(arg)) for name, arg in app_entries(args, lang_keys)]
+
     items = []
     if remember_recent():
-        apps = [(name, "big-wm-launch " + shlex.quote(arg)) for name, arg in recent_apps(lang_keys)]
+        launches = recent_launches()
         files = recent_files()
         opens = [(label, "gio open " + shlex.quote(uri))
                  for label, (_path, uri) in zip(file_labels([p for p, _u in files]), files)]
-        items.append(submenu(_("Recent Applications"), apps))
+        items.append(submenu(_("Recent Applications"), launch(list(dict.fromkeys(reversed(launches))))))
         items.append(submenu(_("Files and Folders"), opens))
+        items.append(submenu(_("Most Used"), launch(most_used(launches))))
         items.append(item(_("Clear recent applications"), "big-wm-appmenu --recent-clear"))
         items.append(item(_("Stop remembering recent items"), "big-wm-appmenu --recent-remember off"))
     else:

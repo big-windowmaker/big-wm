@@ -2577,8 +2577,9 @@ grep -q '"kb-cancel"' data/rofi/big-wm.rasi && grep -q 'button-close' data/rofi/
 # O rofi junta duas strings na mesma linha do tema: uma propriedade por linha.
 grep -n '"[^"]*";[^"]*"' data/rofi/big-wm.rasi && fail "rofi: duas strings numa linha do tema"
 # Recentes: os aplicativos abertos pelo big-wm-launch (o mais novo primeiro,
-# sem repetir, só os ainda instalados) e os arquivos e pastas recentes do GTK
-# (só os locais que existem, sem os privados de um aplicativo); desligado, o
+# sem repetir, só os ainda instalados), os arquivos e pastas recentes do GTK
+# (só os locais que existem, sem os privados de um aplicativo) e os abertos
+# mais de uma vez, do mais aberto ao menos; desligado, o
 # big-wm-launch não guarda nada e o menu só oferece religar.
 rec=$apps/recent
 mkdir -p "$rec/bin" "$rec/data" "$rec/files/a" "$rec/files/b"
@@ -2620,10 +2621,16 @@ want = ["Recentes",
          ["nota.txt (a)", "EXEC", f"gio open file://{rec}/files/a/nota.txt"],
          ["com espaço.txt", "EXEC", f"gio open file://{rec}/files/a/com\\%20espa\\%C3\\%A7o.txt"],
          ["nota.txt (b)", "EXEC", f"gio open file://{rec}/files/b/nota.txt"]],
+        ["Mais usados",
+         ["Calculadora", "EXEC", "big-wm-launch calc"]],
         ["Limpar aplicativos recentes", "EXEC", "big-wm-appmenu --recent-clear"],
         ["Parar de lembrar itens recentes", "EXEC", "big-wm-appmenu --recent-remember off"]]
 sys.exit(0 if got == want else f"{got}")
 PY
+# Passadas 400 aberturas, o arquivo fica com as 200 últimas, a conta dos Mais usados.
+for _ in $(seq 401); do echo calc; done >"$rec/state/big-wm/recent-apps"
+recenv python3 -I session/bin/big-wm-appmenu --recent >/dev/null
+[ "$(wc -l <"$rec/state/big-wm/recent-apps")" = 200 ] || fail "big-wm-appmenu --recent: recent-apps não encurtou para 200 linhas"
 recenv python3 -I session/bin/big-wm-appmenu --recent-remember off
 recenv session/bin/big-wm-launch outro
 [ "$(stat -c %a "$rec/cfg/big-wm/recent.conf" "$rec/state/big-wm/recent-apps" | tr '\n' ' ')" = "600 600 " ] ||
