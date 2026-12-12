@@ -2258,8 +2258,10 @@ printf 'text/plain;charset=utf-8\nx-kde-passwordManagerHint\n' >"$cbt/types"
 printf 'segredo' | wcb data
 cbsql "SELECT text FROM items" | grep -q segredo && fail "big-wm-clipboard: gravou um texto com a marca de senha"
 : >"$cbt/types"
+printf 'copiado antes' | wcb data
 cb --private on && [ "$(cb --private status)" = on ] && [ -e "$cbt/rt/big-wm/clipboard-private" ] ||
 	fail "big-wm-clipboard --private on"
+[ -z "$(gone)" ] || fail "big-wm-clipboard: com o modo privado ligado devolveu a cópia de antes"
 printf 'privado' | wcb data
 printf 'privado' | cb --store
 cbsql "SELECT text FROM items" | grep -q privado && fail "big-wm-clipboard: gravou no modo privado"
@@ -2282,13 +2284,15 @@ head -c 1300000 /dev/zero | tr '\0' z | cb --store
 	fail "big-wm-clipboard: cópia maior que o espaço apagou o histórico ou ficou"
 # Pelo módulo: menu aberto num item apagado (o SQLite reusa o id), edição que
 # não cabe, links e JSON que o parser recusa, cor sem fechar, troca de banco
-# com a chave já no destino e uma entrega do wl-paste que para no meio.
+# com a chave já no destino, uma entrega do wl-paste ou da entrada que para no
+# meio, URIs de arquivo, item que não cabe mais, cópia lida pela metade e
+# outra cópia no meio das leituras.
 mkdir -p "$cbt/bin"
-printf '#!/bin/sh\nprintf parte\nexec sleep 30\n' >"$cbt/bin/wl-paste"
+printf '#!/bin/sh\nprintf parte\n: >"%s/stalled"\nexec sleep 30\n' "$cbt" >"$cbt/bin/wl-paste"
 chmod +x "$cbt/bin/wl-paste"
 if ! out=$(XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" XDG_RUNTIME_DIR="$cbt/rt" PATH="$cbt/bin:$PATH" \
 	python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
-import sqlite3, sys, time
+import os, sqlite3, sys, time
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 loader = SourceFileLoader("cb", sys.argv[1])
@@ -2333,9 +2337,27 @@ cb.classify("rgb(" + " " * 100000 + "x")
 cb.classify("mailto:" + "@" * 100000 + "<")
 cb.classify("def f(" + ")->" * 30000 + "\nimport os\n")
 assert time.monotonic() - start < 2, "cor, mailto ou linha de código sem fechar demora"
+stalled = os.path.join(os.path.dirname(os.environ["XDG_RUNTIME_DIR"]), "stalled")
 start = time.monotonic()
 assert cb.wl_paste("text/plain", 1024) is None, "entrega parada no meio virou item"
-assert time.monotonic() - start < 8, "entrega parada no meio segurou o histórico"
+took = time.monotonic() - start
+assert os.path.exists(stalled), "o wl-paste falso não começou a entregar: o caso não foi exercitado"
+assert cb.TRANSFER_SECONDS - 0.5 < took < 8, f"entrega parada no meio: {took:.1f} s"
+# A entrada do --watch (o pipe da cópia) também tem prazo.
+r, w = os.pipe()
+os.write(w, b"parte")
+start = time.monotonic()
+assert cb.read_pipe(r, 1024, start + 0.5, drain=True) is None, "entrada parada no meio virou texto"
+assert time.monotonic() - start < 2, "entrada parada no meio segurou o --store"
+os.close(r)
+os.close(w)
+assert cb.path_of("file:///tmp/a%20b") == "/tmp/a b" and cb.path_of("file://localhost/x") == "/x", "file:// local"
+assert cb.path_of("file://outra/share/a%20b") == "file://outra/share/a%20b", "file:// de outra máquina virou caminho daqui"
+assert cb.path_of("file://[ruim/x") is None, "URI malformado"
+start = time.monotonic()
+assert cb.code_language("a\n" + "\n" * 30000 + "b") is None
+assert time.monotonic() - start < 1, "linhas vazias seguidas: busca das marcas fortes quadrática"
+assert cb.code_language("  - [x] feito\n  - [ ] falta") == "Markdown", "lista de tarefas recuada"
 dst_conf = dict(conf, persist="false")
 for c in (conf, dst_conf):
     db = cb.connect(c)
@@ -2350,6 +2372,73 @@ size, mimes = d.execute("""SELECT size, (SELECT group_concat(mime) FROM formats 
                            FROM items""").fetchone()
 d.close()
 assert (size, mimes) == (len("<b>x</b>") + 80, "text/html"), f"troca de banco: {size} {mimes}"
+# Um item guardado que não cabe mais depois de o espaço diminuir: copiado de
+# novo, não devolve uma chave que o prune apagaria.
+small = dict(conf, storage_mib="2", max_kib="2048")
+assert cb.store_item(small, "w" * 1300000) is not None
+small["storage_mib"] = "1"
+assert cb.store_item(small, "w" * 1300000) is None, "devolveu a chave de um item que não cabe mais"
+d = cb.connect(conf)
+d.execute("DELETE FROM items")
+d.commit()
+d.close()
+# Edição que se junta a um item com HTML grande: conta o tamanho que fica.
+small["storage_mib"] = "2"
+cb.store_item(small, "t", {"text/html": b"h" * 800000})
+cb.store(small, "p" * 400000)
+cb.update_item(small, next(i for i in cb.items(small) if i.text.startswith("p")), favorite=1)
+cb.store(small, "a")
+a = next(i for i in cb.items(small) if i.text == "a")
+small["storage_mib"] = "1"
+try:
+    cb.replace_text(small, a, "t", as_new=False)
+    raise AssertionError("edição juntada a um item grande foi aceita sem caber")
+except cb.NoRoom:
+    pass
+assert sorted(i.text[:1] for i in cb.items(small)) == ["a", "p", "t"], "edição que não coube mexeu no histórico"
+# O item editado sumiu em outro lugar: nada é criado no lugar dele.
+cb.delete_item(small, a)
+assert cb.replace_text(small, a, "a 2", as_new=False) is None, "edição de um item apagado criou outro"
+assert cb.replace_text(small, a, "a 2", as_new=True) is not None, "salvar como novo"
+# Uma cópia lida pela metade (um formato oferecido não veio) não tira os
+# formatos completos do item que já existe.
+cb.store_item(conf, "k", {"text/html": b"<i>k</i>", "text/uri-list": b"file:///k"})
+cb.store_item(conf, "k", {"text/html": b"<i>k</i>"}, complete=False)
+d = cb.connect(conf)
+assert sorted(r[0] for r in d.execute("SELECT mime FROM formats JOIN items ON items.id = item WHERE text = 'k'")) == \
+    ["text/html", "text/uri-list"], "leitura pela metade trocou os formatos guardados"
+d.close()
+# Modo privado ligado durante a leitura de uma cópia: ela não entra.
+assert cb.set_private(True)
+assert cb.store_item(conf, "lido antes do modo privado") is None, "gravou depois do modo privado ligado"
+assert cb.set_private(False)
+# Outra cópia com os mesmos tipos no meio das leituras: nada é gravado; a
+# mesma cópia do começo ao fim grava o texto com o HTML.
+fake = os.path.join(os.environ["XDG_RUNTIME_DIR"], "fake")
+os.makedirs(fake)
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write(f"""#!/bin/sh
+case "$1" in
+--list-types) printf 'text/html\\ntext/plain;charset=utf-8\\n' ;;
+*) [ "$3" = text/html ] && {{ printf '<b>B</b>'; exit; }}
+   [ -e {fake}/read ] && [ -e {fake}/changes ] && {{ printf B; exit; }}
+   : >{fake}/read; printf A ;;
+esac
+""")
+os.chmod(fake + "/wl-paste", 0o755)
+os.environ.update(PATH=fake + ":" + os.environ["PATH"], CLIPBOARD_STATE="data", WAYLAND_DISPLAY="wayland-9")
+for changes, want in ((True, []), (False, ["A"])):
+    for name in ("read", "changes"):
+        if os.path.exists(f"{fake}/{name}"):
+            os.unlink(f"{fake}/{name}")
+    if changes:
+        open(f"{fake}/changes", "w").close()
+    r, w = os.pipe()
+    os.close(w)
+    sys.stdin = os.fdopen(r, "rb")
+    cb.cmd_store(conf)
+    got = [i.text for i in cb.items(conf) if i.text in ("A", "B")]
+    assert got == want, f"cópia que mudou no meio das leituras ({changes}): {got}"
 PY
 ); then
 	fail "big-wm-clipboard (módulo): $out"

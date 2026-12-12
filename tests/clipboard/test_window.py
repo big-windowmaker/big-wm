@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Clipboard window (Super+V): menu, star, pin, sorting, filter, search,
-edit with undo, keys, private mode, live reload and copying an image.
+edit with undo, keys, private mode, live reload, copying an image, items
+deleted elsewhere while the window is open and Preferences.
 
 Run with DISPLAY on a private X server (Xvfb):
     test_window.py /path/to/big-wm-clipboard
@@ -50,6 +51,9 @@ def png(width, height):
 
 
 conf = cb.load_conf()
+# Session-only at first: Preferences later turns on the database on disk,
+# whose folder the window must start following then.
+cb.save_preferences(conf, {"persist": "false"})
 for i, text in enumerate(("alpha", "beta", "gamma")):
     cb.store(conf, text, now=1000 + i)
 cb.set_favorite(conf, "alpha", True)
@@ -162,6 +166,18 @@ def button(dialog, label):
         if isinstance(widget, Gtk.Container):
             stack.extend(widget.get_children())
     raise AssertionError(f"{label} not in the dialog")
+
+
+def shown_error(dialog):
+    """The text of the dialog's visible error line, or None."""
+    stack = [dialog]
+    while stack:
+        widget = stack.pop()
+        if isinstance(widget, Gtk.Label) and widget.get_visible() and widget.get_text().startswith("Not "):
+            return widget.get_text()
+        if isinstance(widget, Gtk.Container):
+            stack.extend(widget.get_children())
+    return None
 
 
 def edit_to(text, response, steps=()):
@@ -337,6 +353,67 @@ def scenario():
           and plain is not None and bytes(plain.get_data()) == "Olá mundo".encode(),
           f"Copy of formatted text: HTML and UTF-8 text/plain ({plain and bytes(plain.get_data())})")
     win.serving = None
+
+    # Deleted elsewhere with the menu open: Copy says so instead of putting
+    # the text alone on the clipboard.
+    click(win, "Olá mundo", 3)
+    cb.delete_item(conf, next(it for it in win.data if it.text == "Olá mundo"))
+    activate(menus[-1], "Copy")
+    check(win.status.get_text().startswith("Not copied") and win.serving is None,
+          f"Copy of an item deleted elsewhere: {win.status.get_text()!r}")
+
+    # Deleted elsewhere with the editor open: the draft stays, with the
+    # error, and nothing is written.
+    cb.store(conf, "theta", now=5000)
+    win.reload()
+    theta = next(it for it in win.data if it.text == "theta")
+    win.select_id(theta.id)
+    errors = []
+
+    def delete_then_save(dialog):
+        cb.delete_item(conf, theta)
+        find(dialog, Gtk.TextView).get_buffer().set_text("theta 2")
+        return Gtk.ResponseType.OK
+
+    def note_error(dialog):
+        errors.append((shown_error(dialog), find(dialog, Gtk.TextView).get_buffer().props.text))
+        return Gtk.ResponseType.CANCEL
+
+    dialog_actions.extend((delete_then_save, note_error))
+    key(win, "e", Gdk.ModifierType.CONTROL_MASK)
+    check(len(errors) == 1 and errors[0][0] is not None and errors[0][1] == "theta 2"
+          and field("theta 2", "id") is None and field("theta", "id") is None,
+          f"Save of an item deleted elsewhere keeps the draft open: {errors}")
+
+    # Preferences saved without touching the private mode keeps what another
+    # process switched meanwhile.
+    def private_elsewhere(dialog):
+        cb.set_private(True)
+        return Gtk.ResponseType.OK
+
+    dialog_actions.append(private_elsewhere)
+    win.preferences()
+    check(cb.private_on() and win.private_button.get_active(),
+          "Preferences did not switch off the private mode turned on elsewhere")
+    cb.set_private(False)
+
+    # Keeping the history on disk: the window follows the new database.
+    def keep_on_disk(dialog):
+        button(dialog, "Keep the history after restarting the computer").set_active(True)
+        return Gtk.ResponseType.OK
+
+    pump(0.5)                   # no reload pending from the private mode
+    dialog_actions.append(keep_on_disk)
+    win.preferences()
+    pump(0.5)                   # nor from the session database going away
+    on_disk = cb.load_conf()
+    check(cb.flag(on_disk, "persist") and cb.db_path(on_disk) != DB, "Preferences moved the history to disk")
+    cb.store(on_disk, "iota", now=6000)
+    for _ in range(100):
+        pump(0.02)
+        if "iota" in shown(win):
+            break
+    check("iota" in shown(win), "the window follows the database on disk after Preferences")
     win.destroy()
 
 

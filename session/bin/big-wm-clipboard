@@ -392,11 +392,32 @@ def get_last_copy():
         return None
 
 
-def drain_stdin():
-    """Lê o resto da entrada: o aplicativo que copiou escreve tudo (uma imagem
-    grande) sem receber EPIPE."""
-    while sys.stdin.buffer.read(65536):
-        pass
+# Um programa que começa a entregar uma cópia e para, sem fechar, não segura
+# o histórico: este prazo vale para cada leitura inteira.
+TRANSFER_SECONDS = 5
+
+
+def read_pipe(fd, max_bytes, deadline, drain=False):
+    """Os bytes de fd até o fim, ou None quando passam de max_bytes ou o
+    prazo (time.monotonic) acaba antes do fim. Com drain, o que passa do
+    limite é lido e jogado fora: quem escreve (o aplicativo que copiou, na
+    entrada do --watch) termina sem EPIPE."""
+    chunks, size = [], 0
+    # poll, não epoll: a entrada pode ser um arquivo comum.
+    with selectors.PollSelector() as sel:
+        sel.register(fd, selectors.EVENT_READ)
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not sel.select(left):
+                return None
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                return b"".join(chunks) if size <= max_bytes else None
+            size += len(chunk)
+            if size <= max_bytes:
+                chunks.append(chunk)
+            elif not drain:
+                return None
 
 
 def clipboard_empty():
@@ -448,8 +469,11 @@ CODE_LINES = (
                        r"CREATE\s+(?:TABLE|INDEX|VIEW)\s)", re.IGNORECASE)),
     ("CSS", re.compile(r"^\s*(?:[.#:@\w-][^{};]*\{\s*$|[\w-]+\s*:\s*[^;{}]+;\s*$)")),
 )
-STRONG_MARKS = (("C", re.compile(r"^#\s*include\s*[<\"]", re.MULTILINE)),
-                ("Markdown", re.compile(r"^(?:```|#{1,6}\s+\S|\s*[-*]\s+\[[ xX]\]\s)", re.MULTILINE)))
+# Só espaço e tabulação no começo da linha: um \s* atravessaria as linhas
+# vazias seguintes a cada posição, quadrático num texto de muitas delas.
+STRONG_MARKS = (("C", re.compile(r"^#[ \t]*include[ \t]*[<\"]", re.MULTILINE)),
+                ("Markdown", re.compile(r"^(?:```|#{1,6}[ \t]+\S|[ \t]*[-*][ \t]+\[[ xX]\][ \t\n])",
+                                        re.MULTILINE)))
 YAML_LINE = re.compile(r"^\s*(?:-\s+)?[\w.\"'-]+\s*:(?:\s+\S.*)?$|^\s*-\s+\S|^---\s*$|^\s*#")
 
 
@@ -528,8 +552,14 @@ def uris_of(formats):
 
 
 def path_of(uri):
-    if uri.startswith("file://"):
-        return urllib.parse.unquote(urllib.parse.urlsplit(uri).path)
+    """O caminho de um URI file:// desta máquina; outro URI fica como veio
+    (file://servidor/a não é o /a daqui). None para um malformado."""
+    try:
+        parts = urllib.parse.urlsplit(uri)
+    except ValueError:
+        return None
+    if parts.scheme == "file" and parts.netloc in ("", "localhost"):
+        return urllib.parse.unquote(parts.path)
     return uri
 
 
@@ -593,10 +623,11 @@ def make_thumbnail(data):
     return (png, size["w"], size["h"]) if ok else None
 
 
-def store_item(conf, text, formats=None, now=None):
+def store_item(conf, text, formats=None, now=None, complete=True):
     """Grava uma cópia (texto e outros formatos) e devolve a chave do item,
     ou None quando nada foi gravado. Um item que já existe volta ao topo;
-    os formatos dele só mudam quando a cópia traz formatos."""
+    os formatos dele só mudam quando a cópia traz formatos e veio inteira
+    (complete: nenhum formato oferecido falhou na leitura)."""
     formats = {mime: data for mime, data in (formats or {}).items() if data}
     image = None if text else primary_image(formats)
     if image and len(formats[image]) > number(conf, "image_mib", 1, 1024) * 1024 * 1024:
@@ -612,17 +643,17 @@ def store_item(conf, text, formats=None, now=None):
             thumb, width, height = made
     for mime in [m for m in formats if m.startswith("image/") and m != image]:
         del formats[mime]
-    uris = uris_of(formats)
-    if not text and uris:
-        text = "\n".join(path_of(uri) for uri in uris)
+    paths = [path for path in map(path_of, uris_of(formats)) if path]
+    if not text and paths:
+        text = "\n".join(paths)
     if not text and not image:
         return None
     if image:
         kind, detail = "image", f"{width}×{height}"
         key = "image:" + hashlib.sha256(formats[image]).hexdigest()
         text = ""
-    elif uris:
-        kind, detail = "files", str(len(uris))
+    elif paths:
+        kind, detail = "files", str(len(paths))
         key = digest(text)
     else:
         kind, detail = classify(text)
@@ -633,12 +664,19 @@ def store_item(conf, text, formats=None, now=None):
     db = connect(conf)
     if db is None:
         return None
-    now = time.time() if now is None else now
     try:
         # Reservada já no começo: a leitura que decide o que gravar e a
-        # gravação veem o mesmo banco, com outro gravador ao lado.
+        # gravação veem o mesmo banco, com outro gravador ao lado. A hora
+        # vem depois da reserva, na ordem das gravações; o modo privado
+        # ligado durante a leitura da cópia também a recusa aqui.
         db.execute("BEGIN IMMEDIATE")
+        now = time.time() if now is None else now
+        if private_on():
+            db.rollback()
+            return None
         row = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
+        if row is not None and not complete:
+            formats = {}
         if (row is None or formats) and not fits(db, conf, size, *(row or ())):
             db.rollback()
             return None
@@ -657,6 +695,11 @@ def store_item(conf, text, formats=None, now=None):
         db.executemany("INSERT INTO formats (item, mime, data) VALUES (?, ?, ?)",
                        [(item_id, mime, data) for mime, data in formats.items()])
         prune(db, conf, now)
+        # Um item guardado antes de o espaço diminuir pode não caber mais:
+        # o prune o tiraria, e a chave devolvida não acharia nada.
+        if db.execute("SELECT 1 FROM items WHERE id = ?", (item_id,)).fetchone() is None:
+            db.rollback()
+            return None
         db.commit()
     finally:
         db.close()
@@ -727,8 +770,9 @@ class NoRoom(Exception):
 def replace_text(conf, it, text, as_new):
     """O texto editado do item it: no lugar dele (com favorito, fixado e
     etiqueta) ou como um item novo. Um texto que já está no histórico
-    junta-se a ele. Devolve o id do item com o texto; NoRoom quando ele não
-    cabe no histórico, que fica como estava."""
+    junta-se a ele (com os formatos dele). Devolve o id do item com o texto;
+    None sem o banco ou sem o item it (apagado em outro lugar); NoRoom quando
+    ele não cabe no histórico, que fica como estava."""
     db = connect(conf)
     if db is None:
         return None
@@ -740,9 +784,12 @@ def replace_text(conf, it, text, as_new):
         db.execute("BEGIN IMMEDIATE")
         old = db.execute("SELECT favorite, pinned, label, created FROM items WHERE id = ? AND hash = ?",
                          (it.id, it.key)).fetchone()
-        same = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
-        replaced = () if as_new or old is None else (it.id,)
-        if not fits(db, conf, size, *(same or ()), *replaced):
+        if old is None and not as_new:
+            db.rollback()
+            return None
+        same = db.execute("SELECT id, size FROM items WHERE hash = ?", (key,)).fetchone()
+        replaced = () if as_new else (it.id,)
+        if not fits(db, conf, same[1] if same else size, *(same[:1] if same else ()), *replaced):
             db.rollback()
             raise NoRoom(text)
         if same is not None:
@@ -752,13 +799,16 @@ def replace_text(conf, it, text, as_new):
             target = db.execute("""INSERT INTO items (hash, text, kind, detail, created, used, size)
                                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                                 (key, text, kind, detail, now, now, size)).lastrowid
-        if not as_new and old is not None and target != it.id:
+        if not as_new and target != it.id:
             favorite, pinned, label, created = old
             db.execute("""UPDATE items SET favorite = max(favorite, ?), pinned = max(pinned, ?),
                           label = CASE label WHEN '' THEN ? ELSE label END, created = min(created, ?)
                           WHERE id = ?""", (favorite, pinned, label, created, target))
             db.execute("DELETE FROM items WHERE id = ?", (it.id,))
         prune(db, conf, now)
+        if db.execute("SELECT 1 FROM items WHERE id = ?", (target,)).fetchone() is None:
+            db.rollback()
+            raise NoRoom(text)
         db.commit()
     finally:
         db.close()
@@ -908,22 +958,9 @@ def wl_paste(mime, max_bytes):
                                 stderr=subprocess.DEVNULL)
     except OSError:
         return None
-    # Um programa que começa a entregar e para não segura o histórico: 5 s
-    # para a cópia toda.
-    deadline = time.monotonic() + 5
-    chunks, size = [], 0
+    deadline = time.monotonic() + TRANSFER_SECONDS
     try:
-        with selectors.DefaultSelector() as sel:
-            sel.register(proc.stdout, selectors.EVENT_READ)
-            while size <= max_bytes:
-                left = deadline - time.monotonic()
-                if left <= 0 or not sel.select(left):
-                    return None
-                chunk = os.read(proc.stdout.fileno(), min(65536, max_bytes + 1 - size))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                size += len(chunk)
+        data = read_pipe(proc.stdout.fileno(), max_bytes, deadline)
     finally:
         proc.stdout.close()
         try:
@@ -931,9 +968,7 @@ def wl_paste(mime, max_bytes):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-    if proc.returncode != 0 or size > max_bytes:
-        return None
-    return b"".join(chunks)
+    return data if proc.returncode == 0 else None
 
 
 def wl_types():
@@ -971,7 +1006,7 @@ def give_back_last(conf):
     copiou outra coisa nesse meio-tempo. Nunca um favorito ou item mais
     antigo do histórico."""
     last = get_last_copy()
-    item = item_by_key(conf, last) if last and flag(conf, "capture") else None
+    item = item_by_key(conf, last) if last and capturing(conf) else None
     if item is None or not clipboard_empty():
         return
     text, formats = item
@@ -985,43 +1020,55 @@ def give_back_last(conf):
 def cmd_store(conf):
     state = os.environ.get("CLIPBOARD_STATE", "data")
     watching = "CLIPBOARD_STATE" in os.environ
+    max_text = number(conf, "max_kib", 1, 16384) * 1024
+    # A entrada inteira antes de tudo: no --watch ela é o pipe da cópia, e o
+    # aplicativo que copiou pode parar no meio sem fechar.
+    piped = read_pipe(sys.stdin.fileno(), max_text, time.monotonic() + TRANSFER_SECONDS, drain=True)
     if watching and state in ("nil", "clear"):
-        sys.stdin.buffer.read()
         give_back_last(conf)
         return 0
     if not capturing(conf) or state == "sensitive":
-        drain_stdin()
         if watching:
             set_last_copy(None)
         return 0
-    # No Wayland, os tipos da cópia dizem o que mais gravar. O wl-paste
-    # --watch passa na entrada o primeiro tipo text/* oferecido, que num
-    # navegador é o text/html: então o texto simples é pedido pelo tipo.
+    # No Wayland, os tipos da cópia dizem o que mais gravar. Com outros
+    # formatos (HTML, arquivos) ou outro texto ao lado, o texto simples
+    # também vem do wl-paste: tudo da cópia de agora, conferida no fim.
     types = wl_types() if watching else []
     if SENSITIVE_HINT in types:
-        drain_stdin()
         set_last_copy(None)
         return 0
-    max_text = number(conf, "max_kib", 1, 16384) * 1024
     plain = next((mime for mime in TEXT_TARGETS if mime in types), None)
-    if plain and any(mime.startswith("text/") and not is_text_type(mime) for mime in types):
-        text = decode_text(wl_paste(plain, max_text), max_text)
+    rich = any(mime.startswith("text/") and not is_text_type(mime) for mime in types)
+    pasted = []                         # (tipo, bytes, limite) lidos pelo wl-paste
+    if plain and (rich or wanted_formats(types, True)):
+        data = wl_paste(plain, max_text)
+        text = decode_text(data, max_text)
+        if data is not None:
+            pasted.append((plain, data, max_text))
     elif not types or plain:
-        text = read_input(conf)
+        text = decode_text(piped, max_text)
     else:
         text = None
-    drain_stdin()
-    formats = {}
+    complete = True
     for mime in wanted_formats(types, text is not None):
         limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
         data = wl_paste(mime, limit)
-        if data is not None:
-            formats[mime] = data
-    # Cada wl-paste lê a cópia de agora: uma senha copiada no meio (outros
-    # tipos, com a marca) viria com o nome desta. A outra cópia tem a sua vez.
+        if data is None:
+            complete = False            # oferecido e não veio: o item guardado fica como está
+        else:
+            pasted.append((mime, data, limit))
+    formats = {mime: data for mime, data, _limit in pasted if mime != plain}
+    # Cada wl-paste lê a cópia de agora: outra no meio (uma senha, com a
+    # marca, ou outro texto com os mesmos tipos) misturaria as duas. Tipos
+    # iguais e a primeira leitura igual de novo no fim dizem que não houve.
     if watching and wl_types() != types:
         return 0
-    key = store_item(conf, text, formats)
+    if watching and len(pasted) > 1:
+        mime, data, limit = pasted[0]
+        if wl_paste(mime, limit) != data:
+            return 0
+    key = store_item(conf, text, formats, complete=complete)
     if watching:
         set_last_copy(key)
     if key is not None and text is not None and watching:
@@ -1045,6 +1092,11 @@ def cmd_capture(conf):
     if not Gtk.init_check(None)[0]:
         return 1
     clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    # A hora em que o dono pegou a seleção (ICCCM): outra cópia no meio das
+    # leituras, mesmo com os mesmos tipos, a muda.
+    timestamp = Gdk.Atom.intern("TIMESTAMP", False)
+    owned = clipboard.wait_for_contents(timestamp)
+    owned = owned.get_data() if owned is not None else None
     ok, atoms = clipboard.wait_for_targets()
     types = [atom.name() for atom in atoms] if ok and atoms else []
     if not types or SENSITIVE_HINT in types:
@@ -1054,19 +1106,22 @@ def cmd_capture(conf):
     if any(is_text_type(mime) for mime in types):
         raw = clipboard.wait_for_text()
         text = decode_text(raw.encode("utf-8"), max_text) if raw else None
-    formats = {}
+    formats, complete = {}, True
     for mime in wanted_formats(types, text is not None):
         limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
         selection = clipboard.wait_for_contents(Gdk.Atom.intern(mime, False))
         data = selection.get_data() if selection is not None else None
         if data and len(data) <= limit:
             formats[mime] = bytes(data)
+        else:
+            complete = False            # como no cmd_store
     ok, atoms = clipboard.wait_for_targets()
     now = [atom.name() for atom in atoms] if ok and atoms else []
-    if now != types:
+    after = clipboard.wait_for_contents(timestamp)
+    if now != types or (after.get_data() if after is not None else None) != owned:
         return 0                        # outra cópia no meio (como no cmd_store)
     if formats:
-        store_item(conf, text, formats)
+        store_item(conf, text, formats, complete=complete)
     return 0
 
 
@@ -1419,8 +1474,16 @@ def gui(conf):
                     prune(db, self.conf)
                 db.close()
             self.reload()
-            # O wmcliphist, as cópias novas e o modo privado mudam o banco e a
-            # pasta da sessão com a janela aberta: ela acompanha pelo inotify.
+            self.monitors = []
+            self.watch_files()
+
+        # -------------------------------------------------- data
+        def watch_files(self):
+            """O wmcliphist, as cópias novas e o modo privado mudam o banco e a
+            pasta da sessão com a janela aberta: ela acompanha pelo inotify a
+            pasta do banco de agora (muda com "manter o histórico")."""
+            for monitor in self.monitors:
+                monitor.cancel()
             self.monitors = []
             for directory in {os.path.dirname(p) for p in (db_path(self.conf), runtime_path("x")) if p}:
                 os.makedirs(directory, mode=0o700, exist_ok=True)
@@ -1428,7 +1491,6 @@ def gui(conf):
                 monitor.connect("changed", self.on_file_changed)
                 self.monitors.append(monitor)
 
-        # -------------------------------------------------- data
         def on_file_changed(self, _monitor, file, _other, _event):
             if file.get_basename().startswith("clipboard") and not self.reload_source:
                 self.reload_source = GLib.timeout_add(150, self.reload_later)
@@ -1721,6 +1783,12 @@ def gui(conf):
             outros formatos (imagem, arquivos, HTML) a própria janela, oculta,
             os entrega até outra cópia tomar o lugar."""
             formats = {} if plain else format_data(self.conf, it)
+            if it.mimes and not plain and not formats:
+                # Apagado em outro lugar com a janela aberta: só o texto
+                # dele seria uma cópia pela metade.
+                self.reload()
+                self.status.set_text(_("Not copied: the item is no longer in the history."))
+                return
             ok = self.own_selection(it.text, formats) if formats else copy_to_clipboard(it.text)
             if not ok:
                 self.status.set_text(_("Could not copy: install wl-clipboard (Wayland) or xsel (X11)."))
@@ -1925,16 +1993,19 @@ def gui(conf):
                     return
                 try:
                     target = replace_text(self.conf, it, current(), as_new=response == 1)
-                    break
                 except NoRoom:
                     error.set_text(_("Not saved: the text is larger than the space for the history "
                                      "(Preferences)."))
                     error.show()
+                    continue
+                if target is not None:
+                    break
+                error.set_text(_("Not saved: the history is unavailable or no longer has this item."))
+                error.show()
             dialog.destroy()
             notify_dockapp()
             self.reload()
-            if target is not None:
-                self.select_id(target)
+            self.select_id(target)
 
         def view_item(self, it):
             dialog, area = self.dialog(_("View item"), _("Close"), Gtk.ResponseType.CLOSE)
@@ -2042,7 +2113,8 @@ def gui(conf):
             capture = Gtk.CheckButton(label=_("Record what is copied"))
             capture.set_active(flag(self.conf, "capture"))
             private = Gtk.CheckButton(label=_("Private mode until the session ends"))
-            private.set_active(private_on())
+            private_was = private_on()
+            private.set_active(private_was)
             private.set_sensitive(runtime_path("clipboard-private") is not None)
             persist = Gtk.CheckButton(label=_("Keep the history after restarting the computer"))
             persist.set_active(flag(self.conf, "persist"))
@@ -2074,7 +2146,10 @@ def gui(conf):
                 new["capture"] = "true" if capture.get_active() else "false"
                 new["persist"] = "true" if persist.get_active() else "false"
                 save_preferences(self.conf, new)
-                private_ok = set_private(private.get_active())
+                # Só o que mudou aqui: o modo pode ter mudado em outro lugar
+                # com o diálogo aberto.
+                private_ok = private.get_active() == private_was or set_private(private.get_active())
+                self.watch_files()
                 notify_dockapp()
                 self.reload()
                 if not private_ok:
