@@ -83,6 +83,7 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
   - [Modo claro e modo escuro](#modo-claro-e-modo-escuro)
   - [Tela de bloqueio e teclado na tela](#tela-de-bloqueio-e-teclado-na-tela)
   - [Área de transferência (Super+V)](#área-de-transferência-superv)
+  - [Menu Recentes](#menu-recentes)
   - [Mais ferramentas da sessão](#mais-ferramentas-da-sessão)
 - [Atalhos de teclado](#atalhos-de-teclado)
 - [X11 × Wayland: o que muda](#x11--wayland-o-que-muda)
@@ -383,8 +384,13 @@ Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 `~/.local/share/big-wm/clipboard.db` (permissão 0600), com busca sem acento e
 sem maiúscula, favoritos, limite de itens, retenção em dias, tamanho máximo,
 pausa e a opção de não manter o histórico depois de reiniciar (o banco vai
-para `$XDG_RUNTIME_DIR`). Não grava conteúdo marcado como senha pelo
-gerenciador de senhas, binário ou grande demais. No X11 quem grava é o
+para `$XDG_RUNTIME_DIR`). Cada cópia guarda todos os formatos que oferece ao
+lado do texto (imagens com miniatura, listas de arquivos, HTML) e os devolve
+como vieram. A janela ordena por coluna, filtra por tipo, fixa itens, dá
+rótulos, edita o texto (com desfazer), mostra a imagem, gera o código QR e
+salva a imagem; o modo privado para toda a gravação até ser desligado. Não
+grava conteúdo marcado como senha pelo gerenciador de senhas nem grande
+demais. No X11 quem grava é o
 dockapp `wmcliphist` (dependência do `big-wm-session`, no Dock por padrão);
 se ele for fechado, a janela avisa. No Wayland, o `wl-paste --watch` pelo
 data-control do wlmaker. Na janela, o botão direito do mouse num item abre
@@ -394,6 +400,14 @@ histórico e dos favoritos); um clique na estrela também marca o favorito. O
 janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, nunca um favorito. Detalhes:
 [docs/clipboard-spectacle/](docs/clipboard-spectacle/README.md) e
 [docs/clipboard-root-cause.md](docs/clipboard-root-cause.md).
+
+### Menu Recentes
+
+Recentes, no menu raiz depois de Área de transferência, lista os aplicativos
+abertos pelo menu e pelo Buscar aplicativos (guardados pelo `big-wm-launch`
+em `~/.local/state/big-wm/recent-apps`, só para o usuário) e os arquivos e pastas do
+`recently-used.xbel` do GTK: só os locais que ainda existem e nunca os
+privados. O menu é refeito a cada abertura e tem a opção de deixar de lembrar.
 
 ### Mais ferramentas da sessão
 
@@ -523,7 +537,11 @@ não muda o picom nem o login de outros desktops, abre o AirPlay só para a rede
 local e tira IPs e números de série do "Relatar problema". A 1.3.0
 (11/12/2026) traz os atalhos da Rolagem contínua na sessão Wayland (visão
 geral, abas e áreas de trabalho dinâmicas) e mostra no bloqueio do X11 o aviso
-de conta bloqueada por tentativas erradas.
+de conta bloqueada por tentativas erradas. Também troca o `wmclock` pelo
+Relógio e Calendário (`big-wm-clock-calendar`) no Dock das duas sessões,
+põe o menu Recentes (aplicativos, arquivos e pastas usados) no menu raiz e
+deixa a área de transferência guardar imagens, arquivos e HTML, com modo
+privado e edição.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
