@@ -329,7 +329,13 @@ def prune(db, conf, now=None):
     db.execute("""DELETE FROM items WHERE favorite = 0 AND pinned = 0 AND id NOT IN
                   (SELECT id FROM items WHERE favorite = 0 AND pinned = 0 ORDER BY used DESC LIMIT ?)""", (limit,))
     kept = db.execute("SELECT coalesce(sum(size), 0) FROM items WHERE favorite = 1 OR pinned = 1").fetchone()[0]
-    budget = number(conf, "storage_mib", 1, 4096) * 1024 * 1024 - kept
+    space = number(conf, "storage_mib", 1, 4096) * 1024 * 1024
+    if not flag(conf, "persist"):
+        # Só na memória: o $XDG_RUNTIME_DIR é um tmpfs pequeno (10% da RAM,
+        # pelo logind), dividido com os sockets da sessão. Um quarto dele.
+        st = os.statvfs(os.path.dirname(db_path(conf)))
+        space = min(space, st.f_blocks * st.f_frsize // 4)
+    budget = space - kept
     db.execute("""DELETE FROM items WHERE id IN (
                     SELECT id FROM (SELECT id, sum(size) OVER (ORDER BY used DESC, id DESC) AS total
                                     FROM items WHERE favorite = 0 AND pinned = 0)
@@ -956,6 +962,10 @@ def cmd_store(conf):
         data = wl_paste(mime, limit)
         if data is not None:
             formats[mime] = data
+    # Cada wl-paste lê a cópia de agora: uma senha copiada no meio (outros
+    # tipos, com a marca) viria com o nome desta. A outra cópia tem a sua vez.
+    if watching and wl_types() != types:
+        return 0
     key = store_item(conf, text, formats)
     if watching:
         set_last_copy(key)
@@ -996,6 +1006,10 @@ def cmd_capture(conf):
         data = selection.get_data() if selection is not None else None
         if data and len(data) <= limit:
             formats[mime] = bytes(data)
+    ok, atoms = clipboard.wait_for_targets()
+    now = [atom.name() for atom in atoms] if ok and atoms else []
+    if now != types:
+        return 0                        # outra cópia no meio (como no cmd_store)
     if formats:
         store_item(conf, text, formats)
     return 0
@@ -1223,6 +1237,7 @@ def gui(conf):
             self.icons = {}
             self.serving = None         # (texto, formatos) entregues pela janela oculta
             self.reload_source = 0
+            self.seen = None            # o banco e o modo privado da última leitura
             self.filter = "all"
             outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.add(outer)
@@ -1254,6 +1269,8 @@ def gui(conf):
             self.private_button.set_tooltip_text(_("While on, nothing copied is recorded, until it is turned "
                                                    "off or the session ends (Ctrl+Shift+P)"))
             self.private_button.set_active(private_on())
+            # Sem $XDG_RUNTIME_DIR não há onde marcar o modo: o botão não finge.
+            self.private_button.set_sensitive(runtime_path("clipboard-private") is not None)
             self.private_button.connect("toggled", self.on_private)
             header.pack_end(self.private_button, False, False, 0)
             outer.pack_start(header, False, False, 0)
@@ -1362,10 +1379,26 @@ def gui(conf):
 
         def reload_later(self):
             self.reload_source = 0
-            self.reload()
+            # Abrir e fechar o banco cria e apaga o -wal e o -shm, e o
+            # inotify avisa disso também: sem mudança de fato, nada a reler.
+            if self.state_now() != self.seen:
+                self.reload()
             return GLib.SOURCE_REMOVE
 
+        def state_now(self):
+            def stat(path):
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    return None
+                return st.st_mtime_ns, st.st_size
+            db = db_path(self.conf)
+            if db is None:
+                return None, None, private_on()
+            return stat(db), stat(db + "-wal"), private_on()
+
         def reload(self):
+            self.seen = self.state_now()
             keep = self.selected_id()
             self.data = items(self.conf)
             self.by_id = {it.id: it for it in self.data}
@@ -1927,7 +1960,11 @@ def gui(conf):
                 self.reload()
 
         def on_private(self, button):
-            set_private(button.get_active())
+            if not set_private(button.get_active()):
+                button.handler_block_by_func(self.on_private)
+                button.set_active(private_on())
+                button.handler_unblock_by_func(self.on_private)
+                return
             notify_dockapp()
             self.fill(self.selected_id())
 
@@ -1938,6 +1975,7 @@ def gui(conf):
             capture.set_active(flag(self.conf, "capture"))
             private = Gtk.CheckButton(label=_("Private mode until the session ends"))
             private.set_active(private_on())
+            private.set_sensitive(runtime_path("clipboard-private") is not None)
             persist = Gtk.CheckButton(label=_("Keep the history after restarting the computer"))
             persist.set_active(flag(self.conf, "persist"))
             grid = Gtk.Grid(row_spacing=6, column_spacing=10)

@@ -268,6 +268,14 @@ def scenario():
         if "delta" in shown(win):
             break
     check("delta" in shown(win), "the window follows the database (inotify)")
+    # Its own reads (SQLite's -wal and -shm) must not wake it again.
+    pump(0.5)
+    reloads = []
+    real_reload = win.reload
+    win.reload = lambda: reloads.append(1) or real_reload()
+    pump(1.5)
+    win.reload = real_reload
+    check(len(reloads) == 0, f"an idle window does not reload ({len(reloads)} reloads in 1.5 s)")
 
     # The menu acts on the item it was opened on, even when the list reloads
     # under it (wmcliphist adds a copy and the selection moves).
