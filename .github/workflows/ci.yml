@@ -98,7 +98,7 @@ jobs:
           name: big-wm-packages
           path: ${{ runner.temp }}/pkgs
 
-      - name: Pacotes do packages, tabbed-dock e display-resolution (último build bem-sucedido em main)
+      - name: Pacotes do packages, tabbed-dock, display-resolution e clock-calendar (último build bem-sucedido em main)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -138,6 +138,7 @@ jobs:
           packages packages-wmpulsemixer
           tabbed-dock tabbed-dock-packages
           big-wm-display-resolution display-resolution-packages
+          big-wm-clock-calendar clock-calendar-packages
           LISTA
           find "$RUNNER_TEMP/pkgs" -name '*.pkg.tar.zst' -printf '%f\n' | sort
 
