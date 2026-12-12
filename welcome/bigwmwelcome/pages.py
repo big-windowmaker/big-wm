@@ -222,7 +222,8 @@ PAGES = [
 # The dockapps the gallery knows (program, readable name). Shown only if
 # installed.
 DOCKAPPS = [
-    ("wmclock", N_("Clock")), ("wmcpuload", N_("Processor")),
+    ("big-wm-clock-calendar", N_("Clock and calendar")), ("wmclock", N_("Classic clock")),
+    ("wmcpuload", N_("Processor")),
     ("wmmemload", N_("Memory")), ("wmnet", N_("Network")), ("wmix", N_("Volume")),
     ("wmeyes", N_("Eyes")), ("wmcube", N_("3D cube")), ("wmglobe", N_("Globe")),
     ("wmgtemp", N_("Temperature")), ("wmfsm", N_("Disks")),
