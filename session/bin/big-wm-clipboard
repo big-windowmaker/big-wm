@@ -643,16 +643,20 @@ def store_item(conf, text, formats=None, now=None, complete=True):
             thumb, width, height = made
     for mime in [m for m in formats if m.startswith("image/") and m != image]:
         del formats[mime]
-    paths = [path for path in map(path_of, uris_of(formats)) if path]
+    uris = uris_of(formats)
+    paths = [path for path in map(path_of, uris) if path]
     if not text and paths:
         text = "\n".join(paths)
+    # Um link de navegador também vem como text/uri-list: só links da web
+    # (e nada de gerenciador de arquivos) são um link, não arquivos.
+    files = bool(paths) and (FILE_TYPES[0] in formats or not all(LINK_RE.fullmatch(uri) for uri in uris))
     if not text and not image:
         return None
     if image:
         kind, detail = "image", f"{width}×{height}"
         key = "image:" + hashlib.sha256(formats[image]).hexdigest()
         text = ""
-    elif paths:
+    elif files:
         kind, detail = "files", str(len(paths))
         key = digest(text)
     else:
@@ -956,6 +960,8 @@ def copy_to_clipboard(data, mime=None):
 def wl_paste(mime, max_bytes, deadline):
     """O conteúdo do tipo mime da área de transferência do Wayland, ou None
     (não há, passa de max_bytes ou não veio até deadline, de time.monotonic)."""
+    if time.monotonic() >= deadline:
+        return None
     try:
         proc = subprocess.Popen(["wl-paste", "--no-newline", "--type", mime], stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL)
@@ -973,12 +979,14 @@ def wl_paste(mime, max_bytes, deadline):
     return data if proc.returncode == 0 else None
 
 
-def wl_types():
+def wl_types(deadline):
+    """Os tipos da cópia de agora ([] sem cópia), ou None quando o wl-paste
+    falha ou não responde até deadline (time.monotonic)."""
     try:
         out = subprocess.run(["wl-paste", "--list-types"], capture_output=True, encoding="utf-8",
-                             errors="replace", timeout=2, check=False)
+                             errors="replace", timeout=max(0.0, deadline - time.monotonic()), check=False)
     except (OSError, subprocess.SubprocessError):
-        return []
+        return None
     return out.stdout.split() if out.returncode == 0 else []
 
 
@@ -1009,7 +1017,8 @@ def give_back_last(conf):
     antigo do histórico."""
     last = get_last_copy()
     item = item_by_key(conf, last) if last and capturing(conf) else None
-    if item is None or not clipboard_empty():
+    # O modo privado de novo depois da espera do clipboard_empty.
+    if item is None or not clipboard_empty() or private_on():
         return
     text, formats = item
     image = primary_image(formats) if last.startswith("image:") else None
@@ -1037,28 +1046,30 @@ def cmd_store(conf):
     # No Wayland, os tipos da cópia dizem o que mais gravar. Com outros
     # formatos (HTML, arquivos) ou outro texto ao lado, o texto simples
     # também vem do wl-paste: tudo da cópia de agora, conferida no fim.
-    types = wl_types() if watching else []
-    if SENSITIVE_HINT in types:
+    types = wl_types(deadline) if watching else []
+    if types is None or SENSITIVE_HINT in types:
         set_last_copy(None)
         return 0
     plain = next((mime for mime in TEXT_TARGETS if mime in types), None)
     rich = any(mime.startswith("text/") and not is_text_type(mime) for mime in types)
     pasted = []                         # (tipo, bytes, limite) lidos pelo wl-paste
+    complete = True                     # todo tipo pedido veio: o item guardado pode mudar
     if plain and (rich or wanted_formats(types, True)):
         data = wl_paste(plain, max_text, deadline)
         text = decode_text(data, max_text)
-        if data is not None:
+        if data is None:
+            complete = False
+        else:
             pasted.append((plain, data, max_text))
     elif not types or plain:
         text = decode_text(piped, max_text)
     else:
         text = None
-    complete = True
     for mime in wanted_formats(types, text is not None):
         limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
         data = wl_paste(mime, limit, deadline)
         if data is None:
-            complete = False            # oferecido e não veio: o item guardado fica como está
+            complete = False
         else:
             pasted.append((mime, data, limit))
     formats = {mime: data for mime, data, _limit in pasted if mime != plain}
@@ -1066,7 +1077,7 @@ def cmd_store(conf):
     # marca, ou outro texto com os mesmos tipos) misturaria as duas. Tipos
     # iguais e a primeira leitura igual de novo no fim dizem que não houve.
     # Descartada, ela também não volta quando o aplicativo fechar.
-    if watching and wl_types() != types:
+    if watching and wl_types(deadline) != types:
         set_last_copy(None)
         return 0
     if watching and len(pasted) > 1:
@@ -1112,10 +1123,11 @@ def cmd_capture(conf):
         return 0
     max_text = number(conf, "max_kib", 1, 16384) * 1024
     text = None
+    formats, complete = {}, True
     if any(is_text_type(mime) for mime in types):
         raw = clipboard.wait_for_text()
         text = decode_text(raw.encode("utf-8"), max_text) if raw else None
-    formats, complete = {}, True
+        complete = raw is not None
     for mime in wanted_formats(types, text is not None):
         limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
         selection = clipboard.wait_for_contents(Gdk.Atom.intern(mime, False))
