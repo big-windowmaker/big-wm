@@ -203,18 +203,18 @@ def scenario():
     cb.store(conf, "Ábaco", now=1500)
     cb.store(conf, "zebra", now=1600)
     win.reload()
-    win.sort_by("content")
+    win.sort_columns["content"].clicked()
     check(shown(win)[:6] == ["beta", "Ábaco", "alpha", "gamma", "<image>", "zebra"],
           f"Content sorts by text, accents ignored, pinned first: {shown(win)}")
-    win.sort_by("content")
+    win.sort_columns["content"].clicked()
     check(shown(win)[:3] == ["beta", "zebra", "<image>"], f"a second click reverses the order: {shown(win)}")
     saved = cb.load_conf()
     check((saved["sort"], saved["order"]) == ("content", "desc"), "the order is kept in the preferences")
-    win.sort_by("used")
+    win.sort_columns["used"].clicked()
     check(shown(win)[:3] == ["beta", "zebra", "Ábaco"], f"Copied on sorts by time: {shown(win)}")
-    win.sort_by("favorite")
+    win.sort_columns["favorite"].clicked()
     check(shown(win)[:3] == ["beta", "gamma", "alpha"], f"★ puts favorites first: {shown(win)}")
-    win.sort_by("used")
+    win.sort_columns["used"].clicked()
 
     # Search without accents, filter by kind.
     cb.store(conf, "Ação https", now=1700)
@@ -295,12 +295,19 @@ def scenario():
         seen.append((dialog.get_title(), find(dialog, Gtk.Image) is not None))
         return Gtk.ResponseType.CLOSE
 
-    dialog_actions.extend([look, look])
+    dialog_actions.append(look)
     click(win, "<image>", 3)
     activate(menus[-1], "View...")
     click(win, "gamma", 3)
-    activate(menus[-1], "QR code...")
-    check(seen == [("View item", True), ("QR code", True)], f"View and QR code show a picture: {seen}")
+    # qrencode is optional: without it the menu does not offer the QR code.
+    if shutil.which("qrencode"):
+        dialog_actions.append(look)
+        activate(menus[-1], "QR code...")
+        check(seen == [("View item", True), ("QR code", True)], f"View and QR code show a picture: {seen}")
+    else:
+        labels = [item.get_label() for item in menus[-1].get_children()]
+        check(seen == [("View item", True)] and "QR code..." not in labels,
+              f"View shows a picture and no QR code without qrencode: {seen} {labels}")
     saved = Gio.File.new_for_path(tmp + "/saved.png")
     Gtk.FileChooserNative.run = lambda _chooser: Gtk.ResponseType.ACCEPT
     Gtk.FileChooserNative.get_file = lambda _chooser: saved
