@@ -65,7 +65,7 @@ else
 fi
 
 windows=$(xwininfo -root -children 2>/dev/null)
-for pair in "wmclock WMClock" "wmsystemtray0 wmsystemtray" "wmcpuload DockApp" "wmmemload DockApp" "wmnet WMNET"; do
+for pair in "big-wm-clock-calendar DockApp" "wmsystemtray0 wmsystemtray" "wmcpuload DockApp" "wmmemload DockApp" "wmnet WMNET"; do
 	read -r instance class <<<"$pair"
 	if grep -q "(\"$instance\" \"$class\")" <<<"$windows"; then
 		record "x11: dockapp $instance" PASS "janela $instance.$class"
