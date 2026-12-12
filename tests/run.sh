@@ -2291,8 +2291,8 @@ mkdir -p "$cbt/bin"
 printf '#!/bin/sh\nprintf parte\n: >"%s/stalled"\nexec sleep 30\n' "$cbt" >"$cbt/bin/wl-paste"
 chmod +x "$cbt/bin/wl-paste"
 if ! out=$(XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" XDG_RUNTIME_DIR="$cbt/rt" PATH="$cbt/bin:$PATH" \
-	python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
-import os, sqlite3, sys, time
+	timeout 120 python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
+import os, sqlite3, sys, threading, time
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 loader = SourceFileLoader("cb", sys.argv[1])
@@ -2440,24 +2440,76 @@ for changes, want in ((True, []), (False, ["A"])):
     got = [(i.text, cb.format_data(conf, i)) for i in cb.items(conf) if i.text in ("A", "B")]
     assert got == [(text, {"text/html": b"<b>A</b>"}) for text in want], \
         f"cópia que mudou no meio das leituras ({changes}): {got}"
-# Um aplicativo que entrega um pedaço de cada formato e para: o prazo é um
-# só para a cópia toda, não um por formato.
+# Um aplicativo que entrega a entrada e para em cada formato: o prazo é um
+# só para a cópia toda, não um novo por formato.
 with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
-    f.write("""#!/bin/sh
+    f.write(f"""#!/bin/sh
 case "$1" in
 --list-types) printf 'text/html\\ntext/plain;charset=utf-8\\ntext/uri-list\\n' ;;
-*) printf p; exec sleep 30 ;;
+*) : >{fake}/asked; printf p; exec sleep 30 ;;
 esac
 """)
 r, w = os.pipe()
 os.write(w, b"p")
+threading.Timer(0.5, os.close, (w,)).start()
 sys.stdin = os.fdopen(r, "rb")
-cb.TRANSFER_SECONDS = 1
+cb.TRANSFER_SECONDS = 2
 start = time.monotonic()
 cb.cmd_store(conf)
 took = time.monotonic() - start
+assert os.path.exists(fake + "/asked"), "nenhum formato foi pedido: o caso não foi exercitado"
+assert 1.8 < took < 3.5, f"cópia parada em cada formato segurou o --store por {took:.1f} s"
+# A consulta dos tipos que não responde também fica no prazo, e a cópia sai.
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nexec sleep 30\n")
+cb.set_last_copy("anterior")
+r, w = os.pipe()
 os.close(w)
-assert 0.9 < took < 2.5, f"cópia parada em cada formato segurou o --store por {took:.1f} s"
+sys.stdin = os.fdopen(r, "rb")
+before = len(cb.items(conf))
+start = time.monotonic()
+cb.cmd_store(conf)
+took = time.monotonic() - start
+assert took < 3.5 and len(cb.items(conf)) == before and cb.get_last_copy() is None, \
+    f"consulta de tipos parada: {took:.1f} s, marca {cb.get_last_copy()}"
+# Um link de navegador (texto e text/uri-list) continua link; um arquivo
+# copiado continua arquivo.
+cb.store_item(conf, "https://example.com/", {"text/uri-list": b"https://example.com/\r\n"})
+cb.store_item(conf, None, {"text/uri-list": b"file:///tmp/f\r\n"})
+cb.store_item(conf, None, {"text/uri-list": b"smb://nas/a.pdf\r\n"})
+kinds = {i.text: i.kind for i in cb.items(conf)}
+assert (kinds.get("https://example.com/"), kinds.get("/tmp/f"), kinds.get("smb://nas/a.pdf")) == \
+    ("link", "files", "files"), f"link e arquivos: {kinds}"
+# O texto simples oferecido que não veio deixa a cópia incompleta: o item
+# do mesmo arquivo guardado antes fica com os dois formatos.
+cb.store_item(conf, None, {"text/uri-list": b"file:///tmp/g\r\n", "x-special/gnome-copied-files": b"cut\nfile:///tmp/g"})
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write("""#!/bin/sh
+case "$1" in
+--list-types) printf 'text/uri-list\\ntext/plain;charset=utf-8\\n' ;;
+*) case "$3" in text/uri-list) printf 'file:///tmp/g\\r\\n' ;; *) exit 1 ;; esac ;;
+esac
+""")
+cb.TRANSFER_SECONDS = 5
+r, w = os.pipe()
+os.close(w)
+sys.stdin = os.fdopen(r, "rb")
+cb.cmd_store(conf)
+g = next(i for i in cb.items(conf) if i.text == "/tmp/g")
+assert sorted(cb.format_data(conf, g)) == ["text/uri-list", "x-special/gnome-copied-files"], \
+    f"leitura do texto que falhou trocou os formatos: {sorted(cb.format_data(conf, g))}"
+# O modo privado ligado enquanto a devolução confere se a área está vazia:
+# a última cópia não volta.
+private = os.path.join(os.environ["XDG_RUNTIME_DIR"], "big-wm", "clipboard-private")
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write(f"#!/bin/sh\n: >{private}\nexit 1\n")
+with open(fake + "/wl-copy", "w", encoding="utf-8") as f:
+    f.write(f"#!/bin/sh\ncat >{fake}/copied\n")
+os.chmod(fake + "/wl-copy", 0o755)
+cb.set_last_copy(cb.digest("/tmp/g"))
+cb.give_back_last(conf)
+assert cb.private_on() and not os.path.exists(fake + "/copied"), "devolveu a última cópia com o modo privado ligado"
+cb.set_private(False)
 PY
 ); then
 	fail "big-wm-clipboard (módulo): $out"
@@ -5713,8 +5765,11 @@ done
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
 	# O timeout falso faz o "stop" chamar o systemctl falso, não o de verdade.
 	# O wayland-bin sai do PATH: rodado numa sessão Wayland, o teste o herda.
+	local path=":$PATH:"
+	path=${path//:\/usr\/lib\/big-wm\/wayland-bin:/:}
+	path=${path#:}
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -i PATH="${PATH//\/usr\/lib\/big-wm\/wayland-bin:/}" HOME="$i18n" "$@" bash -c '
+	env -i PATH="${path%:}" HOME="$i18n" "$@" bash -c '
 		systemctl() {
 			echo "systemctl $*"
 			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
