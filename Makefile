@@ -41,7 +41,7 @@ INSTALL_BIN  = $(INSTALL) -Dm755
 INSTALL_DATA = $(INSTALL) -Dm644
 
 SESSION_BIN = startbigwm big-wm-firstrun big-wm-session-ctl big-wm-open big-wm-notifyd big-wm-clock big-wm-mixer big-wm-systemtray \
-              big-wm-appmenu big-wm-lock big-wm-wallpaper big-wm-launcher \
+              big-wm-appmenu big-wm-launch big-wm-lock big-wm-wallpaper big-wm-launcher \
               big-wm-screenshot big-wm-kill big-wm-doctor big-wm-theme big-wm-terminal big-wm-dock-reset big-wm-monitors \
               big-wm-lock-settings big-wm-clipboard big-wm-zoom \
               big-wm-hp big-wm-scrcpy big-wm-airplay big-wm-compositor big-wm-screen-reader
@@ -320,7 +320,7 @@ pot:
 		*) case $$(head -n1 "$$f") in *python*) py="$$py $$f" ;; *) sh="$$sh $$f" ;; esac ;; \
 		esac; \
 	done; \
-	$(XGETTEXT) --package-name=big-wm -o $(POT) -L Python -k_ -kN_ -kngettext:1,2 $$py; \
+	$(XGETTEXT) --package-name=big-wm -o $(POT) -L Python -k_ -kN_ -kngettext:1,2 -kpgettext:1c,2 $$py; \
 	$(XGETTEXT) --package-name=big-wm -o $(POT) -j -L Shell -k_t -k_t_layout $$sh; \
 	$(XGETTEXT) --package-name=big-wm -o $(POT) -j -L C -k_ -kN_ $$c
 	@# O welcome guarda o POT sem posições (e o pt_BR.po sem quebra de linha).
@@ -376,6 +376,7 @@ install-session: $(MIC_TRAY)
 	$(INSTALL_BIN) session/lib/big-wm-dockapps-autolaunch $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dockapps-autolaunch
 	$(INSTALL_BIN) session/lib/big-wm-dock-audio $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-audio
 	$(INSTALL_BIN) session/lib/big-wm-dock-controller $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-controller
+	$(INSTALL_BIN) session/lib/big-wm-dock-clock $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-clock
 	$(INSTALL_BIN) session/lib/big-wm-dock-commands $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-commands
 	$(INSTALL_BIN) session/lib/big-wm-clip-add $(DESTDIR)$(LIBDIR)/big-wm/big-wm-clip-add
 	# Aplicativos de terceiros que falhavam calados nas sessões (HPLIP sem

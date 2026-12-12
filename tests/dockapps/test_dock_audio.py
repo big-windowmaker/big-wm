@@ -291,12 +291,20 @@ class Wayland(Base):
         self.assertEqual(lists["Removed"], ["wmix", "wmpulsemixer", "wmusic"])
 
     def test_state_plist_default_list(self):
+        """Guards: persisted data: the November default keeps its comments, also after the clock migration."""
         state = os.path.join(self.config, "wlmaker", "State.plist")
-        self.write(state, '{\n  Dock = {\n    Dockapps = (wmclock, "big-wm-tray", wmix, wmcpuload, wmmemload, '
-                   'wmnet, "wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes);\n  };\n}\n')
-        self.run_helper("wayland")
-        self.assertIn('Dockapps = (wmclock, "big-wm-tray", wmpulsemixer, wmusic, wmcpuload, wmmemload, '
-                      'wmnet, "wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes);', self.read(state))
+        for clock in ("wmclock", '"big-wm-clock-calendar"'):
+            with self.subTest(clock=clock):
+                self.write(state, '{\n  // Dock\n  Dock = {\n    Dockapps = (' + clock + ', "big-wm-tray", wmix, '
+                           'wmcpuload, wmmemload, wmnet, "wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes);\n'
+                           '  };\n}\n')
+                self.run_helper("wayland")
+                self.assertEqual(self.read(state), '{\n  // Dock\n  Dock = {\n    Dockapps = (' + clock +
+                                 ', "big-wm-tray", wmpulsemixer, wmusic, wmcpuload, wmmemload, wmnet, '
+                                 '"wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes);\n  };\n}\n')
+                mark = os.path.join(self.config, "big-wm", "migrations", "dock-audio-2026-11-wayland")
+                if os.path.exists(mark):
+                    os.unlink(mark)
 
     def test_state_plist_rewritten(self):
         # Regravado pelo big-wm-dock-settings: várias linhas, sem comentários.
@@ -314,13 +322,14 @@ class Wayland(Base):
         self.assertIn("Edge = RIGHT;", text)
 
     def test_restore(self):
-        self.write(self.dockapps(), '{\n  Dock = ("big-wm-tray", wmclock, wmusic);\n'
+        # o relógio já trocado pelo big-wm-dock-clock, que roda antes no login
+        self.write(self.dockapps(), '{\n  Dock = ("big-wm-tray", "big-wm-clock-calendar", wmusic);\n'
                    '  Order = (wmpulsemixer);\n  Removed = (wmix);\n}\n')
         self.run_helper("--restore")
         self.run_helper("wayland")
         lists = self.lists()
-        # Padrão (data/wlmaker/State.plist): wmclock ... wmusic, wmpulsemixer.
-        self.assertEqual(lists["Dock"], ["big-wm-tray", "wmclock", "wmusic", "wmpulsemixer"])
+        # Padrão (data/wlmaker/State.plist): big-wm-clock-calendar ... wmusic, wmpulsemixer.
+        self.assertEqual(lists["Dock"], ["big-wm-tray", "big-wm-clock-calendar", "wmusic", "wmpulsemixer"])
         self.assertEqual(lists.get("Order", []), [])
         self.assertEqual(lists.get("Removed", []), [])
 

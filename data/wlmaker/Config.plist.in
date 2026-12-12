@@ -102,6 +102,35 @@
         "Logo+Ctrl+C" = (Zones, "scroll center");
         "Logo+Ctrl+bracketleft" = (Zones, "column merge");
         "Logo+Ctrl+bracketright" = (Zones, "column split");
+        // Só no Wayland: visão geral, abas, coluna inteira e áreas.
+        "Logo+O" = (Zones, "overview toggle");
+        "Logo+W" = (Zones, "column tabbed toggle");
+        "Logo+F" = (Zones, "column full");
+        "Logo+Shift+F" = WindowToggleFullscreen;
+        "Logo+Page_Up" = (Zones, "workspace previous");
+        "Logo+Page_Down" = (Zones, "workspace next");
+        "Logo+Ctrl+Page_Up" = (Zones, "workspace move-column previous");
+        "Logo+Ctrl+Page_Down" = (Zones, "workspace move-column next");
+        "Logo+Ctrl+Shift+Page_Up" = (Zones, "workspace move-column new-above");
+        "Logo+Ctrl+Shift+Page_Down" = (Zones, "workspace move-column new");
+        "Logo+1" = (Zones, "workspace 1");
+        "Logo+2" = (Zones, "workspace 2");
+        "Logo+3" = (Zones, "workspace 3");
+        "Logo+4" = (Zones, "workspace 4");
+        "Logo+5" = (Zones, "workspace 5");
+        "Logo+6" = (Zones, "workspace 6");
+        "Logo+7" = (Zones, "workspace 7");
+        "Logo+8" = (Zones, "workspace 8");
+        "Logo+9" = (Zones, "workspace 9");
+        "Logo+Ctrl+1" = (Zones, "workspace move-column 1");
+        "Logo+Ctrl+2" = (Zones, "workspace move-column 2");
+        "Logo+Ctrl+3" = (Zones, "workspace move-column 3");
+        "Logo+Ctrl+4" = (Zones, "workspace move-column 4");
+        "Logo+Ctrl+5" = (Zones, "workspace move-column 5");
+        "Logo+Ctrl+6" = (Zones, "workspace move-column 6");
+        "Logo+Ctrl+7" = (Zones, "workspace move-column 7");
+        "Logo+Ctrl+8" = (Zones, "workspace move-column 8");
+        "Logo+Ctrl+9" = (Zones, "workspace move-column 9");
 
         "Alt+Tab" = TaskNext;
         "Shift+Alt+ISO_Left_Tab" = TaskPrevious;

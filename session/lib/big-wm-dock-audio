@@ -455,10 +455,13 @@ def wayland_layout(doc, restore):
     return doc, "; ".join(changed)
 
 
-# Lista padrão anterior do Dock.Dockapps do State.plist (big-wm de novembro).
-OLD_STATE_DOCKAPPS = ('wmclock, "big-wm-tray", wmix, wmcpuload, wmmemload, wmnet, '
+# Lista padrão anterior do Dock.Dockapps do State.plist (big-wm de novembro),
+# depois do relógio: o wmclock, ou o Relógio e Calendário que o
+# big-wm-dock-clock pôs no lugar dele antes desta migração.
+STATE_CLOCKS = ("wmclock", '"big-wm-clock-calendar"')
+OLD_STATE_DOCKAPPS = ('"big-wm-tray", wmix, wmcpuload, wmmemload, wmnet, '
                       '"wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes')
-NEW_STATE_DOCKAPPS = ('wmclock, "big-wm-tray", wmpulsemixer, wmusic, wmcpuload, wmmemload, '
+NEW_STATE_DOCKAPPS = ('"big-wm-tray", wmpulsemixer, wmusic, wmcpuload, wmmemload, '
                       'wmnet, "wmake-zones-wl", wmcliphist, wmshutdown, wlmeyes')
 
 
@@ -499,8 +502,9 @@ def state_plist_layout(text, restore):
     # O padrão do big-wm (com comentários): a linha da lista, trocada no
     # lugar. Dock.Dockapps é a única lista de uma linha só com 4 espaços.
     m = re.search(r"^(    Dockapps = \()(.*)(\);)$", text, re.M)
-    if m and m.group(2).strip() == OLD_STATE_DOCKAPPS and not restore:
-        return text[:m.start(2)] + NEW_STATE_DOCKAPPS + text[m.end(2):]
+    clock, _, rest = m.group(2).strip().partition(", ") if m else ("", "", "")
+    if clock in STATE_CLOCKS and rest == OLD_STATE_DOCKAPPS and not restore:
+        return text[:m.start(2)] + clock + ", " + NEW_STATE_DOCKAPPS + text[m.end(2):]
     # Regravado pelo wlmaker ou pelo big-wm-dock-settings (sem comentários):
     # pelo leitor de property list.
     try:

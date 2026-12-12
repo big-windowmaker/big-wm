@@ -49,7 +49,15 @@
 #       Menu do wlmaker no que o wlmaker instalado conhece (uma ação
 #       desconhecida faz ele recusar o menu inteiro): sem a ampliação, saem
 #       ZoomIn/ZoomOut/ZoomReset; sem a caveira, ForceCloseSelect volta a
-#       ser o big-wm-kill.
+#       ser o big-wm-kill; sem GeneratePlistMenuOnOpen, o submenu é gerado
+#       uma vez (GeneratePlistMenu).
+#
+#   big-wm-menu-migrate recent-2026-12 MENU x11|wlmaker
+#       Recentes (aplicativos abertos pelo menu, arquivos e pastas recentes)
+#       logo depois de Área de transferência; no menu do wlmaker, que não
+#       tinha a Área de transferência, ela entra antes, depois de
+#       Executar.... Sai com 0 quando Recentes está no menu (posto agora ou
+#       já estava), 1 quando não se aplica (sem Executar..., ilegível).
 #
 #   big-wm-menu-migrate force-close-2026-11 MENU
 #       Sessão > Forçar o fechamento (o item padrão, big-wm-kill) passa à
@@ -553,6 +561,7 @@ def wlmaker_compat(path):
         return 1
     zoom = wlmaker_has_zoom()
     force = wlmaker_knows("ForceCloseSelect")
+    on_open = wlmaker_knows("GeneratePlistMenuOnOpen")
     ed = Editor(text)
 
     def walk(menu):
@@ -571,6 +580,8 @@ def wlmaker_compat(path):
                 walk(n)
             elif not force and command_of(n)[0] == "ForceCloseSelect":
                 ed.replace_item(n, item_text(label_of(n), "ShellExecute", "big-wm-kill", "wlmaker"))
+            elif not on_open and command_of(n)[0] == "GeneratePlistMenuOnOpen":
+                ed.replace_item(n, item_text(label_of(n), "GeneratePlistMenu", command_of(n)[1], "wlmaker"))
 
     walk(root)
     new_text = ed.apply()
@@ -578,6 +589,49 @@ def wlmaker_compat(path):
         parse(new_text, "wlmaker")
         write(path, new_text)
         print(f"menu: ações que o wlmaker instalado não conhece trocadas em {path}", file=sys.stderr)
+    return 0
+
+
+RECENT = {"x11": '"{label}", OPEN_PLMENU, "|| big-wm-appmenu --recent"',
+          "wlmaker": '"{label}", GeneratePlistMenuOnOpen, "big-wm-appmenu --wlmaker --recent"'}
+
+
+def recent_2026_12(path, flavor):
+    """Recentes depois de Área de transferência (no wlmaker, ela também,
+    depois de Executar...). Só o menu de cima; o resto fica byte a byte."""
+    with open(path, encoding="utf-8", errors="surrogateescape") as f:
+        text = f.read()
+    try:
+        root = parse(text, dialect_of(flavor))
+    except plist.PlistError:
+        return 1
+    kids = [n for n in root.items[1:] if not is_submenu(n)]
+    if any("big-wm-appmenu" in (arg or "") and "--recent" in (arg or "").split()
+           for arg in (command_of(n)[1] for n in kids)):
+        return 0
+    # Um menu sem Executar (ou, no X11, sem Área de transferência) foi
+    # refeito pelo usuário: fica como está, e a marca não pergunta de novo.
+    run = next((n for n in kids if command_of(n)[1] == "big-wm-open run"), None)
+    if run is None:
+        return 0
+    clipboard = next((n for n in kids if command_of(n)[1] == "big-wm-open clipboard"), None)
+    pt = label_of(run) == "Executar..."
+    ed = Editor(text)
+    indent = ed.indent_of(run, root)
+    new = []
+    if clipboard is None:
+        if flavor == "x11":
+            return 0
+        clipboard = run
+        new.append(item_text("Área de transferência" if pt else "Clipboard history",
+                             "ShellExecute", "big-wm-open clipboard", flavor))
+    new.append("(" + RECENT[flavor].format(label="Recentes" if pt else "Recent") + ")")
+    ed.replace_item(clipboard, text[clipboard.start:clipboard.end]
+                    + "".join(",\n" + indent + t for t in new))
+    new_text = ed.apply()
+    parse(new_text, dialect_of(flavor))
+    write(path, new_text)
+    print(f"menu: Recentes em {path}", file=sys.stderr)
     return 0
 
 
@@ -672,13 +726,15 @@ def main(argv):
         return add_tabbed(argv[2], argv[3])
     if len(argv) == 4 and argv[1] == "launchers-2026-11" and argv[3] in ("x11", "wlmaker"):
         return launchers_2026_11(argv[2], argv[3])
+    if len(argv) == 4 and argv[1] == "recent-2026-12" and argv[3] in ("x11", "wlmaker"):
+        return recent_2026_12(argv[2], argv[3])
     if len(argv) == 3 and argv[1] == "wlmaker-compat":
         return wlmaker_compat(argv[2])
     if len(argv) == 3 and argv[1] == "force-close-2026-11":
         return force_close(argv[2])
     if len(argv) == 3 and argv[1] == "exit-confirm-2026-11":
         return exit_confirm(argv[2])
-    print("uso: big-wm-menu-migrate settings-2026-11|add-tabbed MENU x11|wlmaker\n"
+    print("uso: big-wm-menu-migrate settings-2026-11|add-tabbed|recent-2026-12 MENU x11|wlmaker\n"
           "     big-wm-menu-migrate launchers-2026-11 STATE x11|wlmaker\n"
           "     big-wm-menu-migrate wlmaker-compat|force-close-2026-11|exit-confirm-2026-11 MENU", file=sys.stderr)
     return 2

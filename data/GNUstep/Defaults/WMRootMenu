@@ -7,6 +7,7 @@
   (Browser, EXEC, "big-wm-open browser"),
   ("Run...", SHORTCUT, "Mod4+r", EXEC, "big-wm-open run"),
   ("Clipboard history", SHORTCUT, "Mod4+v", EXEC, "big-wm-open clipboard"),
+  ("Recent", OPEN_PLMENU, "|| big-wm-appmenu --recent"),
   (
     Workspaces,
     (Workspaces, WORKSPACE_MENU),

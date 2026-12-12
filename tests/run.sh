@@ -61,7 +61,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -434,7 +434,8 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		fail "firstrun não migrou o Config.plist do wlmaker"
 	# Atalhos novos (captura de janela, Forçar o fechamento) entram uma vez.
 	sed -i -e '/"Alt+Print"/d' -e '/"Ctrl+Alt+Escape"/d' -e '/"Logo+V"/d' \
-		-e '/"Logo+R"/d' -e '/"Alt+space"/d' -e '/"Ctrl+Shift+Escape"/d' "$wlconfig"
+		-e '/"Logo+R"/d' -e '/"Alt+space"/d' -e '/"Ctrl+Shift+Escape"/d' \
+		-e '/"Logo+O"/d' -e '/"Logo+Ctrl+9"/d' "$wlconfig"
 	run_firstrun pt_BR.UTF-8 wayland
 	run_firstrun pt_BR.UTF-8 wayland
 	if grep -qa ForceCloseSelect "$(command -v wlmaker || echo /nao/existe)" 2>/dev/null; then
@@ -448,6 +449,8 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		[ "$(grep -c '"Logo+R" = (ShellExecute, "big-wm-open run");' "$wlconfig")" = 1 ] &&
 		[ "$(grep -c '"Alt+space" = (ShellExecute, "big-wm-open apps");' "$wlconfig")" = 1 ] &&
 		[ "$(grep -c '"Ctrl+Shift+Escape" = (ShellExecute, "big-wm-open taskmanager");' "$wlconfig")" = 1 ] &&
+		[ "$(grep -c '"Logo+O" = (Zones, "overview toggle");' "$wlconfig")" = 1 ] &&
+		[ "$(grep -c '"Logo+Ctrl+9" = (Zones, "workspace move-column 9");' "$wlconfig")" = 1 ] &&
 		python3 -I tests/plistcheck.py "$wlconfig" || fail "firstrun não acrescentou os atalhos novos do wlmaker"
 	# Menu de uma versão anterior: só as linhas quebradas mudam.
 	old_menu=$home/GNUstep/Defaults/WMRootMenu
@@ -494,7 +497,7 @@ EOF
 		big-driver-manager big-wm-display-resolution big-wm-theme; do
 		printf '#!/bin/sh\n' >"$mmbin/$p" && chmod +x "$mmbin/$p"
 	done
-	printf 'ZoomReset ForceCloseSelect' >"$home/wlmaker-zoom"
+	printf 'ZoomReset ForceCloseSelect GeneratePlistMenuOnOpen' >"$home/wlmaker-zoom"
 	printf 'nada' >"$home/wlmaker-old"
 	mm_firstrun() {
 		PATH=$mmbin:$PATH BIGWM_PROGRAM_PATH=${BIGWM_PROGRAM_PATH:-$mmbin} \
@@ -656,7 +659,7 @@ sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.
 	rm -f "$home"/.config/big-wm/migrations/app-launchers-*
 	x11_state=$home/GNUstep/Defaults/WMState wl_state=$home/.config/wlmaker/State.plist
 	cp "$x11_state" "$home/WMState.orig" && cp "$wl_state" "$home/State.orig"
-	sed -i 's#Command = "big-wm-clock";#Command = "gtk-launch scrcpy";#' "$x11_state"
+	sed -i 's#Command = "big-wm-clock-calendar";#Command = "gtk-launch scrcpy";#' "$x11_state"
 	sed -i 's#CommandLine = "/usr/bin/big-wm-open files";#CommandLine = "/usr/bin/uxplay";#' "$wl_state"
 	mkdir -p "$home/xdg/applications"
 	XDG_DATA_DIRS=$home/xdg mm_firstrun pt_BR.UTF-8 x11
@@ -1716,13 +1719,15 @@ cat >"$bx/menu.plist" <<'MENU'
       ("Forçar o fechamento", ForceCloseSelect),
       ("Diminuir Escala", ZoomOut)),
     ("Outro", ShellExecute, "x")),
+  ("Recentes", GeneratePlistMenuOnOpen, "big-wm-appmenu --wlmaker --recent"),
   ("Sair", Quit))
 MENU
 : >"$bx/caps"
 BIGWM_WLMAKER="$bx/caps" python3 -I session/lib/big-wm-menu-migrate wlmaker-compat "$bx/menu.plist" 2>/dev/null
 if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q -e Zoom -e ForceCloseSelect "$bx/menu.plist" &&
 	grep -q '("Forçar o fechamento", ShellExecute, "big-wm-kill")' "$bx/menu.plist" &&
-	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist"; then
+	grep -q '("Outro", ShellExecute, "x")),' "$bx/menu.plist" && grep -q '("Sair", Quit))' "$bx/menu.plist" &&
+	grep -q '("Recentes", GeneratePlistMenu, "big-wm-appmenu --wlmaker --recent"),' "$bx/menu.plist"; then
 	pass "big-wm-menu-migrate wlmaker-compat: edições num submenu e no submenu dentro dele"
 else
 	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
@@ -1804,6 +1809,27 @@ MENU
 else
 	fail "big-wm-menu-migrate wlmaker-compat: comentários dos itens tirados: $out"
 fi
+# Recentes nos menus padrão de antes dele: o resultado é o menu padrão de
+# agora (no wlmaker, com a Área de transferência), e a segunda vez não muda
+# nada.
+recent_ok=1
+for m in "GNUstep/Defaults/WMRootMenu x11" "GNUstep/Defaults/WMRootMenu.pt_BR x11" \
+	"wlmaker/RootMenu.plist wlmaker" "wlmaker/RootMenu.plist.pt_BR wlmaker"; do
+	read -r recent_menu flavor <<<"$m"
+	drop='OPEN_PLMENU, "|| big-wm-appmenu --recent"'
+	[ "$flavor" = wlmaker ] && drop='big-wm-appmenu --wlmaker --recent\|"big-wm-open clipboard"'
+	grep -v -e "$drop" -e '^//' "data/$recent_menu" >"$bx/menu.plist"
+	python3 -I session/lib/big-wm-menu-migrate recent-2026-12 "$bx/menu.plist" "$flavor" 2>/dev/null &&
+		cp "$bx/menu.plist" "$bx/once.plist" &&
+		python3 -I session/lib/big-wm-menu-migrate recent-2026-12 "$bx/menu.plist" "$flavor" 2>/dev/null &&
+		cmp -s "$bx/menu.plist" "$bx/once.plist" &&
+		diff -q <(grep -v '^//' "data/$recent_menu") "$bx/menu.plist" >/dev/null || {
+		recent_ok=0
+		echo "recent-2026-12 $recent_menu: $(diff <(grep -v '^//' "data/$recent_menu") "$bx/menu.plist" | tr '\n' ' ')"
+	}
+done
+[ "$recent_ok" = 1 ] && pass "big-wm-menu-migrate recent-2026-12: menus de antes ficam iguais aos padrões, uma vez" ||
+	fail "big-wm-menu-migrate recent-2026-12"
 rm -rf "$bx"
 
 # 6a1b. big-wm-dockapps (Wayland): o padrão, mais os dockapps do catálogo que
@@ -1828,7 +1854,7 @@ run_dockapps() { # DISPLAY ou vazio
 		BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		[ -n "$DISPLAY" ] || unset DISPLAY
 		for f in wlmcalclock wlmclock wlmmixer wlmcpugraph wlmmemgraph wlmnetgraph wlmbattery wlmeyes big-wm-tray wmake-zones-wl outro-programa \
-			big-wm-tabbed-dock-dockapp big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe; do
+			big-wm-tabbed-dock-dockapp big-wm-clock-calendar big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe; do
 			eval "$f() { echo \"$f\${GDK_BACKEND:+:\$GDK_BACKEND}\${1:+ \$*}\" >>\"\$LOG\"; }"
 			export -f "$f"
 		done
@@ -1844,7 +1870,7 @@ else
 	fail "big-wm-dockapps sem XWayland: iniciou '$started', esperado '$want'"
 fi
 started=$(run_dockapps ":99")
-want="big-wm-clock,big-wm-tabbed-dock-dockapp,wlmbattery,wlmeyes --dockapp,wmake-zones-wl,wmcliphist:x11,wmcpuload,wmglobe,wmmemload,wmpulsemixer -w,wmshutdown:x11,wmusic -c big-wm-open music,"
+want="big-wm-clock-calendar,big-wm-tabbed-dock-dockapp,wlmbattery,wlmeyes --dockapp,wmake-zones-wl,wmcliphist:x11,wmcpuload,wmglobe,wmmemload,wmpulsemixer -w,wmshutdown:x11,wmusic -c big-wm-open music,"
 if [ "$started" = "$want" ]; then
 	pass "big-wm-dockapps com XWayland: os do Dock do X11 (wmnet tirado), volume pelo wmpulsemixer (sem wmix nem wlmmixer), música pelo wmusic"
 else
@@ -1858,6 +1884,17 @@ if [ "$started" = "${want/wlmbattery,/}" ]; then
 else
 	fail "big-wm-dockapps sem bateria: iniciou '$started', esperado '${want/wlmbattery,/}'"
 fi
+# O Relógio e Calendário tirado e o wmclock posto (a volta, ou a escolha
+# pelo menu): o tirado não impede o posto de mesma função.
+cp "$wld/cfg/wlmaker/Dockapps.plist" "$wld/Dockapps.plist"
+printf '{\n  Dock = (wmclock);\n  Removed = ("big-wm-clock-calendar");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+started=$(run_dockapps ":99")
+case $started in
+big-wm-clock,*big-wm-clock-calendar*) fail "big-wm-dockapps: iniciou o Relógio e Calendário tirado: '$started'" ;;
+big-wm-clock,*) pass "big-wm-dockapps: um dockapp tirado não impede o de mesma função posto pelo usuário" ;;
+*) fail "big-wm-dockapps: com o Relógio e Calendário tirado e o wmclock posto, iniciou '$started'" ;;
+esac
+mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
 # A lista do usuário: linhas de comentário saem; um "#" entre aspas fica.
 mkdir -p "$wld/cfg/big-wm"
 printf '# volume e música\nwmusic -c "big-wm-open music #2" # música\n  # recuado\nwlmclock\n' >"$wld/cfg/big-wm/dockapps"
@@ -2000,6 +2037,11 @@ if out=$(python3 -I tests/dockapps/test_dock_controller.py 2>&1); then
 	pass "big-wm-dock-controller: controlador do Dock com Abas logo acima da bandeja (X11 e Wayland), uma vez"
 else
 	fail "big-wm-dock-controller: $out"
+fi
+if out=$(python3 -I tests/dockapps/test_dock_clock.py 2>&1); then
+	pass "big-wm-dock-clock: Relógio e Calendário no lugar do wmclock (X11 e Wayland), uma vez, e a volta"
+else
+	fail "big-wm-dock-clock: $out"
 fi
 if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
 	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
@@ -2161,6 +2203,292 @@ PATH="$cbt/bin:$PATH" WAYLAND_DISPLAY=wayland-8 CLIPBOARD_STATE=nil cb --store <
 PATH="$cbt/bin:$PATH" WAYLAND_DISPLAY=wayland-9 XDG_SESSION_TYPE=wayland cb --watch </dev/null || :
 [ -z "$(gone)" ] || fail "big-wm-clipboard: o watcher novo devolveu a cópia de um watcher anterior"
 pass "big-wm-clipboard (histórico, favoritos, limites, privacidade, banco corrompido, --copy, última cópia)"
+# Imagem, arquivos e HTML no Wayland: os tipos vêm do wl-paste --list-types
+# e cada formato do wl-paste --type; a imagem copiada volta quando o
+# aplicativo fecha, como o texto. Nada com a marca de senha, nada no modo
+# privado; favoritos e fixados fora dos limites de itens e de espaço.
+rm -rf "$cbt"
+mkdir -p "$cbt/rt" "$cbt/cfg/big-wm" "$cbt/bin" "$cbt/fmt"
+cat >"$cbt/bin/wl-paste" <<EOF
+#!/bin/sh
+case "\$1" in
+--list-types) [ -s "$cbt/types" ] && cat "$cbt/types" ;;
+--no-newline) f="$cbt/fmt/\$(printf %s "\$3" | tr / _)"; [ -e "\$f" ] && cat "\$f" ;;
+*) exit 1 ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >"%s/args"; cat >"%s/copied"\n' "$cbt" "$cbt" >"$cbt/bin/wl-copy"
+chmod +x "$cbt/bin/wl-paste" "$cbt/bin/wl-copy"
+cbsql() { python3 -I -c 'import sqlite3, sys
+for row in sqlite3.connect(sys.argv[1]).execute(sys.argv[2]):
+    print("|".join(map(str, row)))' "$cbt/data/big-wm/clipboard.db" "$1"; }
+python3 -I -c 'import struct, sys, zlib
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = b"".join(b"\0" + b"\xff\x00\x00" * 3 for _ in range(2))
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 3, 2, 8, 2, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))' >"$cbt/fmt/image_png"
+printf 'image/png\n' >"$cbt/types"
+wcb data <"$cbt/fmt/image_png"
+[ "$(cbsql "SELECT kind, detail, text FROM items")" = "image|3×2|" ] &&
+	[ "$(cbsql "SELECT group_concat(mime, ' ') FROM (SELECT mime FROM formats ORDER BY mime)")" = "image/png x-big-wm/thumbnail" ] &&
+	[ -z "$(cbdump)" ] || fail "big-wm-clipboard: imagem copiada no Wayland (tipo, tamanho, miniatura, fora do --dump)"
+: >"$cbt/types"
+[ "$(gone | cmp - "$cbt/fmt/image_png" && cat "$cbt/args")" = "--type image/png" ] ||
+	fail "big-wm-clipboard: aplicativo fechou e a imagem copiada não voltou (wl-copy --type image/png)"
+printf 'not an image' >"$cbt/fmt/image_png"
+printf 'image/png\n' >"$cbt/types"
+wcb data <"$cbt/fmt/image_png"
+[ "$(cbsql "SELECT count(*) FROM items")" = 1 ] || fail "big-wm-clipboard: gravou uma imagem que não abre"
+printf 'x-special/gnome-copied-files\ntext/uri-list\ntext/plain;charset=utf-8\n' >"$cbt/types"
+printf 'copy\nfile:///tmp/a%%20b.txt' >"$cbt/fmt/x-special_gnome-copied-files"
+printf 'file:///tmp/a%%20b.txt\r\n' >"$cbt/fmt/text_uri-list"
+printf '/tmp/a b.txt' | wcb data
+[ "$(cbsql "SELECT kind, detail, (SELECT count(*) FROM formats WHERE item = items.id) FROM items WHERE text = '/tmp/a b.txt'")" = "files|1|2" ] ||
+	fail "big-wm-clipboard: arquivos copiados no Wayland (tipo e os dois formatos de arquivos)"
+rm -f "$cbt/fmt/"*
+printf 'text/html\ntext/plain;charset=utf-8\n' >"$cbt/types"
+printf '<b>Olá</b>' >"$cbt/fmt/text_html"
+printf 'Olá' >"$cbt/fmt/text_plain;charset=utf-8"
+# O wl-paste --watch passa o primeiro tipo text/* oferecido: o HTML.
+wcb data <"$cbt/fmt/text_html"
+[ "$(cbsql "SELECT kind, (SELECT CAST(data AS TEXT) FROM formats WHERE item = items.id AND mime = 'text/html') FROM items WHERE text = 'Olá'")" = "text|<b>Olá</b>" ] ||
+	fail "big-wm-clipboard: o HTML de uma cópia formatada não foi guardado"
+printf 'text/plain;charset=utf-8\nx-kde-passwordManagerHint\n' >"$cbt/types"
+printf 'segredo' | wcb data
+cbsql "SELECT text FROM items" | grep -q segredo && fail "big-wm-clipboard: gravou um texto com a marca de senha"
+: >"$cbt/types"
+printf 'copiado antes' | wcb data
+cb --private on && [ "$(cb --private status)" = on ] && [ -e "$cbt/rt/big-wm/clipboard-private" ] ||
+	fail "big-wm-clipboard --private on"
+[ -z "$(gone)" ] || fail "big-wm-clipboard: com o modo privado ligado devolveu a cópia de antes"
+printf 'privado' | wcb data
+printf 'privado' | cb --store
+cbsql "SELECT text FROM items" | grep -q privado && fail "big-wm-clipboard: gravou no modo privado"
+[ -z "$(gone)" ] || fail "big-wm-clipboard: no modo privado devolveu uma cópia anterior por cima da privada"
+cb --private toggle && [ "$(cb --private status)" = off ] || fail "big-wm-clipboard --private toggle"
+python3 -I -c 'import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute("UPDATE items SET pinned = 1 WHERE text = ?", ("Olá",)); d.commit()' \
+	"$cbt/data/big-wm/clipboard.db"
+printf 'limit=10\nmax_kib=1024\nstorage_mib=1\n' >"$cbt/cfg/big-wm/clipboard.conf"
+for i in $(seq 20); do printf 'n%s' "$i" | cb --store; done
+cbdump | grep -qx FOlá && [ "$(cbsql "SELECT count(*) FROM items WHERE pinned = 0 AND favorite = 0")" = 10 ] ||
+	fail "big-wm-clipboard: limite de itens apagou um fixado ou deixou demais"
+for i in 1 2 3; do head -c 400000 /dev/zero | tr '\0' "$i" | cb --store; done
+[ "$(cbsql "SELECT count(*) FROM items WHERE size > 300000")" = 2 ] && cbdump | grep -q '^FOlá$' ||
+	fail "big-wm-clipboard: limite de espaço (os mais antigos saem, o fixado fica)"
+# Uma cópia maior que o espaço todo não entra e não leva os outros junto.
+before=$(cbsql "SELECT count(*) FROM items")
+printf 'limit=10\nmax_kib=2048\nstorage_mib=1\n' >"$cbt/cfg/big-wm/clipboard.conf"
+head -c 1300000 /dev/zero | tr '\0' z | cb --store
+[ "$(cbsql "SELECT count(*) FROM items")" = "$before" ] && [ "$(cbsql "SELECT count(*) FROM items WHERE size > 1048576")" = 0 ] ||
+	fail "big-wm-clipboard: cópia maior que o espaço apagou o histórico ou ficou"
+# Pelo módulo: menu aberto num item apagado (o SQLite reusa o id), edição que
+# não cabe, links e JSON que o parser recusa, cor sem fechar, troca de banco
+# com a chave já no destino, uma entrega do wl-paste ou da entrada que para no
+# meio, URIs de arquivo, item que não cabe mais, cópia lida pela metade e
+# outra cópia no meio das leituras.
+mkdir -p "$cbt/bin"
+printf '#!/bin/sh\nprintf parte\n: >"%s/stalled"\nexec sleep 30\n' "$cbt" >"$cbt/bin/wl-paste"
+chmod +x "$cbt/bin/wl-paste"
+if ! out=$(XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" XDG_RUNTIME_DIR="$cbt/rt" PATH="$cbt/bin:$PATH" \
+	python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
+import os, sqlite3, sys, time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("cb", sys.argv[1])
+cb = module_from_spec(spec_from_loader("cb", loader))
+loader.exec_module(cb)
+conf = cb.load_conf()
+cb.store(conf, "velho")
+stale = cb.items(conf)[0]
+cb.delete_item(conf, stale)
+cb.store(conf, "novo")
+fresh = cb.items(conf)[0]
+assert fresh.id == stale.id, "o SQLite não reusou o id: o caso não foi exercitado"
+cb.delete_item(conf, stale)
+cb.update_item(conf, stale, favorite=1)
+assert [(i.text, i.favorite) for i in cb.items(conf) if i.id == fresh.id] == [("novo", 0)], "menu velho mexeu no item novo"
+try:
+    cb.replace_text(conf, fresh, "z" * 1300000, as_new=False)
+    raise AssertionError("edição maior que o espaço foi aceita")
+except cb.NoRoom:
+    pass
+assert any(i.text == "novo" for i in cb.items(conf)), "edição que não coube apagou o original"
+# Favoritos não saem para abrir espaço: a edição de um favorito precisa
+# caber ao lado dos outros favoritos, ou o prune esvaziaria o histórico.
+cb.store(conf, "x" * 300000)
+big = next(i for i in cb.items(conf) if i.text == "x" * 300000)
+cb.update_item(conf, big, favorite=1)
+cb.update_item(conf, fresh, favorite=1)
+fav = next(i for i in cb.items(conf) if i.id == fresh.id)
+before = sorted((i.text[:8], i.favorite) for i in cb.items(conf))
+try:
+    cb.replace_text(conf, fav, "y" * 900000, as_new=False)
+    raise AssertionError("favorito editado além do espaço foi aceito")
+except cb.NoRoom:
+    pass
+assert sorted((i.text[:8], i.favorite) for i in cb.items(conf)) == before, "favorito que não coube mexeu no histórico"
+cb.replace_text(conf, fav, "y" * 500000, as_new=False)
+assert [i.favorite for i in cb.items(conf) if i.text == "y" * 500000] == [1], "favorito editado perdeu a estrela"
+assert cb.classify("http://[example.com") == ("text", ""), "link que o urlsplit recusa"
+assert cb.classify("[" * 200000 + "]" * 200000) == ("text", ""), "JSON fundo demais"
+start = time.monotonic()
+cb.classify("rgb(" + " " * 100000 + "x")
+cb.classify("mailto:" + "@" * 100000 + "<")
+cb.classify("def f(" + ")->" * 30000 + "\nimport os\n")
+assert time.monotonic() - start < 2, "cor, mailto ou linha de código sem fechar demora"
+stalled = os.path.join(os.path.dirname(os.environ["XDG_RUNTIME_DIR"]), "stalled")
+start = time.monotonic()
+assert cb.wl_paste("text/plain", 1024, start + cb.TRANSFER_SECONDS) is None, "entrega parada no meio virou item"
+took = time.monotonic() - start
+assert os.path.exists(stalled), "o wl-paste falso não começou a entregar: o caso não foi exercitado"
+assert cb.TRANSFER_SECONDS - 0.5 < took < 8, f"entrega parada no meio: {took:.1f} s"
+# A entrada do --watch (o pipe da cópia) também tem prazo.
+r, w = os.pipe()
+os.write(w, b"parte")
+start = time.monotonic()
+assert cb.read_pipe(r, 1024, start + 0.5, drain=True) is None, "entrada parada no meio virou texto"
+assert time.monotonic() - start < 2, "entrada parada no meio segurou o --store"
+os.close(r)
+os.close(w)
+assert cb.path_of("file:///tmp/a%20b") == "/tmp/a b" and cb.path_of("file://localhost/x") == "/x", "file:// local"
+assert cb.path_of("file://outra/share/a%20b") == "file://outra/share/a%20b", "file:// de outra máquina virou caminho daqui"
+assert cb.path_of("file://[ruim/x") is None, "URI malformado"
+start = time.monotonic()
+assert cb.code_language("a\n" + "\n" * 30000 + "b") is None
+assert time.monotonic() - start < 1, "linhas vazias seguidas: busca das marcas fortes quadrática"
+assert cb.code_language("  - [x] feito\n  - [ ] falta") == "Markdown", "lista de tarefas recuada"
+dst_conf = dict(conf, persist="false")
+for c in (conf, dst_conf):
+    db = cb.connect(c)
+    db.execute("DELETE FROM items")
+    db.commit()
+    db.close()
+cb.store_item(conf, "<b>x</b>", {"text/html": b"<b>x</b>" * 10})
+cb.store_item(dst_conf, "<b>x</b>")
+assert cb.copy_history(cb.db_path(conf), dst_conf)
+d = cb.connect(dst_conf)
+size, mimes = d.execute("""SELECT size, (SELECT group_concat(mime) FROM formats WHERE item = items.id)
+                           FROM items""").fetchone()
+d.close()
+assert (size, mimes) == (len("<b>x</b>") + 80, "text/html"), f"troca de banco: {size} {mimes}"
+# Um item guardado que não cabe mais depois de o espaço diminuir: copiado de
+# novo, não devolve uma chave que o prune apagaria.
+small = dict(conf, storage_mib="2", max_kib="2048")
+assert cb.store_item(small, "w" * 1300000) is not None
+small["storage_mib"] = "1"
+assert cb.store_item(small, "w" * 1300000) is None, "devolveu a chave de um item que não cabe mais"
+d = cb.connect(conf)
+d.execute("DELETE FROM items")
+d.commit()
+d.close()
+# Edição que se junta a um item com HTML grande: conta o tamanho que fica.
+small["storage_mib"] = "2"
+cb.store_item(small, "t", {"text/html": b"h" * 800000})
+cb.store(small, "p" * 400000)
+cb.update_item(small, next(i for i in cb.items(small) if i.text.startswith("p")), favorite=1)
+cb.store(small, "a")
+a = next(i for i in cb.items(small) if i.text == "a")
+small["storage_mib"] = "1"
+try:
+    cb.replace_text(small, a, "t", as_new=False)
+    raise AssertionError("edição juntada a um item grande foi aceita sem caber")
+except cb.NoRoom:
+    pass
+assert sorted(i.text[:1] for i in cb.items(small)) == ["a", "p", "t"], "edição que não coube mexeu no histórico"
+# O item editado sumiu em outro lugar: nada é criado no lugar dele.
+cb.delete_item(small, a)
+assert cb.replace_text(small, a, "a 2", as_new=False) is None, "edição de um item apagado criou outro"
+assert cb.replace_text(small, a, "a 2", as_new=True) is not None, "salvar como novo"
+# Uma cópia lida pela metade (um formato oferecido não veio) não tira os
+# formatos completos do item que já existe.
+cb.store_item(conf, "k", {"text/html": b"<i>k</i>", "text/uri-list": b"file:///k"})
+cb.store_item(conf, "k", {"text/html": b"<i>k</i>"}, complete=False)
+d = cb.connect(conf)
+assert sorted(r[0] for r in d.execute("SELECT mime FROM formats JOIN items ON items.id = item WHERE text = 'k'")) == \
+    ["text/html", "text/uri-list"], "leitura pela metade trocou os formatos guardados"
+d.close()
+# Modo privado ligado durante a leitura de uma cópia: ela não entra.
+assert cb.set_private(True)
+assert cb.store_item(conf, "lido antes do modo privado") is None, "gravou depois do modo privado ligado"
+assert cb.set_private(False)
+# Outra cópia com os mesmos tipos no meio das leituras: nada é gravado; a
+# mesma cópia do começo ao fim grava o texto com o HTML.
+fake = os.path.join(os.environ["XDG_RUNTIME_DIR"], "fake")
+os.makedirs(fake)
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write(f"""#!/bin/sh
+case "$1" in
+--list-types) printf 'text/html\\ntext/plain;charset=utf-8\\n' ;;
+*) [ -e {fake}/read ] && [ -e {fake}/changes ] && {{ [ "$3" = text/html ] && printf '<b>B</b>' || printf B; exit; }}
+   [ "$3" = text/html ] && {{ printf '<b>A</b>'; exit; }}
+   : >{fake}/read; printf A ;;
+esac
+""")
+os.chmod(fake + "/wl-paste", 0o755)
+os.environ.update(PATH=fake + ":" + os.environ["PATH"], CLIPBOARD_STATE="data", WAYLAND_DISPLAY="wayland-9")
+for changes, want in ((True, []), (False, ["A"])):
+    for name in ("read", "changes"):
+        if os.path.exists(f"{fake}/{name}"):
+            os.unlink(f"{fake}/{name}")
+    if changes:
+        open(f"{fake}/changes", "w").close()
+    r, w = os.pipe()
+    os.close(w)
+    sys.stdin = os.fdopen(r, "rb")
+    cb.cmd_store(conf)
+    got = [(i.text, cb.format_data(conf, i)) for i in cb.items(conf) if i.text in ("A", "B")]
+    assert got == [(text, {"text/html": b"<b>A</b>"}) for text in want], \
+        f"cópia que mudou no meio das leituras ({changes}): {got}"
+# Um aplicativo que entrega um pedaço de cada formato e para: o prazo é um
+# só para a cópia toda, não um por formato.
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write("""#!/bin/sh
+case "$1" in
+--list-types) printf 'text/html\\ntext/plain;charset=utf-8\\ntext/uri-list\\n' ;;
+*) printf p; exec sleep 30 ;;
+esac
+""")
+r, w = os.pipe()
+os.write(w, b"p")
+sys.stdin = os.fdopen(r, "rb")
+cb.TRANSFER_SECONDS = 1
+start = time.monotonic()
+cb.cmd_store(conf)
+took = time.monotonic() - start
+os.close(w)
+assert 0.9 < took < 2.5, f"cópia parada em cada formato segurou o --store por {took:.1f} s"
+PY
+); then
+	fail "big-wm-clipboard (módulo): $out"
+fi
+# O wl-paste --watch tira o tipo da extensão quando a saída é um arquivo
+# (o log da sessão) e então não vê as imagens copiadas.
+mkdir -p "$cbt/bin2"
+printf '#!/bin/sh\nreadlink /proc/$$/fd/1 >"%s/watch-out"\n' "$cbt" >"$cbt/bin2/wl-paste"
+chmod +x "$cbt/bin2/wl-paste"
+PATH="$cbt/bin2:$PATH" WAYLAND_DISPLAY=wayland-9 XDG_SESSION_TYPE=wayland cb --watch >"$cbt/session.log"
+[ "$(cat "$cbt/watch-out")" = /dev/null ] ||
+	fail "big-wm-clipboard --watch: o wl-paste escreve no log da sessão e deixa de ver as imagens"
+rm -rf "$cbt"
+# Banco da versão 1 (só texto): os itens e favoritos continuam, com o tipo de
+# cada um, e o banco passa à versão 2.
+mkdir -p "$cbt/rt" "$cbt/data/big-wm"
+python3 -I -c 'import hashlib, sqlite3, sys
+d = sqlite3.connect(sys.argv[1])
+d.executescript("""CREATE TABLE items (id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, text TEXT NOT NULL,
+    created REAL NOT NULL, used REAL NOT NULL, favorite INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX items_used ON items (favorite, used); PRAGMA user_version = 1;""")
+for i, (text, fav) in enumerate((("https://example.com/a", 1), ("def f(x):\n    return x\nimport os", 0), ("texto", 0))):
+    d.execute("INSERT INTO items (hash, text, created, used, favorite) VALUES (?, ?, ?, ?, ?)",
+              (hashlib.sha256(text.encode()).hexdigest(), text, i, i, fav))
+d.commit()' "$cbt/data/big-wm/clipboard.db"
+printf 'novo' | cb --store
+[ "$(cbsql "PRAGMA user_version")" = 2 ] &&
+	[ "$(cbsql "SELECT kind, detail, favorite FROM items ORDER BY id" | tr '\n' ' ')" = "link|example.com|1 code|Python|0 text||0 text||0 " ] ||
+	fail "big-wm-clipboard: migração do banco da versão 1 ($(cbsql "SELECT kind, detail, favorite FROM items ORDER BY id" | tr '\n' ' '))"
+rm -rf "$cbt"
+pass "big-wm-clipboard (imagem, arquivos, HTML, senha, modo privado, fixados, limite de espaço, migração)"
 # A janela (Super+V) num Xvfb: menu do botão direito (Copiar, Adicionar aos
 # favoritos/Remover dos favoritos, Excluir), a estrela e a janela que
 # acompanha o banco (o wmcliphist o muda com ela aberta).
@@ -2306,16 +2634,16 @@ def walk(node):
         for n in node:
             walk(n)
 walk(plist.loads(open(sys.argv[1], encoding="utf-8").read()))
-want = [["gtk-launch", "Streets of Rage 4"], ["gtk-launch", "Tom's;touch x"], ["gtk-launch", "Cem 100%s\\n"]]
+want = [["big-wm-launch", "Streets of Rage 4"], ["big-wm-launch", "Tom's;touch x"], ["big-wm-launch", "Cem 100%s\\n"]]
 sys.exit(0 if all(w in commands for w in want) else f"comandos: {commands}")
 PY
 expect() { grep -qF -- "$1" <<<"$menu" || fail "big-wm-appmenu: falta $1"; }
 reject() { grep -qF -- "$1" <<<"$menu" && fail "big-wm-appmenu: não devia ter $1"; }
 expect '"Aplicativos",'
-expect '("Calculadora", EXEC, "gtk-launch calc")'
+expect '("Calculadora", EXEC, "big-wm-launch calc")'
 expect '"Acessórios",'
 expect '"Aplicativos web",'
-expect '("Ajustes", EXEC, "gtk-launch conf")'
+expect '("Ajustes", EXEC, "big-wm-launch conf")'
 expect '"Configurações",'
 expect '"Outros",'
 expect '"Do usuário"'
@@ -2323,9 +2651,9 @@ reject 'Oculto'
 reject 'Xfce'
 reject 'Sem programa'
 reject 'Do sistema'
-expect '("Narrador de Texto", EXEC, "gtk-launch tts")'
-expect '("Restauração de Snapshot", EXEC, "gtk-launch snap")'
-expect '("Telegram", EXEC, "gtk-launch org.telegram.desktop.desktop")'
+expect '("Narrador de Texto", EXEC, "big-wm-launch tts")'
+expect '("Restauração de Snapshot", EXEC, "big-wm-launch snap")'
+expect '("Telegram", EXEC, "big-wm-launch org.telegram.desktop.desktop")'
 reject 'BigLinux'
 reject 'BigCommunity'
 reject 'Sistema e Distribuição'
@@ -2381,7 +2709,7 @@ wlmenu=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=wlmaker XDG_DATA_HOME=$
 	XDG_DATA_DIRS=$apps/sys python3 -I session/bin/big-wm-appmenu --wlmaker --no-cache)
 printf '%s\n' "$wlmenu" >"$apps/wlmenu.plist"
 python3 -I tests/plistcheck.py "$apps/wlmenu.plist" || fail "big-wm-appmenu --wlmaker: plist inválido"
-grep -qF '("Calculadora", ShellExecute, "gtk-launch calc")' "$apps/wlmenu.plist" ||
+grep -qF '("Calculadora", ShellExecute, "big-wm-launch calc")' "$apps/wlmenu.plist" ||
 	fail "big-wm-appmenu --wlmaker: item sem ShellExecute"
 mkdir -p "$apps/home/GNUstep/Library/WindowMaker/Backgrounds"
 : >"$apps/home/GNUstep/Library/WindowMaker/Backgrounds/praia.jpg"
@@ -2436,6 +2764,93 @@ grep -q '"kb-cancel"' data/rofi/big-wm.rasi && grep -q 'button-close' data/rofi/
 	fail "rofi: tema sem o botão de fechar"
 # O rofi junta duas strings na mesma linha do tema: uma propriedade por linha.
 grep -n '"[^"]*";[^"]*"' data/rofi/big-wm.rasi && fail "rofi: duas strings numa linha do tema"
+# Recentes: os aplicativos abertos pelo big-wm-launch (o mais novo primeiro,
+# sem repetir, só os ainda instalados), os arquivos e pastas recentes do GTK
+# (só os locais que existem, sem os privados de um aplicativo) e os abertos
+# mais de uma vez, do mais aberto ao menos; desligado, o
+# big-wm-launch não guarda nada e o menu só oferece religar.
+rec=$apps/recent
+mkdir -p "$rec/bin" "$rec/data" "$rec/files/a" "$rec/files/b"
+printf '#!/bin/sh\n' >"$rec/bin/gtk-launch"
+chmod +x "$rec/bin/gtk-launch"
+recenv() {
+	env HOME="$rec" XDG_CONFIG_HOME="$rec/cfg" XDG_STATE_HOME="$rec/state" XDG_DATA_HOME="$rec/data" \
+		XDG_DATA_DIRS="$apps/sys" LANG=pt_BR.UTF-8 PATH="$rec/bin:$PATH" "$@"
+}
+for id in calc removido org.telegram.desktop.desktop calc; do recenv session/bin/big-wm-launch "$id"; done
+touch "$rec/files/a/nota.txt" "$rec/files/b/nota.txt" "$rec/files/a/com espaço.txt"
+cat >"$rec/data/recently-used.xbel" <<XBEL
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks">
+<bookmark href="file://$rec/files/b/nota.txt" added="2026-12-01T10:00:00Z" modified="2026-12-01T10:00:00Z" visited="2026-12-01T10:00:00Z"/>
+<bookmark href="file://$rec/files/a/com%20espa%C3%A7o.txt" added="2026-12-02T10:00:00Z" modified="2026-12-02T10:00:00Z" visited="2026-12-02T10:00:00Z"/>
+<bookmark href="file://$rec/files/a/nota.txt" added="2026-12-01T09:00:00Z" modified="2026-12-01T09:00:00Z" visited="2026-12-03T10:00:00Z"/>
+<bookmark href="file://$rec/files/sumiu.txt" added="2026-12-04T10:00:00Z" modified="2026-12-04T10:00:00Z" visited="2026-12-04T10:00:00Z"/>
+<bookmark href="sftp://servidor/remoto.txt" added="2026-12-04T10:00:00Z" modified="2026-12-04T10:00:00Z" visited="2026-12-04T10:00:00Z"/>
+<bookmark href="file://$rec/files/a" added="2026-12-04T10:00:00Z" modified="2026-12-04T10:00:00Z" visited="2026-12-04T10:00:00Z"><info><metadata owner="http://freedesktop.org"><bookmark:private/></metadata></info></bookmark>
+</xbel>
+XBEL
+recenv python3 -I session/bin/big-wm-appmenu --recent >"$apps/recent.plist"
+python3 -I tests/plistcheck.py --wings "$apps/recent.plist" || fail "big-wm-appmenu --recent: plist inválido"
+python3 -I -B - "$apps/recent.plist" "$rec" <<'PY' || fail "big-wm-appmenu --recent"
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+rec = sys.argv[2]
+got = plist.loads(open(sys.argv[1], encoding="utf-8").read())
+want = ["Recentes",
+        ["Aplicativos recentes",
+         ["Calculadora", "EXEC", "big-wm-launch calc"],
+         ["Telegram", "EXEC", "big-wm-launch org.telegram.desktop.desktop"]],
+        ["Arquivos e pastas",
+         ["nota.txt (a)", "EXEC", f"gio open file://{rec}/files/a/nota.txt"],
+         ["com espaço.txt", "EXEC", f"gio open file://{rec}/files/a/com\\%20espa\\%C3\\%A7o.txt"],
+         ["nota.txt (b)", "EXEC", f"gio open file://{rec}/files/b/nota.txt"]],
+        ["Mais usados",
+         ["Calculadora", "EXEC", "big-wm-launch calc"]],
+        ["Limpar aplicativos recentes", "EXEC", "big-wm-appmenu --recent-clear"],
+        ["Parar de lembrar itens recentes", "EXEC", "big-wm-appmenu --recent-remember off"]]
+sys.exit(0 if got == want else f"{got}")
+PY
+# Mais usados: mais aberturas primeiro; no empate, o aberto por último; o
+# desinstalado fica de fora mesmo aberto mais vezes.
+printf '%s\n' calc web web calc conf conf conf removido removido >"$rec/state/big-wm/recent-apps"
+recenv python3 -I session/bin/big-wm-appmenu --recent >"$apps/recent.plist"
+python3 -I -B - "$apps/recent.plist" <<'PY' || fail "big-wm-appmenu --recent: ordem dos Mais usados"
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+got = plist.loads(open(sys.argv[1], encoding="utf-8").read())
+used = next(m for m in got[1:] if m[0] == "Mais usados")
+names = [entry[0] for entry in used[1:]]
+sys.exit(0 if names == ["Ajustes", "Calculadora", "WhatsApp"] else f"{names}")
+PY
+# Passadas 400 aberturas, o arquivo fica com as 200 últimas, a conta dos Mais usados.
+for i in $(seq 401); do echo "app$i"; done >"$rec/state/big-wm/recent-apps"
+recenv python3 -I session/bin/big-wm-appmenu --recent >/dev/null
+[ "$(wc -l <"$rec/state/big-wm/recent-apps")" = 200 ] &&
+	[ "$(head -n1 "$rec/state/big-wm/recent-apps")" = app202 ] &&
+	[ "$(tail -n1 "$rec/state/big-wm/recent-apps")" = app401 ] ||
+	fail "big-wm-appmenu --recent: recent-apps não ficou com as 200 últimas aberturas"
+recenv python3 -I session/bin/big-wm-appmenu --recent-remember off
+recenv session/bin/big-wm-launch outro
+[ "$(stat -c %a "$rec/cfg/big-wm/recent.conf" "$rec/state/big-wm/recent-apps" | tr '\n' ' ')" = "600 600 " ] ||
+	fail "big-wm-launch e --recent-remember: arquivos legíveis por outros usuários"
+grep -q outro "$rec/state/big-wm/recent-apps" && fail "big-wm-launch guardou um aplicativo com os recentes desligados"
+recent_off=$(recenv python3 -I session/bin/big-wm-appmenu --wlmaker --recent)
+grep -qF '("Lembrar itens recentes", ShellExecute, "big-wm-appmenu --recent-remember on")' <<<"$recent_off" &&
+	! grep -q -e big-wm-launch -e 'gio open' <<<"$recent_off" ||
+	fail "big-wm-appmenu --recent desligado: $recent_off"
+recenv python3 -I session/bin/big-wm-appmenu --recent-remember on
+recenv python3 -I session/bin/big-wm-appmenu --recent-clear
+recenv python3 -I session/bin/big-wm-appmenu --recent | grep -qF '("—", EXEC, "true")' ||
+	fail "big-wm-appmenu --recent-clear: aplicativos recentes ficaram"
 LANG=pt_BR.UTF-8 python3 -I session/bin/big-wm-appmenu --dockapps >"$apps/dockapps.plist"
 python3 -I tests/plistcheck.py --wings "$apps/dockapps.plist" || fail "big-wm-appmenu --dockapps: plist inválido"
 # Menu Dockapps do Wayland: os dockapps do X11 conferidos no XWayland só com
@@ -2655,8 +3070,8 @@ printf 'icons=monochrome\nsmall=false\n' >"$tray/cfg2/big-wm/tray.conf"
 grep -q '^Exec=.*big-wm-tray --autostart$' session/autostart-wayland/big-wm-wayland-tray.desktop ||
 	fail "big-wm-tray: o autostart deve passar --autostart (respeita Removed)"
 sed -n '/^  Dock = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' |
-	grep -qF 'Dockapps=(wmclock,wmcpuload,wmmemload,wmnet,wmusic,wmpulsemixer,wmshutdown,"big-wm-tray");Launchers=();' ||
-	fail "State.plist: Dock com relógio, CPU, memória, rede, música, volume, desligar e a bandeja, sem lançadores"
+	grep -qF 'Dockapps=("big-wm-clock-calendar",wmcpuload,wmmemload,wmnet,wmusic,wmpulsemixer,wmshutdown,"big-wm-tray");Launchers=();' ||
+	fail "State.plist: Dock com Relógio e Calendário, CPU, memória, rede, música, volume, desligar e a bandeja, sem lançadores"
 # Clip: os olhos na primeira célula livre (0,1), os lançadores logo abaixo
 # (0,2 a 0,5) e os outros dockapps depois deles.
 sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' | grep -v '^//' |
@@ -4701,7 +5116,7 @@ while True:
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois da senha certa (authproto que pede de novo)" >&2; exit 1; }
 				cp "$ls_dir/authproto_sai" "$ls_dir/helpers/authproto_pam"
-				# Recusas da entrada: a senha para em 1023 bytes, um segundo
+				# Recusas da entrada: a senha para em 4095 bytes, um segundo
 				# Enter enquanto o authproto confere não manda outra senha,
 				# e um XSECURELOCK_AUTHPROTO com barra não troca o authproto.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
@@ -4721,14 +5136,14 @@ while True:
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
 				prompted 1
-				head -c 1100 /dev/zero | tr '\0' x >&7
+				head -c 4200 /dev/zero | tr '\0' x >&7
 				printf '\r' >&7
 				prompted 2
 				printf 'certa\r\r' >&7
 				for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 				wait "$au" || { echo "FALHOU: auth_big_wm não saiu com 0 depois de uma senha longa e da certa" >&2; exit 1; }
-				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "1023 5 " ] ||
-					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 1023 5)" >&2; exit 1; }
+				[ "$(tr '\n' ' ' <"$AUTH_LOG")" = "4095 5 " ] ||
+					{ echo "FALHOU: senhas entregues ao authproto: $(tr '\n' ' ' <"$AUTH_LOG") (esperado 4095 5)" >&2; exit 1; }
 				mkdir -p "$ls_dir/outro"
 				printf '#!/bin/sh\nexit 0\n' >"$ls_dir/outro/sim"
 				chmod +x "$ls_dir/outro/sim"
@@ -5297,8 +5712,9 @@ done
 # sem LANG na sessão, o idioma do systemd fica como está; o "stop" não o apaga.
 ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environment
 	# O timeout falso faz o "stop" chamar o systemctl falso, não o de verdade.
+	# O wayland-bin sai do PATH: rodado numa sessão Wayland, o teste o herda.
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -i PATH="$PATH" HOME="$i18n" "$@" bash -c '
+	env -i PATH="${PATH//\/usr\/lib\/big-wm\/wayland-bin:/}" HOME="$i18n" "$@" bash -c '
 		systemctl() {
 			echo "systemctl $*"
 			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"

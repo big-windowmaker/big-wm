@@ -50,9 +50,28 @@ mudam no WPrefs (menu **Configurações**).
 - **Dockapps** são os quadradinhos que mostram relógio, volume, música, CPU,
   memória e rede. Outros (calendário, bateria, clima, Wi-Fi...) entram por
   **Configurações > Dockapps**.
+- **Relógio e Calendário:** o primeiro dockapp mostra a hora, a data e o
+  próximo compromisso. O clique esquerdo ou a roda do mouse trocam o que ele
+  mostra, o botão do meio abre o calendário e o direito tem o menu (novo
+  evento, relógio de 24 horas, modo discreto...). O calendário guarda eventos
+  no computador, assina calendários da internet (ICS) e sincroniza contas
+  CalDAV. Para voltar ao relógio clássico, rode
+  `/usr/lib/big-wm/big-wm-dock-clock --undo` e entre de novo na sessão.
 - **Dock com Abas:** um dock horizontal com abas (Geral, Desenvolvimento,
   Documentos...). Super+Alt+1…9 escolhem a aba. As preferências ficam em
   **Configurações > Preferências do Dock com Abas**.
+
+## Menu Recentes e área de transferência
+
+- **Recentes,** no menu raiz, lista os aplicativos abertos pelo menu, os
+  arquivos e pastas usados por último e os aplicativos mais usados. O mesmo
+  submenu limpa a lista ou deixa de lembrar.
+- **Super+V** abre o histórico do que foi copiado: textos, imagens, listas de
+  arquivos e trechos com formatação. Dá para buscar, marcar favoritos, fixar
+  no topo, dar etiquetas, editar um texto, ver uma imagem e gerar o código QR.
+  Senhas copiadas de gerenciadores como o KeePassXC não são gravadas.
+- **Modo privado** (Ctrl+Shift+P na janela, ou o botão no alto): enquanto
+  ligado, nada copiado é gravado, até desligar ou sair da sessão.
 
 ## Organizar as janelas
 
@@ -60,9 +79,12 @@ mudam no WPrefs (menu **Configurações**).
   numa delas para encaixá-la. Esc cancela.
 - **Super+Z** escolhe a zona pelo teclado. **Super+Shift+Z** liga ou desliga o
   mosaico automático, que arruma as janelas sozinho. **Super+Shift+R** liga a
-  Rolagem: as janelas ficam lado a lado numa faixa que rola.
-- O ladrilho **Z / M / R** no Dock mostra o modo atual; as setas dele trocam
-  o layout. As opções ficam em **Configurações > Organização de janelas**.
+  Rolagem: as janelas ficam lado a lado numa faixa que rola. Na sessão Wayland,
+  **Super+O** mostra todas de uma vez e **Super+Page Up/Page Down** mudam de
+  área de trabalho.
+- O ladrilho **Z / M / R** no Dock mostra o modo atual: as teclas escolhem o
+  modo e um clique na tela dele troca o layout. As opções ficam em
+  **Configurações > Organização de janelas**.
 
 ## Aparência
 

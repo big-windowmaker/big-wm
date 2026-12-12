@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-06 19:53-0300\n"
+"POT-Creation-Date: 2026-12-12 05:32-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -54,7 +54,7 @@ msgstr ""
 msgid "Additional support for"
 msgstr ""
 
-#: session/bin/big-wm-about:63 session/bin/big-wm-doctor:521
+#: session/bin/big-wm-about:63 session/bin/big-wm-doctor:522
 msgid "Monitors"
 msgstr ""
 
@@ -64,8 +64,8 @@ msgid "running"
 msgstr ""
 
 #. TRANSLATORS: XWayland state in the Info panel ("XWayland: off").
-#: session/bin/big-wm-about:68 session/mic-tray/big-wm-mic-tray.c:199
-#: session/mic-tray/big-wm-mic-tray.c:200
+#: session/bin/big-wm-about:68 session/mic-tray/big-wm-mic-tray.c:203
+#: session/mic-tray/big-wm-mic-tray.c:204
 msgid "off"
 msgstr ""
 
@@ -76,652 +76,924 @@ msgid_plural "%d monitors found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: session/bin/big-wm-airplay:248 session/bin/big-wm-airplay:526
+#: session/bin/big-wm-airplay:287 session/bin/big-wm-airplay:569
 msgid "AirPlay receiver"
 msgstr ""
 
-#: session/bin/big-wm-airplay:266
+#: session/bin/big-wm-airplay:305
 msgid "Network name:"
 msgstr ""
 
-#: session/bin/big-wm-airplay:271
+#: session/bin/big-wm-airplay:310
 msgid "Status:"
 msgstr ""
 
-#: session/bin/big-wm-airplay:278
+#: session/bin/big-wm-airplay:317
 msgid "Set up network..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:281
+#: session/bin/big-wm-airplay:320
 msgid "Close the ports"
 msgstr ""
 
-#: session/bin/big-wm-airplay:282
+#: session/bin/big-wm-airplay:321
 msgid "Removes the firewall rules that let AirPlay in."
 msgstr ""
 
-#: session/bin/big-wm-airplay:285 session/bin/big-wm-airplay:432
+#: session/bin/big-wm-airplay:324 session/bin/big-wm-airplay:475
 msgid "Start"
 msgstr ""
 
-#: session/bin/big-wm-airplay:304
+#: session/bin/big-wm-airplay:343
 msgid "The <b>uxplay</b> package is not installed."
 msgstr ""
 
-#: session/bin/big-wm-airplay:307
+#: session/bin/big-wm-airplay:346
 msgid ""
 "Discovery is off: the <b>avahi</b> package is not installed, so the iPhone "
 "cannot find this computer."
 msgstr ""
 
-#: session/bin/big-wm-airplay:311
+#: session/bin/big-wm-airplay:350
 msgid ""
 "Discovery is off: the <b>Avahi</b> service (avahi-daemon) is not running, so "
 "the iPhone cannot find this computer."
 msgstr ""
 
-#: session/bin/big-wm-airplay:315
+#: session/bin/big-wm-airplay:354
 msgid ""
 "The firewall (ufw) blocks the AirPlay ports (7000, 7001, 7100/TCP and 6000, "
 "6001, 7011/UDP)."
 msgstr ""
 
-#: session/bin/big-wm-airplay:324
+#: session/bin/big-wm-airplay:358
+msgid ""
+"The AirPlay ports are open to any network, public Wi-Fi included: <b>Set up "
+"network...</b> keeps them open only to the local network."
+msgstr ""
+
+#: session/bin/big-wm-airplay:367
 msgid "Stopped."
 msgstr ""
 
-#: session/bin/big-wm-airplay:353
+#: session/bin/big-wm-airplay:396
 msgid "Stop"
 msgstr ""
 
-#: session/bin/big-wm-airplay:354
+#: session/bin/big-wm-airplay:397
 msgid "Starting..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:396
+#: session/bin/big-wm-airplay:439
 msgid "a device"
 msgstr ""
 
-#: session/bin/big-wm-airplay:397
+#: session/bin/big-wm-airplay:440
 #, python-format
 msgid "Connected: <b>%s</b> is mirroring."
 msgstr ""
 
-#: session/bin/big-wm-airplay:399
+#: session/bin/big-wm-airplay:442
 #, python-format
 msgid ""
 "Visible on the network as <b>%s</b>; waiting for a connection.\n"
 "On the iPhone or iPad: Control Center › Screen Mirroring."
 msgstr ""
 
-#: session/bin/big-wm-airplay:407
+#: session/bin/big-wm-airplay:450
 msgid "Stopping..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:435
+#: session/bin/big-wm-airplay:478
 msgid "The receiver could not announce itself on the network (DNS-SD)."
 msgstr ""
 
-#: session/bin/big-wm-airplay:438
+#: session/bin/big-wm-airplay:481
 msgid "uxplay stopped:"
 msgstr ""
 
-#: session/bin/big-wm-airplay:459
+#: session/bin/big-wm-airplay:502
 msgid "Asking for the administrator password..."
 msgstr ""
 
-#: session/bin/big-wm-airplay:480
+#: session/bin/big-wm-airplay:523
 msgid "Setup cancelled."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:82
+#: session/bin/big-wm-appmenu:95
 msgid "Applications"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:83
+#: session/bin/big-wm-appmenu:96
 msgid "Settings"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:84
+#: session/bin/big-wm-appmenu:97
 msgid "Games"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:85
+#: session/bin/big-wm-appmenu:98
 msgid "Education"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:86
+#: session/bin/big-wm-appmenu:99
 msgid "Science"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:87
+#: session/bin/big-wm-appmenu:100
 msgid "Development"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:88 session/bin/big-wm-doctor:415
+#: session/bin/big-wm-appmenu:101 session/bin/big-wm-doctor:415
 #: session/bin/big-wm-doctor:421 session/bin/big-wm-doctor:439
-#: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:510
+#: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:511
 msgid "Graphics"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:89
+#: session/bin/big-wm-appmenu:102
 msgid "Multimedia"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:90
+#: session/bin/big-wm-appmenu:103
 msgid "Office"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:91
+#: session/bin/big-wm-appmenu:104
 msgid "Web Apps"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:92
+#: session/bin/big-wm-appmenu:105
 msgid "Internet"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:93 session/bin/big-wm-appmenu:167
-#: session/bin/big-wm-doctor:503
+#: session/bin/big-wm-appmenu:106 session/bin/big-wm-appmenu:181
+#: session/bin/big-wm-doctor:504
 msgid "System"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:94
+#: session/bin/big-wm-appmenu:107
 msgid "Accessories"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:95
+#: session/bin/big-wm-appmenu:108
 msgid "Other"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:112
-msgid "Clock and calendar"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:113
-msgid "Calendar and clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:114
-msgid "Clock with date"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:115
-msgid "Clock with alarms"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:116
-msgid "World clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:117
-msgid "Analog clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:118
-msgid "Clock, WPrefs and shutdown"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:120 session/bin/big-wm-appmenu:205
-msgid "CPU usage"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:121
-msgid "3D CPU cube"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:122
-msgid "CPU frequency"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:123
-msgid "CPU, disk and memory"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:124
-msgid "Busiest processes"
-msgstr ""
-
 #: session/bin/big-wm-appmenu:125
-msgid "Memory and swap"
+msgid "Clock, calendar and agenda"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:126
-msgid "Filesystem usage"
+msgid "Clock and calendar"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:127
-msgid "Temperature"
+msgid "Calendar and clock"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:129 session/bin/big-wm-appmenu:207
-msgid "Network traffic"
+#: session/bin/big-wm-appmenu:128
+msgid "Clock with date"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:129
+msgid "Clock with alarms"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:130
-msgid "Wi-Fi signal"
+msgid "World clock"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:131 session/bin/big-wm-appmenu:208
-msgid "Battery"
+#: session/bin/big-wm-appmenu:131
+msgid "Analog clock"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:132
-msgid "Battery (LCD display)"
+msgid "Clock, WPrefs and shutdown"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:134
-msgid "Volume and microphone"
+#: session/bin/big-wm-appmenu:134 session/bin/big-wm-appmenu:219
+msgid "CPU usage"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:135
-msgid "Volume"
+msgid "3D CPU cube"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:136
-msgid "Music player control"
+msgid "CPU frequency"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:137
+msgid "CPU, disk and memory"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:138
+msgid "Busiest processes"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:139
-msgid "Weather"
+msgid "Memory and swap"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:140
+msgid "Filesystem usage"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:141
-msgid "Sunrise and sunset"
+msgid "Temperature"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:142
-msgid "Moon phase"
+#: session/bin/big-wm-appmenu:143 session/bin/big-wm-appmenu:221
+msgid "Network traffic"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:143
-msgid "Earth globe"
+#: session/bin/big-wm-appmenu:144
+msgid "Wi-Fi signal"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:145 session/bin/big-wm-appmenu:211
-msgid "System tray"
+#: session/bin/big-wm-appmenu:145 session/bin/big-wm-appmenu:222
+msgid "Battery"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:146
-msgid "Tabbed Dock controller"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:147
-msgid "Clipboard history"
+msgid "Battery (LCD display)"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:148
-msgid "Calculator"
+msgid "Volume and microphone"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:149
-msgid "Workspace pager"
+msgid "Volume"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:150
-msgid "4-button launcher"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:151
-msgid "Disks and USB drives"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:152
-msgid "Mount fstab partitions"
+msgid "Music player control"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:153
-msgid "Shut down and restart"
+msgid "Weather"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:154 session/bin/big-wm-appmenu:212
-msgid "Window organization"
+#: session/bin/big-wm-appmenu:155
+msgid "Sunrise and sunset"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:156
+msgid "Moon phase"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:157
-msgid "On-screen keyboard and gamepad"
+msgid "Earth globe"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:160 session/bin/big-wm-appmenu:216
-msgid "Eyes that follow the pointer"
+#: session/bin/big-wm-appmenu:159 session/bin/big-wm-appmenu:225
+msgid "System tray"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:160
+msgid "Tabbed Dock controller"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:161
+msgid "Clipboard history"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:162
+msgid "Calculator"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:163
+msgid "Workspace pager"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:164
+msgid "4-button launcher"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:165
+msgid "Disks and USB drives"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:166
-msgid "Clocks and calendar"
+msgid "Mount fstab partitions"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:168
-msgid "Network and power"
+#: session/bin/big-wm-appmenu:167
+msgid "Shut down and restart"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:169
-msgid "Sound and music"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:170
-msgid "Weather and sky"
+#: session/bin/big-wm-appmenu:168 session/bin/big-wm-appmenu:226
+msgid "Window organization"
 msgstr ""
 
 #: session/bin/big-wm-appmenu:171
+msgid "On-screen keyboard and gamepad"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:174 session/bin/big-wm-appmenu:230
+msgid "Eyes that follow the pointer"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:180
+msgid "Clocks and calendar"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:182
+msgid "Network and power"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:183
+msgid "Sound and music"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:184
+msgid "Weather and sky"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:185
 msgid "Tools"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:172
+#: session/bin/big-wm-appmenu:186
 msgid "Fun"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:204
+#: session/bin/big-wm-appmenu:218
 msgid "Clock"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:206
+#: session/bin/big-wm-appmenu:220
 msgid "Memory"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:291
+#: session/bin/big-wm-appmenu:305
 msgid "No dockapps installed"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:296
+#: session/bin/big-wm-appmenu:310
 msgid "Restore volume and music in the Dock"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:300
+#: session/bin/big-wm-appmenu:314
 msgid "About X11 dockapps"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:316
+#: session/bin/big-wm-appmenu:330
 #, python-format
 msgid ""
 "Without XWayland, X11 dockapps stay in the Window Maker (X11) session: %s."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:323
+#: session/bin/big-wm-appmenu:337
 msgid "wlmaker's workspaces do not reach X11 programs"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:326
+#: session/bin/big-wm-appmenu:340
 #, python-format
 msgid "Here these have a Wayland equivalent, or stay on X11: %s."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:327
+#: session/bin/big-wm-appmenu:341
 msgid "The other X11 ones run on XWayland."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:431
+#: session/bin/big-wm-appmenu:445
 msgid "Icon sets"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:439
+#: session/bin/big-wm-appmenu:453
 msgid "No icon themes installed"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:450 session/bin/big-wm-wallpaper:131
+#: session/bin/big-wm-appmenu:464 session/bin/big-wm-wallpaper:131
 msgid "Wallpapers"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:521
+#: session/bin/big-wm-appmenu:663
+msgid "Recent Applications"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:664
+msgid "Files and Folders"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:665
+msgid "Most Used"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:666
+msgid "Clear recent applications"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:667
+msgid "Stop remembering recent items"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:669
+msgid "Remember recent items"
+msgstr ""
+
+#: session/bin/big-wm-appmenu:670
+msgid "Recent"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1234 session/bin/big-wm-clipboard:1241
+msgid "Text"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1235
+msgid "Link"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1236 session/bin/big-wm-clipboard:1242
+msgid "Code"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1237
+msgid "Color"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1238 session/bin/big-wm-clipboard:1242
+msgid "Files"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1239 session/bin/big-wm-clipboard:1524
+#: session/bin/big-wm-clipboard:1599 session/bin/big-wm-clipboard:1600
+#: session/bin/big-wm-clipboard:2019
+msgid "Image"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1240 session/bin/big-wm-launcher:66
+msgid "All"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1240
+msgid "Favorites"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1240
+msgid "Pinned"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1241
+msgid "Links"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1241 session/bin/big-wm-dock-settings:283
+msgid "Images"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1242
+msgid "Colors"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1256
+#, python-brace-format
+msgid "Today {time}"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1258
+#, python-brace-format
+msgid "Yesterday {time}"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1338
 msgid "Clipboard"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:538
+#: session/bin/big-wm-clipboard:1362
 msgid "Copy history"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:545
+#: session/bin/big-wm-clipboard:1369
 msgid ""
-"Double-click an item to copy it. The right mouse button opens the options: "
-"add to or remove from the favorites, delete and copy. Favorites stay when "
-"the history is cleared."
+"Enter or a double-click copies the item. The right mouse button opens the "
+"options: edit, view, favorites, pin, label and delete. Favorites and pinned "
+"items stay when the history is cleared."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:555
+#: session/bin/big-wm-clipboard:1378
+msgid "Private mode"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1380
+msgid ""
+"While on, nothing copied is recorded, until it is turned off or the session "
+"ends (Ctrl+Shift+P)"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1393
 msgid "Search the history"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:571
+#: session/bin/big-wm-clipboard:1401
+msgid "Show only one kind of item"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1415
 msgid "Content"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:574
+#: session/bin/big-wm-clipboard:1418
 msgid "Copied on"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:599 session/notifications/ui-center.c:699
+#: session/bin/big-wm-clipboard:1444 session/notifications/ui-center.c:699
 msgid "Clear"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:601
-msgid "Clear the history (keep favorites)"
+#: session/bin/big-wm-clipboard:1446
+msgid "Clear the history (keep favorites and pinned)"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:602
-msgid "Clear the history and favorites"
+#: session/bin/big-wm-clipboard:1447
+msgid "Clear the history, favorites and pinned"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:609
+#: session/bin/big-wm-clipboard:1454
 msgid "Preferences..."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:612 session/bin/big-wm-clipboard:769
-#: session/bin/big-wm-doctor:610
+#: session/bin/big-wm-clipboard:1457 session/bin/big-wm-clipboard:1730
+#: session/bin/big-wm-doctor:611
 msgid "Copy"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:615 session/bin/big-wm-doctor:611
-#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:564
+#: session/bin/big-wm-clipboard:1460 session/bin/big-wm-clipboard:2011
+#: session/bin/big-wm-clipboard:2064 session/bin/big-wm-doctor:612
+#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:570
 #: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:664
-msgid "History"
+#: session/bin/big-wm-clipboard:1559
+msgctxt "item state"
+msgid "Pinned"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:664
-msgid "Favorites"
+#: session/bin/big-wm-clipboard:1563
+#, python-brace-format
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: session/bin/big-wm-clipboard:1569
+msgid "formatted"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:691
+#: session/bin/big-wm-clipboard:1616
 msgid "Nothing found."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:693
-msgid ""
-"No favorites.\n"
-"Right-click an item and choose Add to favorites (Ctrl+D)."
+#: session/bin/big-wm-clipboard:1618
+msgid "Private mode: nothing copied is recorded."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:696
+#: session/bin/big-wm-clipboard:1620
 msgid "Recording is off (Preferences)."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:698
+#: session/bin/big-wm-clipboard:1622
 msgid ""
 "The history is empty.\n"
 "What you copy shows up here."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:707
+#: session/bin/big-wm-clipboard:1634
 msgid "saved on disk"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:708
+#: session/bin/big-wm-clipboard:1634
 msgid "this session only"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:709
+#: session/bin/big-wm-clipboard:1635
 #, python-brace-format
 msgid "{n} item"
 msgid_plural "{n} items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: session/bin/big-wm-clipboard:710
+#: session/bin/big-wm-clipboard:1637
+#, python-brace-format
+msgid "{n} shown"
+msgid_plural "{n} shown"
+msgstr[0] ""
+msgstr[1] ""
+
+#: session/bin/big-wm-clipboard:1638
 #, python-brace-format
 msgid "{n} favorite"
 msgid_plural "{n} favorites"
 msgstr[0] ""
 msgstr[1] ""
 
-#: session/bin/big-wm-clipboard:713
+#: session/bin/big-wm-clipboard:1639
+#, python-brace-format
+msgid "{n} pinned"
+msgid_plural "{n} pinned"
+msgstr[0] ""
+msgstr[1] ""
+
+#: session/bin/big-wm-clipboard:1642
+msgid "private mode: nothing is recorded"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1644
 msgid "recording off"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:716
+#: session/bin/big-wm-clipboard:1646
 msgid "on X11 the wmcliphist dockapp records what is copied: it is not running"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:772
+#: session/bin/big-wm-clipboard:1732
+msgid "Paste"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1734
+msgid "Copy as plain text"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1737
+msgid "Edit..."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1738
+msgid "View..."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1740
+msgid "Open link"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1743
+msgid "Open file"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1744 session/bin/big-wm-screenshot:152
+msgid "Open folder"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1746
+msgid "Save image as..."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1748
+msgid "QR code..."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1751
 msgid "Remove from favorites"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:774
+#: session/bin/big-wm-clipboard:1753
 msgid "Add to favorites"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:776 session/bin/big-wm-clipboard:851
+#: session/bin/big-wm-clipboard:1755
+msgid "Unpin"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1757
+msgid "Pin to the top"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1758
+msgid "Label..."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1760 session/bin/big-wm-clipboard:2090
 msgid "Delete"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:802
-msgid "Could not copy: install wl-clipboard (Wayland) or xclip (X11)."
+#: session/bin/big-wm-clipboard:1789
+msgid "Not copied: the item is no longer in the history."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:845
-msgid "Delete the whole history? Favorites stay."
+#: session/bin/big-wm-clipboard:1794
+msgid "Could not copy: install wl-clipboard (Wayland) or xsel (X11)."
 msgstr ""
 
-#: session/bin/big-wm-clipboard:847
-msgid "Delete the whole history and all favorites?"
+#: session/bin/big-wm-clipboard:1898
+#, python-brace-format
+msgid "Could not open: {error}"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:850 session/bin/big-wm-clipboard:863
-#: session/bin/big-wm-dock-settings:280 session/bin/big-wm-exit:63
+#: session/bin/big-wm-clipboard:1940
+msgid "Edit item"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1940 session/bin/big-wm-clipboard:2071
+#: session/bin/big-wm-clipboard:2089 session/bin/big-wm-clipboard:2111
+#: session/bin/big-wm-dock-settings:281 session/bin/big-wm-exit:63
 #: session/bin/big-wm-launcher:76 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Cancel"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:861
-msgid "Clipboard preferences"
+#: session/bin/big-wm-clipboard:1941
+msgid "Save as new"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:864
+#: session/bin/big-wm-clipboard:1941 session/bin/big-wm-clipboard:2072
+#: session/bin/big-wm-clipboard:2112
 msgid "Save"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:868
+#: session/bin/big-wm-clipboard:1947 session/notifications/ui-center.c:723
+msgid "Undo"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1948
+msgid "Redo"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1950
+msgid "Select all"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:1997
+msgid ""
+"Not saved: the text is larger than the space for the history (Preferences)."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2003
+msgid "Not saved: the history is unavailable or no longer has this item."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2011
+msgid "View item"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2038
+msgid "Save image as"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2041
+msgid "image"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2050
+#, python-brace-format
+msgid "Could not save: {error}"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2062
+msgid "Could not make a QR code of this item (too long?)."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2064
+msgid "QR code"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2071
+msgid "Label"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2073
+msgid "A short name to find the item in the search:"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2084
+msgid "Delete the whole history? Favorites and pinned items stay."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2086
+msgid "Delete the whole history, all favorites and pinned items?"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2105 session/bin/big-wm-clipboard:2156
+msgid "Could not change the private mode."
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2111
+msgid "Clipboard preferences"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2113
 msgid "Record what is copied"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:870
+#: session/bin/big-wm-clipboard:2115
+msgid "Private mode until the session ends"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2119
 msgid "Keep the history after restarting the computer"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:875
+#: session/bin/big-wm-clipboard:2124
 msgid "Items in the history:"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:876
+#: session/bin/big-wm-clipboard:2125
 msgid "Delete items older than (days, 0 = never):"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:877
-msgid "Do not record items larger than (KiB):"
+#: session/bin/big-wm-clipboard:2126
+msgid "Do not record texts larger than (KiB):"
 msgstr ""
 
-#: session/bin/big-wm-clipboard:885
+#: session/bin/big-wm-clipboard:2127
+msgid "Do not record images larger than (MiB):"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2128
+msgid "Space for the history (MiB):"
+msgstr ""
+
+#: session/bin/big-wm-clipboard:2135
 msgid ""
 "Passwords copied from managers that mark them (such as KeePassXC) are not "
-"recorded. Other passwords copied as plain text cannot be recognized: use "
-"\"Record what is copied\" to pause and Delete to remove an item. The "
-"database lives in ~/.local/share/big-wm (readable only by your user)."
-msgstr ""
-
-#: session/bin/big-wm-dock-settings:268
-msgid "Docked Application Settings"
+"recorded. Other passwords copied as plain text cannot be recognized: use the "
+"private mode (Ctrl+Shift+P) and Delete to remove an item. Favorites and "
+"pinned items do not count in the limits. The database lives in ~/.local/"
+"share/big-wm (readable only by your user); without keeping the history it "
+"lives in memory and goes away when the session ends."
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:269
-msgid "Application path and arguments"
+msgid "Docked Application Settings"
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:270
-msgid "Application ID (of its windows)"
+msgid "Application path and arguments"
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:271
-msgid "Icon Image"
+msgid "Application ID (of its windows)"
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:272
-msgid "Browse..."
+msgid "Icon Image"
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:273
-msgid "Start when the session starts"
+msgid "Browse..."
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:274
-msgid "Lock (prevent accidental removal)"
+msgid "Start when the session starts"
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:275
-msgid "Command for middle-click launch"
+msgid "Lock (prevent accidental removal)"
 msgstr ""
 
 #: session/bin/big-wm-dock-settings:276
+msgid "Command for middle-click launch"
+msgstr ""
+
+#: session/bin/big-wm-dock-settings:277
 #, python-format
 msgid "%s will be replaced with current selection"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:277
+#: session/bin/big-wm-dock-settings:278
 msgid "Command for dragged and dropped files"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:278
+#: session/bin/big-wm-dock-settings:279
 #, python-format
 msgid "%d will be replaced with the file name"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:279
+#: session/bin/big-wm-dock-settings:280
 msgid "OK"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:281
+#: session/bin/big-wm-dock-settings:282
 msgid "PNG images"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:282
-msgid "Images"
-msgstr ""
-
-#: session/bin/big-wm-dock-settings:283
+#: session/bin/big-wm-dock-settings:284
 msgid "Icon Chooser"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:284
+#: session/bin/big-wm-dock-settings:285
 #, python-format
 msgid "Icon not found: %s"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:285
+#: session/bin/big-wm-dock-settings:286
 msgid ""
 "This launcher was changed or removed while the window was open. Nothing was "
 "saved."
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:286
+#: session/bin/big-wm-dock-settings:287
 #, python-format
 msgid "Could not read %(path)s: %(error)s"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:287
+#: session/bin/big-wm-dock-settings:288
 #, python-format
 msgid "Could not update %(path)s: %(error)s"
 msgstr ""
 
-#: session/bin/big-wm-dock-settings:288
+#: session/bin/big-wm-dock-settings:289
 msgid "Error"
 msgstr ""
 
@@ -798,7 +1070,7 @@ msgid ""
 "to close."
 msgstr ""
 
-#: session/bin/big-wm-kill:60
+#: session/bin/big-wm-kill:61
 msgid "The compositor does not report the open windows (wlr-foreign-toplevel)."
 msgstr ""
 
@@ -843,7 +1115,7 @@ msgstr ""
 msgid "light"
 msgstr ""
 
-#: session/bin/big-wm-doctor:139 session/bin/big-wm-doctor:504
+#: session/bin/big-wm-doctor:139 session/bin/big-wm-doctor:505
 msgid "Session"
 msgstr ""
 
@@ -1097,40 +1369,40 @@ msgstr ""
 msgid "%(n)d temporary files moved to %(dir)s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:503
+#: session/bin/big-wm-doctor:504
 msgid "Kernel"
 msgstr ""
 
-#: session/bin/big-wm-doctor:507
+#: session/bin/big-wm-doctor:508
 msgid "Packages"
 msgstr ""
 
-#: session/bin/big-wm-doctor:539
+#: session/bin/big-wm-doctor:540
 msgid "Crashes (7 days): not recorded on this system (coredump Storage=none)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:541
+#: session/bin/big-wm-doctor:542
 msgid "Crashes (7 days)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:542 session/bin/big-wm-doctor:545
-#: session/bin/big-wm-doctor:549
+#: session/bin/big-wm-doctor:543 session/bin/big-wm-doctor:546
+#: session/bin/big-wm-doctor:550
 msgid "none"
 msgstr ""
 
-#: session/bin/big-wm-doctor:544
+#: session/bin/big-wm-doctor:545
 msgid "Failed services"
 msgstr ""
 
-#: session/bin/big-wm-doctor:549
+#: session/bin/big-wm-doctor:550
 msgid "Errors in the journal (this boot, last 60)"
 msgstr ""
 
-#: session/bin/big-wm-doctor:582
+#: session/bin/big-wm-doctor:583
 msgid "Report a problem"
 msgstr ""
 
-#: session/bin/big-wm-doctor:589
+#: session/bin/big-wm-doctor:590
 #, python-format
 msgid ""
 "This is everything the report contains. User and computer names, the home "
@@ -1140,28 +1412,28 @@ msgid ""
 "the page opens; describe what happened there. Saved in %s"
 msgstr ""
 
-#: session/bin/big-wm-doctor:610
+#: session/bin/big-wm-doctor:611
 msgid "Open on GitHub"
 msgstr ""
 
-#: session/bin/big-wm-doctor:628
+#: session/bin/big-wm-doctor:629
 msgid "Big WindowMaker — diagnosis"
 msgstr ""
 
-#: session/bin/big-wm-doctor:637
+#: session/bin/big-wm-doctor:638
 #, python-format
 msgid "%d problem(s) found"
 msgstr ""
 
-#: session/bin/big-wm-doctor:637
+#: session/bin/big-wm-doctor:638
 msgid "No problems found"
 msgstr ""
 
-#: session/bin/big-wm-doctor:648
+#: session/bin/big-wm-doctor:649
 msgid "usage: big-wm-doctor [--json] [--repair] | --report [--print]"
 msgstr ""
 
-#: session/bin/big-wm-doctor:673
+#: session/bin/big-wm-doctor:674
 #, python-format
 msgid "Saved in %s"
 msgstr ""
@@ -1180,10 +1452,6 @@ msgstr ""
 
 #: session/bin/big-wm-launcher:65
 msgid "Command and arguments"
-msgstr ""
-
-#: session/bin/big-wm-launcher:66
-msgid "All"
 msgstr ""
 
 #: session/bin/big-wm-launcher:67
@@ -1613,72 +1881,76 @@ msgstr ""
 msgid "screen zoom is not running (it needs picom with big-wm-zoom)."
 msgstr ""
 
-#: session/lib/big-wm-dock-audio:553
+#: session/lib/big-wm-dock-audio:567
 msgid ""
 "Volume and music will be back in their default place in the Dock at the next "
 "login."
 msgstr ""
 
-#: session/lib/big-wm-dock-audio:558
+#: session/lib/big-wm-dock-audio:572
 msgid "Volume and music in the Dock"
 msgstr ""
 
-#: session/bin/big-wm-compositor:44 session/bin/big-wm-compositor:59
-#: session/bin/big-wm-compositor:76 session/bin/big-wm-compositor:83
+#: session/lib/big-wm-dock-clock:238
+msgid "The classic clock (wmclock) will be back in the Dock at the next login."
+msgstr ""
+
+#: session/bin/big-wm-compositor:46 session/bin/big-wm-compositor:61
+#: session/bin/big-wm-compositor:78 session/bin/big-wm-compositor:85
 msgid "Visual effects"
 msgstr ""
 
-#: session/bin/big-wm-compositor:44
+#: session/bin/big-wm-compositor:46
 msgid "~/.config/autostart/big-wm-picom.desktop is yours: left as it is."
 msgstr ""
 
-#: session/bin/big-wm-compositor:59
+#: session/bin/big-wm-compositor:61
 msgid "Could not turn the visual effects off."
 msgstr ""
 
-#: session/bin/big-wm-compositor:64
+#: session/bin/big-wm-compositor:66
 msgid "Visual effects off"
 msgstr ""
 
-#: session/bin/big-wm-compositor:65
+#: session/bin/big-wm-compositor:67
 msgid ""
 "No shadows, no transparency of the on-screen keyboard and gamepad, no screen "
 "zoom; less CPU on older computers. Also in the next sessions."
 msgstr ""
 
-#: session/bin/big-wm-compositor:76
+#: session/bin/big-wm-compositor:78
 msgid "Could not start the compositor (picom)."
 msgstr ""
 
-#: session/bin/big-wm-compositor:79
+#: session/bin/big-wm-compositor:81
 msgid "Visual effects on"
 msgstr ""
 
-#: session/bin/big-wm-compositor:79
+#: session/bin/big-wm-compositor:81
 msgid "Shadows, transparency and screen zoom are back."
 msgstr ""
 
-#: session/bin/big-wm-compositor:83
+#: session/bin/big-wm-compositor:85
 msgid "Only in the X11 session: in Wayland the compositor is wlmaker itself."
 msgstr ""
 
-#: session/bin/big-wm-lock:161 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-lock:170 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Session locked"
 msgstr ""
 
-#: session/bin/big-wm-lock:162 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-lock:171 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Password:"
 msgstr ""
 
-#: session/bin/big-wm-lock:163 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-lock:172 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Type your password"
 msgstr ""
 
-#: session/bin/big-wm-lock:164 session/lockscreen/big-wm-lockscreen.c:210
+#: session/bin/big-wm-lock:173 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Unlock"
 msgstr ""
 
-#: session/bin/big-wm-lock:165 session/lockscreen/big-wm-lockscreen.c:210
+#: session/bin/big-wm-lock:174 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Date"
 msgstr ""
 
@@ -1713,10 +1985,6 @@ msgstr ""
 
 #: session/bin/big-wm-screenshot:145
 msgid "Could not take the screenshot."
-msgstr ""
-
-#: session/bin/big-wm-screenshot:152
-msgid "Open folder"
 msgstr ""
 
 #: session/bin/big-wm-terminal:48
@@ -1800,21 +2068,21 @@ msgstr ""
 msgid "rebuilding the initramfs with the updated theme"
 msgstr ""
 
-#: session/kill/big-wm-xkill.c:159
+#: session/kill/big-wm-xkill.c:174
 msgid "Force close"
 msgstr ""
 
-#: session/kill/big-wm-xkill.c:290
+#: session/kill/big-wm-xkill.c:305
 msgid ""
 "This is not the window of an application. Press Ctrl+Alt+Escape and click on "
 "the window of the application to close."
 msgstr ""
 
-#: session/kill/big-wm-xkill.c:299
+#: session/kill/big-wm-xkill.c:314
 msgid "This is part of the session, and is not closed by force."
 msgstr ""
 
-#: session/kill/big-wm-xkill.c:308
+#: session/kill/big-wm-xkill.c:323
 #, c-format
 msgid "“%s” is part of the session, and is not closed by force."
 msgstr ""
@@ -1855,75 +2123,75 @@ msgstr ""
 msgid "Please wait..."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:187
-#: session/mic-tray/big-wm-mic-tray.c:879
+#: session/mic-tray/big-wm-mic-tray.c:191
+#: session/mic-tray/big-wm-mic-tray.c:904
 msgid "Microphone"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:191
+#: session/mic-tray/big-wm-mic-tray.c:195
 msgid "Could not read the audio status. Open the settings."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:196
+#: session/mic-tray/big-wm-mic-tray.c:200
 msgid "Microphone muted"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:198
+#: session/mic-tray/big-wm-mic-tray.c:202
 msgid "Microphone active"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:199
+#: session/mic-tray/big-wm-mic-tray.c:203
 msgid "Microphone filter: "
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:199
-#: session/mic-tray/big-wm-mic-tray.c:200
+#: session/mic-tray/big-wm-mic-tray.c:203
+#: session/mic-tray/big-wm-mic-tray.c:204
 msgid "on"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:200
+#: session/mic-tray/big-wm-mic-tray.c:204
 msgid "System sound filter: "
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:203
+#: session/mic-tray/big-wm-mic-tray.c:207
 msgid "Some filters are not ready: open the settings."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:354
+#: session/mic-tray/big-wm-mic-tray.c:359
 msgid "Microphone (noise filter)"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:463
+#: session/mic-tray/big-wm-mic-tray.c:468
 msgid "Applying..."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:484
+#: session/mic-tray/big-wm-mic-tray.c:491
 msgid "The change is saved, but the microphones do not follow it yet."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:486
+#: session/mic-tray/big-wm-mic-tray.c:493
 msgid ""
 "The change could not be applied. Your previous choices have been kept where "
 "possible. Open settings for details."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:552
+#: session/mic-tray/big-wm-mic-tray.c:558
 msgid "Microphone filter"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:554
+#: session/mic-tray/big-wm-mic-tray.c:560
 msgid "System sound filter"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:557
+#: session/mic-tray/big-wm-mic-tray.c:563
 msgid "Mute microphone"
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:560
+#: session/mic-tray/big-wm-mic-tray.c:566
 msgid "Open settings..."
 msgstr ""
 
-#: session/mic-tray/big-wm-mic-tray.c:562
+#: session/mic-tray/big-wm-mic-tray.c:568
 msgid "Start with the session"
 msgstr ""
 
@@ -2020,10 +2288,6 @@ msgstr ""
 msgid "Search notifications"
 msgstr ""
 
-#: session/notifications/ui-center.c:723
-msgid "Undo"
-msgstr ""
-
 #: session/notifications/ui-center.c:753
 msgid "No notifications"
 msgstr ""
@@ -2081,8 +2345,4 @@ msgstr[1] ""
 
 #: session/notifications/gtknotif.c:132
 msgid "Open"
-msgstr ""
-
-#: session/bin/big-wm-airplay
-msgid "The AirPlay ports are open to any network, public Wi-Fi included: <b>Set up network...</b> keeps them open only to the local network."
 msgstr ""

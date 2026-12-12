@@ -56,6 +56,7 @@ archive_crash_log() {
 [ -z "$ELECTRON_OZONE_PLATFORM_HINT" ] && export ELECTRON_OZONE_PLATFORM_HINT=auto
 
 big_wm_step 120 big-wm-firstrun wayland
+[ -x /usr/bin/big-wm-clock-calendar ] && big_wm_step 30 /usr/lib/big-wm/big-wm-dock-clock wayland
 # Volume (wmpulsemixer) e música (wmusic) no Dock do wlmaker, como no X11
 # (antes de o wlmaker ler o Dockapps.plist).
 big_wm_step 30 /usr/lib/big-wm/big-wm-dock-audio wayland

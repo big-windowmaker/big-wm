@@ -92,8 +92,9 @@ package_big-wm-session() {
 		# no hotplug (repositório e pacote próprios: big-wm-display-resolution)
 		'big-wm-display-resolution'
 		# 0.3.1: mosaico confiável em vários monitores, dockapp com o modo;
-		# 0.5.0: Rolagem, memória por modo e Ctrl+Alt (atalhos Super+Shift+R...)
-		'wmake-zones>=0.5.0'
+		# 0.5.0: Rolagem, memória por modo e Ctrl+Alt (atalhos Super+Shift+R...);
+		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri
+		'wmake-zones>=0.6.0'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt)
 		'windowmaker>=0.96.0.r130.g558e67f-13'
@@ -118,11 +119,12 @@ package_big-wm-session() {
 		# Histórico da área de transferência (big-wm-clipboard): o xsel
 		# mantém o item escolhido depois que a janela fecha (X11); o dockapp
 		# wmcliphist grava as cópias do X11 e mostra os mesmos favoritos
-		# (14: a última cópia volta certa, nunca um favorito)
-		'xsel' 'wmcliphist>=20260412-15'
+		# (16: modo privado no menu; imagem, arquivos e HTML do X11)
+		'xsel' 'wmcliphist>=20260412-16'
 		# big-wm-appmenu e as preferências da tela de bloqueio (Python, GTK 3);
-		# GdkPixbuf e Pango pelo gi (appmenu, lock-settings, launcher, clipboard)
-		'python' 'python-gobject' 'python-cairo' 'gdk-pixbuf2' 'pango'
+		# GdkPixbuf e Pango pelo gi (appmenu, lock-settings, launcher, clipboard;
+		# 2.44: o glycin decodifica as imagens copiadas isolado e com limite)
+		'python' 'python-gobject' 'python-cairo' 'gdk-pixbuf2>=2.44' 'pango'
 		# big-wm-clipboard: o histórico é um banco SQLite (módulo sqlite3)
 		'sqlite'
 		# startbigwm: xrdb -merge dos recursos do XTerm e do ~/.Xresources
@@ -158,6 +160,9 @@ package_big-wm-session() {
 		# Dock com abas e o controlador dele no Dock (logo acima da bandeja):
 		# pacote próprio (big-windowmaker/tabbed-dock).
 		'big-wm-tabbed-dock>=1:0.2.0'
+		# Relógio e Calendário no Dock (hora, agenda, lembretes, CalDAV);
+		# o wmclock fica para a volta (big-wm-dock-clock --undo).
+		'big-wm-clock-calendar>=0.1.0'
 		# Fontes bitmap do X usadas pelos dockapps; o xorg-mkfontscale gera o
 		# fonts.dir, sem o qual o servidor X não as encontra.
 		'xorg-fonts-misc' 'xorg-mkfontscale'
@@ -170,6 +175,9 @@ package_big-wm-session() {
 		'spectacle: Print, Alt+Print e Shift+Print abrem o Spectacle (sem ele, o scrot grava direto)'
 		'xfce4-taskmanager: Gerenciador de tarefas (Ctrl+Shift+Esc; sem ele, o htop no terminal)'
 		'picom: sombras e transições suaves (compositor X11)'
+		'qrencode: Área de transferência > Código QR (feito no computador, sem rede)'
+		'gtksourceview4: Área de transferência > Editar com cores de sintaxe'
+		'xdotool: Área de transferência > Ctrl+Enter cola o item no X11'
 		'xf86-video-intel: placas Intel Gen4 (GMA X3000/4500) sem travar a GPU (big-wm-intel-gen4)'
 		# Menu Configurações (big-wm-menu-migrate: cada item entra num menu
 		# existente só com o programa instalado)
@@ -261,8 +269,11 @@ package_big-wm-wayland() {
 		# Ctrl+Alt do wmake-zones 0.5 (0182-0184); r96-12: tempo do bloqueio
 		# pelo idle.conf (ScreenLock.SettingsFile) e contagem recomeçada ao
 		# fim do último inibidor (0187); r96-13: a sessão não cai quando um
-		# monitor volta com a tela bloqueada (0188)
-		'wlmaker>=1:0.8.r96.g5576886-13' 'xorg-xwayland' 'swaybg'
+		# monitor volta com a tela bloqueada (0188); r96-16: os comandos
+		# overview, workspace e column dos atalhos da Rolagem (0191-0208);
+		# r96-17: a chave Monitors do wmake-zones 0.6.0 (0210); r96-19:
+		# GeneratePlistMenuOnOpen, o menu Recentes refeito a cada abertura (0213)
+		'wlmaker>=1:0.8.r96.g5576886-19' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.

@@ -737,7 +737,7 @@ class MenuConverter:
             self.dropped.append(label)
             return None
         if shortcut and len(out) >= 2 and isinstance(out[1], str) and out[1] not in (
-                "GeneratePlistMenu",) and not isinstance(out[1], list):
+                "GeneratePlistMenu", "GeneratePlistMenuOnOpen") and not isinstance(out[1], list):
             k = parse_wm_key(shortcut)
             if k:
                 action = out[1] if len(out) == 2 else [out[1], out[2]]
@@ -771,8 +771,11 @@ class MenuConverter:
         if cmd == "OPEN_PLMENU" and isinstance(arg, str):
             m = re.fullmatch(r"\s*\|\|\s*big-wm-appmenu(\s.*)?", arg)
             if m:
-                return [label, "GeneratePlistMenu",
-                        ("big-wm-appmenu --wlmaker" + (m.group(1) or "")).rstrip()]
+                args = m.group(1) or ""
+                # Recentes muda a cada uso: refeito a cada abertura, como o
+                # "||" no Window Maker; os outros, uma vez por sessão.
+                kind = "GeneratePlistMenuOnOpen" if "--recent" in args.split() else "GeneratePlistMenu"
+                return [label, kind, ("big-wm-appmenu --wlmaker" + args).rstrip()]
             return [label, "GeneratePlistMenu", f"{PROG} --open-plmenu {shlex.quote(arg)}"]
         if cmd in _SKIP_COMMANDS:
             return None

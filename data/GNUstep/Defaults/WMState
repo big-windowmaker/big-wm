@@ -14,8 +14,8 @@
         Position = "0,0";
       },
       {
-        Name = wmclock.WMClock;
-        Command = "big-wm-clock";
+        Name = "big-wm-clock-calendar.DockApp";
+        Command = "big-wm-clock-calendar";
         AutoLaunch = YES;
         Forced = NO;
         BuggyApplication = NO;

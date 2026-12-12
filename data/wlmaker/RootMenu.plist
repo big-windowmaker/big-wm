@@ -10,6 +10,8 @@
  ("Files", ShellExecute, "big-wm-open files"),
  ("Web browser", ShellExecute, "big-wm-open browser"),
  ("Run...", ShellExecute, "big-wm-open run"),
+ ("Clipboard history", ShellExecute, "big-wm-open clipboard"),
+ ("Recent", GeneratePlistMenuOnOpen, "big-wm-appmenu --wlmaker --recent"),
  ("Workspaces",
   ("New", WorkspaceAdd),
   ("Remove last", WorkspaceDestroyLast),

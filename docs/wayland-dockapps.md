@@ -23,7 +23,7 @@ posição, qualquer que seja a ordem em que os programas sobem):
 
 | X11 (Window Maker)   | Wayland                          | Sem XWayland / sem o programa |
 |----------------------|----------------------------------|-------------------------------|
-| wmclock (big-wm-clock) | o mesmo, pelo XWayland         | wlmcalclock, wlmclock         |
+| big-wm-clock-calendar (senão wmclock) | o mesmo, pelo XWayland | wlmcalclock, wlmclock |
 | wmsystemtray         | big-wm-tray                      | —                             |
 | wmix (big-wm-mixer)  | o mesmo, pelo XWayland           | wlmmixer                      |
 | wmcpuload            | o mesmo                          | wlmcpugraph                   |
@@ -53,7 +53,8 @@ mostra os nativos `wlm*`.
 
 | Dockapp | X11 | Wayland | Como funciona no Wayland | Limitação | Evidência |
 |---|---|---|---|---|---|
-| wmclock (big-wm-clock) | sim | sim | XWayland, ladrilho; clique abre o calendário | — | Dock padrão, captura do Dock |
+| big-wm-clock-calendar | sim | sim | XWayland, ladrilho; botão do meio abre o calendário | — | Dock padrão |
+| wmclock (big-wm-clock) | sim | sim | XWayland, ladrilho; clique abre o calendário | — | ladrilho (auditoria) |
 | wmCalClock | sim | sim | XWayland | — | ladrilho (auditoria) |
 | wmtime | sim | sim | XWayland | os cliques rodam os comandos configurados com o ambiente da sessão | ladrilho, cliques sem erro |
 | wmclockmon | sim | sim | XWayland | — | ladrilho, cliques |
