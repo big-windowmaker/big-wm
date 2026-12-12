@@ -542,9 +542,9 @@ local e tira IPs e números de série do "Relatar problema". A 1.3.0
 geral, abas e áreas de trabalho dinâmicas) e mostra no bloqueio do X11 o aviso
 de conta bloqueada por tentativas erradas. Também troca o `wmclock` pelo
 Relógio e Calendário (`big-wm-clock-calendar`) no Dock das duas sessões,
-põe o menu Recentes (aplicativos recentes, arquivos e pastas, mais usados) no menu raiz e
-deixa a área de transferência guardar imagens, arquivos e HTML, com modo
-privado e edição.
+põe o menu Recentes (aplicativos recentes, arquivos e pastas, mais usados)
+no menu raiz e deixa a área de transferência guardar imagens, arquivos e HTML,
+com modo privado e edição.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|

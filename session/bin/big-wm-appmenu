@@ -662,7 +662,7 @@ def render_recent(lang_keys, action):
                  for label, (_path, uri) in zip(file_labels([p for p, _u in files]), files)]
         items.append(submenu(_("Recent Applications"), launch(list(dict.fromkeys(reversed(launches))))))
         items.append(submenu(_("Files and Folders"), opens))
-        items.append(submenu(_("Most Used"), launch(most_used(launches))))
+        items.append(submenu(_("Most Used"), launch(most_used(launches[-RECENT_KEEP:]))))
         items.append(item(_("Clear recent applications"), "big-wm-appmenu --recent-clear"))
         items.append(item(_("Stop remembering recent items"), "big-wm-appmenu --recent-remember off"))
     else:

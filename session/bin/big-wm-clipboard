@@ -321,6 +321,27 @@ def digest(text):
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def history_space(conf):
+    """Bytes do histórico todo (storage_mib)."""
+    space = number(conf, "storage_mib", 1, 4096) * 1024 * 1024
+    if not flag(conf, "persist"):
+        # Só na memória: o $XDG_RUNTIME_DIR é um tmpfs pequeno (10% da RAM,
+        # pelo logind), dividido com os sockets da sessão. Um quarto dele.
+        st = os.statvfs(os.path.dirname(db_path(conf)))
+        space = min(space, st.f_blocks * st.f_frsize // 4)
+    return space
+
+
+def fits(db, conf, size, *others):
+    """Um item de size bytes cabe ao lado dos favoritos e fixados que não
+    são os ids em others? Maior que isso, o prune apagaria o resto do
+    histórico para abrir espaço, ou o próprio item."""
+    marks = ",".join("?" * len(others))
+    kept = db.execute(f"""SELECT coalesce(sum(size), 0) FROM items
+                          WHERE (favorite = 1 OR pinned = 1) AND id NOT IN ({marks})""", others).fetchone()[0]
+    return size <= history_space(conf) - kept
+
+
 def prune(db, conf, now=None):
     """Favoritos e fixados ficam; dos outros saem os vencidos, os além do
     limite de itens e, do mais antigo ao mais novo, os além do espaço."""
@@ -332,13 +353,7 @@ def prune(db, conf, now=None):
     db.execute("""DELETE FROM items WHERE favorite = 0 AND pinned = 0 AND id NOT IN
                   (SELECT id FROM items WHERE favorite = 0 AND pinned = 0 ORDER BY used DESC LIMIT ?)""", (limit,))
     kept = db.execute("SELECT coalesce(sum(size), 0) FROM items WHERE favorite = 1 OR pinned = 1").fetchone()[0]
-    space = number(conf, "storage_mib", 1, 4096) * 1024 * 1024
-    if not flag(conf, "persist"):
-        # Só na memória: o $XDG_RUNTIME_DIR é um tmpfs pequeno (10% da RAM,
-        # pelo logind), dividido com os sockets da sessão. Um quarto dele.
-        st = os.statvfs(os.path.dirname(db_path(conf)))
-        space = min(space, st.f_blocks * st.f_frsize // 4)
-    budget = space - kept
+    budget = history_space(conf) - kept
     db.execute("""DELETE FROM items WHERE id IN (
                     SELECT id FROM (SELECT id, sum(size) OVER (ORDER BY used DESC, id DESC) AS total
                                     FROM items WHERE favorite = 0 AND pinned = 0)
@@ -414,7 +429,7 @@ def read_input(conf):
 
 
 # ------------------------------------------------------------------ content
-LINK_RE = re.compile(r"(?:https?|ftp)://[^\s<>\"]+|mailto:[^\s<>\"]+@[^\s<>\"]+")
+LINK_RE = re.compile(r"(?:https?|ftp)://[^\s<>\"]+|mailto:[^\s<>\"@]+@[^\s<>\"]+")
 COLOR_RE = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
                       r"|(?:rgba?|hsla?)\([0-9.%,\s/deg-]+\)")
 # Linhas que dizem a linguagem de um trecho com mais de uma linha; o trecho
@@ -459,6 +474,9 @@ def code_language(s):
     for name, pattern in STRONG_MARKS:
         if pattern.search(s):
             return name
+    # Uma linha muito longa não é código de ninguém, e os padrões por linha
+    # custariam o quadrado do tamanho dela.
+    lines = [line for line in lines if len(line) <= 1000]
     if len(lines) < 2:
         return None
     best, score = None, 1
@@ -621,6 +639,9 @@ def store_item(conf, text, formats=None, now=None):
         # gravação veem o mesmo banco, com outro gravador ao lado.
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
+        if (row is None or formats) and not fits(db, conf, size, *(row or ())):
+            db.rollback()
+            return None
         if row is None:
             item_id = db.execute("""INSERT INTO items (hash, text, kind, detail, created, used, size)
                                     VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -636,11 +657,6 @@ def store_item(conf, text, formats=None, now=None):
         db.executemany("INSERT INTO formats (item, mime, data) VALUES (?, ?, ?)",
                        [(item_id, mime, data) for mime, data in formats.items()])
         prune(db, conf, now)
-        # Maior que o espaço do histórico: o prune o tirou e, com ele, os
-        # mais antigos; nada disso fica.
-        if db.execute("SELECT 1 FROM items WHERE id = ?", (item_id,)).fetchone() is None:
-            db.rollback()
-            return None
         db.commit()
     finally:
         db.close()
@@ -725,6 +741,10 @@ def replace_text(conf, it, text, as_new):
         old = db.execute("SELECT favorite, pinned, label, created FROM items WHERE id = ? AND hash = ?",
                          (it.id, it.key)).fetchone()
         same = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
+        replaced = () if as_new or old is None else (it.id,)
+        if not fits(db, conf, size, *(same or ()), *replaced):
+            db.rollback()
+            raise NoRoom(text)
         if same is not None:
             target = same[0]
             db.execute("UPDATE items SET used = ? WHERE id = ?", (now, target))
@@ -739,9 +759,6 @@ def replace_text(conf, it, text, as_new):
                           WHERE id = ?""", (favorite, pinned, label, created, target))
             db.execute("DELETE FROM items WHERE id = ?", (it.id,))
         prune(db, conf, now)
-        if db.execute("SELECT 1 FROM items WHERE id = ?", (target,)).fetchone() is None:
-            db.rollback()
-            raise NoRoom(text)
         db.commit()
     finally:
         db.close()

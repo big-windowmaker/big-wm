@@ -305,7 +305,7 @@ def scenario():
         activate(menus[-1], "QR code...")
         check(seen == [("View item", True), ("QR code", True)], f"View and QR code show a picture: {seen}")
     else:
-        labels = [item.get_label() for item in menus[-1].get_children()]
+        labels = menu_labels(menus[-1])
         check(seen == [("View item", True)] and "QR code..." not in labels,
               f"View shows a picture and no QR code without qrencode: {seen} {labels}")
     saved = Gio.File.new_for_path(tmp + "/saved.png")

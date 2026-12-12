@@ -7,8 +7,9 @@
 #
 #   big-wm-launch ID [ARQUIVO...]
 #
-# Uma linha por abertura, a mais nova no fim; o big-wm-appmenu --recent tira
-# os repetidos e encurta o arquivo. O append de uma linha curta é atômico.
+# Uma linha por abertura, a mais nova no fim; o big-wm-appmenu --recent
+# encurta o arquivo e mantém os repetidos, a conta dos Mais usados. O append
+# de uma linha curta é atômico.
 
 set -u
 [ $# -ge 1 ] || {

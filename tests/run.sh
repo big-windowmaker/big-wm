@@ -2310,11 +2310,29 @@ try:
 except cb.NoRoom:
     pass
 assert any(i.text == "novo" for i in cb.items(conf)), "edição que não coube apagou o original"
+# Favoritos não saem para abrir espaço: a edição de um favorito precisa
+# caber ao lado dos outros favoritos, ou o prune esvaziaria o histórico.
+cb.store(conf, "x" * 300000)
+big = next(i for i in cb.items(conf) if i.text == "x" * 300000)
+cb.update_item(conf, big, favorite=1)
+cb.update_item(conf, fresh, favorite=1)
+fav = next(i for i in cb.items(conf) if i.id == fresh.id)
+before = sorted((i.text[:8], i.favorite) for i in cb.items(conf))
+try:
+    cb.replace_text(conf, fav, "y" * 900000, as_new=False)
+    raise AssertionError("favorito editado além do espaço foi aceito")
+except cb.NoRoom:
+    pass
+assert sorted((i.text[:8], i.favorite) for i in cb.items(conf)) == before, "favorito que não coube mexeu no histórico"
+cb.replace_text(conf, fav, "y" * 500000, as_new=False)
+assert [i.favorite for i in cb.items(conf) if i.text == "y" * 500000] == [1], "favorito editado perdeu a estrela"
 assert cb.classify("http://[example.com") == ("text", ""), "link que o urlsplit recusa"
-assert cb.classify("[" * 5000 + "]" * 5000)[0] in ("code", "text"), "JSON fundo demais"
+assert cb.classify("[" * 200000 + "]" * 200000) == ("text", ""), "JSON fundo demais"
 start = time.monotonic()
-cb.classify("rgb(" + " " * 100000)
-assert time.monotonic() - start < 2, "cor sem fechar demora"
+cb.classify("rgb(" + " " * 100000 + "x")
+cb.classify("mailto:" + "@" * 100000 + "<")
+cb.classify("def f(" + ")->" * 30000 + "\nimport os\n")
+assert time.monotonic() - start < 2, "cor, mailto ou linha de código sem fechar demora"
 start = time.monotonic()
 assert cb.wl_paste("text/plain", 1024) is None, "entrega parada no meio virou item"
 assert time.monotonic() - start < 8, "entrega parada no meio segurou o histórico"
@@ -2689,10 +2707,29 @@ want = ["Recentes",
         ["Parar de lembrar itens recentes", "EXEC", "big-wm-appmenu --recent-remember off"]]
 sys.exit(0 if got == want else f"{got}")
 PY
+# Mais usados: mais aberturas primeiro; no empate, o aberto por último; o
+# desinstalado fica de fora mesmo aberto mais vezes.
+printf '%s\n' calc web web calc conf conf conf removido removido >"$rec/state/big-wm/recent-apps"
+recenv python3 -I session/bin/big-wm-appmenu --recent >"$apps/recent.plist"
+python3 -I -B - "$apps/recent.plist" <<'PY' || fail "big-wm-appmenu --recent: ordem dos Mais usados"
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("plist", "session/lib/big-wm-plist")
+plist = module_from_spec(spec_from_loader("plist", loader))
+loader.exec_module(plist)
+got = plist.loads(open(sys.argv[1], encoding="utf-8").read())
+used = next(m for m in got[1:] if m[0] == "Mais usados")
+names = [entry[0] for entry in used[1:]]
+sys.exit(0 if names == ["Ajustes", "Calculadora", "WhatsApp"] else f"{names}")
+PY
 # Passadas 400 aberturas, o arquivo fica com as 200 últimas, a conta dos Mais usados.
-for _ in $(seq 401); do echo calc; done >"$rec/state/big-wm/recent-apps"
+for i in $(seq 401); do echo "app$i"; done >"$rec/state/big-wm/recent-apps"
 recenv python3 -I session/bin/big-wm-appmenu --recent >/dev/null
-[ "$(wc -l <"$rec/state/big-wm/recent-apps")" = 200 ] || fail "big-wm-appmenu --recent: recent-apps não encurtou para 200 linhas"
+[ "$(wc -l <"$rec/state/big-wm/recent-apps")" = 200 ] &&
+	[ "$(head -n1 "$rec/state/big-wm/recent-apps")" = app202 ] &&
+	[ "$(tail -n1 "$rec/state/big-wm/recent-apps")" = app401 ] ||
+	fail "big-wm-appmenu --recent: recent-apps não ficou com as 200 últimas aberturas"
 recenv python3 -I session/bin/big-wm-appmenu --recent-remember off
 recenv session/bin/big-wm-launch outro
 [ "$(stat -c %a "$rec/cfg/big-wm/recent.conf" "$rec/state/big-wm/recent-apps" | tr '\n' ' ')" = "600 600 " ] ||
