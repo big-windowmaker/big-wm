@@ -408,7 +408,9 @@ Recentes, no menu raiz depois de Área de transferência, lista os aplicativos
 abertos pelo menu e pelo Buscar aplicativos (guardados pelo `big-wm-launch`
 em `~/.local/state/big-wm/recent-apps`, só para o usuário) e os arquivos e pastas do
 `recently-used.xbel` do GTK: só os locais que ainda existem e nunca os
-privados. O menu é refeito a cada abertura e tem a opção de deixar de lembrar.
+privados. Mais usados traz os aplicativos abertos mais de uma vez nas últimas
+200 aberturas, do mais aberto ao menos. O menu é refeito a cada abertura e tem
+a opção de deixar de lembrar.
 
 ### Mais ferramentas da sessão
 
@@ -540,7 +542,7 @@ local e tira IPs e números de série do "Relatar problema". A 1.3.0
 geral, abas e áreas de trabalho dinâmicas) e mostra no bloqueio do X11 o aviso
 de conta bloqueada por tentativas erradas. Também troca o `wmclock` pelo
 Relógio e Calendário (`big-wm-clock-calendar`) no Dock das duas sessões,
-põe o menu Recentes (aplicativos, arquivos e pastas usados) no menu raiz e
+põe o menu Recentes (aplicativos recentes, arquivos e pastas, mais usados) no menu raiz e
 deixa a área de transferência guardar imagens, arquivos e HTML, com modo
 privado e edição.
 

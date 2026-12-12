@@ -63,9 +63,9 @@ mudam no WPrefs (menu **Configurações**).
 
 ## Menu Recentes e área de transferência
 
-- **Recentes,** no menu raiz, lista os aplicativos abertos pelo menu e os
-  arquivos e pastas usados por último. O mesmo submenu limpa a lista ou deixa
-  de lembrar.
+- **Recentes,** no menu raiz, lista os aplicativos abertos pelo menu, os
+  arquivos e pastas usados por último e os aplicativos mais usados. O mesmo
+  submenu limpa a lista ou deixa de lembrar.
 - **Super+V** abre o histórico do que foi copiado: textos, imagens, listas de
   arquivos e trechos com formatação. Dá para buscar, marcar favoritos, fixar
   no topo, dar etiquetas, editar um texto, ver uma imagem e gerar o código QR.
