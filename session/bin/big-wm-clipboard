@@ -393,7 +393,7 @@ def get_last_copy():
 
 
 # Um programa que começa a entregar uma cópia e para, sem fechar, não segura
-# o histórico: este prazo vale para cada leitura inteira.
+# o histórico: este prazo vale para a cópia toda (a entrada e cada formato).
 TRANSFER_SECONDS = 5
 
 
@@ -788,8 +788,11 @@ def replace_text(conf, it, text, as_new):
             db.rollback()
             return None
         same = db.execute("SELECT id, size FROM items WHERE hash = ?", (key,)).fetchone()
-        replaced = () if as_new else (it.id,)
-        if not fits(db, conf, same[1] if same else size, *(same[:1] if same else ()), *replaced):
+        others, charged = ([] if as_new else [it.id]), size
+        if same is not None:
+            others.append(same[0])
+            charged = same[1]       # a junção fica com os formatos dele
+        if not fits(db, conf, charged, *others):
             db.rollback()
             raise NoRoom(text)
         if same is not None:
@@ -950,15 +953,14 @@ def copy_to_clipboard(data, mime=None):
     return False
 
 
-def wl_paste(mime, max_bytes):
+def wl_paste(mime, max_bytes, deadline):
     """O conteúdo do tipo mime da área de transferência do Wayland, ou None
-    (não há, ou passa de max_bytes)."""
+    (não há, passa de max_bytes ou não veio até deadline, de time.monotonic)."""
     try:
         proc = subprocess.Popen(["wl-paste", "--no-newline", "--type", mime], stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL)
     except OSError:
         return None
-    deadline = time.monotonic() + TRANSFER_SECONDS
     try:
         data = read_pipe(proc.stdout.fileno(), max_bytes, deadline)
     finally:
@@ -1023,7 +1025,8 @@ def cmd_store(conf):
     max_text = number(conf, "max_kib", 1, 16384) * 1024
     # A entrada inteira antes de tudo: no --watch ela é o pipe da cópia, e o
     # aplicativo que copiou pode parar no meio sem fechar.
-    piped = read_pipe(sys.stdin.fileno(), max_text, time.monotonic() + TRANSFER_SECONDS, drain=True)
+    deadline = time.monotonic() + TRANSFER_SECONDS
+    piped = read_pipe(sys.stdin.fileno(), max_text, deadline, drain=True)
     if watching and state in ("nil", "clear"):
         give_back_last(conf)
         return 0
@@ -1042,7 +1045,7 @@ def cmd_store(conf):
     rich = any(mime.startswith("text/") and not is_text_type(mime) for mime in types)
     pasted = []                         # (tipo, bytes, limite) lidos pelo wl-paste
     if plain and (rich or wanted_formats(types, True)):
-        data = wl_paste(plain, max_text)
+        data = wl_paste(plain, max_text, deadline)
         text = decode_text(data, max_text)
         if data is not None:
             pasted.append((plain, data, max_text))
@@ -1053,7 +1056,7 @@ def cmd_store(conf):
     complete = True
     for mime in wanted_formats(types, text is not None):
         limit = number(conf, "image_mib", 1, 1024) * 1024 * 1024 if mime.startswith("image/") else max_text
-        data = wl_paste(mime, limit)
+        data = wl_paste(mime, limit, deadline)
         if data is None:
             complete = False            # oferecido e não veio: o item guardado fica como está
         else:
@@ -1062,11 +1065,14 @@ def cmd_store(conf):
     # Cada wl-paste lê a cópia de agora: outra no meio (uma senha, com a
     # marca, ou outro texto com os mesmos tipos) misturaria as duas. Tipos
     # iguais e a primeira leitura igual de novo no fim dizem que não houve.
+    # Descartada, ela também não volta quando o aplicativo fechar.
     if watching and wl_types() != types:
+        set_last_copy(None)
         return 0
     if watching and len(pasted) > 1:
         mime, data, limit = pasted[0]
-        if wl_paste(mime, limit) != data:
+        if wl_paste(mime, limit, deadline) != data:
+            set_last_copy(None)
             return 0
     key = store_item(conf, text, formats, complete=complete)
     if watching:
@@ -1092,11 +1098,14 @@ def cmd_capture(conf):
     if not Gtk.init_check(None)[0]:
         return 1
     clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-    # A hora em que o dono pegou a seleção (ICCCM): outra cópia no meio das
-    # leituras, mesmo com os mesmos tipos, a muda.
-    timestamp = Gdk.Atom.intern("TIMESTAMP", False)
-    owned = clipboard.wait_for_contents(timestamp)
-    owned = owned.get_data() if owned is not None else None
+
+    def owned_since():
+        """A hora em que o dono pegou a seleção (ICCCM): outra cópia no meio
+        das leituras, mesmo com os mesmos tipos, a muda."""
+        selection = clipboard.wait_for_contents(Gdk.Atom.intern("TIMESTAMP", False))
+        return selection.get_data() if selection is not None else None
+
+    owned = owned_since()
     ok, atoms = clipboard.wait_for_targets()
     types = [atom.name() for atom in atoms] if ok and atoms else []
     if not types or SENSITIVE_HINT in types:
@@ -1117,8 +1126,7 @@ def cmd_capture(conf):
             complete = False            # como no cmd_store
     ok, atoms = clipboard.wait_for_targets()
     now = [atom.name() for atom in atoms] if ok and atoms else []
-    after = clipboard.wait_for_contents(timestamp)
-    if now != types or (after.get_data() if after is not None else None) != owned:
+    if now != types or owned_since() != owned:
         return 0                        # outra cópia no meio (como no cmd_store)
     if formats:
         store_item(conf, text, formats, complete=complete)

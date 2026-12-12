@@ -2339,7 +2339,7 @@ cb.classify("def f(" + ")->" * 30000 + "\nimport os\n")
 assert time.monotonic() - start < 2, "cor, mailto ou linha de código sem fechar demora"
 stalled = os.path.join(os.path.dirname(os.environ["XDG_RUNTIME_DIR"]), "stalled")
 start = time.monotonic()
-assert cb.wl_paste("text/plain", 1024) is None, "entrega parada no meio virou item"
+assert cb.wl_paste("text/plain", 1024, start + cb.TRANSFER_SECONDS) is None, "entrega parada no meio virou item"
 took = time.monotonic() - start
 assert os.path.exists(stalled), "o wl-paste falso não começou a entregar: o caso não foi exercitado"
 assert cb.TRANSFER_SECONDS - 0.5 < took < 8, f"entrega parada no meio: {took:.1f} s"
@@ -2420,8 +2420,8 @@ with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
     f.write(f"""#!/bin/sh
 case "$1" in
 --list-types) printf 'text/html\\ntext/plain;charset=utf-8\\n' ;;
-*) [ "$3" = text/html ] && {{ printf '<b>B</b>'; exit; }}
-   [ -e {fake}/read ] && [ -e {fake}/changes ] && {{ printf B; exit; }}
+*) [ -e {fake}/read ] && [ -e {fake}/changes ] && {{ [ "$3" = text/html ] && printf '<b>B</b>' || printf B; exit; }}
+   [ "$3" = text/html ] && {{ printf '<b>A</b>'; exit; }}
    : >{fake}/read; printf A ;;
 esac
 """)
@@ -2437,8 +2437,27 @@ for changes, want in ((True, []), (False, ["A"])):
     os.close(w)
     sys.stdin = os.fdopen(r, "rb")
     cb.cmd_store(conf)
-    got = [i.text for i in cb.items(conf) if i.text in ("A", "B")]
-    assert got == want, f"cópia que mudou no meio das leituras ({changes}): {got}"
+    got = [(i.text, cb.format_data(conf, i)) for i in cb.items(conf) if i.text in ("A", "B")]
+    assert got == [(text, {"text/html": b"<b>A</b>"}) for text in want], \
+        f"cópia que mudou no meio das leituras ({changes}): {got}"
+# Um aplicativo que entrega um pedaço de cada formato e para: o prazo é um
+# só para a cópia toda, não um por formato.
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write("""#!/bin/sh
+case "$1" in
+--list-types) printf 'text/html\\ntext/plain;charset=utf-8\\ntext/uri-list\\n' ;;
+*) printf p; exec sleep 30 ;;
+esac
+""")
+r, w = os.pipe()
+os.write(w, b"p")
+sys.stdin = os.fdopen(r, "rb")
+cb.TRANSFER_SECONDS = 1
+start = time.monotonic()
+cb.cmd_store(conf)
+took = time.monotonic() - start
+os.close(w)
+assert 0.9 < took < 2.5, f"cópia parada em cada formato segurou o --store por {took:.1f} s"
 PY
 ); then
 	fail "big-wm-clipboard (módulo): $out"
