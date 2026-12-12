@@ -92,8 +92,9 @@ package_big-wm-session() {
 		# no hotplug (repositório e pacote próprios: big-wm-display-resolution)
 		'big-wm-display-resolution'
 		# 0.3.1: mosaico confiável em vários monitores, dockapp com o modo;
-		# 0.5.0: Rolagem, memória por modo e Ctrl+Alt (atalhos Super+Shift+R...)
-		'wmake-zones>=0.5.0'
+		# 0.5.0: Rolagem, memória por modo e Ctrl+Alt (atalhos Super+Shift+R...);
+		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri
+		'wmake-zones>=0.6.0'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt)
 		'windowmaker>=0.96.0.r130.g558e67f-13'
@@ -121,8 +122,9 @@ package_big-wm-session() {
 		# (16: modo privado no menu; imagem, arquivos e HTML do X11)
 		'xsel' 'wmcliphist>=20260412-16'
 		# big-wm-appmenu e as preferências da tela de bloqueio (Python, GTK 3);
-		# GdkPixbuf e Pango pelo gi (appmenu, lock-settings, launcher, clipboard)
-		'python' 'python-gobject' 'python-cairo' 'gdk-pixbuf2' 'pango'
+		# GdkPixbuf e Pango pelo gi (appmenu, lock-settings, launcher, clipboard;
+		# 2.44: o glycin decodifica as imagens copiadas isolado e com limite)
+		'python' 'python-gobject' 'python-cairo' 'gdk-pixbuf2>=2.44' 'pango'
 		# big-wm-clipboard: o histórico é um banco SQLite (módulo sqlite3)
 		'sqlite'
 		# startbigwm: xrdb -merge dos recursos do XTerm e do ~/.Xresources

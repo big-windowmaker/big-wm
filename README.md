@@ -384,11 +384,12 @@ Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 `~/.local/share/big-wm/clipboard.db` (permissão 0600), com busca sem acento e
 sem maiúscula, favoritos, limite de itens, retenção em dias, tamanho máximo,
 pausa e a opção de não manter o histórico depois de reiniciar (o banco vai
-para `$XDG_RUNTIME_DIR`). Cada cópia guarda todos os formatos que oferece ao
-lado do texto (imagens com miniatura, listas de arquivos, HTML) e os devolve
-como vieram. A janela ordena por coluna, filtra por tipo, fixa itens, dá
-rótulos, edita o texto (com desfazer), mostra a imagem, gera o código QR e
-salva a imagem; o modo privado para toda a gravação até ser desligado. Não
+para `$XDG_RUNTIME_DIR`). Ao lado do texto, cada cópia guarda a lista de
+arquivos e o HTML que oferece, e uma imagem (com miniatura) quando não traz
+texto, e os devolve como vieram. A janela ordena por coluna, filtra por tipo,
+fixa itens, dá etiquetas, edita o texto (com desfazer), mostra a imagem, gera
+o código QR e salva a imagem; o modo privado interrompe toda a gravação até
+ser desligado. Não
 grava conteúdo marcado como senha pelo gerenciador de senhas nem grande
 demais. No X11 quem grava é o
 dockapp `wmcliphist` (dependência do `big-wm-session`, no Dock por padrão);
@@ -582,13 +583,13 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 
 | Função | Pacotes |
 |---|---|
-| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.5.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
+| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.6.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
 | Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
 | Notificações, polkit e bandeja | `dunst` `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
 | Bloqueio | `big-wm-lockscreen` `xsecurelock` `xss-lock` `i3lock` (reserva) |
 | Captura de tela, Ctrl+Alt+Esc e área de transferência | `scrot` `xorg-xkill` `xsel` `sqlite` |
-| Scripts Python | `python` `python-gobject` `python-cairo` `gtk3` `gdk-pixbuf2` `pango` `libx11` |
+| Scripts Python | `python` `python-gobject` `python-cairo` `gtk3` `gdk-pixbuf2>=2.44` `pango` `libx11` |
 | Modo claro/escuro e aparência NeXTSTEP | `glib2` `gtk-nocsd` `kvantum` `qtstep-kvantum` `onestepback-gtk-theme` `retrothemes-firefox` |
 | Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
 | Som e fontes dos dockapps | `alsa-lib` `alsa-utils` `xorg-fonts-misc` `xorg-mkfontscale` |
@@ -598,6 +599,8 @@ Opcionais: `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
 `network-manager-applet`, `blueman`, `wireplumber`,
 `bigsound`, `fastfetch`, `wdm`,
 `lightdm-slick-greeter`, `xorg-xwininfo`, `big-video-player`, `bigcam`,
+`qrencode` (código QR da Área de transferência), `gtksourceview4` (cores de
+sintaxe ao editar um item), `xdotool` (Ctrl+Enter cola o item no X11),
 `python-pyqt5` (HPLIP), `scrcpy`, `uxplay`, `avahi`, os programas do menu
 **Configurações** (`pavucontrol`, `nm-connection-editor`,
 `system-config-printer`, `cups`, `biglinux-driver-manager`, `pamac-gtk`,
@@ -609,7 +612,7 @@ e os 27 dockapps do menu **Configurações > Dockapps** (`wmcalclock`,
 
 | Função | Pacotes |
 |---|---|
-| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-17` `xorg-xwayland` `bash` |
+| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-19` `xorg-xwayland` `bash` |
 | Papel de parede, bloqueio e inatividade | `swaybg` `gtklock` (5 ou mais novo: o módulo do teclado é da versão 5) `swaylock` (reserva) `swayidle` |
 | Portal, captura de tela e área de transferência | `xdg-desktop-portal-wlr` `grim` `slurp` `wl-clipboard` |
 | Bandeja e Sobre (Python); Spectacle (`big-wm-kwin-screenshot`, em C, GIO) | `python` `python-gobject` `python-cairo` `gtk3` `gtk-layer-shell` `libdbusmenu-gtk3` `glib2` `gdk-pixbuf2` `pango` |
@@ -649,11 +652,12 @@ Todos ficam em `/usr/bin` e servem às duas sessões, salvo quando indicado.
 | `big-wm-screenshot full\|window\|area` | Captura de tela em *Imagens/Capturas de tela*, com notificação |
 | `big-wm-lock` | Bloqueia a tela (xsecurelock no X11, gtklock no Wayland; i3lock e swaylock de reserva) |
 | `big-wm-lock-settings` | Configurações > Tela de bloqueio, com prévia |
-| `big-wm-clipboard` | Histórico da área de transferência (Super+V); `--clear`, `--dump`, `--watch` (Wayland) |
+| `big-wm-clipboard` | Histórico da área de transferência (Super+V); `--clear`, `--dump`, `--private on\|off\|toggle\|status`, `--watch` (Wayland) |
 | `big-wm-launcher apps\|run` | Buscar aplicativos e Executar |
 | `big-wm-open browser\|files\|terminal\|apps\|run\|music\|clipboard\|taskmanager` | Abre o aplicativo padrão do usuário para cada função |
 | `big-wm-kill` | Força o fechamento de um aplicativo travado (Ctrl+Alt+Esc) |
-| `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--icon-themes`, `--wallpapers`) |
+| `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--icon-themes`, `--wallpapers`) e o Recentes (`--recent`, `--recent-clear`, `--recent-remember on\|off`) |
+| `big-wm-launch ID [ARQUIVO...]` | Abre um aplicativo pelo `.desktop` e o guarda em Recentes |
 | `big-wm-session-ctl start\|stop` | Liga e desliga a integração da sessão com o systemd `--user` |
 | `big-wm-doctor [--json] [--repair]` | Diagnóstico da instalação e da sessão |
 | `big-wm-doctor --report [--print]` | Relatório para uma issue, sem dados pessoais, salvo em `~/.cache/big-wm/relatorios/` (`--print`: no terminal, sem janela) |
