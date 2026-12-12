@@ -126,6 +126,27 @@ class Clock(Base):
         self.assertEqual(got["Removed"], ["big-wm-clock-calendar"])
         self.assertEqual(got["Dock"], ["big-wm-tray"])
 
+    def test_wayland_undo_never_migrated(self):
+        """Guards: persisted data: --undo from X11 also keeps the new clock off a Wayland Dock that still has wmclock."""
+        dockapps = os.path.join(self.config, "wlmaker", "Dockapps.plist")
+        self.write(dockapps, '{\n  Dock = ("big-wm-tray", wmclock);\n}\n')
+        self.run_clock("--undo")
+        self.run_clock("wayland")
+        got = lists(self.read(dockapps))
+        self.assertEqual(got["Dock"], ["big-wm-tray", "wmclock"])
+        self.assertEqual(got["Removed"], ["big-wm-clock-calendar"])
+
+    def test_wayland_own_list_keeps_its_clock(self):
+        """Guards: persisted data: a handwritten dockapps list keeps the wmclock place it runs."""
+        os.makedirs(os.path.join(self.config, "big-wm"), exist_ok=True)
+        self.write(os.path.join(self.config, "big-wm", "dockapps"), "big-wm-tray\nbig-wm-clock  # relógio\n")
+        dockapps = os.path.join(self.config, "wlmaker", "Dockapps.plist")
+        text = '{\n  Dock = ("big-wm-tray", wmclock);\n}\n'
+        self.write(dockapps, text)
+        self.run_clock("wayland")
+        self.assertEqual(self.read(dockapps), text)
+        self.assertTrue(os.path.exists(self.mark("wayland")))
+
     def test_wayland_undo_without_dockapps(self):
         self.run_clock("--undo")
         self.run_clock("wayland")

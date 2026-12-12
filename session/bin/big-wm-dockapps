@@ -161,7 +161,7 @@ for line in "${state[@]}"; do
 	# escolheu para a função.
 	for app in "${apps[@]}"; do
 		p=$(program_of "${app%% *}")
-		grep -qxF -- "$p" <<<"$removed" && continue
+		case $'\n'$removed$'\n' in *$'\n'"$p"$'\n'*) continue ;; esac
 		[ "$p" = "$name" ] && known=1
 		case $x11_programs in *" $p "*)
 			for s in "${same[@]}"; do [ "$p" = "$s" ] && known=1; done ;;
@@ -278,7 +278,7 @@ for app in "${apps[@]}"; do
 		logger -t big-wm-dockapps -- "$list: \"$app\" não inicia: o # de um comentário pede um espaço antes" 2>/dev/null
 		continue
 	fi
-	grep -qxF -- "$program" <<<"$removed" && continue
+	case $'\n'$removed$'\n' in *$'\n'"$program"$'\n'*) continue ;; esac
 	command -v "$name" >/dev/null || continue
 	if running_here "$program"; then
 		logger -t big-wm-dockapps -- "$program já está aberto nesta sessão" 2>/dev/null

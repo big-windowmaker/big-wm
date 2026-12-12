@@ -76,6 +76,9 @@ def x11(state, undo):
             text = f.read()
     except FileNotFoundError:
         text = None                     # conta nova: o padrão já vem assim
+    except (OSError, UnicodeDecodeError) as e:
+        da.log(f"{state} ilegível ({e}): fica como está")     # sem marca: tenta de novo
+        return 0
     if text is not None:
         old, new = (CLOCK, WMCLOCK) if undo else (WMCLOCK, CLOCK)
         out = x11_layout(text, old, new)
@@ -93,10 +96,15 @@ def wayland_layout(doc, old, new, undo):
     doc = copy.deepcopy(doc)
     removed = doc.get("Removed") if isinstance(doc.get("Removed"), list) else []
     placed = {k: v for k, v in doc.items() if isinstance(v, list) and k != "Removed"}
-    if any(new in v for v in placed.values()):
-        return None
     if undo and old in removed:
         return None                     # tirado pelo usuário: sem relógio
+    if any(new in v for v in placed.values()):
+        if not undo:
+            return None
+        # A volta numa conta que o Wayland nunca migrou: o wmclock já está
+        # posto, e o Relógio e Calendário, só por ser o padrão, ficaria junto.
+        doc.setdefault("Removed", []).append(old)
+        return doc
     after = doc.get("AfterLaunchers") if isinstance(doc.get("AfterLaunchers"), dict) else {}
     changed = False
     for key, items in placed.items():
@@ -144,21 +152,44 @@ def state_plist_layout(text, old, new):
     return da.dumps(doc) + "\n"
 
 
+def own_list_runs(program):
+    """Sem ~/.config/big-wm/dockapps, o padrão (que tem o program); com
+    ela, se alguma linha o roda."""
+    try:
+        with open(os.path.join(da.CONFIG, "big-wm", "dockapps"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return True
+    for line in lines:
+        words = line.split("#", 1)[0].split()
+        if words and os.path.basename(words[0]) == program:
+            return True
+    return False
+
+
 def wayland(undo):
     if not undo and os.path.exists(da.mark(MARKS["wayland"])):
         return 0
     old, new = (W_CLOCK, W_WMCLOCK) if undo else (W_WMCLOCK, W_CLOCK)
+    if not undo and not own_list_runs(W_CLOCK):
+        # A lista escrita à mão manda no que o big-wm-dockapps inicia: o
+        # lugar guardado fica com o relógio que ela roda.
+        da.set_mark(MARKS["wayland"])
+        return 0
     wl = os.path.join(da.CONFIG, "wlmaker")
     state = os.path.join(wl, "State.plist")
     try:
         with open(state, encoding="utf-8") as f:
             text = f.read()
-        out = state_plist_layout(text, old, new)
-        if out is not None:
-            da.write_atomic(state, out)
-            da.log(f"State.plist do wlmaker: {old} trocado por {new} no Dock.Dockapps")
     except FileNotFoundError:
-        pass
+        text = None
+    except (OSError, UnicodeDecodeError) as e:
+        da.log(f"{state} ilegível ({e}): fica como está")     # sem marca: tenta de novo
+        return 0
+    out = state_plist_layout(text, old, new) if text is not None else None
+    if out is not None:
+        da.write_atomic(state, out)
+        da.log(f"State.plist do wlmaker: {old} trocado por {new} no Dock.Dockapps")
     dockapps = os.path.join(wl, "Dockapps.plist")
     try:
         with open(dockapps, encoding="utf-8") as f:
