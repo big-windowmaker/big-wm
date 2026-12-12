@@ -485,8 +485,10 @@ def render_wallpapers(action):
 RECENT_APPS = 10
 RECENT_FILES = 15
 # Arquivos recentes conferidos no disco (os que sumiram saem): um teto, para
-# o menu abrir na hora mesmo com montagens lentas.
+# o menu abrir na hora. Os de montagens de rede ou FUSE não são conferidos:
+# um servidor que não responde travaria o menu, e no X11 o Window Maker.
 RECENT_CHECKS = 60
+NETWORK_FS = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "afs", "ceph", "glusterfs"}
 # O big-wm-launch só acrescenta linhas; passado disto, o arquivo encurta.
 RECENT_LINES = 200
 XBEL_NS = "{http://www.freedesktop.org/standards/desktop-bookmarks}"
@@ -585,16 +587,35 @@ def recent_files():
         when = max(bookmark.get(k, "") for k in ("added", "modified", "visited"))
         entries.append((when, uri))
     entries.sort(reverse=True)
+    remote = remote_mounts()
     found, seen = [], set()
     for _when, uri in entries[:RECENT_CHECKS]:
         path = urllib.parse.unquote(urllib.parse.urlsplit(uri).path)
-        if path in seen or not os.path.exists(path):
+        if path in seen:
+            continue
+        if not any(path.startswith(m) for m in remote) and not os.path.exists(path):
             continue
         seen.add(path)
         found.append((path, uri))
         if len(found) == RECENT_FILES:
             break
     return found
+
+
+def remote_mounts():
+    """Pontos de montagem de rede e FUSE, cada um terminado em /."""
+    mounts = []
+    try:
+        with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                fields = line.split()
+                if len(fields) > 2 and (fields[2] in NETWORK_FS or fields[2].startswith("fuse.")):
+                    # /proc/mounts escreve espaço, tab e barra invertida em octal.
+                    point = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), fields[1])
+                    mounts.append(point.rstrip("/") + "/")
+    except OSError:
+        pass
+    return mounts
 
 
 def file_labels(paths):
@@ -609,7 +630,7 @@ def file_labels(paths):
 
 
 def render_recent(lang_keys, action):
-    """Recentes: Aplicativos Recentes, Arquivos e Pastas, limpar e lembrar."""
+    """Recentes: Aplicativos recentes, Arquivos e pastas, limpar e lembrar."""
     def item(label, command, indent="  "):
         return f"{indent}({quote(label)}, {action}, {quote(menu_command(command, action))})"
 

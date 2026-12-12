@@ -2613,10 +2613,10 @@ loader.exec_module(plist)
 rec = sys.argv[2]
 got = plist.loads(open(sys.argv[1], encoding="utf-8").read())
 want = ["Recentes",
-        ["Aplicativos Recentes",
+        ["Aplicativos recentes",
          ["Calculadora", "EXEC", "big-wm-launch calc"],
          ["Telegram", "EXEC", "big-wm-launch org.telegram.desktop.desktop"]],
-        ["Arquivos e Pastas",
+        ["Arquivos e pastas",
          ["nota.txt (a)", "EXEC", f"gio open file://{rec}/files/a/nota.txt"],
          ["com espaço.txt", "EXEC", f"gio open file://{rec}/files/a/com\\%20espa\\%C3\\%A7o.txt"],
          ["nota.txt (b)", "EXEC", f"gio open file://{rec}/files/b/nota.txt"]],

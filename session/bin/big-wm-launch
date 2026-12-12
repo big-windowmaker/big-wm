@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Abre um aplicativo pelo ID do .desktop (gtk-launch) e o guarda em
-# Recentes > Aplicativos Recentes do menu raiz, a não ser que o usuário
+# Recentes > Aplicativos recentes do menu raiz, a não ser que o usuário
 # tenha desligado os recentes (big-wm-appmenu --recent-remember off).
 #
 #   big-wm-launch ID [ARQUIVO...]
