@@ -57,6 +57,7 @@ import hashlib
 import json
 import os
 import re
+import selectors
 import signal
 import sqlite3
 import subprocess
@@ -175,20 +176,22 @@ def set_private(on):
     path = runtime_path("clipboard-private")
     if path is None:
         return False
-    if on:
-        old = os.umask(0o077)
-        try:
+    old = os.umask(0o077)
+    try:
+        if on:
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             with open(path, "a", encoding="utf-8"):
                 pass
-        finally:
-            os.umask(old)
-    else:
-        try:
+        else:
             os.unlink(path)
-        except FileNotFoundError:
-            pass
-    return True
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        print(f"big-wm-clipboard: modo privado não mudou: {e}", file=sys.stderr)
+        return False
+    finally:
+        os.umask(old)
+    return private_on() == on
 
 
 def capturing(conf):
@@ -413,7 +416,7 @@ def read_input(conf):
 # ------------------------------------------------------------------ content
 LINK_RE = re.compile(r"(?:https?|ftp)://[^\s<>\"]+|mailto:[^\s<>\"]+@[^\s<>\"]+")
 COLOR_RE = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
-                      r"|(?:rgba?|hsla?)\(\s*[0-9.%,\s/deg-]+\)")
+                      r"|(?:rgba?|hsla?)\([0-9.%,\s/deg-]+\)")
 # Linhas que dizem a linguagem de um trecho com mais de uma linha; o trecho
 # é código quando duas linhas (ou uma marca forte) concordam.
 CODE_LINES = (
@@ -441,7 +444,7 @@ def code_language(s):
         try:
             json.loads(s)
             return "JSON"
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     head = s[:400].lower()
     if s.startswith("<") and s.endswith(">"):
@@ -478,7 +481,10 @@ def classify(text):
         return "text", ""
     if "\n" not in s:
         if LINK_RE.fullmatch(s):
-            return "link", urllib.parse.urlsplit(s).hostname or ""
+            try:
+                return "link", urllib.parse.urlsplit(s).hostname or ""
+            except ValueError:
+                return "text", ""
         if COLOR_RE.fullmatch(s):
             return "color", s
     language = code_language(s)
@@ -630,6 +636,11 @@ def store_item(conf, text, formats=None, now=None):
         db.executemany("INSERT INTO formats (item, mime, data) VALUES (?, ?, ?)",
                        [(item_id, mime, data) for mime, data in formats.items()])
         prune(db, conf, now)
+        # Maior que o espaço do histórico: o prune o tirou e, com ele, os
+        # mais antigos; nada disso fica.
+        if db.execute("SELECT 1 FROM items WHERE id = ?", (item_id,)).fetchone() is None:
+            db.rollback()
+            return None
         db.commit()
     finally:
         db.close()
@@ -665,36 +676,43 @@ def delete(conf, text):
     db.close()
 
 
-ITEM_UPDATES = {"favorite": "UPDATE items SET favorite = ? WHERE id = ?",
-                "pinned": "UPDATE items SET pinned = ? WHERE id = ?",
-                "label": "UPDATE items SET label = ? WHERE id = ?",
-                "used": "UPDATE items SET used = ? WHERE id = ?"}
+# Pelo id e pela chave: o SQLite reusa o id do último item apagado, e um
+# menu aberto antes disso não pode mexer no item novo.
+ITEM_UPDATES = {"favorite": "UPDATE items SET favorite = ? WHERE id = ? AND hash = ?",
+                "pinned": "UPDATE items SET pinned = ? WHERE id = ? AND hash = ?",
+                "label": "UPDATE items SET label = ? WHERE id = ? AND hash = ?",
+                "used": "UPDATE items SET used = ? WHERE id = ? AND hash = ?"}
 
 
-def update_item(conf, item_id, **fields):
-    """Muda favorite, pinned, label ou used de um item."""
+def update_item(conf, it, **fields):
+    """Muda favorite, pinned, label ou used do item it."""
     db = connect(conf)
     if db is None:
         return
     with db:
         for column, value in fields.items():
-            db.execute(ITEM_UPDATES[column], (value, item_id))
+            db.execute(ITEM_UPDATES[column], (value, it.id, it.key))
     db.close()
 
 
-def delete_item(conf, item_id):
+def delete_item(conf, it):
     db = connect(conf)
     if db is None:
         return
     with db:
-        db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        db.execute("DELETE FROM items WHERE id = ? AND hash = ?", (it.id, it.key))
     db.close()
 
 
-def replace_text(conf, item_id, text, as_new):
-    """O texto editado de um item: no lugar dele (com favorito, fixado e
+class NoRoom(Exception):
+    """O texto é maior que o espaço do histórico."""
+
+
+def replace_text(conf, it, text, as_new):
+    """O texto editado do item it: no lugar dele (com favorito, fixado e
     etiqueta) ou como um item novo. Um texto que já está no histórico
-    junta-se a ele. Devolve o id do item com o texto."""
+    junta-se a ele. Devolve o id do item com o texto; NoRoom quando ele não
+    cabe no histórico, que fica como estava."""
     db = connect(conf)
     if db is None:
         return None
@@ -704,7 +722,8 @@ def replace_text(conf, item_id, text, as_new):
     size = len(text.encode("utf-8", "surrogatepass"))
     try:
         db.execute("BEGIN IMMEDIATE")
-        old = db.execute("SELECT favorite, pinned, label, created FROM items WHERE id = ?", (item_id,)).fetchone()
+        old = db.execute("SELECT favorite, pinned, label, created FROM items WHERE id = ? AND hash = ?",
+                         (it.id, it.key)).fetchone()
         same = db.execute("SELECT id FROM items WHERE hash = ?", (key,)).fetchone()
         if same is not None:
             target = same[0]
@@ -713,13 +732,16 @@ def replace_text(conf, item_id, text, as_new):
             target = db.execute("""INSERT INTO items (hash, text, kind, detail, created, used, size)
                                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                                 (key, text, kind, detail, now, now, size)).lastrowid
-        if not as_new and old is not None and target != item_id:
+        if not as_new and old is not None and target != it.id:
             favorite, pinned, label, created = old
             db.execute("""UPDATE items SET favorite = max(favorite, ?), pinned = max(pinned, ?),
                           label = CASE label WHEN '' THEN ? ELSE label END, created = min(created, ?)
                           WHERE id = ?""", (favorite, pinned, label, created, target))
-            db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+            db.execute("DELETE FROM items WHERE id = ?", (it.id,))
         prune(db, conf, now)
+        if db.execute("SELECT 1 FROM items WHERE id = ?", (target,)).fetchone() is None:
+            db.rollback()
+            raise NoRoom(text)
         db.commit()
     finally:
         db.close()
@@ -763,22 +785,24 @@ def items(conf):
 
 
 def thumbnails(conf, known):
-    """As miniaturas dos itens que não estão em known: {id: PNG}."""
+    """As miniaturas dos itens cuja chave não está em known: {chave: PNG}."""
     db = connect(conf)
     if db is None:
         return {}
-    rows = db.execute("SELECT item, data FROM formats WHERE mime = ?", (THUMBNAIL,)).fetchall()
+    rows = db.execute("""SELECT items.hash, formats.data FROM formats JOIN items ON items.id = formats.item
+                         WHERE formats.mime = ?""", (THUMBNAIL,)).fetchall()
     db.close()
-    return {item: data for item, data in rows if item not in known}
+    return {key: data for key, data in rows if key not in known}
 
 
-def format_data(conf, item_id):
-    """Os formatos de um item, sem a miniatura: {mime: bytes}."""
+def format_data(conf, it):
+    """Os formatos do item it, sem a miniatura: {mime: bytes}."""
     db = connect(conf)
     if db is None:
         return {}
-    rows = db.execute("SELECT mime, data FROM formats WHERE item = ? AND mime != ?",
-                      (item_id, THUMBNAIL)).fetchall()
+    rows = db.execute("""SELECT mime, data FROM formats JOIN items ON items.id = formats.item
+                         WHERE items.id = ? AND items.hash = ? AND mime != ?""",
+                      (it.id, it.key, THUMBNAIL)).fetchall()
     db.close()
     return dict(rows)
 
@@ -867,18 +891,32 @@ def wl_paste(mime, max_bytes):
                                 stderr=subprocess.DEVNULL)
     except OSError:
         return None
+    # Um programa que começa a entregar e para não segura o histórico: 5 s
+    # para a cópia toda.
+    deadline = time.monotonic() + 5
+    chunks, size = [], 0
     try:
-        data = proc.stdout.read(max_bytes + 1)
+        with selectors.DefaultSelector() as sel:
+            sel.register(proc.stdout, selectors.EVENT_READ)
+            while size <= max_bytes:
+                left = deadline - time.monotonic()
+                if left <= 0 or not sel.select(left):
+                    return None
+                chunk = os.read(proc.stdout.fileno(), min(65536, max_bytes + 1 - size))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
     finally:
         proc.stdout.close()
         try:
-            proc.wait(timeout=5)
+            proc.wait(timeout=max(0.1, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-    if proc.returncode != 0 or len(data) > max_bytes:
+    if proc.returncode != 0 or size > max_bytes:
         return None
-    return data
+    return b"".join(chunks)
 
 
 def wl_types():
@@ -1057,7 +1095,8 @@ def cmd_private(argv):
         return 2
     on = not private_on() if mode == "toggle" else mode == "on"
     if not set_private(on):
-        print("big-wm-clipboard: sem XDG_RUNTIME_DIR, o modo privado não pode ser ligado", file=sys.stderr)
+        print("big-wm-clipboard: o modo privado não mudou (sem XDG_RUNTIME_DIR ou sem gravar nele)",
+              file=sys.stderr)
         return 1
     notify_dockapp()
     return 0
@@ -1404,18 +1443,19 @@ def gui(conf):
             self.by_id = {it.id: it for it in self.data}
             self.folded = {it.id: fold(it.text + " " + it.label) for it in self.data}
             self.collated = {it.id: locale.strxfrm(fold(it.text.strip()[:200] or _("Image"))) for it in self.data}
-            for item_id in [i for i in self.pixbufs if i not in self.by_id]:
-                del self.pixbufs[item_id]
-            for item_id, png in thumbnails(self.conf, self.pixbufs).items():
-                self.pixbufs[item_id] = load_pixbuf(png)
+            keys = {it.key for it in self.data}
+            for key in [k for k in self.pixbufs if k not in keys]:
+                del self.pixbufs[key]
+            for key, png in thumbnails(self.conf, self.pixbufs).items():
+                self.pixbufs[key] = load_pixbuf(png)
             self.private_button.handler_block_by_func(self.on_private)
             self.private_button.set_active(private_on())
             self.private_button.handler_unblock_by_func(self.on_private)
             self.fill(keep)
 
         def icon_for(self, it):
-            if it.kind == "image" and self.pixbufs.get(it.id) is not None:
-                return self.pixbufs[it.id]
+            if it.kind == "image" and self.pixbufs.get(it.key) is not None:
+                return self.pixbufs[it.key]
             if it.kind == "color":
                 rgba = Gdk.RGBA()
                 if rgba.parse(it.text.strip()):
@@ -1663,12 +1703,12 @@ def gui(conf):
             Só texto: o wl-copy/xsel o mantém depois que a janela fecha. Com
             outros formatos (imagem, arquivos, HTML) a própria janela, oculta,
             os entrega até outra cópia tomar o lugar."""
-            formats = {} if plain else format_data(self.conf, it.id)
+            formats = {} if plain else format_data(self.conf, it)
             ok = self.own_selection(it.text, formats) if formats else copy_to_clipboard(it.text)
             if not ok:
                 self.status.set_text(_("Could not copy: install wl-clipboard (Wayland) or xsel (X11)."))
                 return
-            update_item(self.conf, it.id, used=time.time())
+            update_item(self.conf, it, used=time.time())
             if paste:
                 self.hide()
                 # O foco volta à janela de antes quando esta some.
@@ -1735,7 +1775,7 @@ def gui(conf):
                 self.set_flag(it, pinned=0 if it.pinned else 1)
 
         def set_flag(self, it, **fields):
-            update_item(self.conf, it.id, **fields)
+            update_item(self.conf, it, **fields)
             notify_dockapp()
             self.reload()
             self.select_id(it.id)
@@ -1748,8 +1788,8 @@ def gui(conf):
         def delete_item(self, it):
             model, row = self.tree.get_selection().get_selected()
             index = model.get_path(row).get_indices()[0] if row is not None else 0
-            delete_item(self.conf, it.id)
-            self.pixbufs.pop(it.id, None)
+            delete_item(self.conf, it)
+            self.pixbufs.pop(it.key, None)
             notify_dockapp()
             self.reload()
             n = len(self.store)
@@ -1759,7 +1799,7 @@ def gui(conf):
                 self.tree.scroll_to_cell(path, None, False, 0, 0)
 
         def first_file_uri(self, it):
-            for uri in uris_of(format_data(self.conf, it.id)):
+            for uri in uris_of(format_data(self.conf, it)):
                 if uri.startswith("file://"):
                     return uri
             return None
@@ -1856,24 +1896,34 @@ def gui(conf):
             all_button.connect("clicked", lambda *_: (buffer.select_range(*buffer.get_bounds()), view.grab_focus()))
             buffer.connect("changed", update)
             dialog.connect("key-press-event", on_key)
+            error = Gtk.Label(xalign=0, wrap=True, no_show_all=True)
+            area.pack_start(error, False, False, 0)
             update()
             dialog.show_all()
             view.grab_focus()
-            response = dialog.run()
-            text = current()
+            while True:
+                response = dialog.run()
+                if response not in (Gtk.ResponseType.OK, 1):
+                    dialog.destroy()
+                    return
+                try:
+                    target = replace_text(self.conf, it, current(), as_new=response == 1)
+                    break
+                except NoRoom:
+                    error.set_text(_("Not saved: the text is larger than the space for the history "
+                                     "(Preferences)."))
+                    error.show()
             dialog.destroy()
-            if response in (Gtk.ResponseType.OK, 1):
-                target = replace_text(self.conf, it.id, text, as_new=response == 1)
-                notify_dockapp()
-                self.reload()
-                if target is not None:
-                    self.select_id(target)
+            notify_dockapp()
+            self.reload()
+            if target is not None:
+                self.select_id(target)
 
         def view_item(self, it):
             dialog, area = self.dialog(_("View item"), _("Close"), Gtk.ResponseType.CLOSE)
             dialog.set_default_size(640, 440)
             if it.kind == "image":
-                formats = format_data(self.conf, it.id)
+                formats = format_data(self.conf, it)
                 image = primary_image(formats)
                 pixbuf = load_pixbuf(formats[image], (1200, 900)) if image else None
                 sw = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN)
@@ -1893,7 +1943,7 @@ def gui(conf):
             dialog.destroy()
 
         def save_image(self, it):
-            formats = format_data(self.conf, it.id)
+            formats = format_data(self.conf, it)
             image = primary_image(formats)
             if image is None:
                 return
@@ -1964,6 +2014,7 @@ def gui(conf):
                 button.handler_block_by_func(self.on_private)
                 button.set_active(private_on())
                 button.handler_unblock_by_func(self.on_private)
+                self.status.set_text(_("Could not change the private mode."))
                 return
             notify_dockapp()
             self.fill(self.selected_id())
@@ -2006,9 +2057,11 @@ def gui(conf):
                 new["capture"] = "true" if capture.get_active() else "false"
                 new["persist"] = "true" if persist.get_active() else "false"
                 save_preferences(self.conf, new)
-                set_private(private.get_active())
+                private_ok = set_private(private.get_active())
                 notify_dockapp()
                 self.reload()
+                if not private_ok:
+                    self.status.set_text(_("Could not change the private mode."))
             dialog.destroy()
 
         def on_key(self, _w, event):
@@ -2103,9 +2156,12 @@ def copy_history(old_path, new_conf):
     try:
         src = _open(old_path)
         try:
+            # Uma leitura só: os itens e os formatos da mesma cópia gravada.
+            src.execute("BEGIN")
             rows = src.execute("""SELECT id, hash, text, created, used, favorite, kind, detail, pinned, label, size
                                   FROM items""").fetchall()
             formats = src.execute("SELECT item, mime, data FROM formats").fetchall()
+            src.rollback()
         finally:
             src.close()
         db = connect(new_conf)
@@ -2115,12 +2171,17 @@ def copy_history(old_path, new_conf):
             with db:
                 ids = {}
                 for old_id, *row in rows:
+                    # Já no destino (uma troca anterior que não terminou): a
+                    # cópia que vem fica inteira, tipo, tamanho e formatos.
                     db.execute("""INSERT INTO items (hash, text, created, used, favorite, kind, detail, pinned,
                                                      label, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                                   ON CONFLICT(hash) DO UPDATE SET favorite = max(favorite, excluded.favorite),
-                                                                  pinned = max(pinned, excluded.pinned)""", row)
+                                      pinned = max(pinned, excluded.pinned), kind = excluded.kind,
+                                      detail = excluded.detail, size = excluded.size,
+                                      used = max(used, excluded.used)""", row)
                     ids[old_id] = db.execute("SELECT id FROM items WHERE hash = ?", (row[0],)).fetchone()[0]
-                db.executemany("INSERT OR REPLACE INTO formats (item, mime, data) VALUES (?, ?, ?)",
+                    db.execute("DELETE FROM formats WHERE item = ?", (ids[old_id],))
+                db.executemany("INSERT INTO formats (item, mime, data) VALUES (?, ?, ?)",
                                [(ids[item], mime, data) for item, mime, data in formats if item in ids])
         finally:
             db.close()

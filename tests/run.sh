@@ -2274,6 +2274,68 @@ cbdump | grep -qx FOlá && [ "$(cbsql "SELECT count(*) FROM items WHERE pinned =
 for i in 1 2 3; do head -c 400000 /dev/zero | tr '\0' "$i" | cb --store; done
 [ "$(cbsql "SELECT count(*) FROM items WHERE size > 300000")" = 2 ] && cbdump | grep -q '^FOlá$' ||
 	fail "big-wm-clipboard: limite de espaço (os mais antigos saem, o fixado fica)"
+# Uma cópia maior que o espaço todo não entra e não leva os outros junto.
+before=$(cbsql "SELECT count(*) FROM items")
+printf 'limit=10\nmax_kib=2048\nstorage_mib=1\n' >"$cbt/cfg/big-wm/clipboard.conf"
+head -c 1300000 /dev/zero | tr '\0' z | cb --store
+[ "$(cbsql "SELECT count(*) FROM items")" = "$before" ] && [ "$(cbsql "SELECT count(*) FROM items WHERE size > 1048576")" = 0 ] ||
+	fail "big-wm-clipboard: cópia maior que o espaço apagou o histórico ou ficou"
+# Pelo módulo: menu aberto num item apagado (o SQLite reusa o id), edição que
+# não cabe, links e JSON que o parser recusa, cor sem fechar, troca de banco
+# com a chave já no destino e uma entrega do wl-paste que para no meio.
+mkdir -p "$cbt/bin"
+printf '#!/bin/sh\nprintf parte\nexec sleep 30\n' >"$cbt/bin/wl-paste"
+chmod +x "$cbt/bin/wl-paste"
+if ! out=$(XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" XDG_RUNTIME_DIR="$cbt/rt" PATH="$cbt/bin:$PATH" \
+	python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
+import sqlite3, sys, time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("cb", sys.argv[1])
+cb = module_from_spec(spec_from_loader("cb", loader))
+loader.exec_module(cb)
+conf = cb.load_conf()
+cb.store(conf, "velho")
+stale = cb.items(conf)[0]
+cb.delete_item(conf, stale)
+cb.store(conf, "novo")
+fresh = cb.items(conf)[0]
+assert fresh.id == stale.id, "o SQLite não reusou o id: o caso não foi exercitado"
+cb.delete_item(conf, stale)
+cb.update_item(conf, stale, favorite=1)
+assert [(i.text, i.favorite) for i in cb.items(conf) if i.id == fresh.id] == [("novo", 0)], "menu velho mexeu no item novo"
+try:
+    cb.replace_text(conf, fresh, "z" * 1300000, as_new=False)
+    raise AssertionError("edição maior que o espaço foi aceita")
+except cb.NoRoom:
+    pass
+assert any(i.text == "novo" for i in cb.items(conf)), "edição que não coube apagou o original"
+assert cb.classify("http://[example.com") == ("text", ""), "link que o urlsplit recusa"
+assert cb.classify("[" * 5000 + "]" * 5000)[0] in ("code", "text"), "JSON fundo demais"
+start = time.monotonic()
+cb.classify("rgb(" + " " * 100000)
+assert time.monotonic() - start < 2, "cor sem fechar demora"
+start = time.monotonic()
+assert cb.wl_paste("text/plain", 1024) is None, "entrega parada no meio virou item"
+assert time.monotonic() - start < 8, "entrega parada no meio segurou o histórico"
+dst_conf = dict(conf, persist="false")
+for c in (conf, dst_conf):
+    db = cb.connect(c)
+    db.execute("DELETE FROM items")
+    db.commit()
+    db.close()
+cb.store_item(conf, "<b>x</b>", {"text/html": b"<b>x</b>" * 10})
+cb.store_item(dst_conf, "<b>x</b>")
+assert cb.copy_history(cb.db_path(conf), dst_conf)
+d = cb.connect(dst_conf)
+size, mimes = d.execute("""SELECT size, (SELECT group_concat(mime) FROM formats WHERE item = items.id)
+                           FROM items""").fetchone()
+d.close()
+assert (size, mimes) == (len("<b>x</b>") + 80, "text/html"), f"troca de banco: {size} {mimes}"
+PY
+); then
+	fail "big-wm-clipboard (módulo): $out"
+fi
 # O wl-paste --watch tira o tipo da extensão quando a saída é um arquivo
 # (o log da sessão) e então não vê as imagens copiadas.
 mkdir -p "$cbt/bin2"
