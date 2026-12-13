@@ -207,7 +207,7 @@ package_big-wm-session() {
 		'wdm: tela de login no visual NeXT, com as duas sessões'
 		'xorg-xwininfo: dockapps novos só entram no Dock se couberem na altura da tela (big-wm-firstrun)'
 		'lightdm-slick-greeter: emblemas das sessões na tela de login'
-		# Catálogo do menu Aparência > Dockapps (big-wm-appmenu): cada dockapp
+		# Catálogo do menu Configurações > Dockapps (big-wm-appmenu): cada dockapp
 		# aparece lá quando instalado. Pacotes do big-dockapps.
 		'wmcalclock: dockapp calendário e relógio'
 		'wmtime: dockapp relógio com data'

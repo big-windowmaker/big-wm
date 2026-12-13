@@ -34,7 +34,7 @@ posição, qualquer que seja a ordem em que os programas sobem):
 | wmshutdown           | o mesmo (GTK com `GDK_BACKEND=x11`) | —                          |
 | wmeyes               | `wlmeyes --dockapp`              | —                             |
 
-Os outros ficam no menu Aparência > Dockapps do Wayland, que tem os mesmos
+Os outros ficam no menu Configurações > Dockapps do Wayland, que tem os mesmos
 dockapps do catálogo do X11 (tabela abaixo); o item "Sobre os dockapps do
 X11" explica os que lá viram o equivalente do Wayland e o wmpager.
 
