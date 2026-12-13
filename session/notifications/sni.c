@@ -34,7 +34,7 @@ static const char sni_xml[] =
 #define SNI_PATH "/StatusNotifierItem"
 
 static GDBusConnection *bus;
-static int last_unread = -1, last_dnd = -1, last_dark = -1;
+static int last_unread = -1, last_dnd = -1, last_dark = -1, last_open = -1;
 
 /* == The bell =============================================================== */
 
@@ -155,6 +155,15 @@ tooltip_text(void)
     return g_strdup(_("No new notifications"));
 }
 
+/* No tooltip while the panel is open on X11: its grab hides the pointer
+ * leaving the icon, and the tray kept the tooltip shown. On Wayland the tray
+ * would show the Title in its place. */
+static gboolean
+tooltip_hidden(void)
+{
+    return !bwn_wayland() && bwn_center_visible();
+}
+
 /* == D-Bus ================================================================== */
 
 static GVariant *
@@ -178,9 +187,10 @@ get_prop(GDBusConnection *c, const char *sender, const char *path, const char *i
     if (g_str_equal(prop, "IconPixmap"))
         return pixmaps();
     if (g_str_equal(prop, "ToolTip")) {
-        g_autofree char *text = tooltip_text();
+        gboolean open = tooltip_hidden();
+        g_autofree char *text = open ? g_strdup("") : tooltip_text();
         return g_variant_new("(s@a(iiay)ss)", "", g_variant_new_array(G_VARIANT_TYPE("(iiay)"), NULL, 0),
-                             _("Notifications"), text);
+                             open ? "" : _("Notifications"), text);
     }
     if (g_str_equal(prop, "ItemIsMenu"))
         return g_variant_new_boolean(FALSE);
@@ -213,10 +223,13 @@ bwn_sni_update(void)
     if (!bus)
         return;
     int unread = bwn_store_unread(), dnd = bwn_settings()->dnd, dark = bwn_dark();
-    if (unread == last_unread && dnd == last_dnd && dark == last_dark)
+    int open = tooltip_hidden();
+    gboolean icon = unread != last_unread || dnd != last_dnd || dark != last_dark;
+    if (!icon && open == last_open)
         return;
-    last_unread = unread, last_dnd = dnd, last_dark = dark;
-    emit("NewIcon");
+    last_unread = unread, last_dnd = dnd, last_dark = dark, last_open = open;
+    if (icon)
+        emit("NewIcon");
     emit("NewToolTip");
 }
 

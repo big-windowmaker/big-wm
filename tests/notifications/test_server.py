@@ -372,6 +372,27 @@ pump(0.3)
 got = [[s[1][1] for s in closed(i, since)] for i in capped]
 check(got == [[4]] * 4 + [[]] * 256, f"open cap: {[x for x in got if x]} closed of 260")
 
+# 14. The bell has no tooltip while the panel is open: on X11 the panel's
+# grab hides the pointer leaving the icon, and the tray kept the tooltip.
+SNI = ("org.freedesktop.Notifications", "/StatusNotifierItem", "org.freedesktop.DBus.Properties")
+tips = []
+bus.signal_subscribe(None, "org.kde.StatusNotifierItem", "NewToolTip", "/StatusNotifierItem", None,
+                     Gio.DBusSignalFlags.NONE, lambda *a: tips.append(1))
+
+
+def tooltip_title():
+    return call(SNI, "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "ToolTip")))[0][2]
+
+
+check(tooltip_title() == "Notifications", f"closed panel: tooltip {tooltip_title()!r}")
+call(CTL, "ToggleCenter")
+pump(0.5)
+check(tooltip_title() == "" and tips, f"open panel: tooltip {tooltip_title()!r}, {len(tips)} NewToolTip")
+opened = len(tips)
+call(CTL, "ToggleCenter")
+pump(0.5)
+check(tooltip_title() == "Notifications" and len(tips) > opened, f"closed again: tooltip {tooltip_title()!r}")
+
 p.send_signal(signal.SIGTERM)
 p.wait(timeout=10)
 shutil.rmtree(tmp, ignore_errors=True)
