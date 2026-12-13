@@ -219,6 +219,7 @@ init_i18n(void)
     const char *dir = getenv("BIGWM_LOCALEDIR");
     bindtextdomain("big-wm", dir && *dir ? dir : LOCALEDIR);
     bind_textdomain_codeset("big-wm", "UTF-8");
+    bind_textdomain_codeset("xkeyboard-config", "UTF-8");
     for (int i = 0; i < T_N; i++)
         tr_texts[i] = dgettext("big-wm", texts[i]);
 }
@@ -542,7 +543,7 @@ typedef struct {
     int npw;            /* caracteres digitados (só a contagem) */
     int input;          /* campo ativo (diálogo de senha) */
     int caps;
-    char layout[64];
+    char layout[256];
     char message[4096]; /* informação do PAM (uma ou duas linhas), ou erro */
     int error;
     int busy;
@@ -1181,8 +1182,15 @@ keyboard_state(Display *dpy, panel_state *st)
         XkbGetState(dpy, XkbUseCoreKbd, &xs) == Success && kb->names->groups[xs.group]) {
         char *n = XGetAtomName(dpy, kb->names->groups[xs.group]);
         if (n) {
-            snprintf(st->layout, sizeof st->layout, "%s", n);
+            /* O nome do grupo é a descrição em inglês do xkeyboard-config,
+             * que traz as traduções no próprio domínio. */
+            snprintf(st->layout, sizeof st->layout, "%s", dgettext("xkeyboard-config", n));
             XFree(n);
+            /* Uma tradução cortada no meio de um caractere UTF-8 deixaria o
+             * cairo em erro, e o resto do painel não seria desenhado. */
+            const char *end;
+            if (!g_utf8_validate(st->layout, -1, &end))
+                st->layout[end - st->layout] = 0;
         }
     }
     if (kb)

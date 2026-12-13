@@ -2749,6 +2749,21 @@ ov_launch=$(HOME=$apps LANG=pt_BR.UTF-8 XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA
 	python3 -I session/bin/big-wm-launcher --print apps 2>/dev/null)
 grep -qF 'Configurações do BigLinux' <<<"$ov_launch" && ! grep -qF 'App mpv' <<<"$ov_launch" ||
 	fail "big-wm-launcher: sem Configurações do BigLinux ou com o mpv escondido"
+# Ícones de reserva: a entrada que o usuário já tem para a classe (a do
+# AshyTerm, com IgnoreDecorationChanges) ganha o Icon dentro dela; a que já
+# tem Icon fica como está; uma classe sem entrada ganha uma nova.
+python3 -I -B - <<'PY' || fail "big-wm-appmenu: Icon de reserva fora da entrada do usuário"
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
+menu = module_from_spec(spec_from_loader("menu", loader))
+loader.exec_module(menu)
+text = '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = {\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n}\n'
+entries = menu.user_attribute_entries(text)
+assert not entries["org.communitybig.ashyterm"][1] and entries["thunar"][1], entries
+out = menu.add_icon_attributes(text, entries, [("org.communitybig.ashyterm", "a.png"), ("calc", "c.png")])
+assert out == '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = { Icon = "a.png";\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n  "calc" = {Icon = "c.png";};\n}\n', out
+PY
 # Os arquivos de ajuste: parciais, por ID, nunca com Exec (o .desktop
 # original vale) e fora do XDG_DATA_DIRS.
 for f in data/desktop-overrides/*.desktop; do
