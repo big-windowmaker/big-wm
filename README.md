@@ -12,50 +12,51 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.0-informational" alt="Versão 1.3.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.1-informational" alt="Versão 1.3.1">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-Beta-2d85c6" alt="ISO Beta"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%201-2d85c6" alt="ISO RC 1"></a>
 </p>
 
 <p align="center">
-  <a href="#capturas-de-tela">Capturas</a> ·
-  <a href="#baixar-e-instalar">Instalar</a> ·
-  <a href="#recursos">Recursos</a> ·
-  <a href="#atalhos-de-teclado">Atalhos</a> ·
-  <a href="#pacotes-e-dependências">Pacotes</a> ·
-  <a href="#desenvolvimento">Desenvolvimento</a> ·
-  <a href="#contribuir">Contribuir</a> ·
-  <a href="#in-english">English</a>
+  <a href="#-capturas-de-tela">📸 Capturas</a> ·
+  <a href="#-baixar-e-instalar">💿 Instalar</a> ·
+  <a href="#-recursos">🧩 Recursos</a> ·
+  <a href="#-atalhos-de-teclado">⚡ Atalhos</a> ·
+  <a href="#-pacotes-e-dependências">📦 Pacotes</a> ·
+  <a href="#-desenvolvimento">🔨 Desenvolvimento</a> ·
+  <a href="#-contribuir">🤝 Contribuir</a> ·
+  <a href="#-in-english">🌎 English</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/2026-11/x11-area-de-trabalho.png" alt="Sessão X11 do Big WindowMaker: menu raiz com o submenu Aplicativos aberto, terminal com o fastfetch mostrando Big WindowMaker, Window Maker 0.96.0 e o tema OneStepBack, a calculadora, o Dock à direita com relógio, bandeja, volume, música, CPU, memória, rede e organização de janelas, o Clip à esquerda e o Dock com Abas embaixo" width="100%">
-  <br><sub>Sessão X11 (Window Maker): menu raiz, Dock com os dockapps, Clip e o Dock com Abas. Captura de 14/11/2026.</sub>
+  <img src="docs/screenshots/rc1/x11-menu.png" alt="Sessão X11 do Big WindowMaker: menu raiz com Aplicativos e Internet abertos, terminal com o fastfetch mostrando Big WindowMaker, Window Maker 0.96.0 e o tema OneStepBack, o Dock à direita com o Relógio e Calendário, a bandeja, o volume, a música, CPU, memória, rede e a organização de janelas, o Clip à esquerda e o Dock com Abas embaixo" width="100%">
+  <br><sub>Sessão X11 (Window Maker): menu raiz, Dock com os dockapps, Clip e o Dock com Abas. RC 1, 12/12/2026.</sub>
 </p>
 
-## Sobre
+## 💡 Sobre
 
 O Big WindowMaker leva o [Window Maker](https://www.windowmaker.org/), o
 gerenciador de janelas no estilo NeXTSTEP, a um desktop completo para o dia a
 dia: menu de aplicativos gerado sozinho, bandeja, notificações, bloqueio de
-tela, captura de tela, histórico da área de transferência, modo escuro,
-aplicativos GTK e Qt com a mesma aparência e uma sessão Wayland com o
-compositor [wlmaker](https://github.com/phkaeser/wlmaker).
+tela, captura de tela, histórico da área de transferência, relógio com
+calendário, modo escuro, aplicativos GTK e Qt com a mesma aparência e uma
+sessão Wayland com o compositor [wlmaker](https://github.com/phkaeser/wlmaker).
 
 Ele não muda o Window Maker: chama o `/usr/bin/wmaker` como está e põe em
 volta o que falta para um sistema atual (systemd `--user`, portais XDG, polkit,
 autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 
-### Destaques
+### ✨ Destaques
 
 - **Duas sessões, a mesma cara.** Window Maker no X11 e wlmaker no Wayland,
   com o mesmo tema, papel de parede, menus, Dock e atalhos.
-- **Pronto no primeiro login.** Dock com relógio, bandeja, volume, música,
-  CPU, memória, rede e organização de janelas; Clip com navegador e arquivos;
-  menu Aplicativos por categoria, traduzido; boas-vindas com tutorial.
+- **Pronto no primeiro login.** Dock com Relógio e Calendário, bandeja,
+  volume, música, CPU, memória, rede e organização de janelas; Clip com
+  navegador e arquivos; menu Aplicativos por categoria, traduzido;
+  boas-vindas com tutorial.
 - **Aparência NeXTSTEP em tudo.** Qt (QTStep), GTK 2/3/4 e libadwaita
   (OneStepBack + barra de título do Window Maker), Firefox (Netscape 4) e
   ícones redesenhados em SVG.
@@ -63,6 +64,10 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 - **Organização de janelas**: zonas de encaixe, mosaico automático e Rolagem,
   a faixa de colunas que rola
   ([wmake-zones](https://github.com/big-windowmaker/wmake-zones)).
+- **Agenda no Dock**: hora, data e o próximo compromisso, com calendário
+  local, ICS e CalDAV e lembretes pelas notificações.
+- **Notificações que não roubam o foco**, com central de histórico, busca e
+  Não perturbe.
 - **Tela de bloqueio OPENSTEP** com teclado na tela e desbloqueio por um
   controle de videogame.
 - **Leve.** O Window Maker em si ocupa cerca de 14 MB; a sessão inteira,
@@ -70,90 +75,109 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 - **Testado a cada mudança.** Testes estáticos, integração em contêiner com as
   duas sessões e a ISO instalada numa VM (BIOS e UEFI).
 
-## Sumário
+## 🧭 Sumário
 
 - **[Guia do usuário](docs/guia-do-usuario.md)**: para quem usa o Big WindowMaker no dia a dia
-- [Capturas de tela](#capturas-de-tela)
-- [Baixar e instalar](#baixar-e-instalar)
-- [Recursos](#recursos)
-  - [Sessões X11 e Wayland](#sessões-x11-e-wayland)
-  - [Dock, Clip e dockapps](#dock-clip-e-dockapps)
-  - [Dock com Abas](#dock-com-abas)
-  - [Organização de janelas (zonas, mosaico e Rolagem)](#organização-de-janelas-zonas-mosaico-e-rolagem)
-  - [Modo claro e modo escuro](#modo-claro-e-modo-escuro)
-  - [Tela de bloqueio e teclado na tela](#tela-de-bloqueio-e-teclado-na-tela)
-  - [Área de transferência (Super+V)](#área-de-transferência-superv)
-  - [Menu Recentes](#menu-recentes)
-  - [Mais ferramentas da sessão](#mais-ferramentas-da-sessão)
-- [Atalhos de teclado](#atalhos-de-teclado)
-- [X11 × Wayland: o que muda](#x11--wayland-o-que-muda)
-- [Pacotes e dependências](#pacotes-e-dependências)
-- [Comandos](#comandos)
-- [Como funciona](#como-funciona)
-- [Desenvolvimento](#desenvolvimento)
-- [Contribuir](#contribuir)
-- [Documentação](#documentação)
-- [Projetos relacionados](#projetos-relacionados) · [Créditos](#créditos) · [Licença](#licença)
+- [📸 Capturas de tela](#-capturas-de-tela)
+- [💿 Baixar e instalar](#-baixar-e-instalar)
+- [🧩 Recursos](#-recursos)
+  - [Sessões X11 e Wayland](#-sessões-x11-e-wayland)
+  - [Dock, Clip e dockapps](#-dock-clip-e-dockapps)
+  - [Dock com Abas](#-dock-com-abas)
+  - [Organização de janelas (zonas, mosaico e Rolagem)](#-organização-de-janelas-zonas-mosaico-e-rolagem)
+  - [Relógio e Calendário](#-relógio-e-calendário)
+  - [Notificações](#-notificações)
+  - [Modo claro e modo escuro](#-modo-claro-e-modo-escuro)
+  - [Tela de bloqueio e teclado na tela](#-tela-de-bloqueio-e-teclado-na-tela)
+  - [Área de transferência (Super+V)](#-área-de-transferência-superv)
+  - [Menu Recentes](#-menu-recentes)
+  - [Mais ferramentas da sessão](#-mais-ferramentas-da-sessão)
+- [⚡ Atalhos de teclado](#-atalhos-de-teclado)
+- [🔀 X11 × Wayland: o que muda](#-x11--wayland-o-que-muda)
+- [📦 Pacotes e dependências](#-pacotes-e-dependências)
+- [💻 Comandos](#-comandos)
+- [🔍 Como funciona](#-como-funciona)
+- [🔨 Desenvolvimento](#-desenvolvimento)
+- [🤝 Contribuir](#-contribuir)
+- [📚 Documentação](#-documentação)
+- [🔗 Projetos relacionados](#-projetos-relacionados) · [🙏 Créditos](#-créditos) · [📜 Licença](#-licença)
 
 ---
 
-## Capturas de tela
+## 📸 Capturas de tela
 
-> Capturas de 14/11/2026, feitas com os pacotes instalados (big-wm
-> 26.11.14, windowmaker 0.96.0-25, wlmaker 0.8-36, wmake-zones 0.4.1,
-> big-wm-tabbed-dock 0.3.0) em sessões reais num servidor X virtual: o
-> Window Maker direto nele e o wlmaker aninhado, com uma conta de teste.
-> A da Área de transferência é de 21/11/2026 (big-wm 26.11.21).
+> Capturas de 12/12/2026 numa VM (QEMU/KVM, 1280×800; o GRUB em 1024×768) instalada pela ISO,
+> com os pacotes do RC 1 e uma conta de teste.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/wayland-area-de-trabalho.png" alt="Sessão Wayland (wlmaker): menu raiz com Aplicativos, painel Informações do Big WindowMaker, calculadora GTK 4, Dock e Clip do wlmaker com os mesmos dockapps do X11, appicons no canto de baixo e o Dock com Abas"><br>
-      <sub><b>Sessão Wayland (wlmaker)</b>: o mesmo menu, Dock e Clip; dockapps do X11 pelo XWayland, appicons no canto de baixo e o painel Sobre</sub>
+      <img src="docs/screenshots/rc1/wayland-area-de-trabalho.png" alt="Sessão Wayland (wlmaker): menu raiz com o submenu Aplicativos, terminal com o fastfetch mostrando wlmaker (Wayland), o Dock e o Clip do wlmaker com os mesmos dockapps do X11 e o Dock com Abas embaixo"><br>
+      <sub><b>Sessão Wayland (wlmaker)</b>: o mesmo menu, o Dock e o Clip nativos (<code>wlmdock</code>) e os dockapps do X11 pelo XWayland</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/x11-escuro.png" alt="Modo escuro na sessão X11: menu raiz com o submenu Aparência (Tema claro, Tema escuro), janela Área de transferência escura, terminal e o Dock com Abas em cinza-escuro"><br>
-      <sub><b>Modo escuro</b> (Aparência &gt; Tema escuro): Window Maker, GTK, Dock com Abas e menus</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/x11-mosaico.png" alt="Mosaico automático do wmake-zones 0.4.1 no X11: três terminais lado a lado na área útil, um com wmake-zones status (mode=tiling, autotile=on) e outro com a lista de layouts; o ladrilho do wmake-zones no Dock mostra o mosaico"><br>
-      <sub><b>Mosaico automático</b> do wmake-zones (Super+Shift+Z); o ladrilho no Dock mostra o modo</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/bloqueio-x11-teclado.png" alt="Tela de bloqueio no X11 com a aparência da tela de login: logo num quadro afundado, grupo Sessão bloqueada com usuário, máquina e o campo de senha com uma bolinha, grupos Data e Teclado, botões Cancelar e Desbloquear, e o teclado na tela ABNT2 aberto embaixo, sobre a área de trabalho desfocada"><br>
-      <sub><b>Tela de bloqueio</b> com o teclado na tela (X11, xsecurelock)</sub>
+      <img src="docs/screenshots/rc1/x11-tema-escuro.png" alt="Modo escuro na sessão X11: terminal com o fastfetch mostrando o tema OneStepBack-Dark e os ícones escuros, o gerenciador de arquivos escuro e o Dock com Abas em cinza-escuro"><br>
+      <sub><b>Modo escuro</b> (Aparência &gt; Tema escuro): Window Maker, GTK, ícones e Dock com Abas</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/area-de-transferencia.png" alt="Janela Área de transferência: cabeçalho Histórico de cópias, busca, abas Histórico e Favoritos com a contagem, tabela com estrela, conteúdo e data, o menu do botão direito (Copiar, Adicionar aos favoritos, Excluir) e os botões Limpar, Preferências, Fechar e Copiar" width="88%"><br>
-      <sub><b>Área de transferência</b> (Super+V): histórico, busca, favoritos e privacidade</sub>
+      <img src="docs/screenshots/rc1/x11-mosaico.png" alt="Mosaico automático do wmake-zones no X11: terminal com wmake-zones status (mode=tiling, autotile=on, layout=halves) ao lado de duas janelas do gerenciador de arquivos, uma sobre a outra"><br>
+      <sub><b>Mosaico automático</b> do wmake-zones (Super+Shift+Z); o ladrilho Z M R no Dock mostra o modo</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/buscar-aplicativos.png" alt="Janela Buscar aplicativos com a busca calc: categorias à esquerda e Calculadora, Planilhas Calc e wmcalc à direita" width="88%"><br>
+      <img src="docs/screenshots/rc1/x11-bloqueio.png" alt="Tela de bloqueio no X11 sobre a área de trabalho desfocada: logo, grupo Sessão bloqueada com o usuário ana, a máquina big-windowmaker e o campo de senha, os grupos Data e Teclado (Português (Brasil)) e os botões Cancelar e Desbloquear"><br>
+      <sub><b>Tela de bloqueio</b> (X11): o layout do teclado com o nome traduzido</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/rc1/x11-relogio-agenda.png" alt="Agenda do Relógio e Calendário aberta ao parar o ponteiro sobre o ladrilho do Dock: sábado, 12 de dezembro de 2026, o mês, o compromisso de agora (22:00 às 23:00) e o de mais tarde (Backup semanal às 23:30), com os botões Novo evento e Abrir calendário"><br>
+      <sub><b>Relógio e Calendário</b>: o mês e a agenda do dia ao parar o ponteiro no Dock</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/rc1/x11-calendario-mes.png" alt="Calendário na vista Mês de dezembro de 2026: botões Hoje, Dia, Semana, Mês, Ano, Agenda e Novo evento, o mês pequeno e a lista de calendários à esquerda e os compromissos nos dias"><br>
+      <sub><b>Calendário</b>: dia, semana, mês, ano e agenda; local, ICS e CalDAV</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/rc1/x11-central-notificacoes.png" alt="Central de notificações aberta no canto de cima: botão Não perturbe, Limpar, a busca e três notificações (Reunião da equipe, Sistema atualizado e Big WindowMaker RC 1)"><br>
+      <sub><b>Central de notificações</b>: histórico, busca e Não perturbe (sininho na bandeja)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/rc1/x11-area-de-transferencia.png" alt="Janela Área de transferência: Histórico de cópias, botão Modo privado, busca, filtro por tipo e a lista com texto, link e comando, cada um com a hora da cópia, e os botões Limpar, Preferências, Fechar e Copiar"><br>
+      <sub><b>Área de transferência</b> (Super+V): histórico, busca, favoritos e modo privado</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/rc1/x11-busca.png" alt="Janela Buscar aplicativos com a busca term: categorias à esquerda e o Terminal Ashy à direita, com a dica Enter abre, setas escolhem, Esc fecha"><br>
       <sub><b>Buscar aplicativos</b> (Alt+Espaço): categorias, busca e Enter para abrir</sub>
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/boas-vindas.png" alt="Boas-vindas: Apresentando o Big WindowMaker, com a ilustração, quatro páginas (Bem-vindo, Primeiros Passos, Window Maker, Comunidade) e os ícones Um clássico, Menu principal, Janelas, Dock, Clip e Atalhos" width="88%"><br>
-      <sub><b>Boas-vindas</b>: o tutorial do primeiro login, com os atalhos reais da sessão</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/2026-11/bloqueio-wayland-teclado.png" alt="Tela de bloqueio na sessão Wayland com a aparência da tela de login: logo, grupo Sessão bloqueada com usuário, máquina e campo de senha, a mensagem Autenticação falhou depois de uma senha errada, o grupo Data, o botão Desbloquear e o teclado na tela ABNT2 embaixo" width="88%"><br>
-      <sub><b>Bloqueio no Wayland</b>: gtklock com o módulo do teclado na tela</sub>
+      <img src="docs/screenshots/rc1/wayland-bloqueio-teclado.png" alt="Tela de bloqueio escura na sessão Wayland: logo, Sessão bloqueada com o usuário e o campo de senha, Data, o botão Desbloquear e o teclado na tela ABNT2 aberto embaixo"><br>
+      <sub><b>Bloqueio no Wayland</b> com o teclado na tela, no modo escuro</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>Mais capturas</b>: Monitores, aplicativos com a mesma aparência e a ISO em VM (clique para abrir)</summary>
+<summary><b>Mais capturas</b>: área de trabalho, boas-vindas, Monitores, aplicativos com a mesma aparência e a ISO (clique para abrir)</summary>
 
 <p align="center">
-  <img src="docs/screenshots/2026-11/monitores.png" width="640" alt="Configurações > Monitores (Big WM Display Resolution) com três monitores desenhados em escala"><br>
-  <sub><b>Configurações &gt; Monitores</b> (Big WM Display Resolution), 12/11/2026</sub>
+  <img src="docs/screenshots/rc1/x11-area-de-trabalho.png" width="640" alt="Sessão X11 com o terminal mostrando o fastfetch: Big WindowMaker, based on BigLinux, Window Maker 0.96.0 (X11), tema OneStepBack; Dock, Clip e Dock com Abas"><br>
+  <sub><b>Área de trabalho X11</b> com o fastfetch</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/rc1/x11-boas-vindas.png" width="640" alt="Boas-vindas: Apresentando o Big WindowMaker, com a ilustração, quatro páginas (Bem-vindo, Primeiros Passos, Window Maker, Comunidade) e os ícones Um clássico, Menu principal, Janelas, Dock, Clip e Atalhos"><br>
+  <sub><b>Boas-vindas</b>: o tutorial do primeiro login, com os atalhos reais da sessão</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/rc1/wayland-monitores.png" width="640" alt="Configurações > Monitores na sessão Wayland: perfil, o monitor desenhado em escala, resolução, frequência, escala e orientação à esquerda e as informações do monitor à direita (fabricante, modelo, conector, resolução nativa e atual, tamanho e ano)"><br>
+  <sub><b>Configurações &gt; Monitores</b> (Big WM Display Resolution), abas Monitores e Inatividade</sub>
 </p>
 
 <p align="center">
@@ -161,43 +185,60 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
   <sub><b>GTK 2, GTK 3, GTK 4, libadwaita, Qt 5 e Qt 6</b> com a barra de título do Window Maker (outubro de 2026)</sub>
 </p>
 
-Capturas da ISO em QEMU/KVM, feitas pelo pipeline do
-[build-iso](https://github.com/big-windowmaker/build-iso) (outubro de 2026):
+Da ISO ao sistema instalado, na mesma VM:
 
 <p align="center">
-  <img src="docs/screenshots/iso-grub.png" alt="GRUB da ISO no estilo da tela de boot do Window Maker" width="49%">
-  <img src="docs/screenshots/iso-live-wizard.png" alt="Assistente do modo live: idioma, teclado e tema" width="49%">
-  <img src="docs/screenshots/iso-installer.png" alt="Instalador Calamares" width="49%">
-  <img src="docs/screenshots/iso-greeter.png" alt="Tela de login com o emblema da sessão" width="49%">
+  <img src="docs/screenshots/rc1/iso-assistente-tema.png" alt="Assistente do modo live na etapa Escolha um estilo de tema: Tema claro e Tema escuro, e a opção Áudio JamesDSP" width="49%">
+  <img src="docs/screenshots/rc1/iso-calamares-resumo.png" alt="Instalador Calamares do Big WindowMaker na etapa Revisão: localização, teclado e partições antes de instalar" width="49%">
+  <img src="docs/screenshots/rc1/instalado-grub.png" alt="GRUB do sistema instalado no estilo da tela de boot do Window Maker, com as entradas Big WindowMaker Linux, Advanced options e UEFI firmware settings" width="49%">
+  <img src="docs/screenshots/rc1/instalado-login.png" alt="Tela de login wdm do sistema instalado: Bem-vindo ao big-windowmaker, o usuário, a sessão Big WindowMaker (X11) e os botões Ajuda, Recomeçar e Entrar" width="49%">
 </p>
 
 </details>
 
 ---
 
-## Baixar e instalar
+## 💿 Baixar e instalar
 
-### ISO (Beta)
+### 📀 ISO (RC 1)
 
-**Big WindowMaker Beta** (x86_64, BIOS e UEFI): o download, a gravação no
-pendrive e a instalação passo a passo, com capturas de cada tela, estão no
-[**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
-da organização; as ISOs ficam nas
+**Big WindowMaker RC 1** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
+O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
+no pendrive, iniciar e instalar), está no
+[**guia de instalação**](https://github.com/big-windowmaker#-baixar-a-iso)
+da organização. Em resumo:
 
-A ISO vem em partes `.7z` (o GitHub limita cada arquivo a 2 GB). Para juntar
-e conferir:
+1. **Baixe** as partes `.7z` da ISO e o `SHA256SUMS` para a mesma pasta (o
+   GitHub limita cada arquivo a 2 GB).
+2. **Junte e confira:**
 
-```sh
-7z x big-windowmaker_*.iso.7z.001
-sha256sum -c SHA256SUMS --ignore-missing
-```
+   ```sh
+   sha256sum -c SHA256SUMS --ignore-missing   # confere as partes
+   7z x big-windowmaker_*.iso.7z.001          # junta a ISO (pacote 7zip)
+   sha256sum -c SHA256SUMS --ignore-missing   # confere também a .iso
+   ```
 
-O modo live entra direto na sessão "Big WindowMaker Live", sem tela de
-login: um assistente pergunta idioma, teclado e tema e abre a área de
-trabalho; o instalador é o Calamares. O usuário do live é `bigwindowmaker`,
-senha `big` (para o `sudo` e se a sessão for encerrada). Detalhes:
-[docs/live-wdm-integration.md](docs/live-wdm-integration.md).
+3. **Grave no pendrive** com o balenaEtcher, o Rufus (modo Imagem DD), o
+   Ventoy ou o `dd` (apaga o pendrive; confira o dispositivo com `lsblk`):
+
+   ```sh
+   iso=$(ls big-windowmaker_*.iso)
+   sudo dd if="$iso" of=/dev/sdX bs=4M status=progress oflag=sync
+   ```
+
+4. **Inicie pelo pendrive.** O modo live entra direto na sessão "Big
+   WindowMaker Live", sem tela de login: um assistente pergunta idioma,
+   teclado e tema e abre a área de trabalho. O usuário do live é
+   `bigwindowmaker`, senha `big` (para o `sudo` e se a sessão for
+   encerrada). Detalhes: [docs/live-wdm-integration.md](docs/live-wdm-integration.md).
+5. **Instale** pelo ícone do Calamares no Dock com Abas e reinicie. Na tela
+   de login, escolha **Big WindowMaker** (X11) ou **Big WindowMaker
+   (Wayland)** com F2.
+
+Requisitos: processador x86_64, 2 GiB de memória (4 GiB recomendados),
+20 GB de disco (40 GB recomendados) e um pendrive de 8 GB. Desligue o
+Secure Boot: o GRUB da ISO não traz o *shim* assinado.
 
 As senhas dos programas que usam o Secret Service (Wi-Fi do nm-applet,
 Chromium e derivados, Big Remote Play) ficam no chaveiro GNOME Keyring,
@@ -205,21 +246,58 @@ aberto pela senha do login nas duas sessões; o Firefox guarda as dele no
 próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
-> [!WARNING]
-> É uma versão **Beta**: instale num computador com backup e relate os
-> problemas em **Sessão > Relatar problema**.
+> [!NOTE]
+> O **RC 1** é a candidata à versão final. Instale num computador com
+> backup e relate os problemas em
+> **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
+> `sudo pacman -Syu`.
 
-### Pacotes num sistema BigLinux/BigCommunity
+### 📦 Pacotes num sistema BigLinux/BigCommunity
 
 O jeito recomendado é o repositório assinado
 [`[big-wm]`](https://github.com/big-windowmaker/repo), que traz todos os
-pacotes e as atualizações pelo `pacman -Syu` (os passos para ativá-lo estão no
-README dele). Para compilar a partir deste repositório, compile antes as
-dependências dos outros repositórios da organização: Window Maker, wlmaker,
-dockapps, temas retrô e gtk-nocsd ([packages](https://github.com/big-windowmaker/packages)),
-o Dock com Abas ([tabbed-dock](https://github.com/big-windowmaker/tabbed-dock)),
-a organização de janelas ([wmake-zones](https://github.com/big-windowmaker/wmake-zones))
-e os Monitores ([big-wm-display-resolution](https://github.com/big-windowmaker/big-wm-display-resolution)).
+pacotes e as atualizações pelo `pacman -Syu`:
+
+1. Confie na chave do repositório (confira a impressão digital antes de
+   assinar):
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/big-windowmaker/repo/main/keys/big-wm.asc
+   gpg --show-keys big-wm.asc      # 2F36 D64F 633B BA80 052F  4893 4AF5 FC29 61C2 E4AF
+   sudo pacman-key --add big-wm.asc
+   sudo pacman-key --lsign-key 2F36D64F633BBA80052F48934AF5FC2961C2E4AF
+   ```
+
+2. Em `/etc/pacman.conf`, **antes** do primeiro repositório (`[core]`, ou
+   `[biglinux-priority]` no BigLinux), acrescente:
+
+   ```ini
+   [big-wm]
+   SigLevel = Required
+   Server = https://github.com/big-windowmaker/repo/releases/download/$arch
+   ```
+
+3. Atualize e instale as sessões:
+
+   ```sh
+   sudo pacman -Syu big-wm-keyring big-wm-session big-wm-wayland big-wm-welcome
+   ```
+
+Depois, saia da sessão e escolha **Big WindowMaker** ou **Big WindowMaker
+(Wayland)** na tela de login. Mais detalhes (e como voltar um pacote com
+problema) no [README do repositório](https://github.com/big-windowmaker/repo#readme).
+
+### 🔨 Compilar a partir do código
+
+Para compilar a partir deste repositório, compile antes as dependências dos
+outros repositórios da organização (ou instale-as do `[big-wm]`): Window
+Maker, wlmaker, dockapps, temas retrô e gtk-nocsd
+([packages](https://github.com/big-windowmaker/packages)), o Dock com Abas
+([tabbed-dock](https://github.com/big-windowmaker/tabbed-dock)), a
+organização de janelas ([wmake-zones](https://github.com/big-windowmaker/wmake-zones)),
+os Monitores ([big-wm-display-resolution](https://github.com/big-windowmaker/big-wm-display-resolution))
+e o Relógio e Calendário
+([big-wm-clock-calendar](https://github.com/big-windowmaker/big-wm-clock-calendar)).
 
 ```sh
 git clone https://github.com/big-windowmaker/big-wm.git
@@ -233,14 +311,11 @@ Para compilar a sua cópia local (com mudanças ainda não publicadas):
 cd pkgbuild && BIGWM_SOURCE="git+file://$PWD/..#branch=main" makepkg -si
 ```
 
-Depois, escolha **Big WindowMaker** ou **Big WindowMaker (Wayland)** na tela
-de login.
-
 ---
 
-## Recursos
+## 🧩 Recursos
 
-### Sessões X11 e Wayland
+### 🪟 Sessões X11 e Wayland
 
 | | **Big WindowMaker** (X11, padrão) | **Big WindowMaker (Wayland)**, experimental |
 |---|---|---|
@@ -259,7 +334,7 @@ Na primeira entrada, o `big-wm-firstrun` aplica a configuração padrão na
 conta (Dock, Clip, menus, tema, atalhos) sem sobrescrever o que o usuário já
 mudou. As duas sessões rodam o autostart XDG pelo systemd `--user`.
 
-### Dock, Clip e dockapps
+### ⚓ Dock, Clip e dockapps
 
 O **Dock** fica à direita, como no NeXTSTEP; o **Clip**, no alto à esquerda,
 guarda os lançadores da área de trabalho (navegador e gerenciador de arquivos
@@ -292,7 +367,7 @@ acoplado no Dock ou no Clip volta no próximo login, nas duas sessões. Detalhes
 [docs/wayland-appicons.md](docs/wayland-appicons.md),
 [docs/dockapps-audio/](docs/dockapps-audio/RELATORIO-FINAL.md).
 
-### Dock com Abas
+### 📑 Dock com Abas
 
 Dock horizontal inspirado no OPENSTEP 4.0 beta, em C + GTK 3, com abas
 (Geral, Desenvolvimento, Documentos, Temporário e as suas). É nativo nas duas
@@ -303,7 +378,7 @@ Preferências (também em **Configurações > Preferências do Dock com Abas**).
 Super+Alt+1…9 escolhem a aba. Repositório e pacote próprios:
 [big-windowmaker/tabbed-dock](https://github.com/big-windowmaker/tabbed-dock).
 
-### Organização de janelas (zonas, mosaico e Rolagem)
+### 🧱 Organização de janelas (zonas, mosaico e Rolagem)
 
 O [wmake-zones](https://github.com/big-windowmaker/wmake-zones) junta zonas
 de encaixe e mosaico automático ao Window Maker (serviço X11 de ~3 MiB que não
@@ -324,7 +399,30 @@ visão geral (Super+O), gestos de três e quatro dedos, abas numa coluna
 (Super+W) e, se quiser, os monitores numa faixa só e os atalhos do niri
 (Preferências > Rolagem). Cada modo guarda a sua organização.
 
-### Modo claro e modo escuro
+### 📅 Relógio e Calendário
+
+O [big-wm-clock-calendar](https://github.com/big-windowmaker/big-wm-clock-calendar)
+fica no Dock das duas sessões, logo abaixo do ladrilho principal: hora, data
+e o próximo compromisso, em cinco layouts (o clique ou a roda do mouse
+troca). Parar o ponteiro sobre ele mostra o mês e a agenda do dia; o botão do
+meio abre o calendário (`big-wm-calendar`), com as vistas Dia, Semana, Mês,
+Ano e Agenda, eventos que se repetem e lembretes pelas notificações. Aceita
+calendários locais, assinaturas ICS/WebCal e contas CalDAV; senhas e
+endereços de assinatura ficam no chaveiro. O `wmclock` volta com
+`/usr/lib/big-wm/big-wm-dock-clock --undo`.
+
+### 🔔 Notificações
+
+O `big-wm-notifications` (C, GTK 3) é o servidor de notificações das duas
+sessões. Os balões aparecem sem tirar o foco nem fechar o menu aberto
+(override-redirect no X11, layer-shell sem teclado no Wayland), três de cada
+vez, e esperam enquanto o ponteiro está em cima. O sininho na bandeja conta
+as notificações; o clique abre a central, com o histórico, a busca sem
+acento e Limpar, e o botão do meio liga e desliga o Não perturbe. Clicar
+numa notificação faz a ação padrão ou traz a janela do aplicativo.
+Detalhes: [docs/notifications/](docs/notifications/02-arquitetura.md).
+
+### 🌗 Modo claro e modo escuro
 
 `big-wm-theme dark` (ou **Aparência > Tema escuro**) passa a aparência a um
 NeXTSTEP em cinza-escuro: Window Maker, wlmaker, GTK (OneStepBack-Dark), Qt
@@ -334,7 +432,7 @@ WindowMaker. `big-wm-theme light` volta ao padrão. A escolha fica em
 [docs/tema-claro-escuro.md](docs/tema-claro-escuro.md) e
 [docs/aparencia.md](docs/aparencia.md).
 
-### Tela de bloqueio e teclado na tela
+### 🔒 Tela de bloqueio e teclado na tela
 
 `big-wm-lock` (Super+L, menu Sessão, canto ativo e, quando ligado, por
 inatividade ou suspensão) mostra a janela de sessão bloqueada no estilo
@@ -378,7 +476,7 @@ Wayland).
 Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 [docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md](docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md).
 
-### Área de transferência (Super+V)
+### 📋 Área de transferência (Super+V)
 
 `big-wm-clipboard` guarda o que é copiado num banco SQLite em
 `~/.local/share/big-wm/clipboard.db` (permissão 0600), com busca sem acento e
@@ -402,7 +500,7 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 [docs/clipboard-spectacle/](docs/clipboard-spectacle/README.md) e
 [docs/clipboard-root-cause.md](docs/clipboard-root-cause.md).
 
-### Menu Recentes
+### 🕘 Menu Recentes
 
 Recentes, no menu raiz depois de Área de transferência, lista os aplicativos
 abertos pelo menu e pelo Buscar aplicativos (guardados pelo `big-wm-launch`
@@ -412,7 +510,7 @@ privados. Mais usados traz os aplicativos abertos mais de uma vez nas últimas
 200 aberturas, do mais aberto ao menos. O menu é refeito a cada abertura e tem
 a opção de deixar de lembrar.
 
-### Mais ferramentas da sessão
+### 🧰 Mais ferramentas da sessão
 
 | Ferramenta | O que faz |
 |---|---|
@@ -432,7 +530,7 @@ a opção de deixar de lembrar.
 
 ---
 
-## Atalhos de teclado
+## ⚡ Atalhos de teclado
 
 Os atalhos vêm do menu raiz (`~/GNUstep/Defaults/WMRootMenu`), das teclas do
 Window Maker e, no Wayland, do `~/.config/wlmaker/Config.plist`. Super é a
@@ -498,7 +596,7 @@ leva ao wlmaker os que ele tem.
 
 ---
 
-## X11 × Wayland: o que muda
+## 🔀 X11 × Wayland: o que muda
 
 A sessão X11 é a padrão e a mais completa. A Wayland é experimental: o
 wlmaker ainda não tem tudo o que o Window Maker tem. Limites conhecidos:
@@ -521,7 +619,7 @@ Comparação item a item, com evidências e pendências:
 
 ---
 
-## Pacotes e dependências
+## 📦 Pacotes e dependências
 
 O [`pkgbuild/PKGBUILD`](pkgbuild/PKGBUILD) gera onze pacotes. A versão vem da
 última tag `vX.Y.Z` (`git describe`), com `epoch=1`: `1:1.0.0` na tag e
@@ -544,7 +642,10 @@ de conta bloqueada por tentativas erradas. Também troca o `wmclock` pelo
 Relógio e Calendário (`big-wm-clock-calendar`) no Dock das duas sessões,
 põe o menu Recentes (aplicativos recentes, arquivos e pastas, mais usados)
 no menu raiz e deixa a área de transferência guardar imagens, arquivos e HTML,
-com modo privado e edição.
+com modo privado e edição. A 1.3.1 (RC 1) mostra no bloqueio do X11 o nome
+do layout de teclado traduzido, põe o ícone do programa nas janelas que
+já tinham atributos próprios sem ícone (o AshyTerm mostrava o cubo genérico)
+e tira a dica do sininho enquanto a central de notificações está aberta.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -588,9 +689,10 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.6.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
 | Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
-| Notificações, polkit e bandeja | `dunst` `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
+| Notificações, polkit e bandeja | `big-wm-notifications` `dunst` (reserva) `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
+| Chaveiro (Secret Service) | `gnome-keyring` |
 | Bloqueio | `big-wm-lockscreen` `xsecurelock` `xss-lock` `i3lock` (reserva) |
-| Captura de tela, Ctrl+Alt+Esc e área de transferência | `scrot` `xorg-xkill` `xsel` `sqlite` |
+| Captura de tela, Ctrl+Alt+Esc e área de transferência | `scrot` `xorg-xkill` `xsel` `wmcliphist>=20260412-16` `sqlite` |
 | Scripts Python | `python` `python-gobject` `python-cairo` `gtk3` `gdk-pixbuf2>=2.44` `pango` `libx11` |
 | Modo claro/escuro e aparência NeXTSTEP | `glib2` `gtk-nocsd` `kvantum` `qtstep-kvantum` `onestepback-gtk-theme` `retrothemes-firefox` |
 | Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
@@ -608,7 +710,7 @@ sintaxe ao editar um item), `xdotool` (Ctrl+Enter cola o item no X11),
 `system-config-printer`, `cups`, `biglinux-driver-manager`, `pamac-gtk`,
 `big-system-config`; ver [docs/menu-configuracoes.md](docs/menu-configuracoes.md))
 e os 27 dockapps do menu **Configurações > Dockapps** (`wmcalclock`,
-`wmbattery`, `wmweather`, `wmcube`, `wmwifi`, `wmcliphist`, `pclock`...).
+`wmbattery`, `wmweather`, `wmcube`, `wmwifi`, `pclock`...).
 
 ### `big-wm-wayland`
 
@@ -641,7 +743,7 @@ do XWayland).
 
 ---
 
-## Comandos
+## 💻 Comandos
 
 Todos ficam em `/usr/bin` e servem às duas sessões, salvo quando indicado.
 
@@ -680,7 +782,7 @@ Big WindowMaker não instala um por padrão.
 
 ---
 
-## Como funciona
+## 🔍 Como funciona
 
 ```mermaid
 flowchart LR
@@ -692,7 +794,7 @@ flowchart LR
   T --> GS[graphical-session.target]
   T --> AS[xdg-desktop-autostart.target]
   AS --> P[polkit-gnome]
-  AS --> N["dunst (big-wm-notifyd)"]
+  AS --> N["big-wm-notifications (big-wm-notifyd)"]
   AS --> TR["snixembed (X11)"]
   AS --> L["big-wm-lock --watch<br/>xss-lock + xsecurelock (X11)<br/>swayidle + gtklock (Wayland)"]
   AS --> WD["wlmdock (Dock e Clip), big-wm-tray,<br/>dockapps, appicons e Super+V (Wayland)"]
@@ -769,7 +871,7 @@ Os compositores usam o malloc da glibc: cinco alocadores alternativos
 
 ---
 
-## Desenvolvimento
+## 🔨 Desenvolvimento
 
 ```sh
 make check                       # testes estáticos (tests/run.sh)
@@ -822,7 +924,7 @@ podman run --rm -v "$PWD/tests/integration:/t:ro" -v "$PWD/pacotes:/pkgs:ro" \
 
 Para testar a sessão Wayland à mão sem sair da sua: [docs/wayland-test-lab.md](docs/wayland-test-lab.md).
 
-## Contribuir
+## 🤝 Contribuir
 
 - **Problemas:** use **menu raiz → Sessão → Relatar problema**: ele monta o relatório sem
   dados pessoais e abre a [issue](https://github.com/big-windowmaker/big-wm/issues)
@@ -840,7 +942,7 @@ Para testar a sessão Wayland à mão sem sair da sua: [docs/wayland-test-lab.md
 
 Guia completo: [CONTRIBUTING](https://github.com/big-windowmaker/.github/blob/main/CONTRIBUTING.md).
 
-## Documentação
+## 📚 Documentação
 
 Índice completo, separando o que é para usuários, o que é técnico e os
 relatórios datados: [docs/README.md](docs/README.md).
@@ -865,7 +967,7 @@ relatórios datados: [docs/README.md](docs/README.md).
 | [docs/AUDITORIA_GERAL.md](docs/AUDITORIA_GERAL.md), [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) | Estado da publicação e checklist com reversão |
 | [themes/boot/](themes/boot/README.md), [themes/icons/](themes/icons/README.md) | Temas de boot e tema de ícones |
 
-## Projetos relacionados
+## 🔗 Projetos relacionados
 
 | Repositório | Conteúdo |
 |---|---|
@@ -879,7 +981,7 @@ relatórios datados: [docs/README.md](docs/README.md).
 | [big-windowmaker/wmaker](https://github.com/big-windowmaker/wmaker) · [window-maker/wmaker](https://github.com/window-maker/wmaker) | Window Maker: fork e upstream (os patches do Big WindowMaker ficam no `packages`) |
 | [big-windowmaker/wlmaker](https://github.com/big-windowmaker/wlmaker) · [phkaeser/wlmaker](https://github.com/phkaeser/wlmaker) | wlmaker: fork e upstream (idem) |
 
-## Créditos
+## 🙏 Créditos
 
 ### Mantenedores do Big WindowMaker
 
@@ -913,32 +1015,34 @@ X11 como software livre, junto do GNUstep; o wlmaker a traz ao Wayland. O
 Big WindowMaker existe para que esse jeito simples e elegante de usar o
 computador continue à mão no dia a dia.
 
-## Licença
+## 📜 Licença
 
 GPL-2.0-or-later. O módulo do teclado na tela do gtklock
 (`session/lockscreen/gtklock-keyboard.c`) é GPL-3.0-or-later, como o gtklock.
 Veja [`LICENSE`](LICENSE) e, para os créditos de temas, ícones, fontes e
 papéis de parede, [`CREDITS.md`](CREDITS.md).
 
-## In English
+## 🌎 In English
 
 **Big WindowMaker** is the Window Maker desktop of BigLinux/BigCommunity: the
 NeXTSTEP-style window manager with what a current desktop needs around it
-(generated application menu, tray, notifications, OPENSTEP screen lock with an
-on-screen keyboard, screenshots, clipboard history on Super+V, window zones,
+(generated application menu, tray, OPENSTEP screen lock with an
+on-screen keyboard, screenshots, clipboard history on Super+V, a clock with calendar and
+reminders in the Dock, a notification center, window zones,
 tiling and a scrolling strip of columns, dark mode, GTK and Qt apps with one look), in two sessions: **X11**
 with Window Maker (stable) and **Wayland** with the
 [wlmaker](https://github.com/phkaeser/wlmaker) compositor (experimental; see
-[X11 × Wayland](#x11--wayland-o-que-muda) for what it still lacks). It runs
+[X11 × Wayland](#-x11--wayland-o-que-muda) for what it still lacks). It runs
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the Beta ISO from
+- Try it: the RC 1 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
-  or build the packages on a BigLinux/BigCommunity system
-  ([Baixar e instalar](#baixar-e-instalar)).
+  or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
+  pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))
+  or build the packages ([Baixar e instalar](#-baixar-e-instalar)).
 - Build and test: `make check` and `tests/run.sh` (see
-  [Desenvolvimento](#desenvolvimento)); report problems in the
+  [Desenvolvimento](#-desenvolvimento)); report problems in the
   [issues](https://github.com/big-windowmaker/big-wm/issues).
 - Maintainers: Rafael Ruscher <rruscher@gmail.com> and Barnabé Di Kartola
   <barnabedikartola@gmail.com>. Special thanks to Alfredo Kojima (Window

@@ -37,7 +37,7 @@ Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões.
 | Ligar / desligar o leitor de tela (Orca) | Super+Alt+S (também em **Configurações**) |
 
 A lista completa, com as diferenças entre X11 e Wayland, está em
-[Atalhos de teclado](../README.md#atalhos-de-teclado). No X11, os atalhos se
+[Atalhos de teclado](../README.md#-atalhos-de-teclado). No X11, os atalhos se
 mudam no WPrefs (menu **Configurações**).
 
 ## Dock, Clip e dockapps
@@ -165,4 +165,4 @@ ISOs antigas tinham a linha `IgnorePkg = windowmaker` no
 **O que não existe na sessão Wayland?** Miniaturizar para a área de ícones,
 a lista de janelas, ícones antigos (XEmbed) na bandeja e métodos de entrada
 (IBus, Fcitx5), entre outros. A lista está em
-[X11 × Wayland](../README.md#x11--wayland-o-que-muda).
+[X11 × Wayland](../README.md#-x11--wayland-o-que-muda).
