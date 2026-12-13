@@ -71,7 +71,7 @@ def N_(text):
     return text
 
 
-CACHE_VERSION = "8"
+CACHE_VERSION = "9"
 
 # Categorias principais da especificação (e as dos webapps do BigLinux), na
 # ordem em que desempatam: um aplicativo com "Settings;System;" vai para
@@ -907,9 +907,11 @@ def window_keys(app_id, entry):
 PLIST_WORD = re.compile(r"[^\s{}()=;,\"]+")
 
 
-def user_attribute_keys(text):
-    """Chaves de primeiro nível de WMWindowAttributes (minúsculas)."""
-    keys, depth, i, last = set(), 0, 0, None
+def user_attribute_entries(text):
+    """Chaves de primeiro nível de WMWindowAttributes (minúsculas): a posição
+    logo depois do "{" do valor (None se o valor não é um dicionário) e se ele
+    já tem Icon."""
+    entries, depth, i, last, current = {}, 0, 0, None, None
     while i < len(text):
         c = text[i]
         if c == '"':
@@ -920,10 +922,16 @@ def user_attribute_keys(text):
             continue
         if c in "{(":
             depth += 1
+            if depth == 2 and c == "{" and current is not None:
+                entries[current][0] = i + 1
         elif c in "})":
             depth -= 1
         elif c == "=" and depth == 1 and last is not None:
-            keys.add(last.lower())
+            current = last.lower()
+            entries[current] = [None, False]
+        elif c == "=" and depth == 2 and current is not None and last is not None:
+            if last.lower() == "icon":
+                entries[current][1] = True
         elif not c.isspace():
             m = PLIST_WORD.match(text, i)
             if m:
@@ -932,7 +940,29 @@ def user_attribute_keys(text):
                 continue
             last = None
         i += 1
-    return keys
+    return entries
+
+
+def add_icon_attributes(text, entries, icons):
+    """WMWindowAttributes com o Icon de cada (chave, PNG): dentro da entrada que
+    o usuário já tem para a chave, sem Icon (uma segunda entrada com a mesma
+    chave substituiria a dele), ou numa entrada nova."""
+    inserts, appended = [], []
+    for key, png in icons:
+        entry = entries.get(key.lower())
+        if entry:
+            inserts.append((entry[0], f" Icon = {quote(png)};"))
+        else:
+            appended.append(f"  {quote(key)} = {{Icon = {quote(png)};}};")
+    for at, attribute in sorted(inserts, reverse=True):
+        text = text[:at] + attribute + text[at:]
+    if appended:
+        end = text.rfind("}")
+        head = text[:end].rstrip()
+        if not head.endswith(("{", ";")):
+            head += ";"
+        text = head + "\n" + "\n".join(appended) + "\n}\n"
+    return text
 
 
 def install_icons(desktops):
@@ -943,8 +973,7 @@ def install_icons(desktops):
             text = f.read()
     except OSError:
         return
-    end = text.rfind("}")
-    if not text.lstrip().startswith("{") or end < 0:
+    if not text.lstrip().startswith("{") or "}" not in text:
         return
 
     # Nada mudou desde a última vez (aplicativos, tema de ícones, arquivo do
@@ -968,7 +997,7 @@ def install_icons(desktops):
                          "big-wm", "icons")
     os.makedirs(cache, exist_ok=True)
 
-    existing = user_attribute_keys(text)
+    existing = user_attribute_entries(text)
     wanted, clash = {}, set()
     for app_id, entry in visible_entries(desktops):
         icon = (entry.get("Icon") or "").strip()
@@ -976,7 +1005,7 @@ def install_icons(desktops):
             continue
         for key in window_keys(app_id, entry):
             low = key.lower()
-            if low in existing:
+            if low in existing and (existing[low][0] is None or existing[low][1]):
                 continue
             if low in wanted and wanted[low][1] != icon:
                 clash.add(low)
@@ -1000,13 +1029,10 @@ def install_icons(desktops):
                 pixbuf.savev(png, "png", [], [])
             except Exception:
                 continue
-        added.append(f"  {quote(key)} = {{Icon = {quote(png)};}};")
+        added.append((key, png))
 
     if added:
-        head = text[:end].rstrip()
-        if not head.endswith(("{", ";")):
-            head += ";"
-        text = head + "\n" + "\n".join(added) + "\n}\n"
+        text = add_icon_attributes(text, existing, added)
         tmp = f"{attributes}.{os.getpid()}"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(text)
