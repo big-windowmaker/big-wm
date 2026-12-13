@@ -214,9 +214,9 @@ da organização. Em resumo:
 2. **Junte e confira:**
 
    ```sh
-   sha256sum -c SHA256SUMS --ignore-missing   # confere as partes
-   7z x big-windowmaker_*.iso.7z.001          # junta a ISO (pacote 7zip)
-   sha256sum -c SHA256SUMS --ignore-missing   # confere também a .iso
+   grep '\.7z\.' SHA256SUMS | sha256sum -c   # confere as partes; falha se faltar uma
+   7z x big-windowmaker_*.iso.7z.001         # junta a ISO (pacote 7zip)
+   grep '\.iso$' SHA256SUMS | sha256sum -c    # confere a .iso
    ```
 
 3. **Grave no pendrive** com o balenaEtcher, o Rufus (modo Imagem DD), o
