@@ -18,12 +18,23 @@ jobs:
     steps:
       - name: Preparar ambiente de build
         run: |
-          pacman -Syu --noconfirm --needed base-devel git python desktop-file-utils librsvg shellcheck \
-            meson gtk3 gtk-layer-shell wayland wayland-protocols libx11 gettext \
-            libxi libxfixes libxext libxcursor libxrandr libxres cairo gdk-pixbuf2 libxcb \
-            xcb-util-keysyms libev pixman xorg-server-xvfb adwaita-cursors \
-            grub freetype2 gsfonts xdg-utils python-gobject python-cairo libdbusmenu-gtk3 \
-            libxss xorg-xset
+          # O pacman baixa o .sig só do espelho que serviu o pacote, sem passar
+          # ao próximo da mirrorlist: um espelho que trava ali derruba a
+          # transação. O que já baixou fica no cache, então repetir sai barato.
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed base-devel git python desktop-file-utils librsvg shellcheck \
+              meson gtk3 gtk-layer-shell wayland wayland-protocols libx11 gettext \
+              libxi libxfixes libxext libxcursor libxrandr libxres cairo gdk-pixbuf2 libxcb \
+              xcb-util-keysyms libev pixman xorg-server-xvfb adwaita-cursors \
+              grub freetype2 gsfonts xdg-utils python-gobject python-cairo libdbusmenu-gtk3 \
+              libxss xorg-xset namcap \
+              && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::pacman falhou em 3 tentativas"
+              exit 1
+            fi
+            sleep 20
+          done
           # libxss: o big-wm-idle compila (sem o xscrnsaver.pc o pkg-config
           # não dá nem o gio); xorg-xset: a parte X11 do tests/integration/idle.sh.
           # Os testes de tradução rodam programas com LANG=pt_BR.UTF-8: sem o
@@ -55,7 +66,6 @@ jobs:
 
       - name: namcap (o PKGBUILD tem que ser lido; erros nos pacotes reprovam)
         run: |
-          pacman -S --noconfirm --needed namcap
           cd pkgbuild
           # PATH explícito: com /usr/sbin primeiro o namcap confunde os shebangs.
           nc() { su builder -c "env PATH=/usr/local/bin:/usr/bin namcap $*"; }
