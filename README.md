@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.1-informational" alt="Versão 1.3.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.2-informational" alt="Versão 1.3.2">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -359,6 +359,12 @@ navegador, arquivos, terminal, aplicativos (`rofi`), `wmcliphist`,
 a bandeja. Soltar um ícone em cima de outro, no Dock ou no Clip, põe o ícone
 ali e empurra os de baixo uma posição.
 
+Nas duas sessões, segurar o primeiro quadrado do Dock ou o do Clip e arrastar
+leva tudo o que está acoplado, também para outro monitor. O Clip fica onde for
+solto; o Dock encosta no lado mais próximo. No Wayland, a posição volta no
+próximo login, e **Restaurar lançadores padrão**, no menu de clique direito,
+põe de volta só os que faltam: os que você acrescentou continuam lá.
+
 Outros 27 dockapps (calendário, bateria, clima, Wi-Fi, cubo 3D, discos...)
 entram pelo menu **Configurações > Dockapps** quando instalados. Um dockapp
 acoplado no Dock ou no Clip volta no próximo login, nas duas sessões. Detalhes:
@@ -646,6 +652,9 @@ com modo privado e edição. A 1.3.1 (RC 1) mostra no bloqueio do X11 o nome
 do layout de teclado traduzido, põe o ícone do programa nas janelas que
 já tinham atributos próprios sem ícone (o AshyTerm mostrava o cubo genérico)
 e tira a dica do sininho enquanto a central de notificações está aberta.
+A 1.3.2 (15/12/2026) deixa arrastar o Dock e o Clip na sessão Wayland, com
+tudo o que está acoplado, e os balões e menus da bandeja abrem ao lado deles
+onde estiverem (wlmaker `1:0.8.r96.g5576886-27` ou mais novo).
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|

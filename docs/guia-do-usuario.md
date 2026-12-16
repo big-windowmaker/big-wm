@@ -47,6 +47,9 @@ mudam no WPrefs (menu **Configurações**).
 - **Para fixar um programa,** arraste o ícone dele (no canto de baixo, com o
   programa aberto) para o Dock ou o Clip. **Para tirar,** arraste o ícone
   para fora.
+- **Para mudar o Dock ou o Clip de lugar,** segure o primeiro quadrado dele e
+  arraste: os ícones e os dockapps vão junto, também para outro monitor. O
+  Clip fica onde você soltar; o Dock encosta no lado mais próximo.
 - **Dockapps** são os quadradinhos que mostram relógio, volume, música, CPU,
   memória e rede. Outros (calendário, bateria, clima, Wi-Fi...) entram por
   **Configurações > Dockapps**.
