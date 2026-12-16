@@ -586,15 +586,28 @@ def layout_slot(layout_text, name=DOCKAPP_NAME):
     return None
 
 
+def layout_main(layout_text, section):
+    """(x, y) na saída do quadrado principal do Dock, ou do Clip, que o
+    wlmaker publica: um dock arrastado não fica no canto. None se não há."""
+    block = plist_block(layout_text or "", section)
+    m = re.search(r'(^|[\s{;])Main\s*=\s*"(-?\d+),(-?\d+)"', block or "")
+    return (int(m.group(2)), int(m.group(3))) if m else None
+
+
 def dock_offset(tiles, margin=1):
     """Distância da bandeja ao canto do Dock: o quadrado principal e os
     ladrilhos seguintes, cada um com a margem do Dock depois dele."""
     return (TILE + margin) * (1 + tiles)
 
 
-def tile_origin(edge, anchor, launchers, width, height, margin=1):
-    """Canto do ladrilho na saída (largura × altura) junto do Dock."""
+def tile_origin(edge, anchor, launchers, width, height, margin=1, main=None):
+    """Canto do ladrilho na saída (largura × altura) junto do Dock, com o
+    quadrado principal em main ou, sem ele, no canto da saída."""
     offset = dock_offset(launchers, margin)
+    if main:
+        step = offset if anchor in ("TOP", "LEFT") else -offset
+        x, y = main
+        return (x, y + step) if edge in ("LEFT", "RIGHT") else (x + step, y)
     if edge in ("LEFT", "RIGHT"):
         x = 0 if edge == "LEFT" else width - TILE
         y = offset if anchor == "TOP" else height - offset - TILE
@@ -1367,16 +1380,21 @@ class Tray:
             monitor = display.get_primary_monitor() or display.get_monitor(0)
         return monitor.get_geometry() if monitor else None
 
-    def dock_place(self):
+    def read_layout(self):
+        """Onde o wlmaker pôs o Dock, o Clip e os dockapps, se ele publica."""
+        path = layout_path() if ADOPTED else None
+        return read_plist(path) if path else None
+
+    def dock_place(self, layout):
         """(borda, âncora, ladrilhos antes da bandeja) do dock em que ela
-        está. Adotada: pelo Dockapps.plist, no Dock depois dos lançadores e
-        dos dockapps (rodando) antes dela, ou no Clip."""
+        está. Adotada: pelo `layout` (read_layout) ou pelo Dockapps.plist, no
+        Dock depois dos lançadores e dos dockapps (rodando) antes dela, ou no
+        Clip."""
         if not ADOPTED:
             return self.edge or DEFAULT_DOCK
         state = read_plist(state_path()) or ""
         # Onde o wlmaker a pôs, entre os lançadores e os outros dockapps.
-        path = layout_path()
-        slot = layout_slot(read_plist(path)) if path else None
+        slot = layout_slot(layout)
         if slot:
             section, tile = slot
             if section == "Clip":
@@ -1405,7 +1423,10 @@ class Tray:
         """(x, y) do ladrilho na saída e (largura, altura) da saída."""
         geo = self.monitor_geometry()
         width, height = (geo.width, geo.height) if geo else (TILE, TILE)
-        x, y = tile_origin(*self.dock_place(), width, height, self.tile["margin"])
+        layout = self.read_layout()
+        slot = layout_slot(layout)
+        main = layout_main(layout, slot[0]) if slot else None
+        x, y = tile_origin(*self.dock_place(layout), width, height, self.tile["margin"], main)
         return x, y, (width, height)
 
     def item_slot(self, item):
@@ -1432,7 +1453,7 @@ class Tray:
     def popup(self, menu, rect, trigger):
         """Abre menu junto da área rect do ladrilho, para dentro da tela."""
         self.cancel_balloon()
-        edge = self.dock_place()[0]
+        edge = self.dock_place(self.read_layout())[0]
         rect_anchor, menu_anchor = {
             "RIGHT": (Gdk.Gravity.NORTH_WEST, Gdk.Gravity.NORTH_EAST),
             "LEFT": (Gdk.Gravity.NORTH_EAST, Gdk.Gravity.NORTH_WEST),
@@ -1740,7 +1761,7 @@ class Tray:
             "per_page %d" % self.per_page(),
             "theme %s fg %s" % (self.mode, self.fg()),
             "icon_size %d" % self.icon_size(),
-            "dock %s %s %d" % self.dock_place(),
+            "dock %s %s %d" % self.dock_place(self.read_layout()),
             "adopted %s" % ("yes" if ADOPTED else "no"),
             "level %s %s" % (self.level or "top", "top" if GtkLayerShell.get_layer(self.window)
                              == GtkLayerShell.Layer.TOP else "bottom"),
