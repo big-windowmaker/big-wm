@@ -3091,6 +3091,8 @@ layout = "{ Clip = { Gaps = (0); Positions = { wlmeyes = 1; }; }; Dock = { Gaps 
 assert t.layout_slot(layout) == ("Dock", 3), t.layout_slot(layout)
 assert t.layout_slot(layout, "wlmeyes") == ("Clip", 1)
 assert t.layout_slot(layout, "outro") is None and t.layout_slot(None) is None
+assert t.layout_main("{ Dock = { Main = \"1216,300\"; }; }", "Dock") == (1216, 300)
+assert t.layout_main(layout, "Dock") is None and t.layout_main(None, "Clip") is None
 # A chave AfterLaunchers (dicionários) não confunde as listas de ordem.
 assert t.dockapp_slot("{ AfterLaunchers = { Dock = { \"big-wm-tray\" = 0; }; }; Dock = (wmclock, \"big-wm-tray\"); }") == ("Dock", 1)
 assert t.removed(argv[0]) and not t.removed(argv[1] + "-nao-existe")
@@ -3229,6 +3231,9 @@ assert all(len(g.split("|")) == 8 and {len(r) for r in g.split("|")} == {5} for 
 assert t.tile_origin("RIGHT", "TOP", 2, 1280, 800) == (1216, 195)
 assert t.tile_origin("BOTTOM", "LEFT", 2, 1280, 800) == (195, 736)
 assert t.tile_origin("RIGHT", "TOP", 3, 1280, 800, 0) == (1216, 256)
+# Um Dock arrastado: a partir de onde o quadrado principal está.
+assert t.tile_origin("RIGHT", "TOP", 2, 1280, 800, 1, (1216, 300)) == (1216, 495)
+assert t.tile_origin("BOTTOM", "RIGHT", 0, 1280, 800, 1, (900, 736)) == (835, 736)
 assert t.tile_style("data/wlmaker/Theme.plist")["margin"] == 1
 w, h, right, below, bx, by = t.balloon_geometry(100, 2, 15, (1216, 192, 64, 64), (1280, 800))
 assert right and not below and bx + w == 1216 + 32 and by + h + t.BALLOON_SPACE == 192

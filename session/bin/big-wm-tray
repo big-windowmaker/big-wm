@@ -586,15 +586,28 @@ def layout_slot(layout_text, name=DOCKAPP_NAME):
     return None
 
 
+def layout_main(layout_text, section):
+    """(x, y) na saída do quadrado principal do Dock, ou do Clip, que o
+    wlmaker publica: um dock arrastado não fica no canto. None se não há."""
+    block = plist_block(layout_text or "", section)
+    m = re.search(r'(^|[\s{;])Main\s*=\s*"(-?\d+),(-?\d+)"', block or "")
+    return (int(m.group(2)), int(m.group(3))) if m else None
+
+
 def dock_offset(tiles, margin=1):
     """Distância da bandeja ao canto do Dock: o quadrado principal e os
     ladrilhos seguintes, cada um com a margem do Dock depois dele."""
     return (TILE + margin) * (1 + tiles)
 
 
-def tile_origin(edge, anchor, launchers, width, height, margin=1):
-    """Canto do ladrilho na saída (largura × altura) junto do Dock."""
+def tile_origin(edge, anchor, launchers, width, height, margin=1, main=None):
+    """Canto do ladrilho na saída (largura × altura) junto do Dock, com o
+    quadrado principal em main ou, sem ele, no canto da saída."""
     offset = dock_offset(launchers, margin)
+    if main:
+        step = offset if anchor in ("TOP", "LEFT") else -offset
+        x, y = main
+        return (x, y + step) if edge in ("LEFT", "RIGHT") else (x + step, y)
     if edge in ("LEFT", "RIGHT"):
         x = 0 if edge == "LEFT" else width - TILE
         y = offset if anchor == "TOP" else height - offset - TILE
@@ -1405,7 +1418,10 @@ class Tray:
         """(x, y) do ladrilho na saída e (largura, altura) da saída."""
         geo = self.monitor_geometry()
         width, height = (geo.width, geo.height) if geo else (TILE, TILE)
-        x, y = tile_origin(*self.dock_place(), width, height, self.tile["margin"])
+        text = read_plist(layout_path()) if ADOPTED and layout_path() else None
+        slot = layout_slot(text)
+        main = layout_main(text, slot[0]) if slot else None
+        x, y = tile_origin(*self.dock_place(), width, height, self.tile["margin"], main)
         return x, y, (width, height)
 
     def item_slot(self, item):
