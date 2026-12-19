@@ -1,0 +1,89 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# big-wm-lock com programas de bloqueio de mentira: chamadas quase juntas dão
+# um só bloqueio, o bloqueio que caiu é refeito e a falha é avisada. Nenhuma
+# tela é bloqueada; os processos são encerrados pelo PID que registraram.
+#
+#   tests/sun-type6/lock.sh     na raiz do repositório; sai com 1 se falhar
+
+tmp=$(mktemp -d)
+# shellcheck disable=SC2329,SC2013 # chamada pelo trap; um PID por linha
+cleanup() {
+	local p
+	for p in $(cat "$tmp/pids" 2>/dev/null); do kill "$p" 2>/dev/null; done
+	rm -rf "$tmp"
+}
+trap cleanup EXIT
+mkdir -p "$tmp/bin" "$tmp/run" "$tmp/home" "$tmp/data/lock"
+chmod 700 "$tmp/run"
+export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/home/.config XDG_RUNTIME_DIR=$tmp/run \
+	WAYLAND_DISPLAY=teste-$$ XDG_SESSION_TYPE=wayland BIG_WM_DATADIR=$tmp/data TMP_TEST=$tmp
+export PATH=$tmp/bin:$PATH
+: >"$tmp/data/lock/gtklock.css"
+echo '@USER@' >"$tmp/data/lock/gtklock-layout.ui.in"
+
+# gtklock de mentira: demora a aparecer, como o verdadeiro, e cria o sinal
+# de bloqueado (-L "touch ...").
+cat >"$tmp/bin/gtklock" <<'S'
+#!/bin/bash
+[ -e "$TMP_TEST/quebrado" ] && exit 1
+echo $$ >>"$TMP_TEST/pids"
+while [ $# -gt 0 ]; do [ "$1" = -L ] && signal=$2; shift; done
+sleep 0.3
+$signal
+while :; do sleep 0.2; done
+S
+# shellcheck disable=SC2016
+printf '#!/bin/bash\necho ran >>"$TMP_TEST/swaylock"\nexit 1\n' >"$tmp/bin/swaylock"
+printf '#!/bin/bash\nexit 1\n' >"$tmp/bin/grim"
+# shellcheck disable=SC2016
+printf '#!/bin/bash\nfor a; do last=$a; done\necho "$last" >>"$TMP_TEST/avisos"\n' >"$tmp/bin/notify-send"
+chmod +x "$tmp"/bin/*
+
+status=0
+check() {
+	if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FALHA: $1: esperado $3, obtido $2" >&2; status=1; fi
+}
+count() { grep -cvx "$other" "$tmp/pids"; }
+
+# O bloqueio de outra sessão com o mesmo nome de display não conta.
+mkdir "$tmp/outra"
+XDG_RUNTIME_DIR=$tmp/outra "$tmp/bin/gtklock" -L true &
+other=$!
+sleep 0.3
+
+session/bin/big-wm-lock &
+a=$!
+session/bin/big-wm-lock &
+b=$!
+session/bin/big-wm-lock
+check "terceira chamada junta" $? 0
+wait "$a"; check "primeira chamada" $? 0
+wait "$b"; check "segunda chamada" $? 0
+check "um só bloqueio para três chamadas" "$(count)" 1
+session/bin/big-wm-lock
+check "já bloqueada: nada novo" "$(count)" 1
+
+# Um PID por linha: mais de um, se o teste anterior falhou.
+grep -vx "$other" "$tmp/pids" | xargs -r kill
+sleep 0.4
+session/bin/big-wm-lock
+check "bloqueio que caiu é refeito" "$(count)" 2
+check "sem aviso quando bloqueou" "$(test -e "$tmp/avisos" && echo sim || echo não)" não
+
+kill "$(tail -1 "$tmp/pids")"
+sleep 0.4
+: >"$tmp/quebrado"
+session/bin/big-wm-lock 2>/dev/null
+check "falha devolve erro" "$?" 1
+check "falha é avisada" "$(wc -l <"$tmp/avisos" 2>/dev/null)" 1
+
+kill "$other"
+sleep 0.4
+# Sem XDG_RUNTIME_DIR continua tentando bloquear.
+rm -f "$tmp/swaylock"
+env -u XDG_RUNTIME_DIR session/bin/big-wm-lock 2>/dev/null
+check "sem XDG_RUNTIME_DIR: o swaylock é chamado" "$(cat "$tmp/swaylock" 2>/dev/null)" ran
+check "sem XDG_RUNTIME_DIR: tenta e avisa" "$(wc -l <"$tmp/avisos" 2>/dev/null)" 2
+exit "$status"

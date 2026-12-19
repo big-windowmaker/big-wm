@@ -91,14 +91,40 @@ fi
 # tempo). Vale a tela desta sessão: um bloqueio de outra sessão do mesmo
 # usuário (X11 num terminal, Wayland noutro) não conta.
 already_locked() {
-	local p var
+	local p var env
 	if [ "$wayland" = 1 ]; then var=WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}; else var=DISPLAY=${DISPLAY:-}; fi
 	for p in $(pgrep -u "$EUID" -x 'xsecurelock|gtklock|i3lock|swaylock'); do
-		tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF -- "$var" && return 0
+		env=$(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null)
+		grep -qxF -- "$var" <<<"$env" || continue
+		# No Wayland o nome só identifica a sessão junto com o diretório dele.
+		[ "$wayland" = 1 ] && [ -n "${XDG_RUNTIME_DIR:-}" ] &&
+			! grep -qxF -- "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" <<<"$env" && continue
+		return 0
 	done
 	return 1
 }
 already_locked && exit 0
+
+# Duas chamadas quase juntas (a tecla de bloquear e o Super+L, a inatividade
+# e a suspensão) ainda não se veem no already_locked e abririam duas telas de
+# bloqueio: a segunda espera a primeira bloquear e sai. O descritor é fechado
+# antes de abrir o programa de bloqueio (release_turn), que não o herda.
+# Sem a trava, o descritor é o /dev/null: o "{turn}>&-" dos programas de
+# bloqueio precisa de um número, senão o bash nem os executa.
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && { exec {turn}>"$XDG_RUNTIME_DIR/big-wm-lock.turn"; } 2>/dev/null; then
+	if ! flock -n "$turn"; then
+		# A primeira chamada segura a vez até a tela bloquear (o gtklock
+		# espera até 5 s); com a máquina carregada leva mais. Se nem assim
+		# ela terminar, esta só segue se não houver bloqueio nenhum.
+		if flock -w 30 "$turn"; then
+			sleep 0.2 # o programa de bloqueio da primeira chamada aparece
+		fi
+		already_locked && exit 0
+	fi
+else
+	exec {turn}</dev/null
+fi
+release_turn() { exec {turn}>&-; }
 
 color=000000
 lockdir=
@@ -109,6 +135,16 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNT
 fi
 cleanup() {
 	[ -n "$lockdir" ] && rm -f -- "$lockdir/background.png" "$lockdir/layout.ui" "$lockdir/locked"
+}
+
+# O bloqueio não subiu: o usuário não pode sair de perto achando que sim.
+lock_failed() {
+	already_locked && return 0
+	logger -t big-wm-lock -p user.err -- "a tela NÃO foi bloqueada ($1)"
+	notify-send -u critical -a "Big WindowMaker" -i dialog-error \
+		"$(_t "The screen was not locked")" \
+		"$(_t "The lock screen could not start. Your session is still open.")" 2>/dev/null
+	return 1
 }
 
 lockscreen=$(command -v big-wm-lockscreen)
@@ -207,7 +243,7 @@ if [ "$wayland" = 1 ]; then
 		lock_opt ShowClock && args+=(--time-format "%H:%M") || args+=(--time-format "")
 		lock_opt ShowDate && args+=(--date-format "%a, %x") || args+=(--date-format "")
 		rm -f -- "$lockdir/locked"
-		gtklock "${args[@]}" &
+		gtklock "${args[@]}" {turn}>&- &
 		pid=$!
 		# Volta só com a tela bloqueada (o swayidle -w espera por isso
 		# antes de deixar suspender).
@@ -229,9 +265,10 @@ if [ "$wayland" = 1 ]; then
 	fi
 	# -f: volta assim que a tela está bloqueada (o swayidle -w espera por isso).
 	# O swaylock lê a imagem antes de bloquear: o arquivo já pode sair.
-	swaylock "${args[@]}"
+	swaylock "${args[@]}" {turn}>&-
 	status=$?
 	cleanup
+	[ "$status" = 0 ] || lock_failed "swaylock: $status"
 	exit "$status"
 fi
 
@@ -243,6 +280,15 @@ if command -v xsecurelock >/dev/null && [ -x "$helpers/auth_big_wm" ] && [ -x "$
 	# assim que bloqueia. O módulo de autenticação vai com o caminho
 	# completo: só o nome não passa na conferência do xsecurelock, que
 	# então usaria o auth_x11 dele.
+	# Com a tela bloqueada, as teclas de volume e brilho continuam valendo.
+	release_turn
+	if command -v big-wm-media >/dev/null; then
+		export XSECURELOCK_KEY_XF86AudioMute_COMMAND="big-wm-media mute" \
+			XSECURELOCK_KEY_XF86AudioRaiseVolume_COMMAND="big-wm-media volume up" \
+			XSECURELOCK_KEY_XF86AudioLowerVolume_COMMAND="big-wm-media volume down" \
+			XSECURELOCK_KEY_XF86MonBrightnessUp_COMMAND="big-wm-media brightness up" \
+			XSECURELOCK_KEY_XF86MonBrightnessDown_COMMAND="big-wm-media brightness down"
+	fi
 	BIG_WM_LOCK_BACKGROUND=$image \
 		XSECURELOCK_AUTH=$helpers/auth_big_wm XSECURELOCK_SAVER=saver_big_wm \
 		XSECURELOCK_DISCARD_FIRST_KEYPRESS=0 XSECURELOCK_AUTH_TIMEOUT=60 \
@@ -251,6 +297,7 @@ if command -v xsecurelock >/dev/null && [ -x "$helpers/auth_big_wm" ] && [ -x "$
 		xsecurelock
 	status=$?
 	cleanup
+	[ "$status" = 0 ] || lock_failed "xsecurelock: $status"
 	exit "$status"
 fi
 
@@ -260,6 +307,7 @@ if make_background; then
 	args+=(-i "$image")
 fi
 
+release_turn
 if [[ -e /dev/fd/${XSS_SLEEP_LOCK_FD:--1} ]]; then
 	# O i3lock não pode herdar a trava de suspensão: ao fechar a nossa
 	# (a única cópia), o logind sabe que já pode suspender.
@@ -270,8 +318,10 @@ if [[ -e /dev/fd/${XSS_SLEEP_LOCK_FD:--1} ]]; then
 	mapfile -t pids < <(pgrep -u "$EUID" -x i3lock)
 	[ "${#pids[@]}" -gt 0 ] && waitpid -e "${pids[@]}"
 else
-	trap 'kill %% 2>/dev/null' TERM INT
+	# Morto pelo TERM (fim da sessão), o i3lock não é uma falha a avisar.
+	stopped=
+	trap 'stopped=1; kill %% 2>/dev/null' TERM INT
 	i3lock -n "${args[@]}" &
-	wait
+	wait $! || [ -n "$stopped" ] || lock_failed "i3lock"
 fi
 cleanup

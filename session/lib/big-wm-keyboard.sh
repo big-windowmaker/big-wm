@@ -39,3 +39,39 @@ big_wm_keyboard() {
 	XKB_LAYOUT=${XKB_LAYOUT:-us}
 	XKB_MODEL=${XKB_MODEL:-pc105}
 }
+
+# Sessão X11: aplica o layout do sistema (layout, modelo, variante e opções),
+# se o servidor ainda não está com ele. O setxkbmap vale para todos os
+# teclados e apagaria as opções que o Xorg deu a um só
+# (61-big-wm-sun-type6.conf, do big-wm-sun-type6); e as do Xorg tiram desse
+# teclado as do localectl. Nos dois casos o Sun Type 6 USB (0430:0005) recebe
+# de novo as do sistema mais as dele, com o xinput instalado, enquanto o
+# arquivo do Xorg existir (apagá-lo desfaz as duas coisas).
+_big_wm_xkb_options() { # "a,b" -> lista ordenada, sem repetidas
+	local list=()
+	IFS=, read -ra list <<<"${1//[[:space:]]/,}"
+	printf '%s\n' "${list[@]}" | sed '/^$/d' | sort -u | paste -sd,
+}
+big_wm_keyboard_x11() {
+	local now id
+	big_wm_keyboard
+	now=$(setxkbmap -query 2>/dev/null)
+	if [ "$(sed -n 's/^layout: *//p' <<<"$now")" = "$XKB_LAYOUT" ] &&
+		[ "$(sed -n 's/^variant: *//p' <<<"$now")" = "$XKB_VARIANT" ] &&
+		[ "$(sed -n 's/^model: *//p' <<<"$now")" = "$XKB_MODEL" ] &&
+		[ "$(_big_wm_xkb_options "$(sed -n 's/^options: *//p' <<<"$now")")" = "$(_big_wm_xkb_options "$XKB_OPTIONS")" ]; then
+		[ -n "$XKB_OPTIONS" ] || return 0
+	else
+		# -option "": as do sistema no lugar das que o servidor tem.
+		setxkbmap -option "" -layout "$XKB_LAYOUT" -model "$XKB_MODEL" ${XKB_VARIANT:+-variant "$XKB_VARIANT"} \
+			${XKB_OPTIONS:+-option "$XKB_OPTIONS"} 2>/dev/null
+	fi
+	command -v xinput >/dev/null || return 0
+	[ -e "${BIGWM_XORG_SUN:-/usr/share/X11/xorg.conf.d/61-big-wm-sun-type6.conf}" ] ||
+		[ -e /etc/X11/xorg.conf.d/61-big-wm-sun-type6.conf ] || return 0
+	for id in $(xinput list --id-only 2>/dev/null | tr -dc '0-9\n'); do
+		xinput list-props "$id" 2>/dev/null | grep -q 'Device Product ID.*:[[:space:]]*1072, 5$' || continue
+		setxkbmap -device "$id" -option compose:menu -option eurosign:4 2>/dev/null
+	done
+	return 0
+}

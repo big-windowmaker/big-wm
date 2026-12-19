@@ -11,6 +11,18 @@
             Variant = "@XKB_VARIANT@";
             Options = "@XKB_OPTIONS@";
         };
+        // Só num teclado (USB fabricante:produto, ou o nome): opções a mais,
+        // ou Model, Layout e Variant próprios. O Sun Type 6 USB: a tecla
+        // Compose compõe e AltGr+4 faz o euro.
+        Devices = (
+            {
+                Match = "0430:0005";
+                AddOptions = "compose:menu,eurosign:4";
+            },
+        );
+        // Acento agudo e c fazem ç: Chromium (só nos programas baseados nele,
+        // que ignoram o ~/.XCompose), Always ou Never.
+        AcuteCedilla = "@ACUTE_CEDILLA@";
         Repeat = {
             Delay = 300;
             Rate = 25;
@@ -175,14 +187,40 @@
         "Ctrl+Alt+WheelDown" = ZoomOut;
         "Ctrl+Alt+0" = ZoomReset;
 
-        "XF86MonBrightnessDown" = (ShellExecute, "brightnessctl set 5%-");
-        "XF86MonBrightnessUp" = (ShellExecute, "brightnessctl set +5%");
-        "XF86AudioRaiseVolume" = (ShellExecute, "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+");
-        "XF86AudioLowerVolume" = (ShellExecute, "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-");
-        "XF86AudioMute" = (ShellExecute, "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle");
+        // Volume e brilho, com o valor na tela (big-wm-media); a tecla
+        // segurada repete. Com Shift, as de volume ajustam o brilho e a de
+        // mudo abre Configurações > Monitores (os símbolos do Sun Type 6).
+        "XF86AudioRaiseVolume" = (ShellExecute, "big-wm-media volume up", Repeat);
+        "XF86AudioLowerVolume" = (ShellExecute, "big-wm-media volume down", Repeat);
+        "XF86AudioMute" = (ShellExecute, "big-wm-media mute");
+        "Shift+XF86AudioRaiseVolume" = (ShellExecute, "big-wm-media brightness up", Repeat);
+        "Shift+XF86AudioLowerVolume" = (ShellExecute, "big-wm-media brightness down", Repeat);
+        "Shift+XF86AudioMute" = (ShellExecute, "big-wm-display-resolution");
+        "XF86MonBrightnessUp" = (ShellExecute, "big-wm-media brightness up", Repeat);
+        "XF86MonBrightnessDown" = (ShellExecute, "big-wm-media brightness down", Repeat);
         "XF86AudioPlay" = (ShellExecute, "playerctl play-pause");
         "XF86AudioNext" = (ShellExecute, "playerctl next");
         "XF86AudioPrev" = (ShellExecute, "playerctl previous");
+
+        // Bloquear a tela: a lua do Sun Type 6.
+        "XF86ScreenSaver" = LockScreen;
+        "Shift+XF86ScreenSaver" = LockScreen;
+
+        // Teclas de função do Sun Type 6 (e as iguais de outros teclados):
+        // o que cada uma faz em cada aplicativo está em
+        // /usr/share/big-wm/app-keys.conf, e o que você mudar, em
+        // ~/.config/big-wm/app-keys.conf.
+        "Help" = (AppKey, Help);
+        "Cancel" = (AppKey, Stop);
+        "Redo" = (AppKey, Again);
+        "SunProps" = (AppKey, Props);
+        "Undo" = (AppKey, Undo);
+        "SunFront" = WindowRaiseLower;
+        "XF86Copy" = (AppKey, Copy);
+        "XF86Open" = (AppKey, Open);
+        "XF86Paste" = (AppKey, Paste);
+        "Find" = (AppKey, Find);
+        "XF86Cut" = (AppKey, Cut);
     };
 
     // Ampliação da tela (ações ZoomIn, ZoomOut e ZoomReset; os atalhos estão

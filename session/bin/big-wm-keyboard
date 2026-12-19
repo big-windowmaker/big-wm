@@ -1,0 +1,710 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Teclas especiais do teclado (Sun Type 6 USB e teclados multimídia) no
+# perfil do usuário das duas sessões.
+#
+#   big-wm-keyboard status            teclado, proteção da lua e perfil
+#   big-wm-keyboard apply             põe o perfil (as duas sessões)
+#   big-wm-keyboard undo              tira só o que o apply pôs
+#   big-wm-keyboard reload            relê as regras e os atalhos
+#   big-wm-keyboard migrate x11|wayland   o big-wm-firstrun chama no login:
+#                                     uma vez por conta
+#   big-wm-keyboard suggest           Sun conectado, lua sem proteção e sem o
+#                                     pacote big-wm-sun-type6: um aviso com
+#                                     Instalar e Não avisar mais (no login, o
+#                                     autostart big-wm-sun-type6-check; ao
+#                                     conectar, a regra do udev e o systemd
+#                                     --user)
+#
+# De onde vem cada coisa: os atalhos, do Config.plist.in (wlmaker) e do
+# WindowMaker (CommandKeys) padrão do Big WindowMaker. Só entram teclas que
+# o usuário não usa; as de volume e brilho só são trocadas se ainda forem as
+# do padrão anterior. Cada arquivo mudado ganha antes uma cópia (*.bak-data).
+# O que o apply põe fica anotado (~/.config/big-wm/migrations/*.json): o undo
+# tira só isso, e só o que continua como foi posto.
+
+import contextlib
+import fcntl
+import gettext
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader(
+    "big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
+plist = module_from_spec(spec_from_loader("big_wm_plist", _loader))
+_loader.exec_module(plist)
+
+# Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
+# na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
+# compilados fora de /usr/share/locale (testes).
+_LOCALE = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "C"
+_TRANSLATION = gettext.translation("big-wm", os.environ.get("BIGWM_LOCALEDIR"), fallback=True,
+                                   languages=["C"] if _LOCALE.split(".")[0] in ("C", "POSIX") else None)
+_ = _TRANSLATION.gettext
+
+PROG = "big-wm-keyboard"
+HOME = os.path.expanduser("~")
+CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+DATADIR = os.environ.get("BIG_WM_DATADIR", "/usr/share/big-wm")
+GNUSTEP = os.environ.get("WMAKER_USER_ROOT") or os.path.join(HOME, "GNUstep")
+WLMAKER = os.path.join(CONFIG_HOME, "wlmaker", "Config.plist")
+WMAKER = os.path.join(GNUSTEP, "Defaults", "WindowMaker")
+WMAKER_MENU = os.path.join(GNUSTEP, "Defaults", "WMRootMenu")
+MARKS = os.path.join(CONFIG_HOME, "big-wm", "migrations")
+XCOMPOSE = os.path.join(HOME, ".XCompose")
+SYSFS = os.environ.get("BIGWM_INPUT_DIR", "/sys/class/input")
+# A lua (hwdb) e a Compose só no Sun: pacote próprio, opcional, sugerido só a
+# quem tem o teclado (keyboard-sun-microsystem-model-type-6).
+SUN_PACKAGE = "big-wm-sun-type6"
+
+# Teclas do Config.plist.in que são deste perfil.
+WLMAKER_KEYS = (
+    "Help", "Cancel", "Redo", "SunProps", "Undo", "SunFront", "XF86Copy", "XF86Open", "XF86Paste",
+    "Find", "XF86Cut", "XF86ScreenSaver", "Shift+XF86ScreenSaver",
+    "XF86AudioRaiseVolume", "XF86AudioLowerVolume", "XF86AudioMute",
+    "Shift+XF86AudioRaiseVolume", "Shift+XF86AudioLowerVolume", "Shift+XF86AudioMute",
+    "XF86MonBrightnessUp", "XF86MonBrightnessDown")
+# O padrão anterior de cada uma, que dá lugar ao novo (e volta no undo).
+WLMAKER_OLD = {
+    "XF86MonBrightnessDown": "brightnessctl set 5%-",
+    "XF86MonBrightnessUp": "brightnessctl set +5%",
+    "XF86AudioRaiseVolume": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+    "XF86AudioLowerVolume": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "XF86AudioMute": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+}
+COMMENT = "// Teclas do Sun Type 6 e multimídia (big-wm-keyboard undo desfaz)."
+
+XCOMPOSE_MARK = "# Gerado pelo Big WindowMaker (big-wm-keyboard undo apaga)."
+XCOMPOSE_TEXT = XCOMPOSE_MARK + """
+# Acento agudo e c fazem a cedilha, também pela tecla Compose. Vale para os
+# programas GTK, Qt e X11 desta conta. Acrescente as suas sequências e apague
+# a primeira linha para o arquivo passar a ser só seu.
+include "%L"
+<dead_acute> <c> : "ç" ccedilla
+<dead_acute> <C> : "Ç" Ccedilla
+<Multi_key> <dead_acute> <c> : "ç" ccedilla
+<Multi_key> <dead_acute> <C> : "Ç" Ccedilla
+<Multi_key> <apostrophe> <c> : "ç" ccedilla
+<Multi_key> <apostrophe> <C> : "Ç" Ccedilla
+"""
+
+
+def log(msg):
+    print(f"{PROG}: {msg}", file=sys.stderr)
+    if shutil.which("logger"):
+        subprocess.run(["logger", "-t", PROG, "--", msg], check=False, stderr=subprocess.DEVNULL)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def write(path, text, backup=True):
+    """Grava num temporário e troca de uma vez; um link continua link."""
+    path = os.path.realpath(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    mode = 0o644
+    if os.path.exists(path):
+        mode = os.stat(path).st_mode & 0o7777
+        if backup:
+            base = f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
+            copy, n = base, 1
+            while os.path.exists(copy):
+                copy, n = f"{base}-{n}", n + 1
+            shutil.copy2(path, copy)
+    fd, tmp = tempfile.mkstemp(prefix=f".{os.path.basename(path)}-", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+# == Edição de um plist sem perder o resto do texto ==========================
+
+def canon(key):
+    """"Shift+Logo+a" -> forma comparável (ordem e maiúsculas não contam)."""
+    parts = [p.strip().lower() for p in key.split("+")]
+    return "+".join(sorted(parts[:-1]) + parts[-1:])
+
+
+def entries(node):
+    return {canon(e.key.value): e for e in node.entries} if node and node.kind == "dict" else {}
+
+
+def child(node, name):
+    """Último valor da chave, como o leitor do wlmaker e o da WINGs."""
+    found = None
+    for e in node.entries:
+        if e.key.value == name:
+            found = e.value
+    return found
+
+
+class Text:
+    """Um plist e as trocas pedidas, aplicadas do fim para o começo."""
+
+    def __init__(self, text, dialect):
+        self.text, self.dialect, self.edits = text, dialect, []
+        self.root = plist.parse_node(text, dialect, comments=dialect == "wlmaker")
+        if self.root is None or self.root.kind != "dict":
+            raise plist.PlistError("não é um dicionário")
+
+    def replace(self, node, new):
+        self.edits.append((node.start, node.end, new))
+
+    def append(self, node, lines):
+        """Linhas novas no fim de um dicionário, antes da }. No fim: quem
+        mostra o atalho de uma ação (o welcome) pega o primeiro, que fica
+        sendo o de sempre."""
+        at = node.end - 1
+        last = node.entries[-1] if node.entries else None
+        if last and not self.text[:last.end].endswith(";"):
+            self.edits.append((last.end, last.end, ";"))
+        bol = self.text.rfind("\n", 0, at) + 1
+        block = "".join(f"{line}\n" for line in lines)
+        if self.text[bol:at].strip():  # } na mesma linha da última entrada
+            self.edits.append((at, at, f"\n{block}"))
+        else:
+            self.edits.append((bol, bol, block))
+
+    def delete(self, entry):
+        """A entrada com a linha dela, quando não há mais nada na linha."""
+        start, end = entry.start, entry.end
+        bol = self.text.rfind("\n", 0, start) + 1
+        eol = self.text.find("\n", end)
+        eol = len(self.text) if eol < 0 else eol
+        if not self.text[bol:start].strip() and not self.text[end:eol].strip():
+            start, end = bol, min(eol + 1, len(self.text))
+        self.edits.append((start, end, ""))
+
+    def result(self):
+        # Do fim para o começo; duas no mesmo lugar ficam na ordem em que
+        # foram pedidas (o ";" antes das linhas novas).
+        text = self.text
+        order = sorted(range(len(self.edits)), key=lambda i: (*self.edits[i][:2], i), reverse=True)
+        for start, end, new in (self.edits[i] for i in order):
+            text = text[:start] + new + text[end:]
+        plist.parse_node(text, self.dialect, comments=self.dialect == "wlmaker")  # continua válido
+        return text
+
+    def source(self, node):
+        return self.text[node.start:node.end]
+
+
+def open_plist(path, dialect):
+    text = read(path)
+    if text is None:
+        return None
+    try:
+        return Text(text, dialect)
+    except plist.PlistError as e:
+        log(f"{path}: {e}; nada foi mudado")
+        return None
+
+
+def keys_text(source, node, width):
+    return [f"{width}{source.source(e.key)} = {source.source(e.value)};" for e in node.entries]
+
+
+# == O que o apply pôs =======================================================
+
+def same(a, b):
+    """Valores de plist iguais (o anotado passou por JSON)."""
+    def norm(v):
+        return json.loads(json.dumps(v, default=lambda b: b.hex()))
+    return norm(a) == norm(b)
+
+
+def record_path(session):
+    return os.path.join(MARKS, f"special-keys-{session}.json")
+
+
+def load_record(session):
+    try:
+        data = json.loads(read(record_path(session)) or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_record(session, data):
+    os.makedirs(MARKS, exist_ok=True)
+    write(record_path(session), json.dumps(data, ensure_ascii=False, indent=1) + "\n", backup=False)
+
+
+def drop_record(session):
+    with contextlib.suppress(OSError):
+        os.unlink(record_path(session))
+
+
+# == wlmaker =================================================================
+
+def wlmaker_supports():
+    """O wlmaker instalado conhece a ação AppKey? Um anterior recusa a
+    configuração inteira quando encontra uma ação que não conhece."""
+    binary = os.environ.get("BIGWM_WLMAKER") or shutil.which("wlmaker")
+    try:
+        with open(binary, "rb") as f:
+            return b"AppKey" in f.read()
+    except (OSError, TypeError):
+        return False
+
+
+def portuguese():
+    for name in ("LC_ALL", "LC_CTYPE", "LANG"):
+        if os.environ.get(name):
+            return os.environ[name][:2] == "pt"
+    return False
+
+
+def wlmaker_template():
+    """Teclas e Devices do Config.plist.in: {canônico: (chave, valor)}, texto."""
+    doc = open_plist(os.path.join(DATADIR, "wlmaker", "Config.plist.in"), "wlmaker")
+    if doc is None:
+        return None, None, {}
+    wanted = {canon(k) for k in WLMAKER_KEYS}
+    bindings = {k: e for k, e in entries(child(doc.root, "KeyBindings")).items() if k in wanted}
+    return doc, child(child(doc.root, "Keyboard"), "Devices"), bindings
+
+
+def old_value(key):
+    for name, command in WLMAKER_OLD.items():
+        if canon(name) == key:
+            return ["ShellExecute", command]
+    return None
+
+
+def apply_wlmaker():
+    doc = open_plist(WLMAKER, "wlmaker")
+    template, devices, wanted = wlmaker_template()
+    if doc is None or template is None:
+        return False
+    bindings, keyboard = child(doc.root, "KeyBindings"), child(doc.root, "Keyboard")
+    record = load_record("wayland")
+    added, replaced = record.setdefault("added", {}), record.setdefault("replaced", {})
+    if bindings is not None and bindings.kind == "dict":
+        mine, new = entries(bindings), []
+        for key, entry in wanted.items():
+            value = template.source(entry.value)
+            if key not in mine:
+                new.append(f"        {template.source(entry.key)} = {value};")
+                added[key] = plist.to_py(entry.value)
+            elif plist.to_py(mine[key].value) == old_value(key):
+                doc.replace(mine[key].value, value)
+                replaced[key] = plist.to_py(entry.value)
+        if new:
+            doc.append(bindings, [f"        {COMMENT}", *new])
+    if keyboard is not None and keyboard.kind == "dict":
+        new = []
+        if child(keyboard, "Devices") is None:
+            new += [f"        {COMMENT}", f"        Devices = {template.source(devices)};"]
+            record["devices"] = plist.to_py(devices)
+        if child(keyboard, "AcuteCedilla") is None and portuguese():
+            new += ["        // Agudo e c fazem ç nos programas do Chromium, que ignoram o ~/.XCompose.",
+                    "        AcuteCedilla = Chromium;"]
+            record["acute"] = "Chromium"
+        if new:
+            doc.append(keyboard, new)
+    if not doc.edits:
+        return False
+    write(WLMAKER, doc.result())
+    save_record("wayland", record)
+    log(f"teclas especiais do teclado em {WLMAKER}")
+    return True
+
+
+def undo_wlmaker(everything=False):
+    """Tira o que o apply anotou, se continua como foi posto. everything:
+    também o que for igual ao padrão sem anotação (um wlmaker sem AppKey não
+    abriria a sessão)."""
+    doc = open_plist(WLMAKER, "wlmaker")
+    template, devices, wanted = wlmaker_template()
+    if doc is None or template is None:
+        return False
+    record = load_record("wayland")
+    added, replaced = record.get("added", {}), record.get("replaced", {})
+    if everything:
+        for key, entry in wanted.items():
+            if key not in added and key not in replaced:
+                (replaced if old_value(key) else added)[key] = plist.to_py(entry.value)
+        record.setdefault("devices", plist.to_py(devices))
+        record.setdefault("acute", "Chromium")
+    bindings, keyboard = child(doc.root, "KeyBindings"), child(doc.root, "Keyboard")
+    for key, entry in entries(bindings).items():
+        value = plist.to_py(entry.value)
+        if key in replaced and same(value, replaced[key]) and old_value(key):
+            old = old_value(key)
+            doc.replace(entry.value, f'({old[0]}, "{old[1]}")')
+        elif key in added and same(value, added[key]):
+            doc.delete(entry)
+    for entry in keyboard.entries if keyboard is not None and keyboard.kind == "dict" else ():
+        if entry.key.value == "Devices" and "devices" in record and \
+                same(plist.to_py(entry.value), record["devices"]) or \
+                entry.key.value == "AcuteCedilla" and "acute" in record and \
+                same(plist.to_py(entry.value), record["acute"]):
+            doc.delete(entry)
+    if not doc.edits:
+        drop_record("wayland")
+        return False
+    text = re.sub(rf"^[ \t]*(?:{re.escape(COMMENT)}|// Agudo e c fazem ç .*)\n", "", doc.result(), flags=re.M)
+    write(WLMAKER, text)
+    drop_record("wayland")
+    log(f"teclas especiais retiradas de {WLMAKER}")
+    return True
+
+
+# == Window Maker ============================================================
+
+def wmaker_template():
+    doc = open_plist(os.path.join(DATADIR, "GNUstep", "Defaults", "WindowMaker"), "wings")
+    return doc, child(doc.root, "CommandKeys") if doc else None
+
+
+def apply_wmaker():
+    doc = open_plist(WMAKER, "wings")
+    template, wanted = wmaker_template()
+    if doc is None or wanted is None:
+        return False
+    # Uma tecla que já é atalho do menu raiz ou do Window Maker fica com ele.
+    menu = read(WMAKER_MENU) or ""
+
+    def used(key):
+        key = re.escape(key)
+        return re.search(rf'(?i)SHORTCUT,\s*"?{key}"?\s*,', menu) or \
+            re.search(rf'(?i)=\s*"?{key}"?\s*;', doc.text)
+
+    current = child(doc.root, "CommandKeys")
+    if current is not None and current.kind != "dict":
+        return False
+    mine = entries(current)
+    put = {k: e for k, e in entries(wanted).items() if k not in mine and not used(e.key.value)}
+    if not put:
+        return False
+    new = [f"    {template.source(e.key)} = {template.source(e.value)};" for e in put.values()]
+    if current is None:
+        doc.append(doc.root, ["  CommandKeys = {", *new, "  };"])
+    else:
+        doc.append(current, new)
+    write(WMAKER, doc.result())
+    record = load_record("x11")
+    record.setdefault("added", {}).update({k: plist.to_py(e.value) for k, e in put.items()})
+    save_record("x11", record)
+    log(f"teclas especiais do teclado em {WMAKER}")
+    return True
+
+
+def undo_wmaker():
+    doc = open_plist(WMAKER, "wings")
+    ours = load_record("x11").get("added", {})
+    if doc is None:
+        return False
+    for parent in doc.root.entries:
+        if parent.key.value != "CommandKeys" or parent.value.kind != "dict":
+            continue
+        remove = [e for e in parent.value.entries
+                  if canon(e.key.value) in ours and same(plist.to_py(e.value), ours[canon(e.key.value)])]
+        if len(remove) == len(parent.value.entries):
+            doc.delete(parent)
+        else:
+            for e in remove:
+                doc.delete(e)
+    if not doc.edits:
+        drop_record("x11")
+        return False
+    write(WMAKER, doc.result())
+    drop_record("x11")
+    log(f"teclas especiais retiradas de {WMAKER}")
+    return True
+
+
+# == ~/.XCompose =============================================================
+
+def apply_xcompose():
+    """A cedilha nos programas que leem o ~/.XCompose; o do usuário fica."""
+    if os.path.lexists(XCOMPOSE) or os.environ.get("XCOMPOSEFILE") or not portuguese():
+        return False
+    write(XCOMPOSE, XCOMPOSE_TEXT)
+    log(f"acento agudo e c fazem a cedilha: {XCOMPOSE}")
+    return True
+
+
+def undo_xcompose():
+    text = read(XCOMPOSE)
+    if text is None or not text.startswith(XCOMPOSE_MARK) or os.path.islink(XCOMPOSE):
+        return False
+    if text != XCOMPOSE_TEXT:
+        log(f"{XCOMPOSE} foi editado: fica como está")
+        return False
+    os.unlink(XCOMPOSE)
+    return True
+
+
+# == Comandos ================================================================
+
+def mark(session):
+    return os.path.join(MARKS, f"special-keys-{session}")
+
+
+def set_mark(session, text="applied\n"):
+    os.makedirs(MARKS, exist_ok=True)
+    write(mark(session), text, backup=False)
+
+
+@contextlib.contextmanager
+def lock():
+    """Um de cada vez: dois logins seguidos não se atropelam."""
+    os.makedirs(os.path.join(CONFIG_HOME, "big-wm"), exist_ok=True)
+    with open(os.path.join(CONFIG_HOME, "big-wm", ".keyboard.lock"), "w", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def migrate(session, force=False):
+    if session == "x11":
+        if force or not os.path.exists(mark("x11")):
+            apply_wmaker()
+            set_mark("x11")
+    elif not wlmaker_supports():
+        # Só as ações que este wlmaker não conhece fariam a sessão não abrir.
+        # Sem a marca, o perfil volta sozinho com um wlmaker que as tenha.
+        if "AppKey" in (read(WLMAKER) or "") and undo_wlmaker(everything=True):
+            with contextlib.suppress(OSError):
+                os.unlink(mark("wayland"))
+    elif os.path.exists(WLMAKER) and (force or not os.path.exists(mark("wayland"))):
+        apply_wlmaker()
+        set_mark("wayland")
+    if force or not os.path.exists(mark("compose")):
+        apply_xcompose()
+        set_mark("compose")
+
+
+def apply():
+    migrate("x11", force=True)
+    migrate("wayland", force=True)
+    if not wlmaker_supports():
+        print(_("The installed wlmaker does not have these keys yet: update the package."))
+    reload()
+
+
+def undo():
+    undo_wmaker()
+    undo_wlmaker()
+    undo_xcompose()
+    # A marca fica: o próximo login não põe de novo.
+    for session in ("x11", "wayland", "compose"):
+        set_mark(session, "undone\n")
+    reload()
+
+
+def reload():
+    """O Window Maker relê sozinho; o wlmaker, com um pedido."""
+    if os.environ.get("WAYLAND_DISPLAY") and shutil.which("big-wm-wprefs-sync"):
+        subprocess.run(["big-wm-wprefs-sync", "--reload"], check=False)
+
+
+def sun_keyboards():
+    """Os eventN do Sun Type 6 USB (0430:0005)."""
+    found = []
+    with contextlib.suppress(OSError):
+        for name in sorted(os.listdir(SYSFS)):
+            ident = os.path.join(SYSFS, name, "device", "id")
+            if name.startswith("event") and \
+                    (read(os.path.join(ident, "vendor")) or "").strip() == "0430" and \
+                    (read(os.path.join(ident, "product")) or "").strip() == "0005":
+                found.append(name)
+    return found
+
+
+def moon_key(event):
+    """O que o kernel entrega na tecla da lua: "coffee" (protegida) ou outra
+    coisa. Lê as propriedades que o udev aplicou, não a tecla."""
+    try:
+        out = subprocess.run(["udevadm", "info", "-q", "property", "-n", f"/dev/input/{event}"],
+                             check=False, capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"^KEYBOARD_KEY_70066=(.*)$", out, re.M)
+    return m.group(1) if m else None
+
+
+def package_installed():
+    """O big-wm-sun-type6 instalado. None sem o pacman: não dá para saber, e
+    a sugestão de um pacote do Arch não serve."""
+    pacman = shutil.which("pacman")
+    if not pacman:
+        return None
+    try:
+        return subprocess.run([pacman, "-Qq", SUN_PACKAGE], check=False, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def unprotected():
+    """Os Sun conectados cuja lua ainda pode desligar o computador."""
+    return [event for event in sun_keyboards() if moon_key(event) != "coffee"]
+
+
+def status():
+    suns = sun_keyboards()
+    print("Sun Type 6 USB:", ", ".join(suns) if suns else _("not connected"))
+    missing = None
+    for event in suns:
+        if moon_key(event) == "coffee":
+            print(_("Moon key: locks the screen"))
+            continue
+        if missing is None:
+            missing = package_installed() is False
+        if missing:
+            print(_("Moon key: NOT PROTECTED, it may turn the computer off. "
+                    "Install the big-wm-sun-type6 package."))
+        else:
+            print(_("Moon key: NOT PROTECTED, it may turn the computer off. "
+                    "Reconnect the keyboard or restart."))
+    print("wlmaker:", _("has the special keys") if wlmaker_supports() else
+          _("does not have the special keys (update the package)"))
+    for session, path, word in (("Wayland", WLMAKER, "AppKey"), ("X11", WMAKER, "CommandKeys")):
+        applied = word in (read(path) or "")
+        print(f"{session}:", _("special keys in your profile") if applied else
+              _("no special keys in your profile"))
+    text = read(XCOMPOSE)
+    print("~/.XCompose:", _("none") if text is None else
+          _("from Big WindowMaker (acute accent and c make ç)") if text.startswith(XCOMPOSE_MARK) else
+          _("yours, not changed"))
+
+
+def notify(title, body, actions):
+    """O aviso com botões; devolve o botão escolhido ("" se fechado). No
+    login, o servidor de notificações pode subir depois deste autostart:
+    tenta de novo por meio minuto. None se não houve servidor."""
+    cmd = ["notify-send", "-a", "Big WindowMaker", "-i", "input-keyboard", "-u", "critical"]
+    for name, label in actions:
+        cmd += ["-A", f"{name}={label}"]
+    cmd += [title, body]
+    for _attempt in range(10):
+        try:
+            done = subprocess.run(cmd, check=False, capture_output=True, text=True)
+        except OSError:
+            return None
+        if done.returncode == 0:
+            return done.stdout.strip()
+        time.sleep(3)
+    return None
+
+
+def install_package():
+    """O Adicionar/remover programas (pamac) com o pacote; sem ele, o pacman
+    num terminal, que fica aberto se der errado. Espera o instalador fechar:
+    pelo serviço do udev, o systemd encerraria junto com o serviço o que
+    ficasse rodando."""
+    if shutil.which("pamac-installer"):
+        cmd = ["pamac-installer", SUN_PACKAGE]
+    elif shutil.which("big-wm-terminal"):
+        cmd = ["big-wm-terminal", "-e", f"sudo pacman -S --needed {SUN_PACKAGE} && sleep 3 || read -r _"]
+    else:
+        return False
+    try:
+        subprocess.run(cmd, stdin=subprocess.DEVNULL, check=False)
+    except OSError:
+        return False
+    return True
+
+
+def suggest_lock():
+    """Um aviso por vez (o login e o udev podem chamar juntos): o descritor
+    com a trava, ou None se outro já avisa ou a trava não abre."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        path = os.path.join(runtime, "big-wm-sun-type6-suggest.lock")
+    else:
+        path = os.path.join(tempfile.gettempdir(), f"big-wm-sun-type6-suggest-{os.getuid()}.lock")
+    try:
+        # Sem seguir link nem truncar: no /tmp, o arquivo pode ser de outro.
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def suggest():
+    """Sugere o big-wm-sun-type6 só a quem tem o teclado e ainda não o tem:
+    Sun conectado, lua sem proteção e o pacote ausente."""
+    if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        return 0  # o systemd --user antes da sessão gráfica: o login avisa
+    fd = suggest_lock()
+    if fd is None:
+        return 0
+    # Tudo com a trava: quem a pega depois vê a marca do Não avisar mais e
+    # o pacote que acabou de ser instalado.
+    try:
+        if (read(mark("sun-type6-suggest")) or "").strip() == "ignored":
+            return 0
+        if not unprotected() or package_installed() is not False:
+            return 0
+        choice = notify(
+            _("Sun Type 6 USB keyboard connected"),
+            _("Its moon key turns the computer off. Install the big-wm-sun-type6 package "
+              "so that it locks the screen instead."),
+            (("install", _("Install")), ("ignore", _("Don't remind me"))))
+        if choice == "install":
+            return 0 if install_package() else 1
+        if choice == "ignore":
+            set_mark("sun-type6-suggest", "ignored\n")
+        return 0
+    finally:
+        os.close(fd)
+
+
+def main(args):
+    if args in (["migrate", "x11"], ["migrate", "wayland"], ["apply"], ["undo"]):
+        # Um arquivo que não dá para ler ou gravar não para o login.
+        try:
+            with lock():
+                if args[0] == "migrate":
+                    migrate(args[1])
+                else:
+                    apply() if args == ["apply"] else undo()
+        except (OSError, plist.PlistError) as e:
+            log(f"nada mais foi mudado: {e}")
+            return 1
+    elif args == ["reload"]:
+        reload()
+    elif args in ([], ["status"]):
+        status()
+    elif args == ["suggest"]:
+        return suggest()
+    else:
+        print(f"uso: {PROG} [status] | apply | undo | reload | suggest | migrate x11|wayland",
+              file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

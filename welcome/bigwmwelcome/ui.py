@@ -113,6 +113,17 @@ class Welcome(Gtk.Application):
         super().__init__(application_id=system.APP_ID,
                          flags=Gio.ApplicationFlags.FLAGS_NONE)
         self.window = None
+        # "big-wm-welcome --shortcuts" (the Help key on the desktop), also
+        # sent to the Welcome already open.
+        action = Gio.SimpleAction.new("shortcuts", None)
+        action.connect("activate", lambda *_a: GLib.idle_add(self._shortcuts))
+        self.add_action(action)
+
+    def _shortcuts(self):
+        self.activate()
+        if not self.window.shortcuts_open:
+            self.window._dialog_shortcuts()
+        return False
 
     def do_activate(self):
         if self.window is None:
@@ -130,6 +141,7 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         self.session = system.session_type()
         self.prefs = system.Preferences()
         self.page = 0
+        self.shortcuts_open = False
         self.selected = {}            # page index -> topic index
         self.t = 0.0
         self.loops = 0
@@ -563,6 +575,7 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         return d
 
     def _dialog_shortcuts(self):
+        self.shortcuts_open = True
         d = self._dialog(_("Shortcuts"))
         found = system.shortcuts(self.session)
         if not found:
@@ -581,6 +594,7 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         d.show_all()
         d.run()
         d.destroy()
+        self.shortcuts_open = False
 
     def _dialog_browser(self):
         d = self._dialog(_("Default browser"))
@@ -804,6 +818,8 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         return True
 
 
-def run(argv):
+def run(argv, action=None):
     app = Welcome()
+    if action and app.register(None):
+        app.activate_action(action, None)
     return app.run(argv)

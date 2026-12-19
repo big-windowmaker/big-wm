@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Teclado Sun Type 6 USB conectado durante a sessão: a regra
+# 70-big-wm-sun-type6-check.rules do udev pede esta unidade ao systemd --user
+# (SYSTEMD_USER_WANTS). Ela sugere o pacote big-wm-sun-type6 só se ele faltar
+# e a lua ainda puder desligar o computador; sem sessão gráfica, não faz
+# nada. No login, quem chama é o autostart big-wm-sun-type6-check.
+[Unit]
+Description=Big WindowMaker: sugere o big-wm-sun-type6 ao conectar o teclado Sun Type 6 USB
+Documentation=https://github.com/big-windowmaker/keyboard-sun-microsystem-model-type-6
+# Só pessoas, não as contas do gerenciador de login.
+ConditionUser=!@system
+CollectMode=inactive-or-failed
+
+[Service]
+# Só nas sessões Big WindowMaker, como os autostarts: o Plasma, o XFCE e os
+# outros ficam como estão. 1 pula sem contar como falha.
+ExecCondition=/bin/sh -c 'case ":$${XDG_CURRENT_DESKTOP}:" in *:WindowMaker:*|*:wlmaker:*) exit 0 ;; esac; exit 1'
+# exec, não oneshot: o aviso espera a resposta, sem o limite de início.
+Type=exec
+ExecStart=/usr/bin/big-wm-keyboard suggest

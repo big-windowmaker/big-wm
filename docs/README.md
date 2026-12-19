@@ -20,6 +20,9 @@
   [Dock com Abas](tabbed-dock-preferencias.md) ·
   [monitores](display-resolution.md) ·
   [microfone na bandeja](systray-microfone.md)
+- Teclado Sun Type 6 USB: [diagnóstico](sun-type6/01-diagnostico.md) ·
+  [implementação](sun-type6/02-implementacao.md) ·
+  [validação](sun-type6/03-validacao.md)
 
 ## Técnico (como funciona)
 

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Sun Type 6 USB (0430:0005) conectado: o systemd --user de cada conta roda o
+# big-wm-sun-type6-check.service, que sugere o pacote big-wm-sun-type6 se a
+# tecla da lua ainda puder desligar o computador. Nenhum outro dispositivo.
+# Casa o eventN do teclado, não o dispositivo USB: o evento do USB chega antes
+# de o eventN existir, e o systemd só pede o serviço depois que o udev acaba
+# o eventN (com o hwdb da lua já aplicado), que é o que o suggest confere.
+# A etiqueta "systemd" vale em todo evento menos o remove: sem ela num
+# "change", o systemd daria o dispositivo por desconectado.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", \
+  ATTRS{idVendor}=="0430", ATTRS{idProduct}=="0005", \
+  TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="big-wm-sun-type6-check.service"

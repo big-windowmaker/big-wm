@@ -1,0 +1,178 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Teclas de função por aplicativo na sessão X11 (Copiar, Colar, Desfazer,
+# Ajuda... do Sun Type 6 e de outros teclados): digita na janela em foco o
+# atalho que o aplicativo dela usa. O Window Maker chama ao soltar a tecla
+# (CommandKeys em ~/GNUstep/Defaults/WindowMaker). Na sessão Wayland quem faz
+# isso é o próprio wlmaker (ação AppKey), com as mesmas regras:
+#
+#   ~/.config/big-wm/app-keys.conf e /usr/share/big-wm/app-keys.conf
+#
+#   big-wm-app-key TECLA                   Help, Stop, Again, Props, Undo,
+#                                          Copy, Open, Paste, Find ou Cut
+#   big-wm-app-key --show TECLA [CLASSE]   só mostra o que faria (sem CLASSE:
+#                                          sem janela em foco)
+
+shopt -s nocasematch
+
+sections=() names=() values=()
+
+# Lê como o inih do wlmaker: comentário com ; ou # no começo, ou " ;" no
+# meio; "nome = valor" ou "nome: valor"; uma linha recuada depois de uma
+# entrada é outro valor do mesmo nome; "[seção] ; comentário" é seção.
+load() {
+	local raw line name section='' prev=''
+	[ -r "$1" ] || return 0
+	while IFS= read -r raw || [ -n "$raw" ]; do
+		line=${raw#"${raw%%[![:space:]]*}"}
+		line=${line%"${line##*[![:space:]]}"}
+		case $line in
+		'' | '#'* | ';'*) continue ;;
+		esac
+		if [ -n "$prev" ] && [[ $raw == [[:space:]]* ]]; then
+			name=$prev
+			line=${line%%[[:space:]];*}
+		elif [[ $line == '['* ]]; then
+			line=${line:1}
+			# Sem "]" antes de um comentário: linha inválida, ignorada.
+			[[ $line == *']'* && ${line%%]*} != *[[:space:]]';'* ]] || continue
+			section=${line%%]*} prev=
+			continue
+		else
+			line=${line%%[[:space:]];*}
+			[[ $line == *[=:]* ]] || continue
+			name=${line%%[=:]*}
+			name=${name%"${name##*[![:space:]]}"}
+			line=${line#*[=:]}
+			prev=$name
+		fi
+		line=${line%"${line##*[![:space:]]}"}
+		sections+=("$section")
+		names+=("$name")
+		values+=("${line#"${line%%[![:space:]]*}"}")
+	done <"$1"
+}
+
+# Primeiro valor de um nome numa seção: o arquivo do usuário vem antes.
+value() {
+	local i
+	for i in "${!names[@]}"; do
+		if [[ ${sections[i]} == "$1" && ${names[i]} == "$2" ]]; then
+			REPLY=${values[i]}
+			return 0
+		fi
+	done
+	return 1
+}
+
+matches() {
+	local pattern patterns
+	IFS=, read -ra patterns <<<"$1"
+	for pattern in "${patterns[@]}"; do
+		pattern=${pattern#"${pattern%%[![:space:]]*}"}
+		pattern=${pattern%"${pattern##*[![:space:]]}"}
+		# shellcheck disable=SC2053 # o * do padrão vale qualquer texto
+		[ -n "$pattern" ] && [[ $2 == $pattern ]] && return 0
+	done
+	return 1
+}
+
+# Se algum "match" da seção $1, de qualquer arquivo, combina com a classe $2:
+# a seção do usuário com o nome de uma do sistema soma padrões aos dela.
+section_matches() {
+	local i
+	for i in "${!names[@]}"; do
+		[[ ${sections[i]} == "$1" && ${names[i]} == match ]] &&
+			matches "${values[i]}" "$2" && return 0
+	done
+	return 1
+}
+
+# Regra da tecla $1 para a classe $2 (sem $2: a área de trabalho), em REPLY.
+lookup() {
+	local i
+	if [ $# -lt 2 ]; then
+		value desktop "$1"
+		return
+	fi
+	for i in "${!names[@]}"; do
+		if [[ ${names[i]} != "$1" ]]; then
+			[[ ${names[i]} == all ]] || continue
+			value "${sections[i]}" "$1" && continue
+		fi
+		if section_matches "${sections[i]}" "$2"; then
+			REPLY=${values[i]}
+			return 0
+		fi
+	done
+	value default "$1"
+}
+
+# Keysym de cada tecla, para entregá-la como ela é (native).
+keysym() {
+	case $1 in
+	Copy | Open | Paste | Cut) REPLY=XF86$1 ;;
+	Again) REPLY=Redo ;;
+	Stop) REPLY=Cancel ;;
+	Props) REPLY=SunProps ;;
+	*) REPLY=$1 ;;
+	esac
+}
+
+show=0
+if [ "${1:-}" = --show ]; then
+	show=1
+	shift
+fi
+case "${1:-}" in
+Help | Stop | Again | Props | Undo | Copy | Open | Paste | Find | Cut) key=$1 ;;
+*)
+	echo "uso: ${0##*/} [--show] Help|Stop|Again|Props|Undo|Copy|Open|Paste|Find|Cut" >&2
+	exit 2
+	;;
+esac
+
+load "${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/app-keys.conf"
+load "${BIG_WM_DATADIR:-/usr/share/big-wm}/app-keys.conf"
+
+if [ "$show" = 1 ]; then
+	lookup "$key" "${@:2:1}" || REPLY=
+	printf '%s\n' "$REPLY"
+	exit 0
+fi
+
+if ! command -v xdotool >/dev/null; then
+	logger -t big-wm-app-key -- "sem o xdotool: a tecla $key não faz nada no X11"
+	exit 1
+fi
+if window=$(xdotool getactivewindow 2>/dev/null); then
+	class=$(xdotool getwindowclassname "$window" 2>/dev/null)
+	lookup "$key" "$class" || exit 0
+else
+	lookup "$key" || exit 0
+fi
+
+case $REPLY in
+none) ;;
+native)
+	# Para a janela, por XSendEvent: pelo teclado (o XTEST, que o xdotool
+	# usa com a janela em foco) o Window Maker pegaria a tecla e chamaria
+	# isto de novo, sem fim. Sem janela em foco não há a quem entregar.
+	[ -n "${window:-}" ] || exit 0
+	keysym "$key"
+	exec "${BIGWM_LIBDIR:-/usr/lib/big-wm}/big-wm-send-key" "$REPLY" "$window"
+	;;
+exec:*)
+	REPLY=${REPLY#*:}
+	exec /bin/sh -c "${REPLY#"${REPLY%%[![:space:]]*}"}"
+	;;
+*)
+	combo=${REPLY,,}
+	combo=${combo//logo+/super+}
+	# xdotool: letras minúsculas, as outras teclas como no XKB.
+	last=${REPLY##*+}
+	[ ${#last} -gt 1 ] && combo=${combo%"${last,,}"}$last
+	exec xdotool key "$combo"
+	;;
+esac

@@ -8,6 +8,8 @@
 #   big-wm-welcome --autostart  at login: only the first time, then only if
 #                               "Show at login" is checked; never in the live
 #                               image (the installer is in front there)
+#   big-wm-welcome --shortcuts  the keyboard shortcuts, as configured (the
+#                               Help key on the desktop)
 #   big-wm-welcome --version
 
 import gettext
@@ -40,7 +42,7 @@ def main(argv):
     # Alt+Tab find its icon.
     GLib.set_prgname(system.APP_ID)
     from bigwmwelcome import ui
-    return ui.run([argv[0]])
+    return ui.run([argv[0]], "shortcuts" if "--shortcuts" in argv else None)
 
 
 if __name__ == "__main__":

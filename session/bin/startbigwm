@@ -46,9 +46,7 @@ big_wm_nocsd
 # existe (o console tem layout próprio), aplica o equivalente ao do console.
 # shellcheck source=session/lib/big-wm-keyboard.sh
 . /usr/lib/big-wm/big-wm-keyboard.sh
-big_wm_keyboard
-setxkbmap -layout "$XKB_LAYOUT" -model "$XKB_MODEL" ${XKB_VARIANT:+-variant "$XKB_VARIANT"} \
-	${XKB_OPTIONS:+-option "$XKB_OPTIONS"} 2>/dev/null
+big_wm_keyboard_x11
 
 # Aparência do xterm (terminal de reserva) e, por cima, os recursos do
 # usuário (~/.Xresources), que valem mais.

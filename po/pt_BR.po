@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-19 23:01-0300\n"
+"POT-Creation-Date: 2026-12-20 05:11-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -330,7 +330,8 @@ msgstr "Bateria (visor LCD)"
 msgid "Volume and microphone"
 msgstr "Volume e microfone"
 
-#: session/bin/big-wm-appmenu:149
+#: session/bin/big-wm-appmenu:149 session/bin/big-wm-media:75
+#: session/bin/big-wm-media:81 session/bin/big-wm-media:104
 msgid "Volume"
 msgstr "Volume"
 
@@ -1056,6 +1057,83 @@ msgstr ""
 "A impressão continua funcionando sem ele; para configurar uma impressora há "
 "também Configurações de impressão."
 
+#: session/bin/big-wm-keyboard:506
+msgid "The installed wlmaker does not have these keys yet: update the package."
+msgstr "O wlmaker instalado ainda não tem estas teclas: atualize o pacote."
+
+#: session/bin/big-wm-keyboard:571
+msgid "not connected"
+msgstr "não conectado"
+
+#: session/bin/big-wm-keyboard:575
+msgid "Moon key: locks the screen"
+msgstr "Tecla da lua: bloqueia a tela"
+
+#: session/bin/big-wm-keyboard:580
+msgid ""
+"Moon key: NOT PROTECTED, it may turn the computer off. Install the big-wm-"
+"sun-type6 package."
+msgstr ""
+"Tecla da lua: SEM PROTEÇÃO, pode desligar o computador. Instale o pacote big-"
+"wm-sun-type6."
+
+#: session/bin/big-wm-keyboard:583
+msgid ""
+"Moon key: NOT PROTECTED, it may turn the computer off. Reconnect the "
+"keyboard or restart."
+msgstr ""
+"Tecla da lua: SEM PROTEÇÃO, pode desligar o computador. Reconecte o teclado "
+"ou reinicie."
+
+#: session/bin/big-wm-keyboard:585
+msgid "has the special keys"
+msgstr "tem as teclas especiais"
+
+#: session/bin/big-wm-keyboard:586
+msgid "does not have the special keys (update the package)"
+msgstr "não tem as teclas especiais (atualize o pacote)"
+
+#: session/bin/big-wm-keyboard:589
+msgid "special keys in your profile"
+msgstr "teclas especiais no seu perfil"
+
+#: session/bin/big-wm-keyboard:590
+msgid "no special keys in your profile"
+msgstr "sem as teclas especiais no seu perfil"
+
+#: session/bin/big-wm-keyboard:592 session/bin/big-wm-doctor:543
+#: session/bin/big-wm-doctor:546 session/bin/big-wm-doctor:550
+msgid "none"
+msgstr "nenhum"
+
+#: session/bin/big-wm-keyboard:593
+msgid "from Big WindowMaker (acute accent and c make ç)"
+msgstr "do Big WindowMaker (acento agudo e c fazem ç)"
+
+#: session/bin/big-wm-keyboard:594
+msgid "yours, not changed"
+msgstr "seu, não foi mexido"
+
+#: session/bin/big-wm-keyboard:671
+msgid "Sun Type 6 USB keyboard connected"
+msgstr "Teclado Sun Type 6 USB conectado"
+
+#: session/bin/big-wm-keyboard:672
+msgid ""
+"Its moon key turns the computer off. Install the big-wm-sun-type6 package so "
+"that it locks the screen instead."
+msgstr ""
+"A tecla da lua dele desliga o computador. Instale o pacote big-wm-sun-type6 "
+"para que ela bloqueie a tela."
+
+#: session/bin/big-wm-keyboard:674
+msgid "Install"
+msgstr "Instalar"
+
+#: session/bin/big-wm-keyboard:674
+msgid "Don't remind me"
+msgstr "Não avisar mais"
+
 #: session/bin/big-wm-kill:49
 msgid "Force quit"
 msgstr "Forçar o fechamento"
@@ -1445,11 +1523,6 @@ msgstr ""
 #: session/bin/big-wm-doctor:542
 msgid "Crashes (7 days)"
 msgstr "Travamentos (7 dias)"
-
-#: session/bin/big-wm-doctor:543 session/bin/big-wm-doctor:546
-#: session/bin/big-wm-doctor:550
-msgid "none"
-msgstr "nenhum"
 
 #: session/bin/big-wm-doctor:545
 msgid "Failed services"
@@ -2045,25 +2118,67 @@ msgstr "As sombras, a transparência e a ampliação da tela voltaram."
 msgid "Only in the X11 session: in Wayland the compositor is wlmaker itself."
 msgstr "Só na sessão X11: no Wayland o compositor é o próprio wlmaker."
 
-#: session/bin/big-wm-lock:170 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-lock:145
+msgid "The screen was not locked"
+msgstr "A tela não foi bloqueada"
+
+#: session/bin/big-wm-lock:146
+msgid "The lock screen could not start. Your session is still open."
+msgstr "A tela de bloqueio não abriu. Sua sessão continua aberta."
+
+#: session/bin/big-wm-lock:206 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Session locked"
 msgstr "Sessão bloqueada"
 
-#: session/bin/big-wm-lock:171 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-lock:207 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Password:"
 msgstr "Senha:"
 
-#: session/bin/big-wm-lock:172 session/lockscreen/big-wm-lockscreen.c:208
+#: session/bin/big-wm-lock:208 session/lockscreen/big-wm-lockscreen.c:208
 msgid "Type your password"
 msgstr "Digite a senha"
 
-#: session/bin/big-wm-lock:173 session/lockscreen/big-wm-lockscreen.c:210
+#: session/bin/big-wm-lock:209 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Unlock"
 msgstr "Desbloquear"
 
-#: session/bin/big-wm-lock:174 session/lockscreen/big-wm-lockscreen.c:210
+#: session/bin/big-wm-lock:210 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Date"
 msgstr "Data"
+
+#: session/bin/big-wm-media:75
+msgid "Muted"
+msgstr "Mudo"
+
+#: session/bin/big-wm-media:104
+msgid "Install wireplumber or libpulse to use the volume keys."
+msgstr "Instale o wireplumber ou o libpulse para usar as teclas de volume."
+
+#: session/bin/big-wm-media:214 session/bin/big-wm-media:220
+#: session/bin/big-wm-media:232 session/bin/big-wm-media:256
+#: session/bin/big-wm-media:261
+msgid "Brightness"
+msgstr "Brilho"
+
+#: session/bin/big-wm-media:220
+msgid "Install brightnessctl to adjust the brightness of this screen."
+msgstr "Instale o brightnessctl para ajustar o brilho desta tela."
+
+#: session/bin/big-wm-media:232
+msgid "This screen does not accept brightness adjustment."
+msgstr "Esta tela não aceita ajuste de brilho."
+
+#: session/bin/big-wm-media:256
+msgid "Install ddcutil to adjust the brightness of an external monitor."
+msgstr "Instale o ddcutil para ajustar o brilho de um monitor externo."
+
+#: session/bin/big-wm-media:261
+msgid ""
+"This monitor does not accept brightness adjustment by the computer (DDC/CI). "
+"Use its own buttons."
+msgstr ""
+"Este monitor não aceita ajuste de brilho pelo computador (DDC/CI). Use os "
+"botões dele."
 
 #: session/bin/big-wm-screen-reader:43 session/bin/big-wm-screen-reader:52
 #: session/bin/big-wm-screen-reader:62
@@ -2090,7 +2205,9 @@ msgstr "Narrador"
 msgid ""
 "The narrator (BigLinux TTS) is not installed. Install tts-biglinux in Add/"
 "Remove Software."
-msgstr "O narrador (BigLinux TTS) não está instalado. Instale o tts-biglinux em Adicionar/remover programas."
+msgstr ""
+"O narrador (BigLinux TTS) não está instalado. Instale o tts-biglinux em "
+"Adicionar/remover programas."
 
 #: session/bin/big-wm-narrator:37
 msgid "The sound is muted: unmute it to hear the narrator."

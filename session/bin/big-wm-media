@@ -1,0 +1,307 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Teclas de volume e brilho das duas sessões, com o valor confirmado num
+# único aviso discreto, que se atualiza no lugar.
+#
+#   big-wm-media volume up|down       5%, no máximo 100%; não mexe no mudo
+#   big-wm-media mute                 liga/desliga o mudo da saída padrão (o
+#                                     microfone não muda)
+#   big-wm-media brightness up|down   5%, do monitor em foco: brightnessctl
+#                                     no painel do notebook, ddcutil (DDC/CI)
+#                                     no monitor externo
+#
+# O DDC/CI leva uma fração de segundo por passo: com a tecla segurada, as
+# chamadas seguintes só deixam o passo na fila de quem já está ajustando.
+# Sem suporte, avisa uma vez por sessão e monitor.
+
+step=5
+
+# Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês.
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
+state=${XDG_RUNTIME_DIR:-/tmp/big-wm-$UID}/big-wm-media
+(umask 077 && mkdir -p "$state") 2>/dev/null
+# Os dois níveis são do usuário: em /tmp, o de cima pode ter sido criado por
+# outro.
+[ -O "$state" ] && [ -O "${state%/*}" ] && [ ! -L "$state" ] && [ ! -L "${state%/*}" ] || {
+	echo "${0##*/}: sem um diretório próprio em XDG_RUNTIME_DIR" >&2
+	exit 1
+}
+
+# osd ÍCONE TÍTULO VALOR [TEXTO]: o mesmo balão a cada vez, fora do histórico.
+osd() {
+	local icon=$1 title=$2 value=$3 text=${4:-} bar='' id
+	while [ ${#bar} -lt 10 ]; do
+		[ $((${#bar} * 10 + 5)) -le "$value" ] && bar+=▮ || bar+=▯
+	done
+	id=$(cat "$state/osd" 2>/dev/null)
+	[[ $id =~ ^[0-9]+$ ]] || id=0
+	timeout 3 notify-send -p -e -r "$id" -t 1500 -a "Big WindowMaker" -i "$icon" \
+		-h "int:value:$value" -h string:x-canonical-private-synchronous:big-wm-media \
+		"$title" "$bar  ${text:-$value%}" >"$state/osd.new" 2>/dev/null &&
+		mv -f "$state/osd.new" "$state/osd"
+}
+
+# Uma vez por sessão: warn_once MARCA TÍTULO TEXTO
+warn_once() {
+	[ -e "$state/warned-$1" ] && return
+	: >"$state/warned-$1"
+	logger -t big-wm-media -- "$2: $3"
+	timeout 3 notify-send -a "Big WindowMaker" -i dialog-information "$2" "$3" 2>/dev/null
+}
+
+show_volume() {
+	local line value muted=0 icon
+	if [ "$audio" = wpctl ]; then
+		line=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || return
+		[[ $line =~ ([0-9]+)[.,]([0-9][0-9]) ]] || return
+		value=$((10#${BASH_REMATCH[1]}${BASH_REMATCH[2]}))
+		[[ $line == *MUTED* ]] && muted=1
+	else
+		line=$(LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null) || return
+		[[ $line =~ ([0-9]+)% ]] || return
+		value=${BASH_REMATCH[1]}
+		[[ $(LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@) == *yes ]] && muted=1
+	fi
+	[ "$value" -gt 100 ] && value=100
+	if [ "$muted" = 1 ]; then
+		osd audio-volume-muted "$(_t "Volume")" "$value" "$(_t "Muted") ($value%)"
+		return
+	fi
+	icon="audio-volume-high"
+	[ "$value" -lt 67 ] && icon="audio-volume-medium"
+	[ "$value" -lt 34 ] && icon="audio-volume-low"
+	osd "$icon" "$(_t "Volume")" "$value"
+}
+
+volume() {
+	audio=
+	for audio in wpctl pactl ''; do command -v "${audio:-true}" >/dev/null && break; done
+	exec {lock}>"$state/volume.lock"
+	flock -w 2 "$lock" || exit 0
+	case $audio:$1 in
+	wpctl:up) wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$step%+" ;;
+	wpctl:down) wpctl set-volume @DEFAULT_AUDIO_SINK@ "$step%-" ;;
+	wpctl:mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+	pactl:up)
+		# O pactl não tem limite: o passo para em 100%.
+		local now
+		now=$(LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ | sed -n 's/.* \([0-9]*\)%.*/\1/p;q')
+		# Sem ler o volume, nada muda (não pula para 100%).
+		[[ $now =~ ^[0-9]+$ ]] || return
+		[ "$now" -gt $((100 - step)) ] && now=100 || now=$((now + step))
+		pactl set-sink-volume @DEFAULT_SINK@ "$now%"
+		;;
+	pactl:down) pactl set-sink-volume @DEFAULT_SINK@ "-$step%" ;;
+	pactl:mute) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+	*) warn_once audio "$(_t "Volume")" "$(_t "Install wireplumber or libpulse to use the volume keys.")" ;;
+	esac 2>/dev/null
+	[ -n "$audio" ] && show_volume
+}
+
+drm=${BIGWM_DRM_DIR:-/sys/class/drm}
+
+# Monitores ligados, um conector por linha (eDP-1, HDMI-A-1...).
+connected() {
+	local dir
+	for dir in "$drm"/card*-*; do
+		[ "$(cat "$dir/status" 2>/dev/null)" = connected ] || continue
+		dir=${dir##*/}
+		echo "${dir#card*-}"
+	done
+}
+
+# Conector do monitor da janela em foco; com um monitor só, é ele.
+focused_output() {
+	local outputs line
+	mapfile -t outputs < <(connected)
+	if [ ${#outputs[@]} -le 1 ]; then
+		echo "${outputs[0]}"
+		return
+	fi
+	if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
+		line=$(timeout 2 wmake-zones status --json 2>/dev/null | python3 -I -c '
+import json, sys
+for output in json.load(sys.stdin)["outputs"]:
+    for workspace in output["workspaces"]:
+        windows = workspace["windows"] + [w for c in workspace.get("columns", []) for w in c["windows"]]
+        if workspace["shown"] and any(w["focused"] for w in windows):
+            print(output["name"])
+            sys.exit()' 2>/dev/null)
+	else
+		# Centro da janela em foco; sem janela, o ponteiro.
+		local X Y WIDTH=0 HEIGHT=0 name x y w h
+		eval "$(xdotool getactivewindow getwindowgeometry --shell 2>/dev/null |
+			grep -E '^(X|Y|WIDTH|HEIGHT)=-?[0-9]+$')"
+		[ -n "${X:-}" ] || eval "$(xdotool getmouselocation --shell 2>/dev/null | grep -E '^(X|Y)=-?[0-9]+$')"
+		while read -r _ name w h x y; do
+			[ $((X + WIDTH / 2)) -ge "$x" ] && [ $((X + WIDTH / 2)) -lt $((x + w)) ] &&
+				[ $((Y + HEIGHT / 2)) -ge "$y" ] && [ $((Y + HEIGHT / 2)) -lt $((y + h)) ] && line=$name && break
+		done < <(xrandr --listactivemonitors 2>/dev/null |
+			sed -n 's/^ *\([0-9]*\): .* \([0-9]*\)\/[0-9]*x\([0-9]*\)\/[0-9]*+\([0-9]*\)+\([0-9]*\)  *\(.*\)$/\1 \6 \2 \3 \4 \5/p')
+	fi
+	# O nome do Xorg pode não ser o do kernel (HDMI-1 e HDMI-A-1; o DDX da
+	# Intel diz HDMI1, o da AMD HDMI-A-0): então pela EDID do monitor.
+	local output
+	for output in "${outputs[@]}"; do
+		if [ "$output" = "$line" ] || [ "${output/HDMI-A/HDMI}" = "$line" ]; then
+			echo "$output"
+			return
+		fi
+	done
+	if [ -n "$line" ] && [ "${XDG_SESSION_TYPE:-}" != wayland ] && output=$(x11_connector "$line"); then
+		echo "$output"
+		return
+	fi
+	echo "${outputs[0]}"
+}
+
+# Conector do kernel da saída $1 do Xorg, pela EDID que os dois mostram.
+x11_connector() {
+	local edid dir name
+	edid=$(xrandr --prop 2>/dev/null | awk -v o="$1" '
+		$1 == o && $2 ~ /connected$/ { here = 1; next }
+		here && /^[^ \t]/ { exit }
+		here && /^[ \t]+EDID:/ { edid = 1; next }
+		edid && /^[ \t]+[0-9a-f]+$/ { gsub(/[ \t]/, ""); printf "%s", $0; next }
+		edid { exit }')
+	[ -n "$edid" ] || return 1
+	for dir in "$drm"/card*-*; do
+		[ "$(cat "$dir/status" 2>/dev/null)" = connected ] || continue
+		[ "$(od -An -v -tx1 "$dir/edid" 2>/dev/null | tr -d ' \n')" = "$edid" ] || continue
+		name=${dir##*/}
+		echo "${name#card*-}"
+		return 0
+	done
+	return 1
+}
+
+# Barramento i2c do conector: o "ddc" do kernel ou o i2c-N dentro dele.
+bus_of() {
+	local dir path
+	for dir in "$drm"/card*-"$1"; do
+		path=$(readlink -f "$dir/ddc" 2>/dev/null)
+		[[ ${path##*/} =~ ^i2c-([0-9]+)$ ]] && echo "${BASH_REMATCH[1]}" && return
+		for path in "$dir"/i2c-[0-9]*; do
+			[ -e "$path" ] && echo "${path##*-}" && return
+		done
+	done
+}
+
+# Soma da fila de passos (+1/-1 por linha), esvaziando-a. A fila só muda
+# com brightness.queue.lock: um passo escrito enquanto ela é levada não se
+# perde no arquivo já lido.
+take_steps() {
+	local n sum=0 q
+	exec {q}>"$state/brightness.queue.lock"
+	flock "$q"
+	mv "$state/brightness.queue" "$state/brightness.taken" 2>/dev/null
+	n=$?
+	exec {q}>&-
+	[ "$n" = 0 ] || return 1
+	while read -r n; do sum=$((sum + n)); done <"$state/brightness.taken"
+	REPLY=$sum
+}
+
+show_brightness() {
+	osd display-brightness "$(_t "Brightness")" "$1"
+}
+
+set_panel() {
+	local line
+	if ! command -v brightnessctl >/dev/null; then
+		warn_once panel "$(_t "Brightness")" "$(_t "Install brightnessctl to adjust the brightness of this screen.")"
+		return
+	fi
+	# No mínimo 1%: 0% apaga alguns painéis.
+	if [ "$1" -gt 0 ]; then
+		line=$(brightnessctl -m -c backlight set "+$(($1 * step))%" 2>/dev/null)
+	else
+		line=$(brightnessctl -m -c backlight -n1% set "$((-$1 * step))%-" 2>/dev/null)
+	fi
+	if [[ $line =~ ,([0-9]+)% ]]; then
+		show_brightness "${BASH_REMATCH[1]}"
+	else
+		warn_once panel "$(_t "Brightness")" "$(_t "This screen does not accept brightness adjustment.")"
+	fi
+}
+
+# Brilho (VCP 10) pelo DDC/CI: "VCP 10 C atual máximo". Sem as verificações
+# iniciais do ddcutil, que num monitor VGA real levavam 8 s por chamada.
+ddc() {
+	timeout 5 ddcutil --bus "$bus" --skip-ddc-checks "$@" 2>/dev/null
+}
+
+read_monitor() {
+	local line
+	for _ in 1 2; do
+		line=$(ddc --brief getvcp 10)
+		[[ $line =~ VCP\ 10\ C\ ([0-9]+)\ ([0-9]+) ]] && [ "${BASH_REMATCH[2]}" -gt 0 ] || continue
+		now=${BASH_REMATCH[1]} max=${BASH_REMATCH[2]}
+		return 0
+	done
+	return 1
+}
+
+set_monitor() {
+	local output=$1 steps=$2 bus now max value
+	if ! command -v ddcutil >/dev/null; then
+		warn_once ddcutil "$(_t "Brightness")" "$(_t "Install ddcutil to adjust the brightness of an external monitor.")"
+		return
+	fi
+	bus=$(bus_of "$output")
+	if [ -z "$bus" ] || ! read_monitor; then
+		warn_once "monitor-$output" "$(_t "Brightness")" "$(_t "This monitor does not accept brightness adjustment by the computer (DDC/CI). Use its own buttons.")"
+		return
+	fi
+	value=$((now + (steps * step * max + (steps > 0 ? 50 : -50)) / 100))
+	[ "$value" -lt 0 ] && value=0
+	[ "$value" -gt "$max" ] && value=$max
+	# Alguns monitores perdem uma gravação de vez em quando: grava até ler o
+	# valor de volta. O mostrado é sempre o que o monitor diz ter.
+	for _ in 1 2 3; do
+		[ "$value" = "$now" ] && break
+		ddc setvcp 10 "$value" >/dev/null
+		read_monitor || return
+	done
+	show_brightness $(((now * 100 + max / 2) / max))
+}
+
+brightness() {
+	local output steps
+	[ "$1" = up ] && steps=+1 || steps=-1
+	{
+		flock 9
+		echo "$steps" >>"$state/brightness.queue"
+	} 9>"$state/brightness.queue.lock"
+	exec {lock}>"$state/brightness.lock"
+	# Quem já está ajustando leva este passo; se ele acabou de sair, é aqui.
+	while [ -s "$state/brightness.queue" ] && flock -n "$lock"; do
+		output=$(focused_output)
+		while take_steps; do
+			[ "$REPLY" = 0 ] && continue
+			case $output in
+			eDP* | LVDS* | DSI*) set_panel "$REPLY" ;;
+			*) set_monitor "$output" "$REPLY" ;;
+			esac
+		done
+		flock -u "$lock"
+	done
+}
+
+case "${1:-}:${2:-}" in
+volume:up | volume:down) volume "$2" ;;
+mute:) volume mute ;;
+brightness:up | brightness:down) brightness "$2" ;;
+*)
+	echo "uso: ${0##*/} volume up|down | mute | brightness up|down" >&2
+	exit 2
+	;;
+esac
