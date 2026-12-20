@@ -510,14 +510,15 @@ migrate_screen_reader_menu() {
 # narrador), nas teclas do Window Maker e no KeyBindings do wlmaker, para
 # onde o big-wm-wprefs-sync leva os atalhos do menu trocando a ação que
 # estiver lá. O narrador já noutra tecla do wlmaker também ocupa: nada de um
-# segundo atalho.
+# segundo atalho (o comando em qualquer forma: /usr/bin/biglinux-tts-speak,
+# sh -c "...").
 #   narrator_key_free MENU
 narrator_key_free() {
 	local wl=$config_home/wlmaker/Config.plist
 	! grep -v 'big-wm-narrator' "$1" | grep -qiF '"Mod1+v"' &&
 		! grep -qiF '"Mod1+v"' "$gnustep/Defaults/WindowMaker" 2>/dev/null &&
 		! grep -iE '^[[:space:]]*"Alt\+V"[[:space:]]*=' "$wl" 2>/dev/null | grep -qv 'big-wm-narrator' &&
-		! grep -E '^[[:space:]]*"[^"]+"[[:space:]]*=.*"(big-wm-narrator|biglinux-tts-speak)' "$wl" 2>/dev/null |
+		! grep -E '^[[:space:]]*"[^"]+"[[:space:]]*=.*(big-wm-narrator|biglinux-tts-speak)' "$wl" 2>/dev/null |
 			grep -qivE '^[[:space:]]*"Alt\+V"[[:space:]]*='
 }
 
