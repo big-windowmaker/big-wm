@@ -532,12 +532,18 @@ narrator_key_free() {
 # entra sem atalho, e o menu padrão novo (trocado por migrate_menu_default)
 # perde o dele.
 migrate_narrator_menu() {
-	local menu=$1 mark=$config_home/big-wm/migrations/narrator-menu-$2 label shortcut='SHORTCUT, "Mod1+v", '
+	local menu=$1 mark=$config_home/big-wm/migrations/narrator-menu-$2 label f shortcut='SHORTCUT, "Mod1+v", '
 	[ -e "$mark" ] && return 0
 	[ -w "$menu" ] || return 0
 	if [ "$2" = x11 ] && ! narrator_key_free "$menu"; then
 		shortcut=
-		sed -i 's/^\(    ("[^"]*"\), SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")/\1, EXEC, "big-wm-narrator")/' "$menu"
+		# Só no menu padrão, igual ao instalado; num menu editado o atalho
+		# do narrador é escolha do usuário.
+		for f in "$datadir/GNUstep/Defaults"/WMRootMenu*; do
+			cmp -s "$menu" "$f" || continue
+			sed -i 's/^\(    ("[^"]*"\), SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")/\1, EXEC, "big-wm-narrator")/' "$menu"
+			break
+		done
 	fi
 	if ! grep -q 'big-wm-narrator\|biglinux-tts-speak' "$menu"; then
 		case $2 in
@@ -1665,8 +1671,9 @@ migrate_wayland_pointer_tools() {
 # da tela com Ctrl+Alt+rolagem) num Config.plist que ainda não os tem:
 # entram logo depois de "KeyBindings = {";
 # uma tecla que o usuário já usa para outra coisa fica como está.
+#   migrate_wayland_keys CONFIG [WMROOTMENU]
 migrate_wayland_keys() {
-	local config=$1 key line lines=()
+	local config=$1 menu=${2:-} key line lines=()
 	[ -w "$config" ] && grep -q '^[[:space:]]*KeyBindings = {' "$config" || return 0
 	for line in '"Alt+Print" = (ShellExecute, "big-wm-screenshot window");' \
 		"$(wlmaker_force_close_key)" \
@@ -1738,8 +1745,14 @@ migrate_wayland_keys() {
 		'"Ctrl+Alt+0" = ZoomReset;'; do
 		key=${line%% =*}
 		case $line in *'= Zoom'*) wlmaker_has_zoom || continue ;; esac
-		# O narrador já numa tecla escolhida pelo usuário: nada de um segundo atalho.
-		case $line in *big-wm-narrator*) grep -q 'big-wm-narrator\|biglinux-tts-speak' "$config" && continue ;; esac
+		# O narrador já numa tecla escolhida pelo usuário, no wlmaker ou no
+		# menu X11 (o big-wm-wprefs-sync leva os atalhos dele para o
+		# KeyBindings), ou sem atalho no menu X11: nada de um segundo atalho.
+		case $line in *big-wm-narrator*)
+			grep -q 'big-wm-narrator\|biglinux-tts-speak' "$config" && continue
+			[ -n "$menu" ] && grep -viF '"Mod1+v"' "$menu" 2>/dev/null | grep -q 'big-wm-narrator\|biglinux-tts-speak' && continue
+			;;
+		esac
 		grep -qF "$key =" "$config" || lines+=("$line")
 	done
 	[ ${#lines[@]} -gt 0 ] || return 0
@@ -1907,7 +1920,7 @@ setup_wayland() {
 		[ -w "$dst/RootMenu.plist" ] && "$libdir/big-wm-menu-migrate" wlmaker-compat "$dst/RootMenu.plist"
 	fi
 	migrate_wayland_config "$dst/Config.plist"
-	migrate_wayland_keys "$dst/Config.plist"
+	migrate_wayland_keys "$dst/Config.plist" "$gnustep/Defaults/WMRootMenu"
 	migrate_wayland_pointer_tools "$dst/Config.plist"
 	migrate_wayland_dock_settings "$dst/Config.plist"
 	migrate_wayland_frames "$dst/Config.plist"
