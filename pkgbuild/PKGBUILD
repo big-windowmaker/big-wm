@@ -177,6 +177,7 @@ package_big-wm-session() {
 		'rofi: Buscar aplicativos e Executar pelo rofi, quando houver ~/.config/rofi/config.rasi'
 		'spectacle: Print, Alt+Print e Shift+Print abrem o Spectacle (sem ele, o scrot grava direto)'
 		'xfce4-taskmanager: Gerenciador de tarefas (Ctrl+Shift+Esc; sem ele, o htop no terminal)'
+		'tts-biglinux: Narrador (Alt+V lê em voz alta o texto selecionado)'
 		'picom: sombras e transições suaves (compositor X11)'
 		'qrencode: Área de transferência > Código QR (feito no computador, sem rede)'
 		'gtksourceview4: Área de transferência > Editar com cores de sintaxe'

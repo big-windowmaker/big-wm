@@ -81,7 +81,8 @@
     (Lupa, EXEC, wmagnify),
     ("Localizar o ponteiro ao sacudir", EXEC, "big-wm-locate-pointer --toggle"),
     ("Efeitos visuais (compositor)", EXEC, "big-wm-compositor --toggle"),
-    ("Leitor de tela (Orca)", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")
+    ("Leitor de tela (Orca)", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader"),
+    ("Narrador (ler a seleção)", SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")
   ),
   (
     "Captura de tela",
