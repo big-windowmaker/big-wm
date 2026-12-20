@@ -82,8 +82,12 @@ fi
 
 # Dock na borda direita: os ladrilhos do Window Maker não têm WM_CLASS, então
 # mede-se um dockapp acoplado (wmnet), que fica dentro do ladrilho do Dock.
-wmnet_x=$(xwininfo -id "$(xdotool search --classname '^wmnet$' | tail -1)" 2>/dev/null |
-	awk '/Absolute upper-left X/{print $NF}')
+# Sem a janela, o xwininfo -id "" pediria um clique para escolher uma e
+# esperaria para sempre.
+wmnet_id=$(xdotool search --classname '^wmnet$' | tail -1)
+wmnet_x=
+[ -n "$wmnet_id" ] &&
+	wmnet_x=$(timeout 10 xwininfo -id "$wmnet_id" 2>/dev/null | awk '/Absolute upper-left X/{print $NF}')
 if [ -n "$wmnet_x" ] && [ "$wmnet_x" -ge $((width - 64)) ]; then
 	record "x11: Dock na borda direita" PASS "dockapp acoplado em x=$wmnet_x"
 else
@@ -96,7 +100,9 @@ xterm -geometry 80x20 -T big-wm-teste -e sleep 120 &
 if wait_for 10 xdotool search --name '^big-wm-teste$'; then
 	id=$(xdotool search --name '^big-wm-teste$' | head -1)
 	check "x11: janela gerenciada" "_NET_FRAME_EXTENTS" bash -c "xprop -id $id _NET_FRAME_EXTENTS | grep -q ="
-	xdotool windowactivate --sync "$id" 2>/dev/null
+	# Sem o gerenciador de janelas o --sync esperaria para sempre: o job do
+	# CI só terminava cancelado no timeout-minutes, sem os resultados.
+	timeout 10 xdotool windowactivate --sync "$id" 2>/dev/null
 	check "x11: foco na janela" "_NET_ACTIVE_WINDOW" bash -c "xprop -root _NET_ACTIVE_WINDOW | grep -qi \"$(printf '0x%x' "$id")\""
 else
 	record "x11: janela gerenciada" FAIL "xterm não mapeou"

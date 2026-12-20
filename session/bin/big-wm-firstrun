@@ -219,7 +219,9 @@ migrate_menu_default() {
 		c2e9aa4be61aba5eb6bf16e8ff5dabc663e0eaa6e96cad5f3f8a7b26c674d1d9 | \
 		a2951eb4a18eab7b9032823cdf1d24c1f697363eb9115f2865046ca86f7e459f | \
 		3142c9d7fbb93fb6925350925247ab8f1c926c5384b42b167bffbdf46bab0b5e | \
-		4b16e5039b8453f2c9b4b19f4476d7abf15ab9b77738ee1df0ef3309fa4d344e)
+		4b16e5039b8453f2c9b4b19f4476d7abf15ab9b77738ee1df0ef3309fa4d344e | \
+		d12792ae3fdfc77332e29ede736ef05643681aa399f84a276779f937a7bc4252 | \
+		9b4ddb8637bfa2b8a3a7e30f0f13ca37c008c87b45dc2ff52347996e0caa90bd)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu X11 antigo substituído: $menu"
 		;;
@@ -500,6 +502,67 @@ migrate_screen_reader_menu() {
 			;;
 		esac
 		log "menu: Leitor de tela (Orca) em $menu"
+	fi
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
+# Alt+V livre para o narrador: no menu X11 (fora a linha do próprio
+# narrador), nas teclas do Window Maker e no KeyBindings do wlmaker, para
+# onde o big-wm-wprefs-sync leva os atalhos do menu trocando a ação que
+# estiver lá. O narrador já noutra tecla do wlmaker também ocupa: nada de um
+# segundo atalho (o comando em qualquer forma: /usr/bin/biglinux-tts-speak,
+# sh -c "...").
+#   narrator_key_free MENU
+narrator_key_free() {
+	local wl
+	# Um atalho do wlmaker por linha, mesmo escrito em várias (sem os
+	# comentários // e com as linhas juntadas e quebradas no ";").
+	wl=$(sed 's#\(^\|[[:space:]]\)//.*##' "$config_home/wlmaker/Config.plist" 2>/dev/null | tr '\n;' ' \n')
+	! grep -v 'big-wm-narrator' "$1" | grep -qiF '"Mod1+v"' &&
+		! grep -qiF '"Mod1+v"' "$gnustep/Defaults/WindowMaker" 2>/dev/null &&
+		! grep -iE '"Alt\+V"[[:space:]]*=' <<<"$wl" | grep -qv 'big-wm-narrator' &&
+		! grep -E 'big-wm-narrator|biglinux-tts-speak' <<<"$wl" | grep -qivE '"Alt\+V"[[:space:]]*='
+}
+
+# Configurações > "Narrador (ler a seleção)" (big-wm-narrator, Alt+V) logo
+# depois do "Leitor de tela (Orca)", em menus de versões anteriores e
+# editados, só quando o leitor de tela ainda é a última linha do submenu e o
+# menu não chama o narrador por outro caminho (biglinux-tts-speak). Uma vez:
+# tirado pelo usuário depois, não volta.
+#   migrate_narrator_menu MENU x11|wayland
+# No X11 o Alt+V só vem com a tecla livre (narrator_key_free); senão o item
+# entra sem atalho, e o menu padrão novo (trocado por migrate_menu_default)
+# perde o dele.
+migrate_narrator_menu() {
+	local menu=$1 mark=$config_home/big-wm/migrations/narrator-menu-$2 label f shortcut='SHORTCUT, "Mod1+v", '
+	[ -e "$mark" ] && return 0
+	[ -w "$menu" ] || return 0
+	if [ "$2" = x11 ] && ! narrator_key_free "$menu"; then
+		shortcut=
+		# Só no menu padrão, igual ao instalado; num menu editado o atalho
+		# do narrador é escolha do usuário.
+		for f in "$datadir/GNUstep/Defaults"/WMRootMenu*; do
+			cmp -s "$menu" "$f" || continue
+			sed -i 's/^\(    ("[^"]*"\), SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")/\1, EXEC, "big-wm-narrator")/' "$menu"
+			break
+		done
+	fi
+	if ! grep -q 'big-wm-narrator\|biglinux-tts-speak' "$menu"; then
+		case $2 in
+		x11)
+			grep -q '^    ("\(Screen reader (Orca)\|Leitor de tela (Orca)\)", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")$' "$menu" || return 0
+			label="Narrator (read the selection)"
+			grep -q '^    ("Leitor de tela (Orca)"' "$menu" && label="Narrador (ler a seleção)"
+			sed -i "s/^    (\"\\(Screen reader (Orca)\\|Leitor de tela (Orca)\\)\", SHORTCUT, \"Mod4+Mod1+s\", EXEC, \"big-wm-screen-reader\")\$/&,\n    (\"$label\", ${shortcut}EXEC, \"big-wm-narrator\")/" "$menu"
+			;;
+		wayland)
+			grep -q '^  ("\(Screen reader (Orca)\|Leitor de tela (Orca)\)", ShellExecute, "big-wm-screen-reader")),$' "$menu" || return 0
+			label="Narrator (read the selection)"
+			grep -q '^  ("Leitor de tela (Orca)"' "$menu" && label="Narrador (ler a seleção)"
+			sed -i "s/^  (\"\\(Screen reader (Orca)\\|Leitor de tela (Orca)\\)\", ShellExecute, \"big-wm-screen-reader\")),\$/  (\"\\1\", ShellExecute, \"big-wm-screen-reader\"),\n  (\"$label\", ShellExecute, \"big-wm-narrator\")),/" "$menu"
+			;;
+		esac
+		log "menu: Narrador em $menu"
 	fi
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
@@ -964,7 +1027,7 @@ theme_sum() {
 # Monta em $1 (que não existe) o chrome/ do Big WindowMaker.
 firefox_compose() {
 	local dest=$1 sheet
-	mkdir -p "$dest" && cp -r "$firefox_theme" "$dest/netscape4" || return 1
+	mkdir -p "$dest" && cp -R "$firefox_theme" "$dest/netscape4" || return 1
 	for sheet in userChrome.css userContent.css; do
 		[ -e "$dest/netscape4/$sheet" ] || continue
 		cat >"$dest/$sheet" <<-EOF
@@ -1385,6 +1448,7 @@ setup_wmrootmenu() {
 	migrate_tabbed_dock_menu "$menu" x11 x11
 	migrate_recent_menu "$menu" x11 x11
 	migrate_screen_reader_menu "$menu" x11
+	migrate_narrator_menu "$menu" x11
 }
 
 setup_x11() {
@@ -1498,7 +1562,9 @@ migrate_wayland_menu() {
 		0e482eee5ab2f11f44eec63bed49610851ba77ddb45a2abf3085ac02cd8a0b0c | \
 		adce665298d632b97d5305ff79a6c1ab71cd133379dd5c0a1543b9e617933742 | \
 		c09e18709ecf3fea387104ba0bb0941f2170938efb1fd31519e3026cb2f43ab9 | \
-		e1255e9ff4f72e761d417234c255f18bf1f784f8c6071b960cc52a3468f1b4a1)
+		e1255e9ff4f72e761d417234c255f18bf1f784f8c6071b960cc52a3468f1b4a1 | \
+		bb6cea671061c2770a7383b5ac1e85cacf2f4369770e16882b992739bb99caaa | \
+		96220e23d8f021fd369d46184b0deed6a963554528645a08a6017af6d9250f97)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu Wayland antigo substituído: $menu"
 		;;
@@ -1607,8 +1673,9 @@ migrate_wayland_pointer_tools() {
 # da tela com Ctrl+Alt+rolagem) num Config.plist que ainda não os tem:
 # entram logo depois de "KeyBindings = {";
 # uma tecla que o usuário já usa para outra coisa fica como está.
+#   migrate_wayland_keys CONFIG [WMROOTMENU]
 migrate_wayland_keys() {
-	local config=$1 key line lines=()
+	local config=$1 menu=${2:-} key line lines=()
 	[ -w "$config" ] && grep -q '^[[:space:]]*KeyBindings = {' "$config" || return 0
 	for line in '"Alt+Print" = (ShellExecute, "big-wm-screenshot window");' \
 		"$(wlmaker_force_close_key)" \
@@ -1617,6 +1684,7 @@ migrate_wayland_keys() {
 		'"Alt+space" = (ShellExecute, "big-wm-open apps");' \
 		'"Ctrl+Shift+Escape" = (ShellExecute, "big-wm-open taskmanager");' \
 		'"Logo+Alt+S" = (ShellExecute, "big-wm-screen-reader");' \
+		'"Alt+V" = (ShellExecute, "big-wm-narrator");' \
 		'"Logo+Shift+Z" = (Zones, "autotile toggle");' \
 		'"Logo+Ctrl+Z" = (Zones, "layout next");' \
 		'"Logo+Alt+Z" = (Zones, "editor");' \
@@ -1679,6 +1747,14 @@ migrate_wayland_keys() {
 		'"Ctrl+Alt+0" = ZoomReset;'; do
 		key=${line%% =*}
 		case $line in *'= Zoom'*) wlmaker_has_zoom || continue ;; esac
+		# O narrador já numa tecla escolhida pelo usuário, no wlmaker ou no
+		# menu X11 (o big-wm-wprefs-sync leva os atalhos dele para o
+		# KeyBindings), ou sem atalho no menu X11: nada de um segundo atalho.
+		case $line in *big-wm-narrator*)
+			grep -q 'big-wm-narrator\|biglinux-tts-speak' "$config" && continue
+			[ -n "$menu" ] && grep -viF '"Mod1+v"' "$menu" 2>/dev/null | grep -q 'big-wm-narrator\|biglinux-tts-speak' && continue
+			;;
+		esac
 		grep -qF "$key =" "$config" || lines+=("$line")
 	done
 	[ ${#lines[@]} -gt 0 ] || return 0
@@ -1839,13 +1915,14 @@ setup_wayland() {
 		migrate_exit_menu "$dst/RootMenu.plist"
 		migrate_report_menu "$dst/RootMenu.plist" ShellExecute wayland
 		migrate_screen_reader_menu "$dst/RootMenu.plist" wayland
+		migrate_narrator_menu "$dst/RootMenu.plist" wayland
 		# Um wlmaker que não conhece uma ação recusaria o menu inteiro: sem a
 		# ampliação saem a Lupa e Aumentar/Diminuir Escala (ZoomIn/ZoomOut);
 		# sem a caveira, Forçar o fechamento é o big-wm-kill.
 		[ -w "$dst/RootMenu.plist" ] && "$libdir/big-wm-menu-migrate" wlmaker-compat "$dst/RootMenu.plist"
 	fi
 	migrate_wayland_config "$dst/Config.plist"
-	migrate_wayland_keys "$dst/Config.plist"
+	migrate_wayland_keys "$dst/Config.plist" "$gnustep/Defaults/WMRootMenu"
 	migrate_wayland_pointer_tools "$dst/Config.plist"
 	migrate_wayland_dock_settings "$dst/Config.plist"
 	migrate_wayland_frames "$dst/Config.plist"

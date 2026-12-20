@@ -209,7 +209,7 @@ sys.stdout.buffer.write(bytes(e))' "$2" >"$d/edid"
 	fi
 }
 grreset() { # novo sistema falso; $1 = uefi|bios
-	rm -rf "$gr/sys" "$gr/raiz"
+	rm -rf "${gr:?}/sys" "${gr:?}/raiz"
 	mkdir -p "$gr/sys/class/drm" "$gr/raiz/etc/default/grub.d" "$gr/raiz/boot/grub"
 	[ "$1" = uefi ] && mkdir -p "$gr/sys/firmware/efi"
 	printf 'GRUB_TIMEOUT=5\n# comentário do usuário\n' >"$gr/raiz/etc/default/grub"
@@ -3460,7 +3460,7 @@ printf '#!/bin/sh\n' >"$fx/firefox" && chmod +x "$fx/firefox"
 printf '[Profile0]\nPath=novo\n[Profile1]\nPath=antigo\n[Profile2]\nPath=apagado\n[Profile3]\nPath=%s\n' \
 	"$fx/home/.mozilla/firefox/meu" >"$fx/home/.mozilla/firefox/profiles.ini"
 for p in novo antigo apagado meu; do mkdir -p "$fx/home/.mozilla/firefox/$p"; done
-cp -r "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
+cp -R "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
 (cd "$fx/home/.mozilla/firefox/antigo/chrome" && find . -type f ! -name .big-wm-theme -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) |
 	sha256sum | cut -d' ' -f1 >"$fx/home/.mozilla/firefox/antigo/chrome/.big-wm-theme"
 : >"$fx/home/.mozilla/firefox/apagado/.big-wm-firefox"
@@ -3543,7 +3543,7 @@ printf '[{"browser": "brave", "app_file": "brave-web.whatsapp.com__-Default.desk
 printf '#!/bin/sh\n' >"$wa/firefox" && chmod +x "$wa/firefox"
 sed -n '/^webapps_skel=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun >"$wa/lib.sh"
 # Com o Brave instalado, nada muda.
-cp -r "$wa/home" "$wa/home-antes"
+cp -R "$wa/home" "$wa/home-antes"
 (
 	# shellcheck disable=SC2329
 	log() { :; }
@@ -4063,7 +4063,7 @@ for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR
 done
 # Migração: um menu antigo (sem o item) recebe a linha logo abaixo do
 # "Localizar o ponteiro", uma vez, e continua uma property list válida.
-sed '/big-wm-compositor --toggle/d; /big-wm-screen-reader/d; s/^\(    ("Localizar o ponteiro ao sacudir", EXEC, "big-wm-locate-pointer --toggle")\),$/\1/' \
+sed '/big-wm-compositor --toggle/d; /big-wm-screen-reader/d; /big-wm-narrator/d; s/^\(    ("Localizar o ponteiro ao sacudir", EXEC, "big-wm-locate-pointer --toggle")\),$/\1/' \
 	data/GNUstep/Defaults/WMRootMenu.pt_BR >"$cp/menu"
 grep -q 'big-wm-compositor' "$cp/menu" && fail "teste: o menu antigo já tem o item"
 bash -c 'log() { :; }; eval "$(sed -n "/^migrate_compositor_menu()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_compositor_menu "$1"; migrate_compositor_menu "$1"' _ "$cp/menu"
@@ -5920,6 +5920,115 @@ grep -q "'\"Logo+Alt+S\" = (ShellExecute, \"big-wm-screen-reader\");'" session/b
 	fail "big-wm-firstrun: contas existentes do Wayland não ganham o atalho do leitor de tela"
 rm -rf "$sr"
 pass "leitor de tela (Super+Alt+S liga e desliga o Orca, avisa os aplicativos)"
+
+# 13. Narrador (BigLinux TTS): Alt+V nas duas sessões lê o texto selecionado
+# pelo big-wm-narrator. O BigLinux TTS não registra o atalho no Window Maker
+# nem no wlmaker; sem ele instalado, ou com a saída de som muda, o usuário é
+# avisado.
+na=$(mktemp -d)
+mkdir -p "$na/bin"
+for c in biglinux-tts-speak notify-send; do
+	printf '#!/bin/sh\necho "%s $*" >>"%s/chamadas"\n' "$c" "$na" >"$na/bin/$c"
+done
+printf '#!/bin/sh\ncat "%s/volume"\n' "$na" >"$na/bin/wpctl"
+chmod +x "$na/bin/"*
+for c in cat grep gettext; do ln -s "$(command -v "$c")" "$na/bin/$c"; done
+na_run() { env -i HOME="$na" PATH="$na/bin" "$BASH" session/bin/big-wm-narrator >/dev/null 2>&1; }
+echo "Volume: 0.48" >"$na/volume"
+na_run || fail "big-wm-narrator: com o BigLinux TTS instalado devia sair bem"
+grep -q "^biglinux-tts-speak" "$na/chamadas" || fail "big-wm-narrator: não chama o biglinux-tts-speak ($(cat "$na/chamadas"))"
+grep -q "^notify-send" "$na/chamadas" && fail "big-wm-narrator: avisou sem motivo"
+: >"$na/chamadas"
+echo "Volume: 0.48 [MUTED]" >"$na/volume"
+na_run
+grep -q "^notify-send .*mut" "$na/chamadas" || fail "big-wm-narrator: com o som mudo, o usuário não é avisado ($(cat "$na/chamadas"))"
+grep -q "^biglinux-tts-speak" "$na/chamadas" || fail "big-wm-narrator: com o som mudo, a leitura devia acontecer mesmo assim"
+: >"$na/chamadas"
+rm -f "$na/bin/biglinux-tts-speak"
+na_run && fail "big-wm-narrator: sem o BigLinux TTS devia falhar"
+grep -q "^notify-send .*tts-biglinux" "$na/chamadas" || fail "big-wm-narrator: sem o BigLinux TTS, o usuário não é avisado"
+for f in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR; do
+	grep -q 'SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")' "$f" || fail "$f: sem o atalho Alt+V do narrador"
+done
+for f in data/wlmaker/RootMenu.plist data/wlmaker/RootMenu.plist.pt_BR; do
+	grep -q 'ShellExecute, "big-wm-narrator")' "$f" || fail "$f: sem o narrador no menu"
+done
+grep -q '"Alt+V" = (ShellExecute, "big-wm-narrator");' data/wlmaker/Config.plist.in ||
+	fail "Config.plist do wlmaker: sem o atalho Alt+V do narrador"
+# Contas existentes: um menu editado ganha o item logo depois do leitor de
+# tela, uma vez, e continua uma property list válida; um menu que já chama o
+# narrador por outro caminho (biglinux-tts-speak, outra tecla) fica como está.
+na_mig() { bash -c 'log() { :; }; config_home=$2 gnustep=$2/GNUstep datadir=$PWD/data; eval "$(sed -n "/^narrator_key_free()/,/^}/p; /^migrate_narrator_menu()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_narrator_menu "$1" "$3"; migrate_narrator_menu "$1" "$3"' _ "$@"; }
+for m in WMRootMenu:x11 WMRootMenu.pt_BR:x11 RootMenu.plist:wayland RootMenu.plist.pt_BR:wayland; do
+	f=${m%:*} kind=${m#*:} src=data/GNUstep/Defaults/${m%:*}
+	[ "$kind" = wayland ] && src=data/wlmaker/$f
+	if [ "$kind" = x11 ]; then
+		sed '/big-wm-narrator/d; s/^\(    (".*", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")\),$/\1/' "$src" >"$na/$f"
+	else
+		sed '/big-wm-narrator/d; s/^\(  (".*", ShellExecute, "big-wm-screen-reader")\),$/\1),/' "$src" >"$na/$f"
+	fi
+	grep -q 'big-wm-narrator' "$na/$f" && fail "teste: o menu antigo $f já tem o narrador"
+	na_mig "$na/$f" "$na/cfg-$f" "$kind"
+	[ "$(grep -c 'big-wm-narrator' "$na/$f")" = 1 ] || fail "big-wm-firstrun: o menu antigo $f não ganha o narrador (uma vez)"
+	cmp -s "$na/$f" "$src" || fail "big-wm-firstrun: o menu $f migrado difere do padrão novo ($(diff "$src" "$na/$f" | head -4))"
+	sed 's/big-wm-narrator/biglinux-tts-speak/' "$src" >"$na/proprio-$f"
+	cp "$na/proprio-$f" "$na/proprio-antes"
+	na_mig "$na/proprio-$f" "$na/cfg-proprio-$f" "$kind"
+	cmp -s "$na/proprio-$f" "$na/proprio-antes" || fail "big-wm-firstrun: o menu $f com o narrador em outra tecla ganhou um segundo"
+done
+# Alt+V ocupado (no menu, nas teclas do Window Maker ou no KeyBindings do
+# wlmaker, que o big-wm-wprefs-sync trocaria) ou o narrador já noutra tecla
+# do wlmaker: o item entra sem atalho; o menu padrão novo perde o dele. O
+# Alt+V do próprio narrador no wlmaker não ocupa.
+src=data/GNUstep/Defaults/WMRootMenu.pt_BR
+sed '/big-wm-narrator/d; s/^\(    (".*", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")\),$/\1/' "$src" >"$na/antigo"
+for caso in menu prefs wlmaker wlmaker-tts wlmaker-caminho wlmaker-linhas wlmaker-proprio padrao editado; do
+	c=$na/ocupado-$caso
+	mkdir -p "$c/wlmaker" "$c/GNUstep/Defaults"
+	cp "$na/antigo" "$c/menu"
+	case $caso in
+	menu) sed -i 's/SHORTCUT, "Mod4+r", EXEC, "big-wm-open run"/SHORTCUT, "Mod1+v", EXEC, "big-wm-open run"/' "$c/menu" ;;
+	prefs) printf '{\n  NextWorkspaceKey = "Mod1+V";\n}\n' >"$c/GNUstep/Defaults/WindowMaker" ;;
+	wlmaker) printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "meu-programa");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-tts) printf '  KeyBindings = {\n    "Alt+N" = (ShellExecute, "biglinux-tts-speak");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-caminho) printf '  KeyBindings = {\n    "Alt+N" = (ShellExecute, "/usr/bin/biglinux-tts-speak");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-linhas) printf '  KeyBindings = {\n    // Narrador\n    "Alt+N" = (\n      ShellExecute,\n      "/usr/bin/biglinux-tts-speak"\n    );\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-proprio) printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "big-wm-narrator");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	padrao | editado)
+		cp "$src" "$c/menu"
+		[ "$caso" = editado ] && sed -i 's/^\(  ("Executar\.\.\.", SHORTCUT, \)"Mod4+r"/\1"Mod4+F2"/' "$c/menu"
+		printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "meu-programa");\n  };\n' >"$c/wlmaker/Config.plist"
+		;;
+	esac
+	[ "$caso" = menu ] && ! grep -q '"Mod1+v", EXEC, "big-wm-open run"' "$c/menu" && fail "teste: o menu de $caso não ocupa o Alt+V"
+	na_mig "$c/menu" "$c" x11
+	n=$(grep -c 'EXEC, "big-wm-narrator")' "$c/menu")
+	python3 -I tests/plistcheck.py --wings "$c/menu" >/dev/null 2>&1 || fail "big-wm-firstrun ($caso): o menu migrado não é uma property list válida"
+	if [ "$caso" = wlmaker-proprio ] || [ "$caso" = editado ]; then
+		[ "$n" = 1 ] && grep -q 'SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")' "$c/menu" ||
+			fail "big-wm-firstrun ($caso): o Alt+V do narrador devia ficar no menu"
+	else
+		[ "$n" = 1 ] && ! grep -q 'SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")' "$c/menu" ||
+			fail "big-wm-firstrun ($caso): o narrador devia entrar sem atalho ($(grep -n 'narrator\|Mod1+v' "$c/menu"))"
+	fi
+done
+# No Wayland, o Alt+V do narrador entra no KeyBindings só quando o menu X11
+# não o tem noutra tecla (o big-wm-wprefs-sync levaria as duas).
+na_keys() { bash -c 'log() { :; }; wlmaker_has_zoom() { return 1; }; wlmaker_force_close_key() { echo "\"Ctrl+Alt+Escape\" = ForceClose;"; }; eval "$(sed -n "/^migrate_wayland_keys()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_wayland_keys "$1" "$2"' _ "$@"; }
+printf '{\n  KeyBindings = {\n  };\n}\n' >"$na/keys-padrao"
+cp "$na/keys-padrao" "$na/keys-n"
+na_keys "$na/keys-padrao" data/GNUstep/Defaults/WMRootMenu.pt_BR
+grep -q '"Alt+V" = (ShellExecute, "big-wm-narrator");' "$na/keys-padrao" ||
+	fail "big-wm-firstrun: o Wayland não ganha o Alt+V do narrador com o menu X11 padrão"
+sed 's/SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator"/SHORTCUT, "Mod1+n", EXEC, "\/usr\/bin\/biglinux-tts-speak"/' \
+	data/GNUstep/Defaults/WMRootMenu.pt_BR >"$na/menu-n"
+na_keys "$na/keys-n" "$na/menu-n"
+grep -q 'big-wm-narrator' "$na/keys-n" && fail "big-wm-firstrun: Alt+V no Wayland com o narrador no Alt+N do menu X11"
+grep -q '"Ctrl+Alt+Escape" = ForceClose;' "$na/keys-n" || fail "teste: migrate_wayland_keys não rodou"
+grep -q "'\"Alt+V\" = (ShellExecute, \"big-wm-narrator\");'" session/bin/big-wm-firstrun ||
+	fail "big-wm-firstrun: contas existentes do Wayland não ganham o atalho do narrador"
+rm -rf "$na"
+pass "narrador (Alt+V lê o texto selecionado pelo BigLinux TTS; avisa sem ele ou com o som mudo)"
 
 if [ "$failures" -gt 0 ]; then
 	echo "$failures verificação(ões) falharam" >&2

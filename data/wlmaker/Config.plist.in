@@ -69,6 +69,9 @@
         "Ctrl+Shift+Escape" = (ShellExecute, "big-wm-open taskmanager");
         // Leitor de tela (Orca): Super+Alt+S, como no GNOME e na live.
         "Logo+Alt+S" = (ShellExecute, "big-wm-screen-reader");
+        // Narrador (BigLinux TTS): lê o texto selecionado ou para a leitura.
+        // Alt+V, o atalho padrão do BigLinux TTS.
+        "Alt+V" = (ShellExecute, "big-wm-narrator");
         // Organização de janelas (wmake-zones dentro do wlmaker), com os
         // mesmos atalhos do X11.
         "Logo+Z" = (Zones, "picker");
