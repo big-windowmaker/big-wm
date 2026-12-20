@@ -3460,7 +3460,7 @@ printf '#!/bin/sh\n' >"$fx/firefox" && chmod +x "$fx/firefox"
 printf '[Profile0]\nPath=novo\n[Profile1]\nPath=antigo\n[Profile2]\nPath=apagado\n[Profile3]\nPath=%s\n' \
 	"$fx/home/.mozilla/firefox/meu" >"$fx/home/.mozilla/firefox/profiles.ini"
 for p in novo antigo apagado meu; do mkdir -p "$fx/home/.mozilla/firefox/$p"; done
-cp -r "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
+cp -R "$fx/theme" "$fx/home/.mozilla/firefox/antigo/chrome"
 (cd "$fx/home/.mozilla/firefox/antigo/chrome" && find . -type f ! -name .big-wm-theme -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) |
 	sha256sum | cut -d' ' -f1 >"$fx/home/.mozilla/firefox/antigo/chrome/.big-wm-theme"
 : >"$fx/home/.mozilla/firefox/apagado/.big-wm-firefox"
@@ -3543,7 +3543,7 @@ printf '[{"browser": "brave", "app_file": "brave-web.whatsapp.com__-Default.desk
 printf '#!/bin/sh\n' >"$wa/firefox" && chmod +x "$wa/firefox"
 sed -n '/^webapps_skel=/,/^# Ícone fixo de um atalho do Clip/p' session/bin/big-wm-firstrun >"$wa/lib.sh"
 # Com o Brave instalado, nada muda.
-cp -r "$wa/home" "$wa/home-antes"
+cp -R "$wa/home" "$wa/home-antes"
 (
 	# shellcheck disable=SC2329
 	log() { :; }

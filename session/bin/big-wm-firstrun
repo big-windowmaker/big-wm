@@ -964,7 +964,7 @@ theme_sum() {
 # Monta em $1 (que não existe) o chrome/ do Big WindowMaker.
 firefox_compose() {
 	local dest=$1 sheet
-	mkdir -p "$dest" && cp -r "$firefox_theme" "$dest/netscape4" || return 1
+	mkdir -p "$dest" && cp -R "$firefox_theme" "$dest/netscape4" || return 1
 	for sheet in userChrome.css userContent.css; do
 		[ -e "$dest/netscape4/$sheet" ] || continue
 		cat >"$dest/$sheet" <<-EOF
