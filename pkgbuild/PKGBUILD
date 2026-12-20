@@ -98,6 +98,9 @@ package_big-wm-session() {
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt)
 		'windowmaker>=0.96.0.r130.g558e67f-13'
+		# ss(8): o big-wm-session-ctl confere se o display da sessão do systemd
+		# --user continua aberto antes de um compositor de teste tomá-la
+		'iproute2'
 		'bash' 'dbus' 'systemd' 'gtk3' 'xdg-utils' 'xdg-user-dirs' 'xorg-setxkbmap'
 		'xdg-desktop-portal-gtk' 'xdg-terminal-exec' 'libnotify'
 		'xsettingsd' # tema GTK claro/escuro ao vivo (XSETTINGS) na sessão X11

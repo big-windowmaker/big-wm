@@ -79,8 +79,63 @@ set_wayland_bin() { # on|off
 		systemctl --user set-environment "PATH=$new"
 }
 
+# Um wlmaker de teste (sem monitor, ou aninhado dentro da sessão) ou um
+# Xephyr com o startbigwm rodam o mesmo "start". Com o mesmo usuário e o mesmo
+# XDG_RUNTIME_DIR, eles falam com o systemd --user da sessão de verdade: o
+# WAYLAND_DISPLAY do systemd passava a ser o do teste e o Dock, os dockapps,
+# a bandeja, as notificações e o bloqueio de tela subiam de novo lá dentro;
+# quando o teste fechava, tudo isso sumia da tela. Esse "start" é ignorado
+# quando a sessão do systemd --user já roda em outro display, que continua
+# aberto, e o novo é da mesma sessão do logind (um terminal da sessão) ou de
+# nenhuma (env -i). Um login novo, um display que fechou (sessão que caiu) e
+# a primeira sessão seguem como antes. BIG_WM_SESSION_CTL_FORCE=1 pula a
+# verificação.
+display_alive() { # nome do socket Wayland (wayland-0) ou DISPLAY do X11 (:0)
+	local d=$1 n
+	case $d in
+	'') return 1 ;;
+	:*)
+		n=${d#:}
+		n=${n%%.*}
+		# Socket abstrato do Xorg/Xwayland ou, sem ele (-nolisten local), o
+		# arquivo.
+		[ -n "$(ss -xlH src "@/tmp/.X11-unix/X$n" 2>/dev/null)" ] ||
+			[ -n "$(ss -xlH src "/tmp/.X11-unix/X$n" 2>/dev/null)" ]
+		return
+		;;
+	/*) ;;
+	*) d=${XDG_RUNTIME_DIR:-/run/user/$UID}/$d ;;
+	esac
+	[ -n "$(ss -xlH src "$d" 2>/dev/null)" ]
+}
+foreign_display() { # saída: o display da sessão que fica, quando este é de teste
+	local env cur_wl cur_x cur_id cur ours
+	[ -n "${BIG_WM_SESSION_CTL_FORCE:-}" ] && return 1
+	systemctl --user -q is-active big-wm-session.target || return 1
+	env=$(systemctl --user show-environment 2>/dev/null) || return 1
+	cur_wl=$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$env")
+	cur_x=$(sed -n 's/^DISPLAY=//p' <<<"$env")
+	cur_id=$(sed -n 's/^XDG_SESSION_ID=//p' <<<"$env")
+	[ -z "${XDG_SESSION_ID:-}" ] || [ "$XDG_SESSION_ID" = "$cur_id" ] || return 1
+	if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+		cur=$cur_wl ours=$WAYLAND_DISPLAY
+	else
+		cur=$cur_x ours=${DISPLAY:-}
+	fi
+	if [ -z "$cur" ] || [ "$cur" = "$ours" ] || ! display_alive "$cur"; then
+		return 1
+	fi
+	echo "$cur"
+}
+
 case "$1" in
 start)
+	if cur=$(foreign_display); then
+		msg="start ignorado: a sessão segue em $cur, que continua aberto; ${WAYLAND_DISPLAY:-${DISPLAY:-este display}} parece um compositor de teste ou aninhado (BIG_WM_SESSION_CTL_FORCE=1 força)"
+		echo "${0##*/}: $msg" >&2
+		logger -t big-wm-session-ctl "$msg" 2>/dev/null || true
+		exit 0
+	fi
 	# Uma sessão encerrada sem "stop" (lightdm reiniciado, X que caiu, novo
 	# login antes de o systemd --user sair) deixa para trás o ambiente e o
 	# target ativos: as variáveis antigas (GSK_RENDERER, DISPLAY...) valeriam

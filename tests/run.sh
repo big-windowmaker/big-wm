@@ -5792,12 +5792,17 @@ ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environme
 	env -i PATH="${path%:}" HOME="$i18n" "$@" bash -c '
 		systemctl() {
 			echo "systemctl $*"
-			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
-			[ "$2" != -q ]
+			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}" &&
+				printf "%b" "${MGR_ENV:-}"
+			# MGR_ACTIVE: o big-wm-session.target de uma sessão já está ativo.
+			[ "$2" != -q ] || [ -n "${MGR_ACTIVE:-}" ]
 		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
 		timeout() { shift; "$@"; }
-		export -f systemctl dbus-update-activation-environment timeout
+		# SS_LIVE: os sockets que estão abertos (o último argumento do ss).
+		ss() { local s; for s in ${SS_LIVE:-}; do [ "$s" = "${!#}" ] && echo "u_str LISTEN 0 0 $s"; done; true; }
+		logger() { echo "logger $*"; }
+		export -f systemctl dbus-update-activation-environment timeout ss logger
 		exec bash session/bin/big-wm-session-ctl "${CTL_CMD:-start}"'
 }
 out=$(ctl LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_TIME=pt_BR.UTF-8 DISPLAY=:9)
@@ -5840,6 +5845,44 @@ unset_line=$(grep 'unset-environment' <<<"$out")
 [[ " $unset_line " == *" DISPLAY "* ]] || fail "big-wm-session-ctl stop: DISPLAY ficou ($unset_line)"
 [[ " $unset_line " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] &&
 	fail "big-wm-session-ctl stop: apagou o idioma do systemd ($unset_line)"
+# Um compositor de teste (wlmaker headless, aninhado, Xephyr) não toma a
+# sessão do systemd --user que roda em outro display ainda aberto: nada do
+# ambiente muda e o big-wm-session.target não é religado lá dentro. Um login
+# novo, um display que fechou, a mesma sessão de novo e a primeira sessão
+# seguem como antes.
+rt=/run/user/4242
+live="MGR_ACTIVE=1 SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt"
+real='WAYLAND_DISPLAY=wayland-0\nDISPLAY=:0\nXDG_SESSION_ID=3\n'
+takeover() { # nome, esperado (toma|fica), ambiente do ctl
+	local name=$1 want=$2 got=fica
+	shift 2
+	out=$(ctl "$@" 2>&1)
+	grep -qx 'systemctl --user start big-wm-session.target' <<<"$out" && got=toma
+	[ "$got" = "$want" ] || fail "big-wm-session-ctl start: $name ($want esperado, $got): $out"
+	if [ "$want" = fica ]; then
+		grep -qE '^(dbus |systemctl --user (stop|unset-environment|import-environment|reset-failed|try-restart))' <<<"$out" &&
+			fail "big-wm-session-ctl start: $name mexeu na sessão real ($out)"
+		grep -q 'start ignorado: a sessão segue em ' <<<"$out" ||
+			fail "big-wm-session-ctl start: $name sem o aviso no diário ($out)"
+	fi
+}
+# shellcheck disable=SC2086 # $live: várias variáveis de ambiente
+{
+	takeover "wlmaker headless sem sessão do logind (env -i)" fica $live MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
+	takeover "wlmaker aninhado num terminal da sessão" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-1
+	takeover "Xephyr com o startbigwm num terminal da sessão" fica MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
+	takeover "X11 só com o socket em arquivo (-nolisten local)" fica MGR_ACTIVE=1 SS_LIVE=/tmp/.X11-unix/X0 \
+		MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5.0
+	takeover "a mesma sessão de novo" toma $live MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-0
+	takeover "login novo (outra sessão do logind)" toma $live MGR_ENV="$real" XDG_SESSION_ID=7 WAYLAND_DISPLAY=wayland-1
+	takeover "display da sessão anterior já fechado" toma MGR_ACTIVE=1 XDG_RUNTIME_DIR=$rt \
+		MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-1
+	takeover "primeira sessão (target parado)" toma SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt \
+		MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
+	takeover "BIG_WM_SESSION_CTL_FORCE=1" toma $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=1 WAYLAND_DISPLAY=wayland-1
+}
+pass "big-wm-session-ctl: compositor de teste ou aninhado não toma a sessão"
 rm -rf "$i18n"
 pass "traduções (catálogos, POTFILES, POT em dia, textos marcados, idioma das ferramentas)"
 
