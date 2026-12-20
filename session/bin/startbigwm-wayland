@@ -125,5 +125,7 @@ if [ "$status" -ne 0 ] && [ -z "${WLR_RENDERER:-}" ] &&
 	archive_crash_log "$status"
 fi
 
-big-wm-session-ctl stop
+# O display deste wlmaker já fechou; um WAYLAND_DISPLAY herdado é o da sessão
+# em volta (wlmaker aninhado), que o "stop" não pode encerrar.
+env -u WAYLAND_DISPLAY -u DISPLAY big-wm-session-ctl stop
 exit "$status"

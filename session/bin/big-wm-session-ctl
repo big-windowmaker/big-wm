@@ -79,8 +79,69 @@ set_wayland_bin() { # on|off
 		systemctl --user set-environment "PATH=$new"
 }
 
+# Um compositor de teste do mesmo usuário (wlmaker sem monitor ou aninhado, um
+# Xephyr com o startbigwm) não toma nem encerra a sessão do systemd --user que
+# segue num display ainda aberto; um login novo toma.
+display_id() { # display, XDG_RUNTIME_DIR; saída: caminho do socket Wayland ou X<n>
+	local d=$1 n
+	case $d in *unix:*) d=:${d##*unix:} ;; esac
+	case $d in
+	'') ;;
+	:*)
+		n=${d#:}
+		echo "X${n%%.*}"
+		;;
+	/*) echo "$d" ;;
+	*) echo "$2/$d" ;;
+	esac
+}
+display_alive() { # display_id
+	case $1 in
+	X*)
+		# Socket abstrato do Xorg/Xwayland ou, sem ele (-nolisten local), o
+		# arquivo.
+		[ -n "$(ss -xlH src "@/tmp/.X11-unix/$1" 2>/dev/null)" ] ||
+			[ -n "$(ss -xlH src "/tmp/.X11-unix/$1" 2>/dev/null)" ]
+		;;
+	/*) [ -n "$(ss -xlH src "$1" 2>/dev/null)" ] ;;
+	*) return 1 ;;
+	esac
+}
+# A sessão do systemd --user é de outro quando o display principal dela (o
+# Wayland, se houver, senão o X11) continua aberto e não é o de quem chama: um
+# Xephyr no Xwayland dela também é de teste. O "start" de outro login sempre
+# toma; o "stop" não olha o login, porque o display de quem sai já fechou ou é
+# o dela.
+foreign_display() { # start|stop; saída: o display da sessão que fica
+	local env cur_id rt cur id
+	[ "${BIG_WM_SESSION_CTL_FORCE:-}" = 1 ] && return 1
+	systemctl --user -q is-active big-wm-session.target || return 1
+	env=$(systemctl --user show-environment 2>/dev/null) || return 1
+	cur_id=$(sed -n 's/^XDG_SESSION_ID=//p' <<<"$env")
+	if [ "$1" = start ] && [ -n "${XDG_SESSION_ID:-}" ] && [ "$XDG_SESSION_ID" != "$cur_id" ]; then
+		return 1
+	fi
+	rt=$(sed -n 's/^XDG_RUNTIME_DIR=//p' <<<"$env")
+	cur=$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$env")
+	[ -n "$cur" ] || cur=$(sed -n 's/^DISPLAY=//p' <<<"$env")
+	id=$(display_id "$cur" "${rt:-/run/user/$UID}")
+	[ -n "$id" ] || return 1
+	[ "$id" = "$(display_id "${WAYLAND_DISPLAY:-${DISPLAY:-}}" "${XDG_RUNTIME_DIR:-/run/user/$UID}")" ] && return 1
+	display_alive "$id" || return 1
+	echo "$cur"
+}
+# O startbigwm-wayland chama o "stop" sem display: o do seu wlmaker já fechou.
+skip_foreign() { # start|stop
+	local cur msg
+	cur=$(foreign_display "$1") || return 1
+	msg="$1 ignorado: a sessão segue em $cur, que continua aberto; ${WAYLAND_DISPLAY:-${DISPLAY:-este display}} parece um compositor de teste ou aninhado (BIG_WM_SESSION_CTL_FORCE=1 força)"
+	echo "${0##*/}: $msg" >&2
+	logger -t big-wm-session-ctl "$msg" 2>/dev/null || true
+}
+
 case "$1" in
 start)
+	skip_foreign start && exit 0
 	# Uma sessão encerrada sem "stop" (lightdm reiniciado, X que caiu, novo
 	# login antes de o systemd --user sair) deixa para trás o ambiente e o
 	# target ativos: as variáveis antigas (GSK_RENDERER, DISPLAY...) valeriam
@@ -113,6 +174,7 @@ start)
 	systemctl --user start big-wm-session.target
 	;;
 stop)
+	skip_foreign stop && exit 0
 	stop_session
 	systemctl --user unset-environment "${vars[@]}"
 	set_wayland_bin off
