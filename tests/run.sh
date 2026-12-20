@@ -5982,7 +5982,7 @@ done
 # Alt+V do próprio narrador no wlmaker não ocupa.
 src=data/GNUstep/Defaults/WMRootMenu.pt_BR
 sed '/big-wm-narrator/d; s/^\(    (".*", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")\),$/\1/' "$src" >"$na/antigo"
-for caso in menu prefs wlmaker wlmaker-tts wlmaker-caminho wlmaker-proprio padrao editado; do
+for caso in menu prefs wlmaker wlmaker-tts wlmaker-caminho wlmaker-linhas wlmaker-proprio padrao editado; do
 	c=$na/ocupado-$caso
 	mkdir -p "$c/wlmaker" "$c/GNUstep/Defaults"
 	cp "$na/antigo" "$c/menu"
@@ -5992,6 +5992,7 @@ for caso in menu prefs wlmaker wlmaker-tts wlmaker-caminho wlmaker-proprio padra
 	wlmaker) printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "meu-programa");\n  };\n' >"$c/wlmaker/Config.plist" ;;
 	wlmaker-tts) printf '  KeyBindings = {\n    "Alt+N" = (ShellExecute, "biglinux-tts-speak");\n  };\n' >"$c/wlmaker/Config.plist" ;;
 	wlmaker-caminho) printf '  KeyBindings = {\n    "Alt+N" = (ShellExecute, "/usr/bin/biglinux-tts-speak");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-linhas) printf '  KeyBindings = {\n    // Narrador\n    "Alt+N" = (\n      ShellExecute,\n      "/usr/bin/biglinux-tts-speak"\n    );\n  };\n' >"$c/wlmaker/Config.plist" ;;
 	wlmaker-proprio) printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "big-wm-narrator");\n  };\n' >"$c/wlmaker/Config.plist" ;;
 	padrao | editado)
 		cp "$src" "$c/menu"

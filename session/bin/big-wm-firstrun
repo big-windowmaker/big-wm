@@ -514,12 +514,14 @@ migrate_screen_reader_menu() {
 # sh -c "...").
 #   narrator_key_free MENU
 narrator_key_free() {
-	local wl=$config_home/wlmaker/Config.plist
+	local wl
+	# Um atalho do wlmaker por linha, mesmo escrito em várias (sem os
+	# comentários // e com as linhas juntadas e quebradas no ";").
+	wl=$(sed 's#\(^\|[[:space:]]\)//.*##' "$config_home/wlmaker/Config.plist" 2>/dev/null | tr '\n;' ' \n')
 	! grep -v 'big-wm-narrator' "$1" | grep -qiF '"Mod1+v"' &&
 		! grep -qiF '"Mod1+v"' "$gnustep/Defaults/WindowMaker" 2>/dev/null &&
-		! grep -iE '^[[:space:]]*"Alt\+V"[[:space:]]*=' "$wl" 2>/dev/null | grep -qv 'big-wm-narrator' &&
-		! grep -E '^[[:space:]]*"[^"]+"[[:space:]]*=.*(big-wm-narrator|biglinux-tts-speak)' "$wl" 2>/dev/null |
-			grep -qivE '^[[:space:]]*"Alt\+V"[[:space:]]*='
+		! grep -iE '"Alt\+V"[[:space:]]*=' <<<"$wl" | grep -qv 'big-wm-narrator' &&
+		! grep -E 'big-wm-narrator|biglinux-tts-speak' <<<"$wl" | grep -qivE '"Alt\+V"[[:space:]]*='
 }
 
 # Configurações > "Narrador (ler a seleção)" (big-wm-narrator, Alt+V) logo
