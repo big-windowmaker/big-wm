@@ -5853,28 +5853,41 @@ unset_line=$(grep 'unset-environment' <<<"$out")
 rt=/run/user/4242
 live="MGR_ACTIVE=1 SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt"
 real='WAYLAND_DISPLAY=wayland-0\nDISPLAY=:0\nXDG_SESSION_ID=3\n'
-takeover() { # nome, esperado (toma|fica), ambiente do ctl
-	local name=$1 want=$2 got=fica
+real_x='DISPLAY=:0\nXDG_SESSION_ID=3\n'
+takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "stop")
+	local name=$1 want=$2 got=fica cmd=start done_line='systemctl --user start big-wm-session.target'
 	shift 2
+	[[ " $* " == *" CTL_CMD=stop "* ]] && cmd=stop done_line='systemctl --user stop graphical-session.target big-wm-session.target'
 	out=$(ctl "$@" 2>&1)
-	grep -qx 'systemctl --user start big-wm-session.target' <<<"$out" && got=toma
-	[ "$got" = "$want" ] || fail "big-wm-session-ctl start: $name ($want esperado, $got): $out"
+	grep -qx "$done_line" <<<"$out" && got=toma
+	[ "$got" = "$want" ] || fail "big-wm-session-ctl $cmd: $name ($want esperado, $got): $out"
 	if [ "$want" = fica ]; then
 		grep -qE '^(dbus |systemctl --user (stop|unset-environment|import-environment|reset-failed|try-restart))' <<<"$out" &&
-			fail "big-wm-session-ctl start: $name mexeu na sessão real ($out)"
-		grep -q 'start ignorado: a sessão segue em ' <<<"$out" ||
-			fail "big-wm-session-ctl start: $name sem o aviso no diário ($out)"
+			fail "big-wm-session-ctl $cmd: $name mexeu na sessão real ($out)"
+		grep -q "$cmd ignorado: a sessão segue em " <<<"$out" ||
+			fail "big-wm-session-ctl $cmd: $name sem o aviso no diário ($out)"
 	fi
 }
 # shellcheck disable=SC2086 # $live: várias variáveis de ambiente
 {
 	takeover "wlmaker headless sem sessão do logind (env -i)" fica $live MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
 	takeover "wlmaker aninhado num terminal da sessão" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-1
-	takeover "Xephyr com o startbigwm num terminal da sessão" fica MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
-		MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
+	takeover "Xephyr com o startbigwm num terminal da sessão" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
 	takeover "X11 só com o socket em arquivo (-nolisten local)" fica MGR_ACTIVE=1 SS_LIVE=/tmp/.X11-unix/X0 \
-		MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5.0
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:5.0
+	takeover "wlmaker aninhado numa sessão X11" fica MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0 WAYLAND_DISPLAY=wayland-1
 	takeover "a mesma sessão de novo" toma $live MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-0
+	takeover "a mesma sessão, com o caminho inteiro do socket" toma $live MGR_ENV="$real" XDG_SESSION_ID=3 \
+		WAYLAND_DISPLAY=$rt/wayland-0
+	takeover "a mesma sessão X11 como :0.0" toma MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0.0
+	takeover "Xephyr fechando" fica CTL_CMD=stop $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
+	takeover "startbigwm-wayland aninhado fechando" fica CTL_CMD=stop $live MGR_ENV="$real" XDG_SESSION_ID=3
+	takeover "sair da sessão Wayland (wayland-0 já fechado)" toma CTL_CMD=stop MGR_ACTIVE=1 XDG_RUNTIME_DIR=$rt \
+		MGR_ENV="$real" XDG_SESSION_ID=3
+	takeover "sair da sessão X11" toma CTL_CMD=stop MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0
 	takeover "login novo (outra sessão do logind)" toma $live MGR_ENV="$real" XDG_SESSION_ID=7 WAYLAND_DISPLAY=wayland-1
 	takeover "display da sessão anterior já fechado" toma MGR_ACTIVE=1 XDG_RUNTIME_DIR=$rt \
 		MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-1
@@ -5882,7 +5895,7 @@ takeover() { # nome, esperado (toma|fica), ambiente do ctl
 		MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
 	takeover "BIG_WM_SESSION_CTL_FORCE=1" toma $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=1 WAYLAND_DISPLAY=wayland-1
 }
-pass "big-wm-session-ctl: compositor de teste ou aninhado não toma a sessão"
+pass "big-wm-session-ctl: compositor de teste ou aninhado não toma nem encerra a sessão"
 rm -rf "$i18n"
 pass "traduções (catálogos, POTFILES, POT em dia, textos marcados, idioma das ferramentas)"
 
