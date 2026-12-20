@@ -48,7 +48,7 @@ if command -v shellcheck >/dev/null; then
 			themes/boot/plymouth/libalpm/plymouth-theme-big-wm &&
 		sc -s bash pkgbuild/*.install &&
 		sc -x -P SCRIPTDIR tests/run.sh tests/integration/*.sh tests/perf/*.sh \
-			tests/notifications/focus-lab/run.sh; then
+			tests/notifications/focus-lab/run.sh tests/sun-type6/*.sh; then
 		pass shellcheck
 	else
 		fail shellcheck
@@ -61,7 +61,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-send-key session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -108,7 +108,7 @@ if make -s install DESTDIR="$destdir" >/dev/null; then
 	# catálogos deste checkout.
 	export BIGWM_LOCALEDIR=$destdir/usr/share/locale
 	[ -s "$BIGWM_LOCALEDIR/pt_BR/LC_MESSAGES/big-wm.mo" ] || fail "make install: sem o big-wm.mo do pt_BR"
-	allowed='^/(usr/bin/(startbigwm|startbigwm-wayland|big-wm-[a-z-]+|grub-resolucao)$|usr/lib/systemd/system/big-wm-(grub-resolucao|intel-gen4)\.service$|usr/lib/big-wm/|usr/lib/qt6/qml/kvantum/qmldir$|usr/lib/systemd/user/(big-wm-|(app-[^/]+@autostart|sync-gnome-theme-to-qt|pamac-tray|dunst)\.service\.d/big-wm\.conf$)|etc/xdg/autostart/big-wm-|etc/ufw/applications\.d/big-wm-uxplay$|etc/xdg/(windowmaker|wlmaker)-(mimeapps|xdg-terminals)\.list$|usr/share/(big-wm/|desktop-identity/big-wm\.conf$|xfce4/helpers/big-wm-terminal\.desktop$|backgrounds/big-wm/|icons/hicolor/[a-z0-9]+/apps/big-wm(-tabbed-dock)?\.(png|svg)$|themes/BigWindowMaker/|icons/BigWindowMaker/|slick-greeter/badges/big-wm(-wayland)?\.svg$|xsessions/big-wm|wayland-sessions/big-wm|xdg-desktop-portal/(windowmaker|wlmaker)-portals\.conf|wlmaker/icons/big-wm-|WindowMaker/(Themes|Styles|Icons)/|plymouth/themes/big-wm/|libalpm/(hooks/(80-plymouth-theme-big-wm-(antes|depois)|big-wm-name|big-wm-display-manager|big-wm-blender-hip)\.hook|scripts/(plymouth-theme-big-wm|big-wm-name|big-wm-display-manager|big-wm-blender-hip))$|applications/(big-wm-tabbed-dock-preferences|org\.communitybig\.BigWindowMaker\.About|org\.bigwindowmaker\.(Scrcpy|AirPlay|HPDeviceManager|HPScan|Launcher|Clipboard|LockSettings))\.desktop$|locale/[A-Za-z_@]+/LC_MESSAGES/big-wm(-tabbed-dock)?\.mo$)|boot/grub/themes/big-wm/)'
+	allowed='^/(usr/bin/(startbigwm|startbigwm-wayland|big-wm-[a-z-]+|grub-resolucao)$|usr/lib/systemd/system/big-wm-(grub-resolucao|intel-gen4)\.service$|usr/lib/big-wm/|usr/lib/qt6/qml/kvantum/qmldir$|usr/lib/udev/rules\.d/70-big-wm-sun-type6-check\.rules$|usr/lib/systemd/user/(big-wm-|(app-[^/]+@autostart|sync-gnome-theme-to-qt|pamac-tray|dunst)\.service\.d/big-wm\.conf$)|etc/xdg/autostart/big-wm-|etc/ufw/applications\.d/big-wm-uxplay$|etc/xdg/(windowmaker|wlmaker)-(mimeapps|xdg-terminals)\.list$|usr/share/(big-wm/|desktop-identity/big-wm\.conf$|xfce4/helpers/big-wm-terminal\.desktop$|backgrounds/big-wm/|icons/hicolor/[a-z0-9]+/apps/big-wm(-tabbed-dock)?\.(png|svg)$|themes/BigWindowMaker/|icons/BigWindowMaker/|slick-greeter/badges/big-wm(-wayland)?\.svg$|xsessions/big-wm|wayland-sessions/big-wm|xdg-desktop-portal/(windowmaker|wlmaker)-portals\.conf|wlmaker/icons/big-wm-|WindowMaker/(Themes|Styles|Icons)/|plymouth/themes/big-wm/|libalpm/(hooks/(80-plymouth-theme-big-wm-(antes|depois)|big-wm-name|big-wm-display-manager|big-wm-blender-hip)\.hook|scripts/(plymouth-theme-big-wm|big-wm-name|big-wm-display-manager|big-wm-blender-hip))$|applications/(big-wm-tabbed-dock-preferences|org\.communitybig\.BigWindowMaker\.About|org\.bigwindowmaker\.(Scrcpy|AirPlay|HPDeviceManager|HPScan|Launcher|Clipboard|LockSettings))\.desktop$|locale/[A-Za-z_@]+/LC_MESSAGES/big-wm(-tabbed-dock)?\.mo$)|boot/grub/themes/big-wm/)'
 	while IFS= read -r path; do
 		rel=${path#"$destdir"}
 		[[ $rel =~ $allowed ]] || fail "arquivo instalado fora dos caminhos permitidos: $rel"
@@ -408,7 +408,7 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		grep -qx 'theme=QTStepOpenStep' "$nolang/.config/Kvantum/kvantum.kvconfig" ||
 		fail "firstrun sem LANG: sem o menu em inglês ou parou antes do Kvantum"
 	rm -rf "$nolang"
-	grep -q '@XKB_' "$home/.config/wlmaker/Config.plist" && fail "Config.plist com marcadores não substituídos"
+	grep -q -e '@XKB_' -e '@ACUTE_' "$home/.config/wlmaker/Config.plist" && fail "Config.plist com marcadores não substituídos"
 	python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" || fail "Config.plist gerado inválido"
 	grep -q 'GeneratePlistMenu, "big-wm-appmenu --wlmaker"' "$home/.config/wlmaker/RootMenu.plist" ||
 		fail "menu Wayland sem o submenu Aplicativos gerado"
@@ -2975,6 +2975,17 @@ done
 grep -q 'InfoCommand = "/usr/bin/big-wm-about";' data/wlmaker/State.plist ||
 	fail "State.plist: o duplo clique no ladrilho principal do Dock não abre o painel de informações"
 grep -q '"big-wm-about")' data/wlmaker/RootMenu.plist.pt_BR || fail "menu Wayland sem o item Sobre"
+
+# 6a9. Sun Type 6 USB e teclas multimídia: bloqueio único, volume e brilho
+#      com programas de mentira, perfil novo e existente (tests/sun-type6).
+for t in lock media profile; do
+	if tests/sun-type6/$t.sh >"$TMPDIR/sun-$t.log" 2>&1; then
+		pass "teclas especiais: $t ($(grep -c '^ok' "$TMPDIR/sun-$t.log") verificações)"
+	else
+		grep -v '^ok' "$TMPDIR/sun-$t.log" >&2
+		fail "teclas especiais: $t (tests/sun-type6/$t.sh)"
+	fi
+done
 
 # 6b0. big-wm-welcome: sessão, atalhos reais, preferências, primeiro login,
 #      páginas e todas as cenas da ilustração (tests/welcome).

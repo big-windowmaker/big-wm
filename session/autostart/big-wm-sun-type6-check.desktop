@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Big WindowMaker: Sun Type 6 USB keyboard
+Name[pt_BR]=Big WindowMaker: teclado Sun Type 6 USB
+Comment=Suggests the big-wm-sun-type6 package when the keyboard is connected
+Comment[pt_BR]=Sugere o pacote big-wm-sun-type6 quando o teclado está conectado
+Exec=big-wm-keyboard suggest
+OnlyShowIn=WindowMaker;wlmaker;
+NoDisplay=true
+TryExec=big-wm-keyboard

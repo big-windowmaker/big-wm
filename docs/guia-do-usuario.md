@@ -41,6 +41,25 @@ A lista completa, com as diferenças entre X11 e Wayland, está em
 [Atalhos de teclado](../README.md#-atalhos-de-teclado). No X11, os atalhos se
 mudam no WPrefs (menu **Configurações**).
 
+### Teclado Sun Type 6 USB
+
+As teclas da esquerda fazem o que está escrito nelas, no programa em foco:
+**Copy**, **Cut**, **Paste**, **Undo**, **Again** (refazer), **Find**,
+**Open**, **Help** e **Stop** (Esc). **Front** põe a janela na frente ou no
+fundo e **Props** abre as propriedades. Com a área de trabalho em foco,
+**Help** mostra os atalhos e **Open** abre a pasta pessoal.
+
+- A **lua** bloqueia a tela, como Super+L.
+- **Volume** e **mudo** valem para a saída de som em uso. Com **Shift**, as
+  de volume mudam o brilho e a de mudo abre **Configurações > Monitores**.
+- **Compose** e depois duas teclas forma um caractere: Compose, vírgula, c
+  dá ç; AltGr+4 dá €.
+- Num terminal, **Undo**, **Again**, **Cut** e **Open** não fazem nada, para
+  não suspender nem apagar o que está rodando.
+
+Para desfazer tudo na sua conta: `big-wm-keyboard undo`. Para pôr de volta:
+`big-wm-keyboard apply`.
+
 ## Dock, Clip e dockapps
 
 - O **Dock** fica à direita e guarda os programas que você usa sempre. O

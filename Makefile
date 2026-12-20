@@ -44,6 +44,7 @@ SESSION_BIN = startbigwm big-wm-firstrun big-wm-session-ctl big-wm-open big-wm-n
               big-wm-appmenu big-wm-launch big-wm-lock big-wm-wallpaper big-wm-launcher \
               big-wm-screenshot big-wm-kill big-wm-doctor big-wm-theme big-wm-terminal big-wm-dock-reset big-wm-monitors \
               big-wm-lock-settings big-wm-clipboard big-wm-zoom \
+              big-wm-keyboard big-wm-media big-wm-app-key \
               big-wm-hp big-wm-scrcpy big-wm-airplay big-wm-compositor big-wm-screen-reader \
               big-wm-narrator
 WAYLAND_BIN = startbigwm-wayland big-wm-tray big-wm-dockapps big-wm-dock-settings big-wm-wprefs-sync big-wm-about big-wm-exit
@@ -380,6 +381,7 @@ install-session: $(MIC_TRAY)
 	$(INSTALL_BIN) session/lib/big-wm-dock-clock $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-clock
 	$(INSTALL_BIN) session/lib/big-wm-dock-commands $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-commands
 	$(INSTALL_BIN) session/lib/big-wm-clip-add $(DESTDIR)$(LIBDIR)/big-wm/big-wm-clip-add
+	$(INSTALL_BIN) session/lib/big-wm-send-key $(DESTDIR)$(LIBDIR)/big-wm/big-wm-send-key
 	# Aplicativos de terceiros que falhavam calados nas sessões (HPLIP sem
 	# PyQt5, scrcpy sem aparelho, UxPlay sem Avahi/firewall): entradas de
 	# menu próprias (OnlyShowIn=WindowMaker;wlmaker) que chamam os wrappers;
@@ -442,6 +444,15 @@ install-session: $(MIC_TRAY)
 	sed -f data/dunstrc-dark.sed data/dunstrc >$(DESTDIR)$(PKGDATADIR)/dunstrc-dark
 	chmod 644 $(DESTDIR)$(PKGDATADIR)/dunstrc-dark
 	$(INSTALL_DATA) data/picom.conf $(DESTDIR)$(PKGDATADIR)/picom.conf
+	# Teclas especiais do Sun Type 6 USB e de outros teclados: o que cada uma
+	# faz em cada aplicativo (as duas sessões). A lua que bloqueia em vez de
+	# desligar (udev) e a tecla Compose só nele (Xorg) vêm no big-wm-sun-type6,
+	# opcional: com o teclado conectado e sem o pacote, a sessão o sugere (no
+	# login, o autostart; ao conectar, a regra do udev pede ao systemd --user o
+	# big-wm-sun-type6-check.service).
+	$(INSTALL_DATA) data/app-keys.conf $(DESTDIR)$(PKGDATADIR)/app-keys.conf
+	$(INSTALL_DATA) session/udev/70-big-wm-sun-type6-check.rules $(DESTDIR)$(LIBDIR)/udev/rules.d/70-big-wm-sun-type6-check.rules
+	$(INSTALL_DATA) session/systemd/big-wm-sun-type6-check.service $(DESTDIR)$(LIBDIR)/systemd/user/big-wm-sun-type6-check.service
 	$(INSTALL_DATA) data/fastfetch/ascii-art $(DESTDIR)$(PKGDATADIR)/fastfetch/ascii-art
 	$(INSTALL_DATA) data/fastfetch/config.jsonc $(DESTDIR)$(PKGDATADIR)/fastfetch/config.jsonc
 	$(INSTALL_DATA) data/identity/big-wm.conf $(DESTDIR)$(DATADIR)/desktop-identity/big-wm.conf

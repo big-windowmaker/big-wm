@@ -567,7 +567,23 @@ tecla do Windows (Mod4); Alt é Mod1.
 | Aba do Dock com Abas | Super+Alt+1…9, Super+Alt+PgUp/PgDn | Super+Alt+1…9, Super+Alt+PgUp/PgDn |
 | Leitor de tela (Orca) liga/desliga | Super+Alt+S | Super+Alt+S (lê o que tem foco; os comandos da tecla Orca ainda não) |
 | Narrador: lê o texto selecionado / para a leitura (BigLinux TTS) | Alt+V | Alt+V |
-| Volume, mídia e brilho | teclas multimídia | teclas multimídia (wpctl, playerctl, brightnessctl) |
+| Volume, mudo e brilho, com o valor na tela | teclas multimídia; Shift+volume ajusta o brilho | teclas multimídia; Shift+volume ajusta o brilho |
+| Configurações > Monitores | Shift+mudo | Shift+mudo |
+| Tocar, próxima e anterior | teclas multimídia (playerctl) | teclas multimídia (playerctl) |
+
+**Sun Type 6 USB** e outros teclados com as teclas Help, Stop, Again, Props,
+Undo, Front, Copy, Open, Paste, Find e Cut: cada uma faz a ação do
+aplicativo em foco (Copy é Ctrl+C num editor e Ctrl+Shift+C num terminal, e
+nunca interrompe o programa). Front alterna a janela entre a frente e o
+fundo, Compose compõe acentos e a **lua bloqueia a tela**, como Super+L, sem
+desligar o computador. A lua e a Compose só nele vêm no pacote opcional
+`big-wm-sun-type6`: com o teclado conectado e sem o pacote, a sessão avisa e
+oferece a instalação (no login e ao conectar o teclado). Para mudar o que
+uma tecla faz num programa, crie
+`~/.config/big-wm/app-keys.conf`; o padrão, comentado, está em
+`/usr/share/big-wm/app-keys.conf`. `big-wm-keyboard` mostra se a lua está
+protegida e `big-wm-keyboard undo` desfaz tudo na sua conta
+([detalhes](docs/sun-type6/02-implementacao.md)).
 
 **Organização de janelas** (wmake-zones, iguais nas duas sessões):
 
@@ -696,13 +712,14 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 
 | Função | Pacotes |
 |---|---|
-| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-13` `big-wm-themes` `wmake-zones>=0.6.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
+| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-29` `big-wm-themes` `wmake-zones>=0.6.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
 | Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
 | Notificações, polkit e bandeja | `big-wm-notifications` `dunst` (reserva) `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
 | Chaveiro (Secret Service) | `gnome-keyring` |
 | Bloqueio | `big-wm-lockscreen` `xsecurelock` `xss-lock` `i3lock` (reserva) |
 | Captura de tela, Ctrl+Alt+Esc e área de transferência | `scrot` `xorg-xkill` `xsel` `wmcliphist>=20260412-16` `sqlite` |
+| Teclas de função por aplicativo no X11 | `xdotool` |
 | Scripts Python | `python` `python-gobject` `python-cairo` `gtk3` `gdk-pixbuf2>=2.44` `pango` `libx11` |
 | Modo claro/escuro e aparência NeXTSTEP | `glib2` `gtk-nocsd` `kvantum` `qtstep-kvantum` `onestepback-gtk-theme` `retrothemes-firefox` |
 | Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
@@ -714,7 +731,8 @@ Opcionais: `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
 `bigsound`, `fastfetch`, `wdm`,
 `lightdm-slick-greeter`, `xorg-xwininfo`, `big-video-player`, `bigcam`,
 `qrencode` (código QR da Área de transferência), `gtksourceview4` (cores de
-sintaxe ao editar um item), `xdotool` (Ctrl+Enter cola o item no X11),
+sintaxe ao editar um item), `brightnessctl` (brilho do notebook), `ddcutil`
+(brilho do monitor externo), `xorg-xinput` (tecla Compose só no Sun Type 6),
 `python-pyqt5` (HPLIP), `scrcpy`, `uxplay`, `avahi`, os programas do menu
 **Configurações** (`pavucontrol`, `nm-connection-editor`,
 `system-config-printer`, `cups`, `biglinux-driver-manager`, `pamac-gtk`,
@@ -726,15 +744,14 @@ e os 27 dockapps do menu **Configurações > Dockapps** (`wmcalclock`,
 
 | Função | Pacotes |
 |---|---|
-| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-19` `xorg-xwayland` `bash` |
+| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-29` `xorg-xwayland` `bash` |
 | Papel de parede, bloqueio e inatividade | `swaybg` `gtklock` (5 ou mais novo: o módulo do teclado é da versão 5) `swaylock` (reserva) `swayidle` |
 | Portal, captura de tela e área de transferência | `xdg-desktop-portal-wlr` `grim` `slurp` `wl-clipboard` |
 | Bandeja e Sobre (Python); Spectacle (`big-wm-kwin-screenshot`, em C, GIO) | `python` `python-gobject` `python-cairo` `gtk3` `gtk-layer-shell` `libdbusmenu-gtk3` `glib2` `gdk-pixbuf2` `pango` |
 | Sincronização com o WPrefs | `libxkbcommon` |
 
-Opcionais: `wireplumber` (teclas de volume), `playerctl` (teclas de mídia),
-`brightnessctl` (brilho), `xdotool` e `xorg-xprop` (Ctrl+Alt+Esc em janelas
-do XWayland).
+Opcionais: `playerctl` (teclas de mídia) e `xorg-xprop` (Ctrl+Alt+Esc em
+janelas do XWayland).
 
 ### Demais pacotes
 
@@ -764,11 +781,13 @@ Todos ficam em `/usr/bin` e servem às duas sessões, salvo quando indicado.
 | `big-wm-firstrun --reset x11\|wayland` | Guarda a configuração atual em `*.bak-<data>` e aplica os padrões de novo |
 | `big-wm-wallpaper ARQUIVO` | Troca o papel de parede (`wmsetbg` no X11, `swaybg` no Wayland) e guarda a escolha |
 | `big-wm-screenshot full\|window\|area` | Captura de tela em *Imagens/Capturas de tela*, com notificação |
-| `big-wm-lock` | Bloqueia a tela (xsecurelock no X11, gtklock no Wayland; i3lock e swaylock de reserva) |
+| `big-wm-lock` | Bloqueia a tela (xsecurelock no X11, gtklock no Wayland; i3lock e swaylock de reserva) e avisa se não conseguir |
 | `big-wm-lock-settings` | Configurações > Tela de bloqueio, com prévia |
 | `big-wm-clipboard` | Histórico da área de transferência (Super+V); `--clear`, `--dump`, `--private on\|off\|toggle\|status`, `--watch` (Wayland) |
 | `big-wm-launcher apps\|run` | Buscar aplicativos e Executar |
-| `big-wm-open browser\|files\|terminal\|apps\|run\|music\|clipboard\|taskmanager` | Abre o aplicativo padrão do usuário para cada função |
+| `big-wm-open browser\|files\|terminal\|apps\|run\|music\|clipboard\|taskmanager\|preferences` | Abre o aplicativo padrão do usuário para cada função |
+| `big-wm-media volume up\|down`, `mute`, `brightness up\|down` | Teclas de volume e brilho: passos de 5%, com o valor na tela. Brilho do monitor em foco, pelo `brightnessctl` (notebook) ou `ddcutil` (DDC/CI) |
+| `big-wm-keyboard [status\|apply\|undo\|reload]` | Teclas especiais (Sun Type 6 USB e multimídia) na conta: estado, pôr, tirar e reler |
 | `big-wm-kill` | Força o fechamento de um aplicativo travado (Ctrl+Alt+Esc) |
 | `big-wm-appmenu` | Gera o menu Aplicativos por categoria (`--dockapps`, `--icons`, `--icon-themes`, `--wallpapers`) e o Recentes (`--recent`, `--recent-clear`, `--recent-remember on\|off`) |
 | `big-wm-launch ID [ARQUIVO...]` | Abre um aplicativo pelo `.desktop` e o guarda em Recentes |

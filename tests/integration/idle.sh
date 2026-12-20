@@ -405,11 +405,12 @@ fi
 # == Wayland ================================================================
 # Só com um wlmaker que lê o ScreenLock.SettingsFile (LockAfter=) e recomeça
 # a contagem quando o último inibidor acaba.
-if [ -n "$wlmaker" ] && grep -qa 'LockAfter=' "$wlmaker" && [ -r "$here/../../data/wlmaker/Config.plist.in" ]; then
+# E que aceita o Config.plist.in: um sem AppKey recusa a configuração inteira.
+if [ -n "$wlmaker" ] && grep -qa 'LockAfter=' "$wlmaker" && grep -qa 'AppKey' "$wlmaker" && [ -r "$here/../../data/wlmaker/Config.plist.in" ]; then
 	ran=1
 	sed -e '/^    ScreenLock = {/,/^    };/c\    ScreenLock = {\n        IdleSeconds = 600;\n        Command = "/usr/bin/touch '"$dir"'/locked";\n        SettingsFile = "~/.config/big-wm/idle.conf";\n    };' \
 		-e '/^    Autostart = (/,/^    );/c\    Autostart = ();' \
-		"$here/../../data/wlmaker/Config.plist.in" | sed -e "s/@XKB_LAYOUT@/us/" -e "s/@XKB_[A-Z]*@//g" >"$dir/Config.plist"
+		"$here/../../data/wlmaker/Config.plist.in" | sed -e "s/@XKB_LAYOUT@/us/" -e "s/@XKB_[A-Z]*@//g" -e "s/@ACUTE_CEDILLA@/Never/" >"$dir/Config.plist"
 	conf LockAfter=3
 	WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
 		"$wlmaker" --config_file="$dir/Config.plist" --log_to_stderr >"$dir/wlmaker.log" 2>&1 &
@@ -488,7 +489,7 @@ print(sum(p) * 100 // (len(p) * 255))' "$dir/shot.ppm"
 		fi
 	fi
 else
-	echo "idle: sem um wlmaker com ScreenLock.SettingsFile (LockAfter=): parte Wayland pulada" >&2
+	echo "idle: sem um wlmaker com ScreenLock.SettingsFile (LockAfter=) e AppKey: parte Wayland pulada" >&2
 fi
 
 [ "$ran" = 1 ] || { echo "idle: sem Xvfb e sem wlmaker, pulado" >&2; exit 77; }

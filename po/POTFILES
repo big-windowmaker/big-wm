@@ -9,12 +9,14 @@ session/bin/big-wm-clipboard
 session/bin/big-wm-compositor
 session/bin/big-wm-dock-settings
 session/bin/big-wm-hp
+session/bin/big-wm-keyboard
 session/bin/big-wm-kill
 session/bin/big-wm-exit
 session/bin/big-wm-doctor
 session/bin/big-wm-launcher
 session/bin/big-wm-lock
 session/bin/big-wm-lock-settings
+session/bin/big-wm-media
 session/bin/big-wm-scrcpy
 session/bin/big-wm-screen-reader
 session/bin/big-wm-narrator

@@ -1484,6 +1484,7 @@ setup_x11() {
 		x11-polkit-noappicon "Pedido de senha (polkit)"
 	migrate_frames_x11 "$defaults/WMWindowAttributes"
 	migrate_hot_corner "$defaults/WindowMaker"
+	setup_special_keys x11
 	# Sem autostart/exitscript padrão: os serviços da sessão vêm do XDG
 	# autostart (systemd --user) e, sem esses arquivos, o Window Maker nem
 	# chama system() na partida (o que gerava um erro intermitente).
@@ -1896,6 +1897,21 @@ setup_wprefs_defaults() {
 	mkdir -p "$gnustep/Library/WindowMaker"
 }
 
+# Sun Type 6 e teclas multimídia num perfil que já existia (uma vez por
+# conta; big-wm-keyboard undo desfaz) e a cedilha do ~/.XCompose.
+setup_special_keys() {
+	command -v big-wm-keyboard >/dev/null && big-wm-keyboard migrate "$1" 2>/dev/null
+	return 0
+}
+
+# Agudo e c: ç em português, ć nos idiomas que o usam.
+acute_cedilla() {
+	case ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in
+	pt*) echo Chromium ;;
+	*) echo Never ;;
+	esac
+}
+
 setup_wayland() {
 	local dst=$config_home/wlmaker
 	[ "$reset" = 1 ] && backup "$dst"
@@ -1942,11 +1958,15 @@ setup_wayland() {
 			-e "s|@XKB_VARIANT@|$XKB_VARIANT|" \
 			-e "s|@XKB_MODEL@|$XKB_MODEL|" \
 			-e "s|@XKB_OPTIONS@|$XKB_OPTIONS|" \
+			-e "s|@ACUTE_CEDILLA@|$(acute_cedilla)|" \
 			"$datadir/wlmaker/Config.plist.in" >"$dst/Config.plist"
 		wlmaker_has_zoom || sed -i '/= Zoom\(In\|Out\|Reset\);/d' "$dst/Config.plist"
 		wlmaker_has_force_close ||
 			sed -i 's#"Ctrl+Alt+Escape" = ForceCloseSelect;#"Ctrl+Alt+Escape" = (ShellExecute, "big-wm-kill");#' "$dst/Config.plist"
 	fi
+	# Depois de criar o Config.plist: num wlmaker sem as teclas especiais,
+	# elas saem (ele não abriria com uma ação que não conhece).
+	setup_special_keys wayland
 }
 
 case "${1:-}" in

@@ -96,8 +96,11 @@ package_big-wm-session() {
 		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri
 		'wmake-zones>=0.6.0'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
-		# com a janela aberta (Telegram, Qt)
-		'windowmaker>=0.96.0.r130.g558e67f-13'
+		# com a janela aberta (Telegram, Qt); 29: CommandKeys, as teclas
+		# multimídia e as do Sun Type 6
+		'windowmaker>=0.96.0.r130.g558e67f-29'
+		# big-wm-app-key: Copiar, Colar, Desfazer... do Sun Type 6 no X11
+		'xdotool'
 		# ss(8): o big-wm-session-ctl confere se o display da sessão do systemd
 		# --user continua aberto antes de um compositor de teste tomá-la
 		'iproute2'
@@ -181,7 +184,12 @@ package_big-wm-session() {
 		'picom: sombras e transições suaves (compositor X11)'
 		'qrencode: Área de transferência > Código QR (feito no computador, sem rede)'
 		'gtksourceview4: Área de transferência > Editar com cores de sintaxe'
-		'xdotool: Área de transferência > Ctrl+Enter cola o item no X11'
+		'brightnessctl: teclas de brilho no painel do notebook (big-wm-media)'
+		'ddcutil: teclas de brilho no monitor externo, por DDC/CI (big-wm-media)'
+		'xorg-xinput: tecla Compose só no Sun Type 6 quando o layout não vem do localectl (X11)'
+		# Só para quem tem o teclado: a sessão o sugere quando ele está
+		# conectado (big-wm-keyboard suggest).
+		'big-wm-sun-type6: teclado Sun Type 6 USB: a tecla da lua bloqueia a tela em vez de desligar o computador'
 		'xf86-video-intel: placas Intel Gen4 (GMA X3000/4500) sem travar a GPU (big-wm-intel-gen4)'
 		# Menu Configurações (big-wm-menu-migrate: cada item entra num menu
 		# existente só com o programa instalado)
@@ -201,7 +209,7 @@ package_big-wm-session() {
 		'ashyterm: terminal padrão (Ctrl+Alt+T, Abrir terminal aqui no Thunar)'
 		'network-manager-applet: rede na bandeja'
 		'bigsound: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
-		'wireplumber: Silenciar microfone pela bandeja (wpctl)'
+		'wireplumber: teclas de volume e Silenciar microfone pela bandeja (wpctl)'
 		'python-pyqt5: janelas do HP Device Manager e do HP Scan (HPLIP)'
 		'scrcpy: espelhar e controlar Android (big-wm-scrcpy)'
 		'uxplay: Receptor AirPlay (big-wm-airplay)'
@@ -276,8 +284,10 @@ package_big-wm-wayland() {
 		# monitor volta com a tela bloqueada (0188); r96-16: os comandos
 		# overview, workspace e column dos atalhos da Rolagem (0191-0208);
 		# r96-17: a chave Monitors do wmake-zones 0.6.0 (0210); r96-19:
-		# GeneratePlistMenuOnOpen, o menu Recentes refeito a cada abertura (0213)
-		'wlmaker>=1:0.8.r96.g5576886-19' 'xorg-xwayland' 'swaybg'
+		# GeneratePlistMenuOnOpen, o menu Recentes refeito a cada abertura
+		# (0213); r96-29: ações AppKey e WindowRaiseLower, Repeat, opções por
+		# teclado e a cedilha no Chromium (0234, 0235)
+		'wlmaker>=1:0.8.r96.g5576886-29' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.
@@ -301,10 +311,7 @@ package_big-wm-wayland() {
 		'wl-clipboard'
 	)
 	optdepends=(
-		'wireplumber: teclas de volume (wpctl)'
 		'playerctl: teclas de mídia'
-		'brightnessctl: teclas de brilho'
-		'xdotool: Forçar o fechamento (Ctrl+Alt+Esc) de janelas do XWayland'
 		'xorg-xprop: Forçar o fechamento (Ctrl+Alt+Esc) de janelas do XWayland'
 	)
 

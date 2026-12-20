@@ -82,6 +82,33 @@
   ClipTitleFont = "Noto Sans,sans serif:bold:pixelsize=10";
   LargeDisplayFont = "Noto Sans,sans serif:pixelsize=24";
 
+  CommandKeys = {
+    XF86AudioRaiseVolume = ("big-wm-media volume up", Repeat);
+    XF86AudioLowerVolume = ("big-wm-media volume down", Repeat);
+    XF86AudioMute = "big-wm-media mute";
+    "Shift+XF86AudioRaiseVolume" = ("big-wm-media brightness up", Repeat);
+    "Shift+XF86AudioLowerVolume" = ("big-wm-media brightness down", Repeat);
+    "Shift+XF86AudioMute" = "big-wm-display-resolution";
+    XF86MonBrightnessUp = ("big-wm-media brightness up", Repeat);
+    XF86MonBrightnessDown = ("big-wm-media brightness down", Repeat);
+    XF86AudioPlay = "playerctl play-pause";
+    XF86AudioNext = "playerctl next";
+    XF86AudioPrev = "playerctl previous";
+    XF86ScreenSaver = "big-wm-lock";
+    "Shift+XF86ScreenSaver" = "big-wm-lock";
+    Help = ("big-wm-app-key Help", Release);
+    Cancel = ("big-wm-app-key Stop", Release);
+    Redo = ("big-wm-app-key Again", Release);
+    SunProps = ("big-wm-app-key Props", Release);
+    Undo = ("big-wm-app-key Undo", Release);
+    SunFront = ":RaiseLower";
+    XF86Copy = ("big-wm-app-key Copy", Release);
+    XF86Open = ("big-wm-app-key Open", Release);
+    XF86Paste = ("big-wm-app-key Paste", Release);
+    Find = ("big-wm-app-key Find", Release);
+    XF86Cut = ("big-wm-app-key Cut", Release);
+  };
+
   SmoothWorkspaceBack = YES;
   WorkspaceBack = (fpixmap, "/usr/share/backgrounds/big-wm/default.jpg", "#505075");
 }

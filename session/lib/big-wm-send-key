@@ -1,0 +1,123 @@
+#!/usr/bin/python3 -Is
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Entrega uma tecla à janela com o foco do X11 por XSendEvent, sem passar
+# pelo teclado (big-wm-app-key, "native"). O xdotool usa o XTEST quando a
+# janela é a do foco, e o XTEST passa pelos atalhos do Window Maker: a
+# CommandKey pegaria a tecla de novo, sem fim.
+#
+#   big-wm-send-key KEYSYM [JANELA]       JANELA: a usar quando não há foco
+#   big-wm-send-key --to JANELA KEYSYM    só para JANELA (testes)
+#
+# Saída 0: entregue; 1: sem display, sem a tecla no mapa ou sem janela.
+
+import ctypes
+import ctypes.util
+import sys
+
+KEY_PRESS, KEY_RELEASE = 2, 3
+KEY_PRESS_MASK, KEY_RELEASE_MASK = 1, 2
+
+
+class XKeyEvent(ctypes.Structure):
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("serial", ctypes.c_ulong),
+        ("send_event", ctypes.c_int),
+        ("display", ctypes.c_void_p),
+        ("window", ctypes.c_ulong),
+        ("root", ctypes.c_ulong),
+        ("subwindow", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("x", ctypes.c_int),
+        ("y", ctypes.c_int),
+        ("x_root", ctypes.c_int),
+        ("y_root", ctypes.c_int),
+        ("state", ctypes.c_uint),
+        ("keycode", ctypes.c_uint),
+        ("same_screen", ctypes.c_int),
+    ]
+
+
+class XEvent(ctypes.Union):
+    _fields_ = [("xkey", XKeyEvent), ("pad", ctypes.c_long * 24)]
+
+
+def main(argv):
+    args = argv[1:]
+    forced = len(args) == 3 and args[0] == "--to"
+    if forced:
+        args = [args[2], args[1]]
+    if len(args) not in (1, 2) or args[0].startswith("-"):
+        print("uso: big-wm-send-key KEYSYM [JANELA] | --to JANELA KEYSYM", file=sys.stderr)
+        return 2
+    try:
+        given = int(args[1], 0) if len(args) == 2 else 0
+    except ValueError:
+        print(f"big-wm-send-key: janela inválida: {args[1]}", file=sys.stderr)
+        return 2
+    name = ctypes.util.find_library("X11")
+    if not name:
+        return 1
+    x = ctypes.CDLL(name)
+    x.XOpenDisplay.restype = ctypes.c_void_p
+    x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    x.XStringToKeysym.restype = ctypes.c_ulong
+    x.XStringToKeysym.argtypes = [ctypes.c_char_p]
+    x.XKeysymToKeycode.restype = ctypes.c_ubyte
+    x.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    x.XDefaultRootWindow.restype = ctypes.c_ulong
+    x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    x.XGetInputFocus.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    x.XSendEvent.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_ulong,
+        ctypes.c_int,
+        ctypes.c_long,
+        ctypes.POINTER(XEvent),
+    ]
+    x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+
+    dpy = x.XOpenDisplay(None)
+    if not dpy:
+        return 1
+    try:
+        keysym = x.XStringToKeysym(args[0].encode())
+        keycode = x.XKeysymToKeycode(dpy, keysym) if keysym else 0
+        if not keycode:
+            print(f"big-wm-send-key: {args[0]} não está no mapa do teclado", file=sys.stderr)
+            return 1
+        # A tecla vai aonde iria uma de verdade: à janela do foco (que pode
+        # ser uma filha da janela ativa). PointerRoot (1) e None (0) não são
+        # janelas.
+        focus, revert = ctypes.c_ulong(0), ctypes.c_int(0)
+        if not forced:
+            x.XGetInputFocus(dpy, ctypes.byref(focus), ctypes.byref(revert))
+        window = focus.value if focus.value > 1 else given
+        if not window:
+            return 1
+        ev = XEvent()
+        key = ev.xkey
+        key.display = dpy
+        key.window = window
+        key.root = x.XDefaultRootWindow(dpy)
+        key.x = key.y = key.x_root = key.y_root = 1
+        key.keycode = keycode
+        key.same_screen = 1
+        for kind, mask in ((KEY_PRESS, KEY_PRESS_MASK), (KEY_RELEASE, KEY_RELEASE_MASK)):
+            key.type = kind
+            if not x.XSendEvent(dpy, window, 1, mask, ctypes.byref(ev)):
+                return 1
+        x.XSync(dpy, 0)
+        return 0
+    finally:
+        x.XCloseDisplay(dpy)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
