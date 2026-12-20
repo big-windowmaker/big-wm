@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.2-informational" alt="Versão 1.3.2">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.4.0-informational" alt="Versão 1.4.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%201-2d85c6" alt="ISO RC 1"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%202-2d85c6" alt="ISO RC 2"></a>
 </p>
 
 <p align="center">
@@ -200,9 +200,9 @@ Da ISO ao sistema instalado, na mesma VM:
 
 ## 💿 Baixar e instalar
 
-### 📀 ISO (RC 1)
+### 📀 ISO (RC 2)
 
-**Big WindowMaker RC 1** (*release candidate*, x86_64, BIOS e UEFI) fica nas
+**Big WindowMaker RC 2** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
 O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
 no pendrive, iniciar e instalar), está no
@@ -247,7 +247,7 @@ próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
 > [!NOTE]
-> O **RC 1** é a candidata à versão final. Instale num computador com
+> O **RC 2** é a candidata à versão final. Instale num computador com
 > backup e relate os problemas em
 > **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
 > `sudo pacman -Syu`.
@@ -672,6 +672,14 @@ e tira a dica do sininho enquanto a central de notificações está aberta.
 A 1.3.2 (15/12/2026) deixa arrastar o Dock e o Clip na sessão Wayland, com
 tudo o que está acoplado, e os balões e menus da bandeja abrem ao lado deles
 onde estiverem (wlmaker `1:0.8.r96.g5576886-27` ou mais novo).
+A 1.4.0 (RC 2, 20/12/2026) traz o Narrador (Alt+V lê em voz alta o texto
+selecionado, com o BigLinux TTS, nas duas sessões) e não deixa um compositor
+de teste ou aninhado (wlmaker sem monitor, Xephyr) tomar nem encerrar os
+serviços da sessão em uso. Com o wlmaker `1:0.8.r96.g5576886-29`, trocar o
+Dock e o Clip de monitor guarda os dois lugares juntos, e a gaveta do Dock
+abre para o lado oposto ao da borda em que ele está. O teclado Sun Type 6
+USB ganha as teclas de função por aplicativo e a lua que bloqueia a tela, e
+as teclas de volume e brilho mostram o valor na tela.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -1065,7 +1073,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the RC 1 (release candidate) ISO from
+- Try it: the RC 2 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
   pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))
