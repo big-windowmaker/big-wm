@@ -79,26 +79,20 @@ set_wayland_bin() { # on|off
 		systemctl --user set-environment "PATH=$new"
 }
 
-# Um wlmaker de teste (sem monitor, ou aninhado dentro da sessão) ou um
-# Xephyr com o startbigwm rodam o mesmo "start". Com o mesmo usuário e o mesmo
-# XDG_RUNTIME_DIR, eles falam com o systemd --user da sessão de verdade: o
-# WAYLAND_DISPLAY do systemd passava a ser o do teste e o Dock, os dockapps,
-# a bandeja, as notificações e o bloqueio de tela subiam de novo lá dentro;
-# quando o teste fechava, tudo isso sumia da tela. Esse "start" é ignorado
-# quando a sessão do systemd --user já roda em outro display, que continua
-# aberto, e o novo é da mesma sessão do logind (um terminal da sessão) ou de
-# nenhuma (env -i). Um login novo, um display que fechou (sessão que caiu) e
-# a primeira sessão seguem como antes. BIG_WM_SESSION_CTL_FORCE=1 pula a
-# verificação.
-display_id() { # forma única do display: caminho do socket Wayland ou X<n>
-	case $1 in
+# Um compositor de teste do mesmo usuário (wlmaker sem monitor ou aninhado, um
+# Xephyr com o startbigwm) não toma nem encerra a sessão do systemd --user que
+# segue num display ainda aberto; um login novo toma.
+display_id() { # display, XDG_RUNTIME_DIR; saída: caminho do socket Wayland ou X<n>
+	local d=$1 n
+	case $d in *unix:*) d=:${d##*unix:} ;; esac
+	case $d in
 	'') ;;
 	:*)
-		local n=${1#:}
+		n=${d#:}
 		echo "X${n%%.*}"
 		;;
-	/*) echo "$1" ;;
-	*) echo "${XDG_RUNTIME_DIR:-/run/user/$UID}/$1" ;;
+	/*) echo "$d" ;;
+	*) echo "$2/$d" ;;
 	esac
 }
 display_alive() { # display_id
@@ -113,28 +107,34 @@ display_alive() { # display_id
 	*) return 1 ;;
 	esac
 }
-# O display principal de cada lado é o Wayland, se houver, senão o X11: um
-# wlmaker aninhado numa sessão X11 compara o seu wayland-1 com o :0 dela.
-foreign_display() { # saída: o display da sessão que fica, quando este é de teste
-	local env cur cur_id
+# A sessão do systemd --user é de quem chama se o display dele é um dos dois
+# dela; senão, é de outro enquanto o principal dela (o Wayland, se houver)
+# continua aberto. O "start" de outro login sempre toma; o "stop" não olha o
+# login, porque o display de quem sai já fechou ou é o dela.
+foreign_display() { # start|stop; saída: o display da sessão que fica
+	local env cur_id rt ours d id cur=
 	[ "${BIG_WM_SESSION_CTL_FORCE:-}" = 1 ] && return 1
 	systemctl --user -q is-active big-wm-session.target || return 1
 	env=$(systemctl --user show-environment 2>/dev/null) || return 1
 	cur_id=$(sed -n 's/^XDG_SESSION_ID=//p' <<<"$env")
-	[ -z "${XDG_SESSION_ID:-}" ] || [ "$XDG_SESSION_ID" = "$cur_id" ] || return 1
-	cur=$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$env")
-	[ -n "$cur" ] || cur=$(sed -n 's/^DISPLAY=//p' <<<"$env")
-	[ -n "$cur" ] || return 1
-	[ "$(display_id "$cur")" = "$(display_id "${WAYLAND_DISPLAY:-${DISPLAY:-}}")" ] && return 1
-	display_alive "$(display_id "$cur")" || return 1
+	if [ "$1" = start ] && [ -n "${XDG_SESSION_ID:-}" ] && [ "$XDG_SESSION_ID" != "$cur_id" ]; then
+		return 1
+	fi
+	rt=$(sed -n 's/^XDG_RUNTIME_DIR=//p' <<<"$env")
+	ours=$(display_id "${WAYLAND_DISPLAY:-${DISPLAY:-}}" "${XDG_RUNTIME_DIR:-/run/user/$UID}")
+	for d in "$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$env")" "$(sed -n 's/^DISPLAY=//p' <<<"$env")"; do
+		id=$(display_id "$d" "${rt:-/run/user/$UID}")
+		[ -n "$id" ] || continue
+		[ -n "$ours" ] && [ "$id" = "$ours" ] && return 1
+		[ -n "$cur" ] || cur=$d
+	done
+	[ -n "$cur" ] && display_alive "$(display_id "$cur" "${rt:-/run/user/$UID}")" || return 1
 	echo "$cur"
 }
-# O "stop" de um teste ignorado também não mexe: ao fechar o Xephyr, o
-# startbigwm pararia a sessão de verdade. O startbigwm-wayland chama o "stop"
-# sem display: o do seu wlmaker já fechou.
+# O startbigwm-wayland chama o "stop" sem display: o do seu wlmaker já fechou.
 skip_foreign() { # start|stop
 	local cur msg
-	cur=$(foreign_display) || return 1
+	cur=$(foreign_display "$1") || return 1
 	msg="$1 ignorado: a sessão segue em $cur, que continua aberto; ${WAYLAND_DISPLAY:-${DISPLAY:-este display}} parece um compositor de teste ou aninhado (BIG_WM_SESSION_CTL_FORCE=1 força)"
 	echo "${0##*/}: $msg" >&2
 	logger -t big-wm-session-ctl "$msg" 2>/dev/null || true

@@ -5818,11 +5818,11 @@ ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environme
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	env -i PATH="${path%:}" HOME="$i18n" "$@" bash -c '
 		systemctl() {
-			echo "systemctl $*"
-			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}" &&
-				printf "%b" "${MGR_ENV:-}"
 			# MGR_ACTIVE: o big-wm-session.target de uma sessão já está ativo.
-			[ "$2" != -q ] || [ -n "${MGR_ACTIVE:-}" ]
+			[ "$2" = -q ] && { [ -n "${MGR_ACTIVE:-}" ]; return; }
+			echo "systemctl $*"
+			[ "$2" != show-environment ] || { echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}" &&
+				printf "%b" "${MGR_ENV:-}"; }
 		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
 		timeout() { shift; "$@"; }
@@ -5879,8 +5879,8 @@ unset_line=$(grep 'unset-environment' <<<"$out")
 # seguem como antes.
 rt=/run/user/4242
 live="MGR_ACTIVE=1 SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt"
-real='WAYLAND_DISPLAY=wayland-0\nDISPLAY=:0\nXDG_SESSION_ID=3\n'
-real_x='DISPLAY=:0\nXDG_SESSION_ID=3\n'
+real="WAYLAND_DISPLAY=wayland-0\\nDISPLAY=:0\\nXDG_SESSION_ID=3\\nXDG_RUNTIME_DIR=$rt\\n"
+real_x="DISPLAY=:0\\nXDG_SESSION_ID=3\\nXDG_RUNTIME_DIR=$rt\\n"
 takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "stop")
 	local name=$1 want=$2 got=fica cmd=start done_line='systemctl --user start big-wm-session.target'
 	shift 2
@@ -5891,7 +5891,7 @@ takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "sto
 	if [ "$want" = fica ]; then
 		grep -qE '^(dbus |systemctl --user (stop|unset-environment|import-environment|reset-failed|try-restart))' <<<"$out" &&
 			fail "big-wm-session-ctl $cmd: $name mexeu na sessão real ($out)"
-		grep -q "$cmd ignorado: a sessão segue em " <<<"$out" ||
+		grep -qE "$cmd ignorado: a sessão segue em (wayland-0|:0)," <<<"$out" ||
 			fail "big-wm-session-ctl $cmd: $name sem o aviso no diário ($out)"
 	fi
 }
@@ -5921,6 +5921,14 @@ takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "sto
 	takeover "primeira sessão (target parado)" toma SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt \
 		MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
 	takeover "BIG_WM_SESSION_CTL_FORCE=1" toma $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=1 WAYLAND_DISPLAY=wayland-1
+	takeover "laboratório com outro XDG_RUNTIME_DIR e o mesmo nome" fica $live MGR_ENV="$real" \
+		XDG_RUNTIME_DIR=/tmp/lab WAYLAND_DISPLAY=wayland-0
+	takeover "a mesma sessão X11 como unix:0" toma MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=unix:0
+	takeover "sair de um login antigo com outro login na sessão" fica CTL_CMD=stop $live MGR_ENV="$real" \
+		XDG_SESSION_ID=2
+	takeover "sair da sessão X11 com um wayland-0 de teste no systemd" toma CTL_CMD=stop MGR_ACTIVE=1 \
+		SS_LIVE="@/tmp/.X11-unix/X0 $rt/wayland-0" MGR_ENV="$real" XDG_RUNTIME_DIR=$rt XDG_SESSION_ID=3 DISPLAY=:0
 	takeover "BIG_WM_SESSION_CTL_FORCE=0" fica $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=0 WAYLAND_DISPLAY=wayland-1
 }
 pass "big-wm-session-ctl: compositor de teste ou aninhado não toma nem encerra a sessão"
