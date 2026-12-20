@@ -209,7 +209,7 @@ sys.stdout.buffer.write(bytes(e))' "$2" >"$d/edid"
 	fi
 }
 grreset() { # novo sistema falso; $1 = uefi|bios
-	rm -rf "$gr/sys" "$gr/raiz"
+	rm -rf "${gr:?}/sys" "${gr:?}/raiz"
 	mkdir -p "$gr/sys/class/drm" "$gr/raiz/etc/default/grub.d" "$gr/raiz/boot/grub"
 	[ "$1" = uefi ] && mkdir -p "$gr/sys/firmware/efi"
 	printf 'GRUB_TIMEOUT=5\n# comentário do usuário\n' >"$gr/raiz/etc/default/grub"

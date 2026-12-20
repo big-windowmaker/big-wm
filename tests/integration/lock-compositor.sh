@@ -135,7 +135,7 @@ for i in $(seq "$cycles"); do
 	until_ok exited
 	if kill -0 "$xs" 2>/dev/null; then
 		kill "$xs"
-		status=timeout
+		status='timeout'
 	else
 		wait "$xs"
 		status=$?
