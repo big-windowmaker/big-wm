@@ -101,6 +101,9 @@ package_big-wm-session() {
 		'windowmaker>=0.96.0.r130.g558e67f-29'
 		# big-wm-app-key: Copiar, Colar, Desfazer... do Sun Type 6 no X11
 		'xdotool'
+		# ss(8): o big-wm-session-ctl confere se o display da sessão do systemd
+		# --user continua aberto antes de um compositor de teste tomá-la
+		'iproute2'
 		'bash' 'dbus' 'systemd' 'gtk3' 'xdg-utils' 'xdg-user-dirs' 'xorg-setxkbmap'
 		'xdg-desktop-portal-gtk' 'xdg-terminal-exec' 'libnotify'
 		'xsettingsd' # tema GTK claro/escuro ao vivo (XSETTINGS) na sessão X11

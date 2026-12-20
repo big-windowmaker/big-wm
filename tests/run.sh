@@ -4613,6 +4613,33 @@ SW_HOME=$swh sw_run trap '' 0
 	fail "startbigwm-wayland: a limpeza apagou o log do Dock de um log guardado"
 grep -q -- '--help' session/bin/startbigwm-wayland && grep -qE '^[^#]*wlmaker --help' session/bin/startbigwm-wayland &&
 	fail "startbigwm-wayland: rodar o wlmaker --help zera o log da sessão anterior"
+# Uma sessão aberta de um terminal Wayland (Xephyr com o startbigwm, wlmaker
+# aninhado) não passa ao big-wm-session-ctl o WAYLAND_DISPLAY da sessão em
+# volta: o X11 usa o próprio DISPLAY e o "stop" do Wayland, nenhum.
+# shellcheck disable=SC2016 # o script falso expande as variáveis quando roda
+printf '#!/bin/sh\necho "$1 W=${WAYLAND_DISPLAY:-} D=${DISPLAY:-}" >>"$SW_LOG"\n' >"$sw/bin/big-wm-session-ctl"
+for f in big-wm-monitors big-wm-theme setxkbmap xrdb wmaker big-wm-appmenu; do
+	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
+done
+for f in big-wm-dock-clock big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
+	printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"
+done
+printf 'big_wm_keyboard() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"
+printf 'big_wm_use_xsettings() { false; }\n' >>"$sw/lib/big-wm-env.sh"
+chmod +x "$sw/bin"/* "$sw/lib"/*
+sed "s|/usr/lib/big-wm|$sw/lib|g" session/bin/startbigwm >"$sw/start-x11"
+: >"$sw/log"
+env -i PATH="$sw/bin:/usr/bin:/bin" HOME="$sw/home" SW_LOG="$sw/log" WAYLAND_DISPLAY=wayland-0 DISPLAY=:5 \
+	bash "$sw/start-x11"
+sw_calls=$(tr '\n' ' ' <"$sw/log")
+[ "$sw_calls" = "start W= D=:5 stop W= D=:5 " ] ||
+	fail "startbigwm: o big-wm-session-ctl viu o WAYLAND_DISPLAY de fora ($sw_calls)"
+: >"$sw/log"
+env -i PATH="$sw/bin:/usr/bin:/bin" HOME="$sw/home" SW_LOG="$sw/log" SW_MODE=ok WAYLAND_DISPLAY=wayland-0 \
+	DISPLAY=:0 bash "$sw/start"
+sw_calls=$(tr '\n' ' ' <"$sw/log")
+[ "$sw_calls" = "auto stop W= D= " ] ||
+	fail "startbigwm-wayland: o stop viu um display de fora ($sw_calls)"
 rm -rf "$sw"
 pass "startbigwm-wayland: sem renderizador aceito pelo wlroots, de novo com o pixman; log do travamento guardado"
 
@@ -5802,13 +5829,18 @@ ctl() { # saída: as chamadas do systemctl e do dbus-update-activation-environme
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	env -i PATH="${path%:}" HOME="$i18n" "$@" bash -c '
 		systemctl() {
+			# MGR_ACTIVE: o big-wm-session.target de uma sessão já está ativo.
+			[ "$2" = -q ] && { [ -n "${MGR_ACTIVE:-}" ]; return; }
 			echo "systemctl $*"
-			[ "$2" = show-environment ] && echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}"
-			[ "$2" != -q ]
+			[ "$2" != show-environment ] || { echo "PATH=${MGR_PATH:-/usr/local/bin:/usr/bin}" &&
+				printf "%b" "${MGR_ENV:-}"; }
 		}
 		dbus-update-activation-environment() { echo "dbus $*"; }
 		timeout() { shift; "$@"; }
-		export -f systemctl dbus-update-activation-environment timeout
+		# SS_LIVE: os sockets que estão abertos (o último argumento do ss).
+		ss() { local s; for s in ${SS_LIVE:-}; do [ "$s" = "${!#}" ] && echo "u_str LISTEN 0 0 $s"; done; true; }
+		logger() { echo "logger $*"; }
+		export -f systemctl dbus-update-activation-environment timeout ss logger
 		exec bash session/bin/big-wm-session-ctl "${CTL_CMD:-start}"'
 }
 out=$(ctl LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_TIME=pt_BR.UTF-8 DISPLAY=:9)
@@ -5851,6 +5883,67 @@ unset_line=$(grep 'unset-environment' <<<"$out")
 [[ " $unset_line " == *" DISPLAY "* ]] || fail "big-wm-session-ctl stop: DISPLAY ficou ($unset_line)"
 [[ " $unset_line " =~ [[:space:]](LANG|LC_[A-Z]+)[[:space:]] ]] &&
 	fail "big-wm-session-ctl stop: apagou o idioma do systemd ($unset_line)"
+# Um compositor de teste (wlmaker headless, aninhado, Xephyr) não toma a
+# sessão do systemd --user que roda em outro display ainda aberto: nada do
+# ambiente muda e o big-wm-session.target não é religado lá dentro. Um login
+# novo, um display que fechou, a mesma sessão de novo e a primeira sessão
+# seguem como antes.
+rt=/run/user/4242
+live="MGR_ACTIVE=1 SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt"
+real="WAYLAND_DISPLAY=wayland-0\\nDISPLAY=:0\\nXDG_SESSION_ID=3\\nXDG_RUNTIME_DIR=$rt\\n"
+real_x="DISPLAY=:0\\nXDG_SESSION_ID=3\\nXDG_RUNTIME_DIR=$rt\\n"
+takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "stop")
+	local name=$1 want=$2 got=fica cmd=start done_line='systemctl --user start big-wm-session.target'
+	shift 2
+	[[ " $* " == *" CTL_CMD=stop "* ]] && cmd=stop done_line='systemctl --user stop graphical-session.target big-wm-session.target'
+	out=$(ctl "$@" 2>&1)
+	grep -qx "$done_line" <<<"$out" && got=toma
+	[ "$got" = "$want" ] || fail "big-wm-session-ctl $cmd: $name ($want esperado, $got): $out"
+	if [ "$want" = fica ]; then
+		grep -qE '^(dbus |systemctl --user (stop|unset-environment|import-environment|reset-failed|try-restart))' <<<"$out" &&
+			fail "big-wm-session-ctl $cmd: $name mexeu na sessão real ($out)"
+		grep -qE "$cmd ignorado: a sessão segue em (wayland-0|:0)," <<<"$out" ||
+			fail "big-wm-session-ctl $cmd: $name sem o aviso no diário ($out)"
+	fi
+}
+# shellcheck disable=SC2086 # $live: várias variáveis de ambiente
+{
+	takeover "wlmaker headless sem sessão do logind (env -i)" fica $live MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
+	takeover "wlmaker aninhado num terminal da sessão" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-1
+	takeover "Xephyr com o startbigwm num terminal da sessão" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
+	takeover "X11 só com o socket em arquivo (-nolisten local)" fica MGR_ACTIVE=1 SS_LIVE=/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:5.0
+	takeover "wlmaker aninhado numa sessão X11" fica MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0 WAYLAND_DISPLAY=wayland-1
+	takeover "a mesma sessão de novo" toma $live MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-0
+	takeover "a mesma sessão, com o caminho inteiro do socket" toma $live MGR_ENV="$real" XDG_SESSION_ID=3 \
+		WAYLAND_DISPLAY=$rt/wayland-0
+	takeover "a mesma sessão X11 como :0.0" toma MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0.0
+	takeover "Xephyr fechando" fica CTL_CMD=stop $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
+	takeover "startbigwm-wayland aninhado fechando" fica CTL_CMD=stop $live MGR_ENV="$real" XDG_SESSION_ID=3
+	takeover "sair da sessão Wayland (wayland-0 já fechado, o Xwayland ainda não)" toma CTL_CMD=stop MGR_ACTIVE=1 \
+		SS_LIVE=@/tmp/.X11-unix/X0 XDG_RUNTIME_DIR=$rt MGR_ENV="$real" XDG_SESSION_ID=3
+	takeover "sair da sessão X11" toma CTL_CMD=stop MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0
+	takeover "login novo (outra sessão do logind)" toma $live MGR_ENV="$real" XDG_SESSION_ID=7 WAYLAND_DISPLAY=wayland-1
+	takeover "display da sessão anterior já fechado" toma MGR_ACTIVE=1 XDG_RUNTIME_DIR=$rt \
+		MGR_ENV="$real" XDG_SESSION_ID=3 WAYLAND_DISPLAY=wayland-1
+	takeover "primeira sessão (target parado)" toma SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt \
+		MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
+	takeover "BIG_WM_SESSION_CTL_FORCE=1" toma $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=1 WAYLAND_DISPLAY=wayland-1
+	takeover "laboratório com outro XDG_RUNTIME_DIR e o mesmo nome" fica $live MGR_ENV="$real" \
+		XDG_RUNTIME_DIR=/tmp/lab WAYLAND_DISPLAY=wayland-0
+	takeover "a mesma sessão X11 como unix:0" toma MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
+		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=unix:0
+	takeover "sair de um login antigo com outro login na sessão" fica CTL_CMD=stop $live MGR_ENV="$real" \
+		XDG_SESSION_ID=2
+	takeover "startbigwm no Xwayland da sessão Wayland" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:0
+	takeover "fechar o startbigwm do Xwayland da sessão Wayland" fica CTL_CMD=stop MGR_ACTIVE=1 \
+		SS_LIVE="@/tmp/.X11-unix/X0 $rt/wayland-0" MGR_ENV="$real" XDG_RUNTIME_DIR=$rt XDG_SESSION_ID=3 DISPLAY=:0
+	takeover "BIG_WM_SESSION_CTL_FORCE=0" fica $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=0 WAYLAND_DISPLAY=wayland-1
+}
+pass "big-wm-session-ctl: compositor de teste ou aninhado não toma nem encerra a sessão"
 rm -rf "$i18n"
 pass "traduções (catálogos, POTFILES, POT em dia, textos marcados, idioma das ferramentas)"
 
