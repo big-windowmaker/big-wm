@@ -4605,6 +4605,7 @@ grep -q -- '--help' session/bin/startbigwm-wayland && grep -qE '^[^#]*wlmaker --
 # Uma sessão aberta de um terminal Wayland (Xephyr com o startbigwm, wlmaker
 # aninhado) não passa ao big-wm-session-ctl o WAYLAND_DISPLAY da sessão em
 # volta: o X11 usa o próprio DISPLAY e o "stop" do Wayland, nenhum.
+# shellcheck disable=SC2016 # o script falso expande as variáveis quando roda
 printf '#!/bin/sh\necho "$1 W=${WAYLAND_DISPLAY:-} D=${DISPLAY:-}" >>"$SW_LOG"\n' >"$sw/bin/big-wm-session-ctl"
 for f in big-wm-monitors big-wm-theme setxkbmap xrdb wmaker big-wm-appmenu; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
