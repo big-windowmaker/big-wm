@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-12 05:32-0300\n"
+"POT-Creation-Date: 2026-12-19 23:01-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -506,75 +506,75 @@ msgstr "Lembrar itens recentes"
 msgid "Recent"
 msgstr "Recentes"
 
-#: session/bin/big-wm-clipboard:1234 session/bin/big-wm-clipboard:1241
+#: session/bin/big-wm-clipboard:1254 session/bin/big-wm-clipboard:1261
 msgid "Text"
 msgstr "Texto"
 
-#: session/bin/big-wm-clipboard:1235
+#: session/bin/big-wm-clipboard:1255
 msgid "Link"
 msgstr "Link"
 
-#: session/bin/big-wm-clipboard:1236 session/bin/big-wm-clipboard:1242
+#: session/bin/big-wm-clipboard:1256 session/bin/big-wm-clipboard:1262
 msgid "Code"
 msgstr "Código"
 
-#: session/bin/big-wm-clipboard:1237
+#: session/bin/big-wm-clipboard:1257
 msgid "Color"
 msgstr "Cor"
 
-#: session/bin/big-wm-clipboard:1238 session/bin/big-wm-clipboard:1242
+#: session/bin/big-wm-clipboard:1258 session/bin/big-wm-clipboard:1262
 msgid "Files"
 msgstr "Arquivos"
 
-#: session/bin/big-wm-clipboard:1239 session/bin/big-wm-clipboard:1524
-#: session/bin/big-wm-clipboard:1599 session/bin/big-wm-clipboard:1600
-#: session/bin/big-wm-clipboard:2019
+#: session/bin/big-wm-clipboard:1259 session/bin/big-wm-clipboard:1544
+#: session/bin/big-wm-clipboard:1619 session/bin/big-wm-clipboard:1620
+#: session/bin/big-wm-clipboard:2039
 msgid "Image"
 msgstr "Imagem"
 
-#: session/bin/big-wm-clipboard:1240 session/bin/big-wm-launcher:66
+#: session/bin/big-wm-clipboard:1260 session/bin/big-wm-launcher:66
 msgid "All"
 msgstr "Todos"
 
-#: session/bin/big-wm-clipboard:1240
+#: session/bin/big-wm-clipboard:1260
 msgid "Favorites"
 msgstr "Favoritos"
 
-#: session/bin/big-wm-clipboard:1240
+#: session/bin/big-wm-clipboard:1260
 msgid "Pinned"
 msgstr "Fixados"
 
-#: session/bin/big-wm-clipboard:1241
+#: session/bin/big-wm-clipboard:1261
 msgid "Links"
 msgstr "Links"
 
-#: session/bin/big-wm-clipboard:1241 session/bin/big-wm-dock-settings:283
+#: session/bin/big-wm-clipboard:1261 session/bin/big-wm-dock-settings:283
 msgid "Images"
 msgstr "Imagens"
 
-#: session/bin/big-wm-clipboard:1242
+#: session/bin/big-wm-clipboard:1262
 msgid "Colors"
 msgstr "Cores"
 
-#: session/bin/big-wm-clipboard:1256
+#: session/bin/big-wm-clipboard:1276
 #, python-brace-format
 msgid "Today {time}"
 msgstr "Hoje {time}"
 
-#: session/bin/big-wm-clipboard:1258
+#: session/bin/big-wm-clipboard:1278
 #, python-brace-format
 msgid "Yesterday {time}"
 msgstr "Ontem {time}"
 
-#: session/bin/big-wm-clipboard:1338
+#: session/bin/big-wm-clipboard:1358
 msgid "Clipboard"
 msgstr "Área de transferência"
 
-#: session/bin/big-wm-clipboard:1362
+#: session/bin/big-wm-clipboard:1382
 msgid "Copy history"
 msgstr "Histórico de cópias"
 
-#: session/bin/big-wm-clipboard:1369
+#: session/bin/big-wm-clipboard:1389
 msgid ""
 "Enter or a double-click copies the item. The right mouse button opens the "
 "options: edit, view, favorites, pin, label and delete. Favorites and pinned "
@@ -584,11 +584,11 @@ msgstr ""
 "opções: editar, visualizar, favoritos, fixar, etiqueta e excluir. Os "
 "favoritos e os fixados ficam quando o histórico é limpo."
 
-#: session/bin/big-wm-clipboard:1378
+#: session/bin/big-wm-clipboard:1398
 msgid "Private mode"
 msgstr "Modo privado"
 
-#: session/bin/big-wm-clipboard:1380
+#: session/bin/big-wm-clipboard:1400
 msgid ""
 "While on, nothing copied is recorded, until it is turned off or the session "
 "ends (Ctrl+Shift+P)"
@@ -596,79 +596,79 @@ msgstr ""
 "Enquanto ligado, nada do que é copiado é gravado, até desligar ou a sessão "
 "acabar (Ctrl+Shift+P)"
 
-#: session/bin/big-wm-clipboard:1393
+#: session/bin/big-wm-clipboard:1413
 msgid "Search the history"
 msgstr "Buscar no histórico"
 
-#: session/bin/big-wm-clipboard:1401
+#: session/bin/big-wm-clipboard:1421
 msgid "Show only one kind of item"
 msgstr "Mostrar só um tipo de item"
 
-#: session/bin/big-wm-clipboard:1415
+#: session/bin/big-wm-clipboard:1435
 msgid "Content"
 msgstr "Conteúdo"
 
-#: session/bin/big-wm-clipboard:1418
+#: session/bin/big-wm-clipboard:1438
 msgid "Copied on"
 msgstr "Copiado em"
 
-#: session/bin/big-wm-clipboard:1444 session/notifications/ui-center.c:699
+#: session/bin/big-wm-clipboard:1464 session/notifications/ui-center.c:699
 msgid "Clear"
 msgstr "Limpar"
 
-#: session/bin/big-wm-clipboard:1446
+#: session/bin/big-wm-clipboard:1466
 msgid "Clear the history (keep favorites and pinned)"
 msgstr "Limpar o histórico (manter os favoritos e os fixados)"
 
-#: session/bin/big-wm-clipboard:1447
+#: session/bin/big-wm-clipboard:1467
 msgid "Clear the history, favorites and pinned"
 msgstr "Limpar o histórico, os favoritos e os fixados"
 
-#: session/bin/big-wm-clipboard:1454
+#: session/bin/big-wm-clipboard:1474
 msgid "Preferences..."
 msgstr "Preferências..."
 
-#: session/bin/big-wm-clipboard:1457 session/bin/big-wm-clipboard:1730
+#: session/bin/big-wm-clipboard:1477 session/bin/big-wm-clipboard:1750
 #: session/bin/big-wm-doctor:611
 msgid "Copy"
 msgstr "Copiar"
 
-#: session/bin/big-wm-clipboard:1460 session/bin/big-wm-clipboard:2011
-#: session/bin/big-wm-clipboard:2064 session/bin/big-wm-doctor:612
+#: session/bin/big-wm-clipboard:1480 session/bin/big-wm-clipboard:2031
+#: session/bin/big-wm-clipboard:2084 session/bin/big-wm-doctor:612
 #: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:570
 #: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr "Fechar"
 
-#: session/bin/big-wm-clipboard:1559
+#: session/bin/big-wm-clipboard:1579
 msgctxt "item state"
 msgid "Pinned"
 msgstr "Fixado"
 
-#: session/bin/big-wm-clipboard:1563
+#: session/bin/big-wm-clipboard:1583
 #, python-brace-format
 msgid "{n} file"
 msgid_plural "{n} files"
 msgstr[0] "{n} arquivo"
 msgstr[1] "{n} arquivos"
 
-#: session/bin/big-wm-clipboard:1569
+#: session/bin/big-wm-clipboard:1589
 msgid "formatted"
 msgstr "formatado"
 
-#: session/bin/big-wm-clipboard:1616
+#: session/bin/big-wm-clipboard:1636
 msgid "Nothing found."
 msgstr "Nada encontrado."
 
-#: session/bin/big-wm-clipboard:1618
+#: session/bin/big-wm-clipboard:1638
 msgid "Private mode: nothing copied is recorded."
 msgstr "Modo privado: nada do que é copiado é gravado."
 
-#: session/bin/big-wm-clipboard:1620
+#: session/bin/big-wm-clipboard:1640
 msgid "Recording is off (Preferences)."
 msgstr "A gravação está desligada (Preferências)."
 
-#: session/bin/big-wm-clipboard:1622
+#: session/bin/big-wm-clipboard:1642
 msgid ""
 "The history is empty.\n"
 "What you copy shows up here."
@@ -676,252 +676,252 @@ msgstr ""
 "O histórico está vazio.\n"
 "O que for copiado aparece aqui."
 
-#: session/bin/big-wm-clipboard:1634
+#: session/bin/big-wm-clipboard:1654
 msgid "saved on disk"
 msgstr "salvo no disco"
 
-#: session/bin/big-wm-clipboard:1634
+#: session/bin/big-wm-clipboard:1654
 msgid "this session only"
 msgstr "só nesta sessão"
 
-#: session/bin/big-wm-clipboard:1635
+#: session/bin/big-wm-clipboard:1655
 #, python-brace-format
 msgid "{n} item"
 msgid_plural "{n} items"
 msgstr[0] "{n} item"
 msgstr[1] "{n} itens"
 
-#: session/bin/big-wm-clipboard:1637
+#: session/bin/big-wm-clipboard:1657
 #, python-brace-format
 msgid "{n} shown"
 msgid_plural "{n} shown"
 msgstr[0] "{n} mostrado"
 msgstr[1] "{n} mostrados"
 
-#: session/bin/big-wm-clipboard:1638
+#: session/bin/big-wm-clipboard:1658
 #, python-brace-format
 msgid "{n} favorite"
 msgid_plural "{n} favorites"
 msgstr[0] "{n} favorito"
 msgstr[1] "{n} favoritos"
 
-#: session/bin/big-wm-clipboard:1639
+#: session/bin/big-wm-clipboard:1659
 #, python-brace-format
 msgid "{n} pinned"
 msgid_plural "{n} pinned"
 msgstr[0] "{n} fixado"
 msgstr[1] "{n} fixados"
 
-#: session/bin/big-wm-clipboard:1642
+#: session/bin/big-wm-clipboard:1662
 msgid "private mode: nothing is recorded"
 msgstr "modo privado: nada é gravado"
 
-#: session/bin/big-wm-clipboard:1644
+#: session/bin/big-wm-clipboard:1664
 msgid "recording off"
 msgstr "gravação desligada"
 
-#: session/bin/big-wm-clipboard:1646
+#: session/bin/big-wm-clipboard:1666
 msgid "on X11 the wmcliphist dockapp records what is copied: it is not running"
 msgstr ""
 "no X11, o dockapp wmcliphist grava o que é copiado: ele não está em execução"
 
-#: session/bin/big-wm-clipboard:1732
+#: session/bin/big-wm-clipboard:1752
 msgid "Paste"
 msgstr "Colar"
 
-#: session/bin/big-wm-clipboard:1734
+#: session/bin/big-wm-clipboard:1754
 msgid "Copy as plain text"
 msgstr "Copiar como texto simples"
 
-#: session/bin/big-wm-clipboard:1737
+#: session/bin/big-wm-clipboard:1757
 msgid "Edit..."
 msgstr "Editar..."
 
-#: session/bin/big-wm-clipboard:1738
+#: session/bin/big-wm-clipboard:1758
 msgid "View..."
 msgstr "Visualizar..."
 
-#: session/bin/big-wm-clipboard:1740
+#: session/bin/big-wm-clipboard:1760
 msgid "Open link"
 msgstr "Abrir o link"
 
-#: session/bin/big-wm-clipboard:1743
+#: session/bin/big-wm-clipboard:1763
 msgid "Open file"
 msgstr "Abrir o arquivo"
 
-#: session/bin/big-wm-clipboard:1744 session/bin/big-wm-screenshot:152
+#: session/bin/big-wm-clipboard:1764 session/bin/big-wm-screenshot:152
 msgid "Open folder"
 msgstr "Abrir a pasta"
 
-#: session/bin/big-wm-clipboard:1746
+#: session/bin/big-wm-clipboard:1766
 msgid "Save image as..."
 msgstr "Salvar imagem como..."
 
-#: session/bin/big-wm-clipboard:1748
+#: session/bin/big-wm-clipboard:1768
 msgid "QR code..."
 msgstr "Código QR..."
 
-#: session/bin/big-wm-clipboard:1751
+#: session/bin/big-wm-clipboard:1771
 msgid "Remove from favorites"
 msgstr "Remover dos favoritos"
 
-#: session/bin/big-wm-clipboard:1753
+#: session/bin/big-wm-clipboard:1773
 msgid "Add to favorites"
 msgstr "Adicionar aos favoritos"
 
-#: session/bin/big-wm-clipboard:1755
+#: session/bin/big-wm-clipboard:1775
 msgid "Unpin"
 msgstr "Desafixar"
 
-#: session/bin/big-wm-clipboard:1757
+#: session/bin/big-wm-clipboard:1777
 msgid "Pin to the top"
 msgstr "Fixar no topo"
 
-#: session/bin/big-wm-clipboard:1758
+#: session/bin/big-wm-clipboard:1778
 msgid "Label..."
 msgstr "Etiqueta..."
 
-#: session/bin/big-wm-clipboard:1760 session/bin/big-wm-clipboard:2090
+#: session/bin/big-wm-clipboard:1780 session/bin/big-wm-clipboard:2110
 msgid "Delete"
 msgstr "Excluir"
 
-#: session/bin/big-wm-clipboard:1789
+#: session/bin/big-wm-clipboard:1810
 msgid "Not copied: the item is no longer in the history."
 msgstr "Não copiado: o item não está mais no histórico."
 
-#: session/bin/big-wm-clipboard:1794
+#: session/bin/big-wm-clipboard:1814
 msgid "Could not copy: install wl-clipboard (Wayland) or xsel (X11)."
 msgstr ""
 "Não foi possível copiar: instale o wl-clipboard (Wayland) ou o xsel (X11)."
 
-#: session/bin/big-wm-clipboard:1898
+#: session/bin/big-wm-clipboard:1918
 #, python-brace-format
 msgid "Could not open: {error}"
 msgstr "Não foi possível abrir: {error}"
 
-#: session/bin/big-wm-clipboard:1940
+#: session/bin/big-wm-clipboard:1960
 msgid "Edit item"
 msgstr "Editar item"
 
-#: session/bin/big-wm-clipboard:1940 session/bin/big-wm-clipboard:2071
-#: session/bin/big-wm-clipboard:2089 session/bin/big-wm-clipboard:2111
+#: session/bin/big-wm-clipboard:1960 session/bin/big-wm-clipboard:2091
+#: session/bin/big-wm-clipboard:2109 session/bin/big-wm-clipboard:2131
 #: session/bin/big-wm-dock-settings:281 session/bin/big-wm-exit:63
 #: session/bin/big-wm-launcher:76 session/lockscreen/big-wm-lockscreen.c:209
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: session/bin/big-wm-clipboard:1941
+#: session/bin/big-wm-clipboard:1961
 msgid "Save as new"
 msgstr "Salvar como novo"
 
-#: session/bin/big-wm-clipboard:1941 session/bin/big-wm-clipboard:2072
-#: session/bin/big-wm-clipboard:2112
+#: session/bin/big-wm-clipboard:1961 session/bin/big-wm-clipboard:2092
+#: session/bin/big-wm-clipboard:2132
 msgid "Save"
 msgstr "Salvar"
 
-#: session/bin/big-wm-clipboard:1947 session/notifications/ui-center.c:723
+#: session/bin/big-wm-clipboard:1967 session/notifications/ui-center.c:723
 msgid "Undo"
 msgstr "Desfazer"
 
-#: session/bin/big-wm-clipboard:1948
+#: session/bin/big-wm-clipboard:1968
 msgid "Redo"
 msgstr "Refazer"
 
-#: session/bin/big-wm-clipboard:1950
+#: session/bin/big-wm-clipboard:1970
 msgid "Select all"
 msgstr "Selecionar tudo"
 
-#: session/bin/big-wm-clipboard:1997
+#: session/bin/big-wm-clipboard:2017
 msgid ""
 "Not saved: the text is larger than the space for the history (Preferences)."
 msgstr "Não salvo: o texto é maior que o espaço do histórico (Preferências)."
 
-#: session/bin/big-wm-clipboard:2003
+#: session/bin/big-wm-clipboard:2023
 msgid "Not saved: the history is unavailable or no longer has this item."
 msgstr "Não salvo: o histórico está indisponível ou não tem mais este item."
 
-#: session/bin/big-wm-clipboard:2011
+#: session/bin/big-wm-clipboard:2031
 msgid "View item"
 msgstr "Visualizar item"
 
-#: session/bin/big-wm-clipboard:2038
+#: session/bin/big-wm-clipboard:2058
 msgid "Save image as"
 msgstr "Salvar imagem como"
 
-#: session/bin/big-wm-clipboard:2041
+#: session/bin/big-wm-clipboard:2061
 msgid "image"
 msgstr "imagem"
 
-#: session/bin/big-wm-clipboard:2050
+#: session/bin/big-wm-clipboard:2070
 #, python-brace-format
 msgid "Could not save: {error}"
 msgstr "Não foi possível salvar: {error}"
 
-#: session/bin/big-wm-clipboard:2062
+#: session/bin/big-wm-clipboard:2082
 msgid "Could not make a QR code of this item (too long?)."
 msgstr "Não foi possível fazer o código QR deste item (longo demais?)."
 
-#: session/bin/big-wm-clipboard:2064
+#: session/bin/big-wm-clipboard:2084
 msgid "QR code"
 msgstr "Código QR"
 
-#: session/bin/big-wm-clipboard:2071
+#: session/bin/big-wm-clipboard:2091
 msgid "Label"
 msgstr "Etiqueta"
 
-#: session/bin/big-wm-clipboard:2073
+#: session/bin/big-wm-clipboard:2093
 msgid "A short name to find the item in the search:"
 msgstr "Um nome curto para achar o item na busca:"
 
-#: session/bin/big-wm-clipboard:2084
+#: session/bin/big-wm-clipboard:2104
 msgid "Delete the whole history? Favorites and pinned items stay."
 msgstr "Excluir todo o histórico? Os favoritos e os fixados ficam."
 
-#: session/bin/big-wm-clipboard:2086
+#: session/bin/big-wm-clipboard:2106
 msgid "Delete the whole history, all favorites and pinned items?"
 msgstr "Excluir todo o histórico, todos os favoritos e os fixados?"
 
-#: session/bin/big-wm-clipboard:2105 session/bin/big-wm-clipboard:2156
+#: session/bin/big-wm-clipboard:2125 session/bin/big-wm-clipboard:2176
 msgid "Could not change the private mode."
 msgstr "Não foi possível mudar o modo privado."
 
-#: session/bin/big-wm-clipboard:2111
+#: session/bin/big-wm-clipboard:2131
 msgid "Clipboard preferences"
 msgstr "Preferências da área de transferência"
 
-#: session/bin/big-wm-clipboard:2113
+#: session/bin/big-wm-clipboard:2133
 msgid "Record what is copied"
 msgstr "Gravar o que é copiado"
 
-#: session/bin/big-wm-clipboard:2115
+#: session/bin/big-wm-clipboard:2135
 msgid "Private mode until the session ends"
 msgstr "Modo privado até a sessão acabar"
 
-#: session/bin/big-wm-clipboard:2119
+#: session/bin/big-wm-clipboard:2139
 msgid "Keep the history after restarting the computer"
 msgstr "Manter o histórico depois de reiniciar o computador"
 
-#: session/bin/big-wm-clipboard:2124
+#: session/bin/big-wm-clipboard:2144
 msgid "Items in the history:"
 msgstr "Itens no histórico:"
 
-#: session/bin/big-wm-clipboard:2125
+#: session/bin/big-wm-clipboard:2145
 msgid "Delete items older than (days, 0 = never):"
 msgstr "Excluir itens com mais de (dias, 0 = nunca):"
 
-#: session/bin/big-wm-clipboard:2126
+#: session/bin/big-wm-clipboard:2146
 msgid "Do not record texts larger than (KiB):"
 msgstr "Não gravar textos maiores que (KiB):"
 
-#: session/bin/big-wm-clipboard:2127
+#: session/bin/big-wm-clipboard:2147
 msgid "Do not record images larger than (MiB):"
 msgstr "Não gravar imagens maiores que (MiB):"
 
-#: session/bin/big-wm-clipboard:2128
+#: session/bin/big-wm-clipboard:2148
 msgid "Space for the history (MiB):"
 msgstr "Espaço do histórico (MiB):"
 
-#: session/bin/big-wm-clipboard:2135
+#: session/bin/big-wm-clipboard:2155
 msgid ""
 "Passwords copied from managers that mark them (such as KeePassXC) are not "
 "recorded. Other passwords copied as plain text cannot be recognized: use the "
@@ -2082,6 +2082,20 @@ msgstr "Não foi possível iniciar o Orca."
 msgid "Screen reader off."
 msgstr "Leitor de tela desligado."
 
+#: session/bin/big-wm-narrator:33 session/bin/big-wm-narrator:37
+msgid "Narrator"
+msgstr "Narrador"
+
+#: session/bin/big-wm-narrator:33
+msgid ""
+"The narrator (BigLinux TTS) is not installed. Install tts-biglinux in Add/"
+"Remove Software."
+msgstr "O narrador (BigLinux TTS) não está instalado. Instale o tts-biglinux em Adicionar/remover programas."
+
+#: session/bin/big-wm-narrator:37
+msgid "The sound is muted: unmute it to hear the narrator."
+msgstr "O som está mudo: tire o mudo para ouvir o narrador."
+
 #: session/bin/big-wm-screenshot:91
 msgid "Screenshot"
 msgstr "Captura de tela"
@@ -2326,8 +2340,8 @@ msgstr "Abrir configurações..."
 msgid "Start with the session"
 msgstr "Iniciar com a sessão"
 
-#: session/notifications/server.c:429 session/notifications/sni.c:170
-#: session/notifications/sni.c:183 session/notifications/ui-center.c:688
+#: session/notifications/server.c:429 session/notifications/sni.c:179
+#: session/notifications/sni.c:193 session/notifications/ui-center.c:688
 #: session/notifications/ui-center.c:820
 msgid "Notifications"
 msgstr "Notificações"

@@ -1,0 +1,39 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Narrador: lê em voz alta o texto selecionado (ou para a leitura) pelo
+# BigLinux TTS, nas sessões X11 e Wayland.
+#
+#   big-wm-narrator
+#
+# Alt+V, o atalho padrão do BigLinux TTS. O BigLinux TTS só registra o
+# atalho sozinho no Plasma, no GNOME, no XFCE e no Cinnamon; no Window Maker
+# e no wlmaker ele fica com o menu raiz e o KeyBindings do Big WindowMaker.
+# Sem o tts-biglinux instalado, ou com a saída de som muda (a leitura
+# acontece e nada se ouve), o usuário é avisado.
+set -u
+
+# Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês, pelo
+# gettext(1). BIGWM_LOCALEDIR: catálogos compilados fora de
+# /usr/share/locale (testes).
+_t() {
+	if command -v gettext >/dev/null; then
+		TEXTDOMAIN=big-wm TEXTDOMAINDIR=${BIGWM_LOCALEDIR:-/usr/share/locale} gettext "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
+notify() {
+	echo "$1: $2"
+	notify-send -a "Big WindowMaker" -i preferences-desktop-accessibility "$1" "$2" 2>/dev/null || true
+}
+
+if ! command -v biglinux-tts-speak >/dev/null; then
+	notify "$(_t "Narrator")" "$(_t "The narrator (BigLinux TTS) is not installed. Install tts-biglinux in Add/Remove Software.")"
+	exit 1
+fi
+if command -v wpctl >/dev/null && wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q MUTED; then
+	notify "$(_t "Narrator")" "$(_t "The sound is muted: unmute it to hear the narrator.")"
+fi
+exec biglinux-tts-speak "$@"

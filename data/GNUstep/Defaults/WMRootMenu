@@ -81,7 +81,8 @@
     ("Magnifier", EXEC, wmagnify),
     ("Shake to find the pointer", EXEC, "big-wm-locate-pointer --toggle"),
     ("Visual effects (compositor)", EXEC, "big-wm-compositor --toggle"),
-    ("Screen reader (Orca)", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")
+    ("Screen reader (Orca)", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader"),
+    ("Narrator (read the selection)", SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")
   ),
   (
     Screenshot,

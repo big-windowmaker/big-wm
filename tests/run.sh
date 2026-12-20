@@ -5921,6 +5921,66 @@ grep -q "'\"Logo+Alt+S\" = (ShellExecute, \"big-wm-screen-reader\");'" session/b
 rm -rf "$sr"
 pass "leitor de tela (Super+Alt+S liga e desliga o Orca, avisa os aplicativos)"
 
+# 13. Narrador (BigLinux TTS): Alt+V nas duas sessões lê o texto selecionado
+# pelo big-wm-narrator. O BigLinux TTS não registra o atalho no Window Maker
+# nem no wlmaker; sem ele instalado, ou com a saída de som muda, o usuário é
+# avisado.
+na=$(mktemp -d)
+mkdir -p "$na/bin"
+for c in biglinux-tts-speak notify-send; do
+	printf '#!/bin/sh\necho "%s $*" >>"%s/chamadas"\n' "$c" "$na" >"$na/bin/$c"
+done
+printf '#!/bin/sh\ncat "%s/volume"\n' "$na" >"$na/bin/wpctl"
+chmod +x "$na/bin/"*
+for c in cat grep gettext; do ln -s "$(command -v "$c")" "$na/bin/$c"; done
+na_run() { env -i HOME="$na" PATH="$na/bin" "$BASH" session/bin/big-wm-narrator "$@" >/dev/null 2>&1; }
+echo "Volume: 0.48" >"$na/volume"
+na_run || fail "big-wm-narrator: com o BigLinux TTS instalado devia sair bem"
+grep -q "^biglinux-tts-speak" "$na/chamadas" || fail "big-wm-narrator: não chama o biglinux-tts-speak ($(cat "$na/chamadas"))"
+grep -q "^notify-send" "$na/chamadas" && fail "big-wm-narrator: avisou sem motivo"
+: >"$na/chamadas"
+echo "Volume: 0.48 [MUTED]" >"$na/volume"
+na_run
+grep -q "^notify-send .*mut" "$na/chamadas" || fail "big-wm-narrator: com o som mudo, o usuário não é avisado ($(cat "$na/chamadas"))"
+grep -q "^biglinux-tts-speak" "$na/chamadas" || fail "big-wm-narrator: com o som mudo, a leitura devia acontecer mesmo assim"
+: >"$na/chamadas"
+rm -f "$na/bin/biglinux-tts-speak"
+na_run && fail "big-wm-narrator: sem o BigLinux TTS devia falhar"
+grep -q "^notify-send .*tts-biglinux" "$na/chamadas" || fail "big-wm-narrator: sem o BigLinux TTS, o usuário não é avisado"
+for f in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR; do
+	grep -q 'SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")' "$f" || fail "$f: sem o atalho Alt+V do narrador"
+done
+for f in data/wlmaker/RootMenu.plist data/wlmaker/RootMenu.plist.pt_BR; do
+	grep -q 'ShellExecute, "big-wm-narrator")' "$f" || fail "$f: sem o narrador no menu"
+done
+grep -q '"Alt+V" = (ShellExecute, "big-wm-narrator");' data/wlmaker/Config.plist.in ||
+	fail "Config.plist do wlmaker: sem o atalho Alt+V do narrador"
+# Contas existentes: um menu editado ganha o item logo depois do leitor de
+# tela, uma vez, e continua uma property list válida; um menu que já chama o
+# narrador por outro caminho (biglinux-tts-speak, outra tecla) fica como está.
+na_mig() { bash -c 'log() { :; }; config_home=$2; eval "$(sed -n "/^migrate_narrator_menu()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_narrator_menu "$1" "$3"; migrate_narrator_menu "$1" "$3"' _ "$@"; }
+for m in WMRootMenu:x11 WMRootMenu.pt_BR:x11 RootMenu.plist:wayland RootMenu.plist.pt_BR:wayland; do
+	f=${m%:*} kind=${m#*:} src=data/GNUstep/Defaults/${m%:*}
+	[ "$kind" = wayland ] && src=data/wlmaker/$f
+	if [ "$kind" = x11 ]; then
+		sed '/big-wm-narrator/d; s/^\(    (".*", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")\),$/\1/' "$src" >"$na/$f"
+	else
+		sed '/big-wm-narrator/d; s/^\(  (".*", ShellExecute, "big-wm-screen-reader")\),$/\1),/' "$src" >"$na/$f"
+	fi
+	grep -q 'big-wm-narrator' "$na/$f" && fail "teste: o menu antigo $f já tem o narrador"
+	na_mig "$na/$f" "$na/cfg-$f" "$kind"
+	[ "$(grep -c 'big-wm-narrator' "$na/$f")" = 1 ] || fail "big-wm-firstrun: o menu antigo $f não ganha o narrador (uma vez)"
+	cmp -s "$na/$f" "$src" || fail "big-wm-firstrun: o menu $f migrado difere do padrão novo ($(diff "$src" "$na/$f" | head -4))"
+	sed 's/big-wm-narrator/biglinux-tts-speak/' "$src" >"$na/proprio-$f"
+	cp "$na/proprio-$f" "$na/proprio-antes"
+	na_mig "$na/proprio-$f" "$na/cfg-proprio-$f" "$kind"
+	cmp -s "$na/proprio-$f" "$na/proprio-antes" || fail "big-wm-firstrun: o menu $f com o narrador em outra tecla ganhou um segundo"
+done
+grep -q "'\"Alt+V\" = (ShellExecute, \"big-wm-narrator\");'" session/bin/big-wm-firstrun ||
+	fail "big-wm-firstrun: contas existentes do Wayland não ganham o atalho do narrador"
+rm -rf "$na"
+pass "narrador (Alt+V lê o texto selecionado pelo BigLinux TTS; avisa sem ele ou com o som mudo)"
+
 if [ "$failures" -gt 0 ]; then
 	echo "$failures verificação(ões) falharam" >&2
 	exit 1
