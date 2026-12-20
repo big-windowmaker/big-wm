@@ -4602,6 +4602,32 @@ SW_HOME=$swh sw_run trap '' 0
 	fail "startbigwm-wayland: a limpeza apagou o log do Dock de um log guardado"
 grep -q -- '--help' session/bin/startbigwm-wayland && grep -qE '^[^#]*wlmaker --help' session/bin/startbigwm-wayland &&
 	fail "startbigwm-wayland: rodar o wlmaker --help zera o log da sessão anterior"
+# Uma sessão aberta de um terminal Wayland (Xephyr com o startbigwm, wlmaker
+# aninhado) não passa ao big-wm-session-ctl o WAYLAND_DISPLAY da sessão em
+# volta: o X11 usa o próprio DISPLAY e o "stop" do Wayland, nenhum.
+printf '#!/bin/sh\necho "$1 W=${WAYLAND_DISPLAY:-} D=${DISPLAY:-}" >>"$SW_LOG"\n' >"$sw/bin/big-wm-session-ctl"
+for f in big-wm-monitors big-wm-theme setxkbmap xrdb wmaker big-wm-appmenu; do
+	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
+done
+for f in big-wm-dock-clock big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
+	printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"
+done
+printf 'big_wm_keyboard() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"
+printf 'big_wm_use_xsettings() { false; }\n' >>"$sw/lib/big-wm-env.sh"
+chmod +x "$sw/bin"/* "$sw/lib"/*
+sed "s|/usr/lib/big-wm|$sw/lib|g" session/bin/startbigwm >"$sw/start-x11"
+: >"$sw/log"
+env -i PATH="$sw/bin:/usr/bin:/bin" HOME="$sw/home" SW_LOG="$sw/log" WAYLAND_DISPLAY=wayland-0 DISPLAY=:5 \
+	bash "$sw/start-x11"
+sw_calls=$(tr '\n' ' ' <"$sw/log")
+[ "$sw_calls" = "start W= D=:5 stop W= D=:5 " ] ||
+	fail "startbigwm: o big-wm-session-ctl viu o WAYLAND_DISPLAY de fora ($sw_calls)"
+: >"$sw/log"
+env -i PATH="$sw/bin:/usr/bin:/bin" HOME="$sw/home" SW_LOG="$sw/log" SW_MODE=ok WAYLAND_DISPLAY=wayland-0 \
+	DISPLAY=:0 bash "$sw/start"
+sw_calls=$(tr '\n' ' ' <"$sw/log")
+[ "$sw_calls" = "auto stop W= D= " ] ||
+	fail "startbigwm-wayland: o stop viu um display de fora ($sw_calls)"
 rm -rf "$sw"
 pass "startbigwm-wayland: sem renderizador aceito pelo wlroots, de novo com o pixman; log do travamento guardado"
 
@@ -5894,6 +5920,7 @@ takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "sto
 	takeover "primeira sessão (target parado)" toma SS_LIVE=$rt/wayland-0 XDG_RUNTIME_DIR=$rt \
 		MGR_ENV="$real" WAYLAND_DISPLAY=wayland-1
 	takeover "BIG_WM_SESSION_CTL_FORCE=1" toma $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=1 WAYLAND_DISPLAY=wayland-1
+	takeover "BIG_WM_SESSION_CTL_FORCE=0" fica $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=0 WAYLAND_DISPLAY=wayland-1
 }
 pass "big-wm-session-ctl: compositor de teste ou aninhado não toma nem encerra a sessão"
 rm -rf "$i18n"

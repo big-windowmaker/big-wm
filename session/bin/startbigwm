@@ -10,6 +10,10 @@
 export XDG_CURRENT_DESKTOP=WindowMaker
 export XDG_SESSION_DESKTOP=WindowMaker
 export DESKTOP_SESSION=big-wm
+# Sessão X11: um WAYLAND_DISPLAY herdado (Xephyr aberto num terminal da sessão
+# Wayland) é o da sessão em volta, e os aplicativos e o big-wm-session-ctl
+# usam o DISPLAY desta.
+unset WAYLAND_DISPLAY
 
 # shellcheck source=session/lib/big-wm-env.sh
 . /usr/lib/big-wm/big-wm-env.sh

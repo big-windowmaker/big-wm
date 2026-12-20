@@ -117,7 +117,7 @@ display_alive() { # display_id
 # wlmaker aninhado numa sessão X11 compara o seu wayland-1 com o :0 dela.
 foreign_display() { # saída: o display da sessão que fica, quando este é de teste
 	local env cur cur_id
-	[ -n "${BIG_WM_SESSION_CTL_FORCE:-}" ] && return 1
+	[ "${BIG_WM_SESSION_CTL_FORCE:-}" = 1 ] && return 1
 	systemctl --user -q is-active big-wm-session.target || return 1
 	env=$(systemctl --user show-environment 2>/dev/null) || return 1
 	cur_id=$(sed -n 's/^XDG_SESSION_ID=//p' <<<"$env")
