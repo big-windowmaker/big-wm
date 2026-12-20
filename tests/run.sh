@@ -5958,7 +5958,7 @@ grep -q '"Alt+V" = (ShellExecute, "big-wm-narrator");' data/wlmaker/Config.plist
 # Contas existentes: um menu editado ganha o item logo depois do leitor de
 # tela, uma vez, e continua uma property list válida; um menu que já chama o
 # narrador por outro caminho (biglinux-tts-speak, outra tecla) fica como está.
-na_mig() { bash -c 'log() { :; }; config_home=$2; eval "$(sed -n "/^migrate_narrator_menu()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_narrator_menu "$1" "$3"; migrate_narrator_menu "$1" "$3"' _ "$@"; }
+na_mig() { bash -c 'log() { :; }; config_home=$2 gnustep=$2/GNUstep; eval "$(sed -n "/^narrator_key_free()/,/^}/p; /^migrate_narrator_menu()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_narrator_menu "$1" "$3"; migrate_narrator_menu "$1" "$3"' _ "$@"; }
 for m in WMRootMenu:x11 WMRootMenu.pt_BR:x11 RootMenu.plist:wayland RootMenu.plist.pt_BR:wayland; do
 	f=${m%:*} kind=${m#*:} src=data/GNUstep/Defaults/${m%:*}
 	[ "$kind" = wayland ] && src=data/wlmaker/$f
@@ -5975,6 +5975,39 @@ for m in WMRootMenu:x11 WMRootMenu.pt_BR:x11 RootMenu.plist:wayland RootMenu.pli
 	cp "$na/proprio-$f" "$na/proprio-antes"
 	na_mig "$na/proprio-$f" "$na/cfg-proprio-$f" "$kind"
 	cmp -s "$na/proprio-$f" "$na/proprio-antes" || fail "big-wm-firstrun: o menu $f com o narrador em outra tecla ganhou um segundo"
+done
+# Alt+V ocupado (no menu, nas teclas do Window Maker ou no KeyBindings do
+# wlmaker, que o big-wm-wprefs-sync trocaria) ou o narrador já noutra tecla
+# do wlmaker: o item entra sem atalho; o menu padrão novo perde o dele. O
+# Alt+V do próprio narrador no wlmaker não ocupa.
+src=data/GNUstep/Defaults/WMRootMenu.pt_BR
+sed '/big-wm-narrator/d; s/^\(    (".*", SHORTCUT, "Mod4+Mod1+s", EXEC, "big-wm-screen-reader")\),$/\1/' "$src" >"$na/antigo"
+for caso in menu prefs wlmaker wlmaker-tts wlmaker-proprio padrao; do
+	c=$na/ocupado-$caso
+	mkdir -p "$c/wlmaker" "$c/GNUstep/Defaults"
+	cp "$na/antigo" "$c/menu"
+	case $caso in
+	menu) sed -i 's/SHORTCUT, "Mod4+r", EXEC, "big-wm-open run"/SHORTCUT, "Mod1+v", EXEC, "big-wm-open run"/' "$c/menu" ;;
+	prefs) printf '{\n  NextWorkspaceKey = "Mod1+V";\n}\n' >"$c/GNUstep/Defaults/WindowMaker" ;;
+	wlmaker) printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "meu-programa");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-tts) printf '  KeyBindings = {\n    "Alt+N" = (ShellExecute, "biglinux-tts-speak");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	wlmaker-proprio) printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "big-wm-narrator");\n  };\n' >"$c/wlmaker/Config.plist" ;;
+	padrao)
+		cp "$src" "$c/menu"
+		printf '  KeyBindings = {\n    "Alt+V" = (ShellExecute, "meu-programa");\n  };\n' >"$c/wlmaker/Config.plist"
+		;;
+	esac
+	[ "$caso" = menu ] && ! grep -q '"Mod1+v", EXEC, "big-wm-open run"' "$c/menu" && fail "teste: o menu de $caso não ocupa o Alt+V"
+	na_mig "$c/menu" "$c" x11
+	n=$(grep -c 'EXEC, "big-wm-narrator")' "$c/menu")
+	python3 -I tests/plistcheck.py --wings "$c/menu" >/dev/null 2>&1 || fail "big-wm-firstrun ($caso): o menu migrado não é uma property list válida"
+	if [ "$caso" = wlmaker-proprio ]; then
+		[ "$n" = 1 ] && grep -q 'SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")' "$c/menu" ||
+			fail "big-wm-firstrun ($caso): o Alt+V do próprio narrador no wlmaker tirou o atalho do menu"
+	else
+		[ "$n" = 1 ] && ! grep -q 'SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator")' "$c/menu" ||
+			fail "big-wm-firstrun ($caso): o narrador devia entrar sem atalho ($(grep -n 'narrator\|Mod1+v' "$c/menu"))"
+	fi
 done
 grep -q "'\"Alt+V\" = (ShellExecute, \"big-wm-narrator\");'" session/bin/big-wm-firstrun ||
 	fail "big-wm-firstrun: contas existentes do Wayland não ganham o atalho do narrador"
