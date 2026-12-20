@@ -4063,7 +4063,7 @@ for m in data/GNUstep/Defaults/WMRootMenu data/GNUstep/Defaults/WMRootMenu.pt_BR
 done
 # Migração: um menu antigo (sem o item) recebe a linha logo abaixo do
 # "Localizar o ponteiro", uma vez, e continua uma property list válida.
-sed '/big-wm-compositor --toggle/d; /big-wm-screen-reader/d; s/^\(    ("Localizar o ponteiro ao sacudir", EXEC, "big-wm-locate-pointer --toggle")\),$/\1/' \
+sed '/big-wm-compositor --toggle/d; /big-wm-screen-reader/d; /big-wm-narrator/d; s/^\(    ("Localizar o ponteiro ao sacudir", EXEC, "big-wm-locate-pointer --toggle")\),$/\1/' \
 	data/GNUstep/Defaults/WMRootMenu.pt_BR >"$cp/menu"
 grep -q 'big-wm-compositor' "$cp/menu" && fail "teste: o menu antigo já tem o item"
 bash -c 'log() { :; }; eval "$(sed -n "/^migrate_compositor_menu()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_compositor_menu "$1"; migrate_compositor_menu "$1"' _ "$cp/menu"
@@ -5933,7 +5933,7 @@ done
 printf '#!/bin/sh\ncat "%s/volume"\n' "$na" >"$na/bin/wpctl"
 chmod +x "$na/bin/"*
 for c in cat grep gettext; do ln -s "$(command -v "$c")" "$na/bin/$c"; done
-na_run() { env -i HOME="$na" PATH="$na/bin" "$BASH" session/bin/big-wm-narrator "$@" >/dev/null 2>&1; }
+na_run() { env -i HOME="$na" PATH="$na/bin" "$BASH" session/bin/big-wm-narrator >/dev/null 2>&1; }
 echo "Volume: 0.48" >"$na/volume"
 na_run || fail "big-wm-narrator: com o BigLinux TTS instalado devia sair bem"
 grep -q "^biglinux-tts-speak" "$na/chamadas" || fail "big-wm-narrator: não chama o biglinux-tts-speak ($(cat "$na/chamadas"))"
