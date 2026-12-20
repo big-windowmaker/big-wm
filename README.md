@@ -659,9 +659,11 @@ onde estiverem (wlmaker `1:0.8.r96.g5576886-27` ou mais novo).
 A 1.4.0 (RC 2, 20/12/2026) traz o Narrador (Alt+V lê em voz alta o texto
 selecionado, com o BigLinux TTS, nas duas sessões) e não deixa um compositor
 de teste ou aninhado (wlmaker sem monitor, Xephyr) tomar nem encerrar os
-serviços da sessão em uso. Com o wlmaker `1:0.8.r96.g5576886-28`, trocar o
+serviços da sessão em uso. Com o wlmaker `1:0.8.r96.g5576886-29`, trocar o
 Dock e o Clip de monitor guarda os dois lugares juntos, e a gaveta do Dock
-abre para o lado oposto ao da borda em que ele está.
+abre para o lado oposto ao da borda em que ele está. O teclado Sun Type 6
+USB ganha as teclas de função por aplicativo e a lua que bloqueia a tela, e
+as teclas de volume e brilho mostram o valor na tela.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
