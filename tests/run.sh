@@ -5911,8 +5911,8 @@ takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "sto
 		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0.0
 	takeover "Xephyr fechando" fica CTL_CMD=stop $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:5
 	takeover "startbigwm-wayland aninhado fechando" fica CTL_CMD=stop $live MGR_ENV="$real" XDG_SESSION_ID=3
-	takeover "sair da sessão Wayland (wayland-0 já fechado)" toma CTL_CMD=stop MGR_ACTIVE=1 XDG_RUNTIME_DIR=$rt \
-		MGR_ENV="$real" XDG_SESSION_ID=3
+	takeover "sair da sessão Wayland (wayland-0 já fechado, o Xwayland ainda não)" toma CTL_CMD=stop MGR_ACTIVE=1 \
+		SS_LIVE=@/tmp/.X11-unix/X0 XDG_RUNTIME_DIR=$rt MGR_ENV="$real" XDG_SESSION_ID=3
 	takeover "sair da sessão X11" toma CTL_CMD=stop MGR_ACTIVE=1 SS_LIVE=@/tmp/.X11-unix/X0 \
 		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=:0
 	takeover "login novo (outra sessão do logind)" toma $live MGR_ENV="$real" XDG_SESSION_ID=7 WAYLAND_DISPLAY=wayland-1
@@ -5927,7 +5927,8 @@ takeover() { # nome, esperado (toma|fica), ambiente do ctl (CTL_CMD=stop: o "sto
 		MGR_ENV="$real_x" XDG_SESSION_ID=3 DISPLAY=unix:0
 	takeover "sair de um login antigo com outro login na sessão" fica CTL_CMD=stop $live MGR_ENV="$real" \
 		XDG_SESSION_ID=2
-	takeover "sair da sessão X11 com um wayland-0 de teste no systemd" toma CTL_CMD=stop MGR_ACTIVE=1 \
+	takeover "startbigwm no Xwayland da sessão Wayland" fica $live MGR_ENV="$real" XDG_SESSION_ID=3 DISPLAY=:0
+	takeover "fechar o startbigwm do Xwayland da sessão Wayland" fica CTL_CMD=stop MGR_ACTIVE=1 \
 		SS_LIVE="@/tmp/.X11-unix/X0 $rt/wayland-0" MGR_ENV="$real" XDG_RUNTIME_DIR=$rt XDG_SESSION_ID=3 DISPLAY=:0
 	takeover "BIG_WM_SESSION_CTL_FORCE=0" fica $live MGR_ENV="$real" BIG_WM_SESSION_CTL_FORCE=0 WAYLAND_DISPLAY=wayland-1
 }

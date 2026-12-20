@@ -107,12 +107,13 @@ display_alive() { # display_id
 	*) return 1 ;;
 	esac
 }
-# A sessão do systemd --user é de quem chama se o display dele é um dos dois
-# dela; senão, é de outro enquanto o principal dela (o Wayland, se houver)
-# continua aberto. O "start" de outro login sempre toma; o "stop" não olha o
-# login, porque o display de quem sai já fechou ou é o dela.
+# A sessão do systemd --user é de outro quando o display principal dela (o
+# Wayland, se houver, senão o X11) continua aberto e não é o de quem chama: um
+# Xephyr no Xwayland dela também é de teste. O "start" de outro login sempre
+# toma; o "stop" não olha o login, porque o display de quem sai já fechou ou é
+# o dela.
 foreign_display() { # start|stop; saída: o display da sessão que fica
-	local env cur_id rt ours d id cur=
+	local env cur_id rt cur id
 	[ "${BIG_WM_SESSION_CTL_FORCE:-}" = 1 ] && return 1
 	systemctl --user -q is-active big-wm-session.target || return 1
 	env=$(systemctl --user show-environment 2>/dev/null) || return 1
@@ -121,14 +122,12 @@ foreign_display() { # start|stop; saída: o display da sessão que fica
 		return 1
 	fi
 	rt=$(sed -n 's/^XDG_RUNTIME_DIR=//p' <<<"$env")
-	ours=$(display_id "${WAYLAND_DISPLAY:-${DISPLAY:-}}" "${XDG_RUNTIME_DIR:-/run/user/$UID}")
-	for d in "$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$env")" "$(sed -n 's/^DISPLAY=//p' <<<"$env")"; do
-		id=$(display_id "$d" "${rt:-/run/user/$UID}")
-		[ -n "$id" ] || continue
-		[ -n "$ours" ] && [ "$id" = "$ours" ] && return 1
-		[ -n "$cur" ] || cur=$d
-	done
-	[ -n "$cur" ] && display_alive "$(display_id "$cur" "${rt:-/run/user/$UID}")" || return 1
+	cur=$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$env")
+	[ -n "$cur" ] || cur=$(sed -n 's/^DISPLAY=//p' <<<"$env")
+	id=$(display_id "$cur" "${rt:-/run/user/$UID}")
+	[ -n "$id" ] || return 1
+	[ "$id" = "$(display_id "${WAYLAND_DISPLAY:-${DISPLAY:-}}" "${XDG_RUNTIME_DIR:-/run/user/$UID}")" ] && return 1
+	display_alive "$id" || return 1
 	echo "$cur"
 }
 # O startbigwm-wayland chama o "stop" sem display: o do seu wlmaker já fechou.
