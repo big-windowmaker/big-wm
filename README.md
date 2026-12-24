@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%202-2d85c6" alt="ISO RC 2"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%203-2d85c6" alt="ISO RC 3"></a>
 </p>
 
 <p align="center">
@@ -200,9 +200,9 @@ Da ISO ao sistema instalado, na mesma VM:
 
 ## 💿 Baixar e instalar
 
-### 📀 ISO (RC 2)
+### 📀 ISO (RC 3)
 
-**Big WindowMaker RC 2** (*release candidate*, x86_64, BIOS e UEFI) fica nas
+**Big WindowMaker RC 3** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
 O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
 no pendrive, iniciar e instalar), está no
@@ -247,7 +247,7 @@ próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
 > [!NOTE]
-> O **RC 2** é a candidata à versão final. Instale num computador com
+> A **RC 3** é a candidata à versão final. Instale num computador com
 > backup e relate os problemas em
 > **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
 > `sudo pacman -Syu`.
@@ -1073,7 +1073,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the RC 2 (release candidate) ISO from
+- Try it: the RC 3 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
   pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))
