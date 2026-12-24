@@ -55,7 +55,7 @@ EOP
 chmod +x "$dir/helpers/authproto_pam"
 
 # -noreset: sem clientes entre um passo e outro, o Xvfb não recomeça.
-Xvfb -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$dir/dpy" >/dev/null 2>&1 &
+"$here/xvfb" -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$dir/dpy" >/dev/null 2>&1 &
 pids+=($!)
 for _ in $(seq 50); do [ -s "$dir/dpy" ] && break; sleep 0.1; done
 DISPLAY=:$(cat "$dir/dpy")
@@ -210,7 +210,7 @@ wait "$xs" 2>/dev/null
 kill "${pids[0]}" 2>/dev/null
 wait "${pids[0]}" 2>/dev/null
 rm -f "$dir/dpy"
-Xvfb -displayfd 3 -screen 0 3072x768x24 -nolisten tcp -noreset 3>"$dir/dpy" >/dev/null 2>&1 &
+"$here/xvfb" -displayfd 3 -screen 0 3072x768x24 -nolisten tcp -noreset 3>"$dir/dpy" >/dev/null 2>&1 &
 pids+=($!)
 for _ in $(seq 50); do [ -s "$dir/dpy" ] && break; sleep 0.1; done
 DISPLAY=:$(cat "$dir/dpy")

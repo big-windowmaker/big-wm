@@ -169,7 +169,7 @@ then
 	ran=1
 	n=90
 	while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
-	"$xvfb" ":$n" -noreset -nolisten tcp -screen 0 640x480x24 >/dev/null 2>&1 &
+	"$here/xvfb" ":$n" -noreset -nolisten tcp -screen 0 640x480x24 >/dev/null 2>&1 &
 	xpid=$!
 	pids+=("$xpid")
 	for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$n" ] && break; sleep 0.1; done
