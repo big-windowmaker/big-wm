@@ -14,7 +14,7 @@ pkgname=('big-wm-session' 'big-wm-wayland' 'big-wm-themes' 'big-wm-locate-pointe
 	'big-wm-notifications' 'big-wm-zoom' 'big-wm-lockscreen' 'big-wm-name'
 	'grub-theme-big-wm' 'plymouth-theme-big-wm' 'big-wm-welcome')
 epoch=1
-pkgver=1.3.2
+pkgver=1.4.1
 pkgrel=1
 # locate-pointer, zoom, lockscreen, session (big-wm-mic-tray) e wayland
 # (big-wm-kwin-screenshot) têm binários (x86_64); os demais, arch=any.
@@ -181,6 +181,7 @@ package_big-wm-session() {
 		'spectacle: Print, Alt+Print e Shift+Print abrem o Spectacle (sem ele, o scrot grava direto)'
 		'xfce4-taskmanager: Gerenciador de tarefas (Ctrl+Shift+Esc; sem ele, o htop no terminal)'
 		'tts-biglinux: Narrador (Alt+V lê em voz alta o texto selecionado)'
+		'big-recovery: sessão Recuperação do sistema na tela de login, para quando a área de trabalho não abre'
 		'picom: sombras e transições suaves (compositor X11)'
 		'qrencode: Área de transferência > Código QR (feito no computador, sem rede)'
 		'gtksourceview4: Área de transferência > Editar com cores de sintaxe'

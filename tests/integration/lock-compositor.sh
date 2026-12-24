@@ -41,11 +41,13 @@ trap cleanup EXIT
 
 mkdir -p "$dir/helpers"
 cp "$auth" "$dir/helpers/auth_big_wm"
-# Cada pedido de senha vai para o LOCKC_AUTH_LOG: o ciclo só digita depois
-# dele.
+# Cada pedido de senha leva um U atrás: a resposta mostra que o auth_big_wm
+# já leu o pedido, e só então ele vai para o LOCKC_AUTH_LOG. O ciclo digita
+# depois disso: um Enter lido antes do pedido não manda a senha.
 cat >"$dir/helpers/authproto_pam" <<'EOP'
 #!/bin/bash
-printf 'P 10\nPassword: \n'
+printf 'P 10\nPassword: \nU 0\n\n'
+read -r hdr && IFS= read -r -N "${hdr#* }" _ && read -r _ || exit 1
 echo prompt >>"$LOCKC_AUTH_LOG"
 read -r hdr || exit 1
 type=${hdr%% *} len=${hdr#* }
@@ -58,7 +60,7 @@ EOP
 chmod +x "$dir/helpers/authproto_pam"
 
 W=2048 H=768
-Xvfb -displayfd 3 -screen 0 "${W}x${H}x24" -nolisten tcp 3>"$dir/dpy" >/dev/null 2>&1 &
+"$here/xvfb" -displayfd 3 -screen 0 "${W}x${H}x24" -nolisten tcp 3>"$dir/dpy" >/dev/null 2>&1 &
 pids+=($!)
 for _ in $(seq 50); do [ -s "$dir/dpy" ] && break; sleep 0.1; done
 DISPLAY=:$(cat "$dir/dpy")

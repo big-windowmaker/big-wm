@@ -20,7 +20,8 @@
   ação (xdotool; a chave inválida não vira botão) → `ActionInvoked` + motivo
   2; segunda instância sai; histórico 0600 em pasta 0700, arquivo danificado,
   o de versão mais nova fica intacto, releitura; Limpar; até 256 abertas (as
-  mais antigas fecham com motivo 4).
+  mais antigas fecham com motivo 4). Tudo com um `fsync` de 6 s
+  (`slow-fsync.c`): o servidor não pode esperar o disco.
 - Escolha do servidor: `big-wm-notifyd` (com e sem dunstrc do usuário) e o
   `dunst.service` cortado só nas sessões Big WindowMaker.
 

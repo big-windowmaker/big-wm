@@ -3,7 +3,7 @@
 """Conformance and robustness of big-wm-notifications on a private bus.
 
 Run inside dbus-run-session with DISPLAY on a private X server (Xvfb):
-    test_server.py /path/to/big-wm-notifications
+    test_server.py /path/to/big-wm-notifications /path/to/slow-fsync.so
 HOME and the XDG directories point to a temporary directory.
 """
 import os
@@ -35,7 +35,8 @@ def check(cond, msg):
 tmp = tempfile.mkdtemp(prefix="bwn-test-")
 env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp + "/config", XDG_STATE_HOME=tmp + "/state",
            XDG_DATA_HOME=tmp + "/data", XDG_CACHE_HOME=tmp + "/cache", LC_ALL="C.UTF-8",
-           GDK_BACKEND="x11", NO_AT_BRIDGE="1", GIO_USE_VFS="local", GVFS_DISABLE_FUSE="1")
+           GDK_BACKEND="x11", NO_AT_BRIDGE="1", GIO_USE_VFS="local", GVFS_DISABLE_FUSE="1",
+           LD_PRELOAD=sys.argv[2])
 env.pop("XDG_SESSION_ID", None)
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 signals = []
@@ -208,14 +209,14 @@ check(peak_mib(p.pid) < 256, f"GNotification icon declaring 12000 x 12000 decode
 #     (hidden) expiry never closes the replacement. A sender of its own:
 #     beyond its rate, the first would expire at once.
 repl = new_sender()
-h = notify(app="Repl", summary="first", timeout=1200, conn=repl)
+h = notify(app="Repl", summary="first", timeout=5000, conn=repl)
 pump(0.2)
 call(CTL, "ToggleCenter")  # balloons go away, h expires later (hidden)
 pump(0.3)
 call(CTL, "ToggleCenter")
 h2 = notify(app="Repl", rid=h, summary="second", timeout=0, conn=repl)
 check(h2 == h, "replacement keeps the id")
-pump(1.8)
+pump(5.2)
 check(closed(h) == [], f"the superseded expiry did not close the replacement: {closed(h)}")
 call(FDO, "CloseNotification", GLib.Variant("(u)", (h,)))
 pump(0.2)
@@ -241,6 +242,7 @@ os.makedirs(os.path.dirname(conf_path), exist_ok=True)
 hand = "[Notifications]\n# my settings\nTimeout=10\nPosition=bottom-left\nMutedApps=Spotify;\n"
 with open(conf_path, "w", encoding="utf-8") as fh:
     fh.write(hand)
+os.chmod(conf_path, 0o600)
 call(CTL, "SetDoNotDisturb", GLib.Variant("(b)", (True,)))
 before = status()
 f = notify(summary="quiet", timeout=-1)
@@ -251,6 +253,7 @@ check([s[1][1] for s in closed(f)] == [1], "dnd: no balloon, expired for the sen
 with open(conf_path, encoding="utf-8") as fh:
     conf = fh.read()
 check(conf == hand.replace("Spotify;\n", "Spotify;\nDoNotDisturb=true\n"), f"dnd persisted, hand edits kept: {conf!r}")
+check(stat.S_IMODE(os.stat(conf_path).st_mode) == 0o600, "dnd: the mode the user gave the file stays")
 damaged = hand + "a line without an equals sign\n"
 with open(conf_path, "w", encoding="utf-8") as fh:
     fh.write(damaged)

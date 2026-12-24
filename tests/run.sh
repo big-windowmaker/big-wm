@@ -47,7 +47,7 @@ if command -v shellcheck >/dev/null; then
 		sc themes/boot/grub/gerar.sh themes/boot/plymouth/gerar.sh \
 			themes/boot/plymouth/libalpm/plymouth-theme-big-wm &&
 		sc -s bash pkgbuild/*.install &&
-		sc -x -P SCRIPTDIR tests/run.sh tests/integration/*.sh tests/perf/*.sh \
+		sc -x -P SCRIPTDIR tests/run.sh tests/integration/*.sh tests/integration/xvfb tests/perf/*.sh \
 			tests/notifications/focus-lab/run.sh tests/sun-type6/*.sh; then
 		pass shellcheck
 	else
@@ -1555,7 +1555,7 @@ PY
 dr_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
 if [ -n "$dr_xvfb" ]; then
 	dr=$(mktemp -d)
-	"$dr_xvfb" -displayfd 3 -noreset -screen 0 640x480x24 -nolisten tcp 3>"$dr/dpy" >/dev/null 2>&1 &
+	tests/integration/xvfb -displayfd 3 -noreset -screen 0 640x480x24 -nolisten tcp 3>"$dr/dpy" >/dev/null 2>&1 &
 	dr_x=$!
 	for _ in $(seq 50); do [ -s "$dr/dpy" ] && break; sleep 0.1; done
 	dr_d=":$(cat "$dr/dpy")"
@@ -2547,7 +2547,7 @@ pass "big-wm-clipboard (imagem, arquivos, HTML, senha, modo privado, fixados, li
 cbw_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
 if [ -n "$cbw_xvfb" ] && python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
 	cbw=$(mktemp -d)
-	"$cbw_xvfb" -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$cbw/dpy" >/dev/null 2>&1 &
+	tests/integration/xvfb -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$cbw/dpy" >/dev/null 2>&1 &
 	cbw_x=$!
 	for _ in $(seq 50); do [ -s "$cbw/dpy" ] && break; sleep 0.1; done
 	if DISPLAY=:$(cat "$cbw/dpy") timeout 60 python3 tests/clipboard/test_window.py \
@@ -3960,7 +3960,7 @@ if [ -x "$lp/lp" ]; then
 	xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
 	if [ "$lp_full" = 1 ] && [ -n "$xvfb" ] && [ -e /usr/share/icons/Adwaita/cursors/left_ptr ] &&
 		cc -std=c11 -D_GNU_SOURCE -O2 -Wall -Werror "${lp_cflags[@]}" -o "$lp/probe" tests/locate-pointer-probe.c "${lp_libs[@]}"; then
-		"$xvfb" -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$lp/dpy" >/dev/null 2>&1 &
+		tests/integration/xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$lp/dpy" >/dev/null 2>&1 &
 		lp_x=$!
 		for _ in $(seq 50); do [ -s "$lp/dpy" ] && break; sleep 0.1; done
 		mkdir -m 700 "$lp/rt" "$lp/cfg"
@@ -4282,7 +4282,7 @@ xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
 if [ "$zt_full" = 1 ] && [ -n "$xvfb" ] && command -v picom >/dev/null && command -v xdotool >/dev/null &&
 	command -v xprop >/dev/null &&
 	cc -std=c11 -O2 -Wall -Werror -o "$zt/probe" tests/zoom-probe.c "${zt_libs[@]}"; then
-	"$xvfb" -displayfd 3 -screen 0 800x600x24 -nolisten tcp -noreset 3>"$zt/dpy" >/dev/null 2>&1 &
+	tests/integration/xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp -noreset 3>"$zt/dpy" >/dev/null 2>&1 &
 	zt_x=$!
 	for _ in $(seq 50); do [ -s "$zt/dpy" ] && break; sleep 0.1; done
 	mkdir -p "$zt/cfg/big-wm"
@@ -4427,7 +4427,7 @@ if command -v cc >/dev/null && pkg-config --exists x11 xrandr 2>/dev/null; then
 		fail "big-wm-x11-repaint não compila sem avisos"
 fi
 if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
-	"$xvfb" -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$xr/dpy" >/dev/null 2>&1 &
+	tests/integration/xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$xr/dpy" >/dev/null 2>&1 &
 	xr_x=$!
 	for _ in $(seq 50); do [ -s "$xr/dpy" ] && break; sleep 0.1; done
 	(
@@ -4842,14 +4842,17 @@ else
 fi
 nt_msg="sem Xvfb: só as funções"
 xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
-if [ -n "$xvfb" ] && command -v dbus-run-session >/dev/null && make -s notifications >/dev/null; then
-	"$xvfb" -displayfd 3 -screen 0 800x600x24 -nolisten tcp -noreset 3>"$nt/dpy" >/dev/null 2>&1 &
+if ! make -s notifications >/dev/null ||
+	! ${CC:-cc} -Wall -Wextra -Werror -fPIC -shared -o "$nt/slow-fsync.so" tests/notifications/slow-fsync.c; then
+	fail "big-wm-notifications: não compila"
+elif [ -n "$xvfb" ] && command -v dbus-run-session >/dev/null; then
+	tests/integration/xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp -noreset 3>"$nt/dpy" >/dev/null 2>&1 &
 	nt_x=$!
 	for _ in $(seq 50); do [ -s "$nt/dpy" ] && break; sleep 0.1; done
 	if DISPLAY=:$(cat "$nt/dpy") DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent \
 		GIO_USE_VFS=local timeout 180 dbus-run-session -- python3 tests/notifications/test_server.py \
-		"$PWD/session/notifications/big-wm-notifications"; then
-		nt_msg="servidor no Xvfb: protocolo 1.2, entradas hostis, enxurrada, Não perturbe, histórico, ação"
+		"$PWD/session/notifications/big-wm-notifications" "$nt/slow-fsync.so"; then
+		nt_msg="servidor no Xvfb: protocolo 1.2, entradas hostis, enxurrada, Não perturbe, histórico, ação, disco lento"
 	else
 		fail "big-wm-notifications: servidor (tests/notifications/test_server.py)"
 	fi
@@ -5123,7 +5126,7 @@ sys.exit(0 if d[25] == 2 and all(abs(a - b) <= 2 for a, b in zip(pixel, (0xc8, 0
 				exit 1
 			EOP
 			chmod +x "$ls_dir/helpers/authproto_pam"
-			"$xvfb" -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$ls_dir/dpy" >/dev/null 2>&1 &
+			tests/integration/xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$ls_dir/dpy" >/dev/null 2>&1 &
 			ls_x=$!
 			for _ in $(seq 50); do [ -s "$ls_dir/dpy" ] && break; sleep 0.1; done
 			(
@@ -5641,7 +5644,7 @@ lst=$(mktemp -d)
 lst_xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
 lst_x=
 if [ -n "$lst_xvfb" ]; then
-	"$lst_xvfb" -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$lst/dpy" >/dev/null 2>&1 &
+	tests/integration/xvfb -displayfd 3 -screen 0 1024x768x24 -nolisten tcp -noreset 3>"$lst/dpy" >/dev/null 2>&1 &
 	lst_x=$!
 	for _ in $(seq 50); do [ -s "$lst/dpy" ] && break; sleep 0.1; done
 fi

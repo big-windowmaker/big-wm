@@ -10,8 +10,11 @@
  * only.
  */
 #include "bwn.h"
+#include <errno.h>
+#include <fcntl.h>
 #include <glib/gstdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #define HISTORY_FORMAT "(ua(usssssyxb))"
 #define HISTORY_VERSION 1
@@ -178,6 +181,41 @@ bwn_settings_load(void)
     settings.muted_apps = g_key_file_get_string_list(kf, "Notifications", "MutedApps", NULL, NULL);
 }
 
+/* Atomic, with no fsync: g_file_set_contents() waits for the disk, and on a
+ * busy one the balloons stop answering clicks. */
+static gboolean
+replace_file(const char *path, const char *data, gsize len, int mode, GError **error)
+{
+    g_autofree char *tmp = g_strconcat(path, ".XXXXXX", NULL);
+    int fd = g_mkstemp_full(tmp, O_WRONLY | O_CLOEXEC, mode);
+    gboolean ok = fd >= 0;
+    while (ok && len > 0) {
+        gssize n = write(fd, data, len);
+        if (n < 0 && errno == EINTR)
+            continue;
+        ok = n > 0;
+        if (ok) {
+            data += n;
+            len -= (gsize)n;
+        }
+    }
+    int err = errno;
+    if (fd >= 0 && close(fd) != 0 && ok) {
+        ok = FALSE;
+        err = errno;
+    }
+    if (ok && g_rename(tmp, path) != 0) {
+        ok = FALSE;
+        err = errno;
+    }
+    if (ok)
+        return TRUE;
+    if (fd >= 0)
+        g_unlink(tmp);
+    g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(err), "%s: %s", path, g_strerror(err));
+    return FALSE;
+}
+
 /* Do not disturb is the one key the server writes: it is set or removed on
  * the file as found on disk, so the keys the user edits by hand, maybe not
  * reloaded yet, stay. A file that does not parse is left alone. */
@@ -202,7 +240,9 @@ bwn_settings_save_dnd(void)
     g_mkdir_with_parents(dir, 0700);
     gsize len;
     g_autofree char *data = g_key_file_to_data(kf, &len, NULL);
-    if (!g_file_set_contents_full(path, data, len, G_FILE_SET_CONTENTS_CONSISTENT, 0644, &e))
+    GStatBuf st;
+    int mode = g_stat(path, &st) == 0 ? (int)(st.st_mode & 0777) : 0644;
+    if (!replace_file(path, data, len, mode, &e))
         g_warning("%s; Do not disturb not saved", e->message);
 }
 
@@ -326,8 +366,7 @@ bwn_store_flush(void)
     g_autofree char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     GError *e = NULL;
-    if (!g_file_set_contents_full(path, g_variant_get_data(v), g_variant_get_size(v),
-                                  G_FILE_SET_CONTENTS_CONSISTENT, 0600, &e)) {
+    if (!replace_file(path, g_variant_get_data(v), g_variant_get_size(v), 0600, &e)) {
         g_warning("history not saved: %s", e->message);
         g_error_free(e);
         return FALSE;

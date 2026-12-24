@@ -80,6 +80,9 @@ def capture(out, w, h):
     root = X.XDefaultRootWindow(d)
     n = 0
     while not os.path.exists(os.path.join(out, "stop")):
+        # Antes da captura: bloqueado entre ela e a marca, um quadro da sessão
+        # ainda aberta contaria como exposição.
+        locked = os.path.exists(os.path.join(out, "locked"))
         p = X.XGetImage(d, root, 0, 0, w, h, 0xFFFFFFFF, 2)
         im = XImage.from_address(p)
         bpl = im.bytes_per_line
@@ -93,7 +96,7 @@ def capture(out, w, h):
                 px += bytes((row[x + 2], row[x + 1], row[x]))
         if os.path.exists(os.path.join(out, "unlock")):
             tag = "u"
-        elif os.path.exists(os.path.join(out, "locked")):
+        elif locked:
             tag = "l"
         else:
             tag = "p"

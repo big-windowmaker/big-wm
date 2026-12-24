@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.4.0-informational" alt="Versão 1.4.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.4.1-informational" alt="Versão 1.4.1">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%202-2d85c6" alt="ISO RC 2"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%203-2d85c6" alt="ISO RC 3"></a>
 </p>
 
 <p align="center">
@@ -200,9 +200,9 @@ Da ISO ao sistema instalado, na mesma VM:
 
 ## 💿 Baixar e instalar
 
-### 📀 ISO (RC 2)
+### 📀 ISO (RC 3)
 
-**Big WindowMaker RC 2** (*release candidate*, x86_64, BIOS e UEFI) fica nas
+**Big WindowMaker RC 3** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
 O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
 no pendrive, iniciar e instalar), está no
@@ -247,7 +247,7 @@ próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
 > [!NOTE]
-> O **RC 2** é a candidata à versão final. Instale num computador com
+> A **RC 3** é a candidata à versão final. Instale num computador com
 > backup e relate os problemas em
 > **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
 > `sudo pacman -Syu`.
@@ -280,8 +280,11 @@ pacotes e as atualizações pelo `pacman -Syu`:
 3. Atualize e instale as sessões:
 
    ```sh
-   sudo pacman -Syu big-wm-keyring big-wm-session big-wm-wayland big-wm-welcome
+   sudo pacman -Syu big-wm-keyring big-wm-session big-wm-wayland big-wm-welcome big-recovery
    ```
+
+   O `big-recovery` é opcional: acrescenta à tela de login a sessão
+   **Recuperação do sistema**, para quando a área de trabalho não abre.
 
 Depois, saia da sessão e escolha **Big WindowMaker** ou **Big WindowMaker
 (Wayland)** na tela de login. Mais detalhes (e como voltar um pacote com
@@ -680,6 +683,12 @@ Dock e o Clip de monitor guarda os dois lugares juntos, e a gaveta do Dock
 abre para o lado oposto ao da borda em que ele está. O teclado Sun Type 6
 USB ganha as teclas de função por aplicativo e a lua que bloqueia a tela, e
 as teclas de volume e brilho mostram o valor na tela.
+A 1.4.1 (RC 3, 24/12/2026) sugere o
+[`big-recovery`](https://github.com/big-windowmaker/big-recovery), que na tela
+de login oferece a **Recuperação do sistema**: ela conhece as duas sessões do
+Big WindowMaker e devolve ao padrão a tela, o Dock, o menu e as preferências de
+cada uma. Os balões de notificação respondem ao clique mesmo com o disco ocupado:
+o servidor não espera mais por ele ao guardar o histórico.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -733,7 +742,8 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
 | Som e fontes dos dockapps | `alsa-lib` `alsa-utils` `xorg-fonts-misc` `xorg-mkfontscale` |
 
-Opcionais: `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
+Opcionais: `big-recovery` (Recuperação do sistema na tela de login),
+`tts-biglinux` (Narrador), `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
 `firefox`, `ashyterm`, `kvantum-qt5`, `indicator-sound-switcher`,
 `network-manager-applet`, `blueman`, `wireplumber`,
 `bigsound`, `fastfetch`, `wdm`,
@@ -1073,7 +1083,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the RC 2 (release candidate) ISO from
+- Try it: the RC 3 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
   pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))
