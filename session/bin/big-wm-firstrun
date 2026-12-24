@@ -19,7 +19,7 @@ datadir=/usr/share/big-wm
 wmicons=/usr/share/WindowMaker/Icons
 kvantumdir=/usr/share/Kvantum
 ashyterm=/usr/bin/ashyterm
-ashyterm_python=(python3 -I)
+ashyterm_python=(/usr/bin/python3 -I)
 ashyterm_frame='/usr/lib/python3*/site-packages/ashyterm/utils/wm_frame.py'
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -157,8 +157,11 @@ padrao = DefaultSettings.get_defaults()
 print(json.dumps({**{k: padrao[k] for k in ("color_scheme", "font", "shortcuts")}, "transparency": 22}))
 PY
 	) || { log "AshyTerm: padrões não lidos, transparência não mudou"; return 0; }
-	mkdir -p "${conf%/*}" && chmod 700 "${conf%/*}" && printf '%s\n' "$json" >"$conf"
-	log "AshyTerm: transparência 22"
+	if mkdir -p "${conf%/*}" && chmod 700 "${conf%/*}" && printf '%s\n' "$json" >"$conf"; then
+		log "AshyTerm: transparência 22"
+	else
+		log "AshyTerm: $conf não foi gravado"
+	fi
 }
 
 # Menus criados por versões anteriores: troca só as linhas que mudaram (o

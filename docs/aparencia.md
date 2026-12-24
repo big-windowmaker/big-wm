@@ -470,9 +470,12 @@ segue o tema Kvantum do usuário, também o escuro.
 
 O AshyTerm, terminal padrão, abre com o papel de parede aparecendo por trás
 do texto, no X11 (composto pelo picom) e no Wayland (pelo wlmaker). O
-`big-wm-firstrun` grava `{"transparency": 22}` em
-`~/.config/ashyterm/settings.json` só quando o arquivo ainda não existe: cerca
-de 87% de opacidade nos esquemas escuros (o padrão do AshyTerm, 16, dá 92%).
+`big-wm-firstrun` grava a transparência 22 em
+`~/.config/ashyterm/settings.json` só quando o AshyTerm ainda não tem
+configuração: cerca de 87% de opacidade nos esquemas escuros (o padrão do
+AshyTerm, 16, dá 92%). O esquema de cores, a fonte e os atalhos vão junto, com
+os padrões do próprio AshyTerm: sem eles, ele avisa que a configuração estava
+corrompida.
 Quem já usava o AshyTerm fica com a transparência que escolheu; ela muda em
 Preferências › Aparência › Transparência do Terminal, no AshyTerm.
 

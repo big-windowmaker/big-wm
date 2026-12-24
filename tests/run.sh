@@ -369,7 +369,7 @@ run_firstrun() {
 }
 mkdir -p "$home/kvantum/QTStepOpenStep"
 touch "$home/ashyterm"
-mkdir -p "$home/ashyterm-py/ashyterm/settings" "$home/.config/ashyterm"
+mkdir -p "$home/ashyterm-py/ashyterm/settings"
 touch "$home/ashyterm-py/ashyterm/__init__.py" "$home/ashyterm-py/ashyterm/settings/__init__.py"
 cat >"$home/ashyterm-py/ashyterm/settings/config.py" <<'EOF'
 class DefaultSettings:
@@ -377,7 +377,6 @@ class DefaultSettings:
     def get_defaults():
         return {"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 16, "x": 0}
 EOF
-echo '{"transparency": 22}' >"$home/.config/ashyterm/settings.json"
 if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	for f in GNUstep/Defaults/WindowMaker GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState \
 		.config/wlmaker/Config.plist .config/wlmaker/RootMenu.plist \
@@ -397,9 +396,15 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	{ cat tests/data/fastfetch-config-2026-11.jsonc; echo "// meu"; } >"$home/.config/fastfetch/config.jsonc"
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	grep -q '^// meu$' "$home/.config/fastfetch/config.jsonc" || fail "firstrun trocou um fastfetch editado pelo usuário"
-	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {
-		"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 22}' \
-		"$home/.config/ashyterm/settings.json" || fail "firstrun não ligou a transparência do AshyTerm com os padrões dele"
+	# Conta sem o arquivo; depois, o que só tinha a transparência é refeito.
+	for conta in nova antiga; do
+		python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {
+			"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 22}' \
+			"$home/.config/ashyterm/settings.json" ||
+			fail "firstrun: AshyTerm sem a transparência ou os padrões dele (conta $conta)"
+		echo '{"transparency": 22}' >"$home/.config/ashyterm/settings.json"
+		run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	done
 	echo '{"transparency": 5}' >"$home/.config/ashyterm/settings.json"
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	grep -qx '{"transparency": 5}' "$home/.config/ashyterm/settings.json" || fail "firstrun trocou a configuração do AshyTerm do usuário"
