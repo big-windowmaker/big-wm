@@ -687,7 +687,8 @@ A 1.4.1 (RC 3, 24/12/2026) sugere o
 [`big-recovery`](https://github.com/big-windowmaker/big-recovery), que na tela
 de login oferece a **Recuperação do sistema**: ela conhece as duas sessões do
 Big WindowMaker e devolve ao padrão a tela, o Dock, o menu e as preferências de
-cada uma. Os programas são os mesmos da 1.4.0.
+cada uma. Os balões de notificação respondem ao clique mesmo com o disco ocupado:
+o servidor não espera mais por ele ao guardar o histórico.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|

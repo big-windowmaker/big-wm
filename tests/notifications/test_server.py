@@ -3,7 +3,7 @@
 """Conformance and robustness of big-wm-notifications on a private bus.
 
 Run inside dbus-run-session with DISPLAY on a private X server (Xvfb):
-    test_server.py /path/to/big-wm-notifications
+    test_server.py /path/to/big-wm-notifications /path/to/slow-fsync.so
 HOME and the XDG directories point to a temporary directory.
 """
 import os
@@ -35,7 +35,8 @@ def check(cond, msg):
 tmp = tempfile.mkdtemp(prefix="bwn-test-")
 env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp + "/config", XDG_STATE_HOME=tmp + "/state",
            XDG_DATA_HOME=tmp + "/data", XDG_CACHE_HOME=tmp + "/cache", LC_ALL="C.UTF-8",
-           GDK_BACKEND="x11", NO_AT_BRIDGE="1", GIO_USE_VFS="local", GVFS_DISABLE_FUSE="1")
+           GDK_BACKEND="x11", NO_AT_BRIDGE="1", GIO_USE_VFS="local", GVFS_DISABLE_FUSE="1",
+           LD_PRELOAD=sys.argv[2])
 env.pop("XDG_SESSION_ID", None)
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 signals = []

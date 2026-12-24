@@ -4842,14 +4842,15 @@ else
 fi
 nt_msg="sem Xvfb: só as funções"
 xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
-if [ -n "$xvfb" ] && command -v dbus-run-session >/dev/null && make -s notifications >/dev/null; then
+if [ -n "$xvfb" ] && command -v dbus-run-session >/dev/null && make -s notifications >/dev/null &&
+	${CC:-cc} -Wall -Wextra -Werror -fPIC -shared -o "$nt/slow-fsync.so" tests/notifications/slow-fsync.c; then
 	tests/integration/xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp -noreset 3>"$nt/dpy" >/dev/null 2>&1 &
 	nt_x=$!
 	for _ in $(seq 50); do [ -s "$nt/dpy" ] && break; sleep 0.1; done
 	if DISPLAY=:$(cat "$nt/dpy") DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent \
 		GIO_USE_VFS=local timeout 180 dbus-run-session -- python3 tests/notifications/test_server.py \
-		"$PWD/session/notifications/big-wm-notifications"; then
-		nt_msg="servidor no Xvfb: protocolo 1.2, entradas hostis, enxurrada, Não perturbe, histórico, ação"
+		"$PWD/session/notifications/big-wm-notifications" "$nt/slow-fsync.so"; then
+		nt_msg="servidor no Xvfb: protocolo 1.2, entradas hostis, enxurrada, Não perturbe, histórico, ação, disco lento"
 	else
 		fail "big-wm-notifications: servidor (tests/notifications/test_server.py)"
 	fi
