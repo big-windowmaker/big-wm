@@ -686,8 +686,8 @@ as teclas de volume e brilho mostram o valor na tela.
 A 1.4.1 (RC 3, 24/12/2026) sugere o
 [`big-recovery`](https://github.com/big-windowmaker/big-recovery), que na tela
 de login oferece a **Recuperação do sistema**: ela conhece as duas sessões do
-Big WindowMaker e conserta o que as impede de abrir. Os programas são os mesmos
-da 1.4.0.
+Big WindowMaker e devolve ao padrão a tela, o Dock, o menu e as preferências de
+cada uma. Os programas são os mesmos da 1.4.0.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -741,7 +741,8 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
 | Som e fontes dos dockapps | `alsa-lib` `alsa-utils` `xorg-fonts-misc` `xorg-mkfontscale` |
 
-Opcionais: `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
+Opcionais: `big-recovery` (Recuperação do sistema na tela de login),
+`tts-biglinux` (Narrador), `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
 `firefox`, `ashyterm`, `kvantum-qt5`, `indicator-sound-switcher`,
 `network-manager-applet`, `blueman`, `wireplumber`,
 `bigsound`, `fastfetch`, `wdm`,
