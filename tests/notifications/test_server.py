@@ -208,14 +208,14 @@ check(peak_mib(p.pid) < 256, f"GNotification icon declaring 12000 x 12000 decode
 #     (hidden) expiry never closes the replacement. A sender of its own:
 #     beyond its rate, the first would expire at once.
 repl = new_sender()
-h = notify(app="Repl", summary="first", timeout=1200, conn=repl)
+h = notify(app="Repl", summary="first", timeout=5000, conn=repl)
 pump(0.2)
 call(CTL, "ToggleCenter")  # balloons go away, h expires later (hidden)
 pump(0.3)
 call(CTL, "ToggleCenter")
 h2 = notify(app="Repl", rid=h, summary="second", timeout=0, conn=repl)
 check(h2 == h, "replacement keeps the id")
-pump(1.8)
+pump(5.2)
 check(closed(h) == [], f"the superseded expiry did not close the replacement: {closed(h)}")
 call(FDO, "CloseNotification", GLib.Variant("(u)", (h,)))
 pump(0.2)
