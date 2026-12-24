@@ -357,17 +357,27 @@ pass "grub-resolucao (EDID, vários monitores, ultrawide, BIOS/UEFI, backup, res
 home=$(mktemp -d)
 fakeroot=$destdir
 run_firstrun() {
+	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" \
+		-e "s|^kvantumdir=.*|kvantumdir=$home/kvantum|" \
+		-e "s|^ashyterm=.*|ashyterm=$home/ashyterm|" \
+		-e "s|^ashyterm_python=.*|ashyterm_python=(env PYTHONPATH=$home/ashyterm-py python3)|" \
+		-e "s|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|" \
+		-e "s|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|" \
+		session/bin/big-wm-firstrun >"$home/firstrun" || return 1
 	HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
-		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm \
-		bash -c "sed -e 's|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|' \\
-			-e 's|^kvantumdir=.*|kvantumdir=$home/kvantum|' \\
-			-e 's|^ashyterm=.*|ashyterm=$home/ashyterm|' \\
-			-e 's|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|' \\
-			-e 's|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|' \\
-			session/bin/big-wm-firstrun > '$home/firstrun' && bash '$home/firstrun' $2"
+		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm bash "$home/firstrun" "${@:2}"
 }
 mkdir -p "$home/kvantum/QTStepOpenStep"
 touch "$home/ashyterm"
+mkdir -p "$home/ashyterm-py/ashyterm/settings" "$home/.config/ashyterm"
+touch "$home/ashyterm-py/ashyterm/__init__.py" "$home/ashyterm-py/ashyterm/settings/__init__.py"
+cat >"$home/ashyterm-py/ashyterm/settings/config.py" <<'EOF'
+class DefaultSettings:
+    @staticmethod
+    def get_defaults():
+        return {"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 16, "x": 0}
+EOF
+echo '{"transparency": 22}' >"$home/.config/ashyterm/settings.json"
 if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	for f in GNUstep/Defaults/WindowMaker GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState \
 		.config/wlmaker/Config.plist .config/wlmaker/RootMenu.plist \
@@ -387,8 +397,12 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	{ cat tests/data/fastfetch-config-2026-11.jsonc; echo "// meu"; } >"$home/.config/fastfetch/config.jsonc"
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	grep -q '^// meu$' "$home/.config/fastfetch/config.jsonc" || fail "firstrun trocou um fastfetch editado pelo usuário"
-	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {"transparency": 22}' \
-		"$home/.config/ashyterm/settings.json" || fail "firstrun não ligou a transparência do AshyTerm"
+	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {
+		"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 22}' \
+		"$home/.config/ashyterm/settings.json" || fail "firstrun não ligou a transparência do AshyTerm com os padrões dele"
+	echo '{"transparency": 5}' >"$home/.config/ashyterm/settings.json"
+	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	grep -qx '{"transparency": 5}' "$home/.config/ashyterm/settings.json" || fail "firstrun trocou a configuração do AshyTerm do usuário"
 	# A pasta de imagens é a do xdg-user-dirs (Imagens com pt_BR instalado,
 	# Pictures sem o locale), nunca outra ao lado dela.
 	pictures=$(HOME=$home XDG_CONFIG_HOME=$home/.config xdg-user-dir PICTURES 2>/dev/null)
@@ -1100,7 +1114,7 @@ assert b["browser"]["custom_chrome_frame"] is True and c == {}, (b, c)' \
 		fail "firstrun: barra de título do VS Code (ou trocou a escolha do usuário)"
 	# --reset: a configuração atual vai para um .bak e os padrões voltam.
 	printf 'meu\n' >"$home/GNUstep/Defaults/meu"
-	run_firstrun en_US.UTF-8 "--reset x11"
+	run_firstrun en_US.UTF-8 --reset x11
 	compgen -G "$home/GNUstep.bak-*/Defaults/meu" >/dev/null && [ ! -e "$home/GNUstep/Defaults/meu" ] &&
 		[ -e "$home/GNUstep/Defaults/WMRootMenu" ] || fail "firstrun --reset x11: sem a cópia da configuração anterior"
 	pass big-wm-firstrun

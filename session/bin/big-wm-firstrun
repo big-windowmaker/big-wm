@@ -19,6 +19,7 @@ datadir=/usr/share/big-wm
 wmicons=/usr/share/WindowMaker/Icons
 kvantumdir=/usr/share/Kvantum
 ashyterm=/usr/bin/ashyterm
+ashyterm_python=(python3 -I)
 ashyterm_frame='/usr/lib/python3*/site-packages/ashyterm/utils/wm_frame.py'
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -141,13 +142,22 @@ setup_theme() {
 # por trás do texto: transparência 22 dá cerca de 87% de opacidade no fundo
 # escuro dos esquemas de cores (o padrão do AshyTerm, 16, dá 92% e quase não
 # se nota). Só quando o AshyTerm ainda não tem configuração: quem já abriu o
-# AshyTerm, nesta ou em outra sessão, fica com o que escolheu. O AshyTerm
-# completa o arquivo com os outros padrões na primeira execução.
+# AshyTerm, nesta ou em outra sessão, fica com o que escolheu. Sem o esquema
+# de cores, a fonte e os atalhos o AshyTerm avisa que a configuração estava
+# corrompida: vão os padrões dele (a fonte depende das instaladas). O arquivo
+# só com a transparência é o que o big-wm criava até a 1.4.1.
 setup_ashyterm() {
-	local conf=$config_home/ashyterm/settings.json
-	[ -e "$conf" ] && return 0
+	local conf=$config_home/ashyterm/settings.json json
 	[ -e "$ashyterm" ] || return 0
-	mkdir -p "${conf%/*}" && chmod 700 "${conf%/*}" && printf '{"transparency": 22}\n' >"$conf"
+	[ ! -e "$conf" ] || [ "$(<"$conf")" = '{"transparency": 22}' ] || return 0
+	json=$("${ashyterm_python[@]}" - 2>/dev/null <<'PY'
+import json
+from ashyterm.settings.config import DefaultSettings
+padrao = DefaultSettings.get_defaults()
+print(json.dumps({**{k: padrao[k] for k in ("color_scheme", "font", "shortcuts")}, "transparency": 22}))
+PY
+	) || { log "AshyTerm: padrões não lidos, transparência não mudou"; return 0; }
+	mkdir -p "${conf%/*}" && chmod 700 "${conf%/*}" && printf '%s\n' "$json" >"$conf"
 	log "AshyTerm: transparência 22"
 }
 
