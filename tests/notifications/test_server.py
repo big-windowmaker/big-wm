@@ -242,6 +242,7 @@ os.makedirs(os.path.dirname(conf_path), exist_ok=True)
 hand = "[Notifications]\n# my settings\nTimeout=10\nPosition=bottom-left\nMutedApps=Spotify;\n"
 with open(conf_path, "w", encoding="utf-8") as fh:
     fh.write(hand)
+os.chmod(conf_path, 0o600)
 call(CTL, "SetDoNotDisturb", GLib.Variant("(b)", (True,)))
 before = status()
 f = notify(summary="quiet", timeout=-1)
@@ -252,6 +253,7 @@ check([s[1][1] for s in closed(f)] == [1], "dnd: no balloon, expired for the sen
 with open(conf_path, encoding="utf-8") as fh:
     conf = fh.read()
 check(conf == hand.replace("Spotify;\n", "Spotify;\nDoNotDisturb=true\n"), f"dnd persisted, hand edits kept: {conf!r}")
+check(stat.S_IMODE(os.stat(conf_path).st_mode) == 0o600, "dnd: the mode the user gave the file stays")
 damaged = hand + "a line without an equals sign\n"
 with open(conf_path, "w", encoding="utf-8") as fh:
     fh.write(damaged)

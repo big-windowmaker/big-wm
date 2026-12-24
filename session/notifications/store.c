@@ -240,7 +240,9 @@ bwn_settings_save_dnd(void)
     g_mkdir_with_parents(dir, 0700);
     gsize len;
     g_autofree char *data = g_key_file_to_data(kf, &len, NULL);
-    if (!replace_file(path, data, len, 0644, &e))
+    GStatBuf st;
+    int mode = g_stat(path, &st) == 0 ? (int)(st.st_mode & 0777) : 0644;
+    if (!replace_file(path, data, len, mode, &e))
         g_warning("%s; Do not disturb not saved", e->message);
 }
 
