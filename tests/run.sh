@@ -5438,13 +5438,18 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
 				! grep -q 'X Error' "$ls_dir/gone.err" ||
 					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
+				# Se o auth_big_wm saiu ao desenhar, antes de ler a tecla, ela
+				# ficou na fila e entraria na senha seguinte.
+				read -r -t 0.1 -n 1 _ <&7
 				# Com o controle de teste: o primeiro botão abre o teclado, o
 				# cursor vai a q e w, Start entrega "qw" ao authproto, que
 				# aceita. Os botões vão depois que o auth_big_wm abriu o
-				# controle (no modo de teste, o único que ele abre).
+				# controle (no modo de teste, o único que ele abre) e o authproto
+				# pediu a senha.
 				if [ -z "$pad_skip" ] && ! pad_skip=$(user_lock); then
 					sed -i 's/= certa ]/= qw ]/' "$ls_dir/helpers/authproto_pam"
 					printf '[Lock]\nKeyboardLayout=br\nKeyboardTouch=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
+					auth_reset
 					"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 					au=$!
 					exec 8> >(exec "$ls_dir/vpad" "Big WM test pad $$" 2>/dev/null)
@@ -5458,6 +5463,7 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 						sleep 0.05
 					done
 					[ -n "$pad_open" ] || { kill "$au"; echo "FALHOU: auth_big_wm não abriu o controle de teste" >&2; exit 1; }
+					prompted 1
 					printf 'press A\nsleep 300\nhat down\npress A\nhat right\npress A\npress START\n' >&8
 					for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 					exec 8>&-
