@@ -688,7 +688,9 @@ A 1.4.2 (RC 3, 24/12/2026) sugere o
 de login oferece a **Recuperação do sistema**: ela conhece as duas sessões do
 Big WindowMaker e devolve ao padrão a tela, o Dock, o menu e as preferências de
 cada uma. Os balões de notificação respondem ao clique mesmo com o disco ocupado:
-o servidor não espera mais por ele ao guardar o histórico. O AshyTerm não avisa
+o servidor não espera mais por ele ao guardar o histórico. No X11, a tela
+de bloqueio não fica mais piscando com o aviso "INCOMPATIBLE COMPOSITOR" ao
+acordar o monitor ou por cima de um vídeo em tela cheia. O AshyTerm não avisa
 mais, na primeira abertura, que a configuração estava corrompida.
 
 | Pacote | Arquitetura | Conteúdo |

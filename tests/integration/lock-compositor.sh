@@ -11,6 +11,9 @@
 # Um ciclo em cada cinco abre por cima uma janela de tela cheia que pede
 # _NET_WM_BYPASS_COMPOSITOR (o picom deixa de compor e esconde a janela de
 # sobreposição): aí o obscurer TEM de cobrir a sessão.
+# Outros dois, em cada cinco, apagam e acendem a tela bloqueada, um deles por
+# cima de um vídeo em tela cheia: o picom não pode ficar escondendo a janela
+# de sobreposição.
 #
 # A senha vai pelo XTest (xdotool) só para simular o teclado dentro do Xvfb
 # de teste; o authproto é falso (aceita "certa") e nunca fala com o PAM.
@@ -102,9 +105,17 @@ for i in $(seq "$cycles"); do
 	mkdir -p "$c"
 	mode=normal
 	((i % 3 == 0)) && mode=wrong2
+	((i % 5 == 2)) && mode=blank
+	((i % 5 == 3)) && mode=video
 	((i % 5 == 0)) && mode=attack
-	# Com menos de 5 ciclos (o make check roda 3), o último é o de ataque.
+	# Com menos de 5 ciclos (o make check roda 4), o último é o de ataque.
 	((cycles < 5 && i == cycles)) && mode=attack
+	video=
+	if [ "$mode" = video ]; then
+		python3 "$here/lock-frames.py" fullscreen &
+		video=$!
+		sleep 1
+	fi
 	python3 "$here/lock-frames.py" capture "$c" "$W" "$H" &
 	cap=$!
 	# O xsecurelock roda o comando que segue o separador quando a tela já está bloqueada.
@@ -117,6 +128,10 @@ for i in $(seq "$cycles"); do
 	attack_ok=yes
 	if [ "$mode" = attack ] && ! python3 "$here/lock-frames.py" attack 2; then
 		attack_ok=no
+	fi
+	if [ "$mode" = blank ] || [ "$mode" = video ]; then
+		python3 "$here/lock-frames.py" blank 1 || bad=$((bad + 1))
+		sleep 1
 	fi
 	# A primeira tecla abre o auth_big_wm (BackSpace: não escreve nada); cada
 	# senha vai depois do pedido do authproto, e uma errada termina num
@@ -142,6 +157,7 @@ for i in $(seq "$cycles"); do
 		wait "$xs"
 		status=$?
 	fi
+	[ -z "$video" ] || kill "$video"
 	# Os quadros seguem até a sessão voltar à tela.
 	until_ok [ -e "$c/session" ]
 	: >"$c/stop"
@@ -157,6 +173,16 @@ for i in $(seq "$cycles"); do
 	if [ "$mode" = attack ]; then
 		case "$attack_ok $r" in
 		"yes "*" obscurer=0 "* | "no "*) bad=$((bad + 1)) ;;
+		esac
+	fi
+	# Ao bloquear por cima do vídeo o picom volta a compor: nessa passagem o
+	# obscurer aparece e a janela de sobreposição some por poucos quadros.
+	if [ "$mode" = blank ] || [ "$mode" = video ]; then
+		hidden=$(grep -c 'Someone unmapped the composite overlay window' "$c.log")
+		echo "ciclo $i: janela de sobreposição escondida $hidden vez(es)"
+		case "$r " in
+		*" obscurer="[0-5]" "*) ((hidden <= 20)) || bad=$((bad + 1)) ;;
+		*) bad=$((bad + 1)) ;;
 		esac
 	fi
 	rm -f "$c"/*.ppm

@@ -733,23 +733,34 @@ sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.
 	echo '# meu' >>"$home/.config/picom/picom.conf"
 	run_firstrun pt_BR.UTF-8 x11
 	tail -n1 "$home/.config/picom/picom.conf" | grep -qx '# meu' || fail "firstrun trocou o picom.conf editado"
-	# Regra do obscurer do xsecurelock (aviso ao desbloquear): entra uma vez
-	# num picom.conf com rules que não a tem, mesmo editado; tirada pelo
-	# usuário depois, não volta.
-	grep -q "class_g = 'xsecurelock' && class_i = 'obscurer'\"; opacity = 0; fade = false;" data/picom.conf ||
-		fail "picom.conf padrão sem a regra do obscurer do xsecurelock"
-	grep -v "class_i = 'obscurer'" data/picom.conf >"$home/.config/picom/picom.conf"
-	echo '# meu' >>"$home/.config/picom/picom.conf"
-	rm -f "$home/.config/big-wm/migracao-picom-obscurer"
+	# Regras do bloqueio de tela: num picom.conf editado entram uma vez, com a
+	# cópia do original, no lugar da regra do obscurer que o big-wm punha (ou
+	# sem ela, na conta que nunca a recebeu); tiradas pelo usuário, não voltam.
+	picom_conf=$home/.config/picom/picom.conf
+	lock_rules=$(grep '^  {.*unredir = ' data/picom.conf)
+	[ "$(wc -l <<<"$lock_rules")" = 3 ] || fail "picom.conf padrão sem as três regras do bloqueio de tela"
+	old_rule="  { match = \"class_g = 'xsecurelock' && class_i = 'obscurer'\"; opacity = 0; fade = false; shadow = false; },"
+	for old in "" "$old_rule"; do
+		rm -f "$home/.config/big-wm/migracao-picom-"* "$picom_conf".bak-*
+		[ -z "$old" ] || : >"$home/.config/big-wm/migracao-picom-obscurer"
+		{ grep -v '^  {.*unredir = ' data/picom.conf; printf '%s\n' "$old" '# meu'; } >"$picom_conf"
+		cp "$picom_conf" "$home/picom-antes"
+		run_firstrun pt_BR.UTF-8 x11
+		run_firstrun pt_BR.UTF-8 x11
+		[ "$(grep -A3 -x 'rules = (' "$picom_conf" | tail -n3)" = "$lock_rules" ] &&
+			[ "$(grep -c "class_i = 'obscurer'" "$picom_conf")" = 1 ] &&
+			tail -n1 "$picom_conf" | grep -qx '# meu' && cmp -s "$home/picom-antes" "$picom_conf".bak-* ||
+			fail "firstrun: regras do bloqueio no picom.conf: $(ls "$picom_conf"*; grep -n 'obscurer\|unredir\|# meu' "$picom_conf")"
+		cp "$home/picom-antes" "$picom_conf"
+		run_firstrun pt_BR.UTF-8 x11
+		cmp -s "$home/picom-antes" "$picom_conf" || fail "firstrun: regras do bloqueio tiradas pelo usuário voltaram"
+	done
+	# Quem já tinha tirado a regra do obscurer fica sem as novas.
+	rm -f "$home/.config/big-wm/migracao-picom-bloqueio"
+	{ grep -v '^  {.*unredir = ' data/picom.conf; echo '# meu'; } >"$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
-	run_firstrun pt_BR.UTF-8 x11
-	[ "$(grep -c "class_i = 'obscurer'" "$home/.config/picom/picom.conf")" = 1 ] &&
-		grep -A1 -x 'rules = (' "$home/.config/picom/picom.conf" | grep -q "class_i = 'obscurer'" &&
-		tail -n1 "$home/.config/picom/picom.conf" | grep -qx '# meu' ||
-		fail "firstrun: regra do obscurer no picom.conf: $(grep -n -A1 'rules = (' "$home/.config/picom/picom.conf")"
-	sed -i "/class_i = 'obscurer'/d" "$home/.config/picom/picom.conf"
-	run_firstrun pt_BR.UTF-8 x11
-	grep -q "class_i = 'obscurer'" "$home/.config/picom/picom.conf" && fail "firstrun: regra do obscurer tirada pelo usuário voltou"
+	grep -q "class_i = 'obscurer'" "$picom_conf" && fail "firstrun: regra do obscurer tirada pelo usuário voltou"
+	rm -f "$home/picom-antes"
 	rm -f "$home"/.config/picom/picom.conf.bak-*
 	cp data/picom.conf "$home/.config/picom/picom.conf"
 	# Ícones com margem (windowmaker 10): o NO das contas antigas vira YES
@@ -5463,7 +5474,7 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 		# Bloqueio com o picom do Big WindowMaker: sem o aviso "INCOMPATIBLE
 		# COMPOSITOR" ao desbloquear e sem a sessão à mostra enquanto
 		# bloqueado (BIG_WM_LOCK_CYCLES=30 para a rodada completa).
-		tests/integration/lock-compositor.sh "$ls" data/picom.conf "${BIG_WM_LOCK_CYCLES:-3}" >"$ls_dir/lockc.log" 2>&1
+		tests/integration/lock-compositor.sh "$ls" data/picom.conf "${BIG_WM_LOCK_CYCLES:-4}" >"$ls_dir/lockc.log" 2>&1
 		case $? in
 		0 | 77) ;;
 		*) fail "bloqueio com o picom: $(tail -n4 "$ls_dir/lockc.log")" ;;
