@@ -50,26 +50,38 @@ cada ~20 ms: 29 de 30 desbloqueios mostraram o aviso.
 | sem picom | não | não |
 | **regra do obscurer (adotada)** | **não (0/30)** | **não** |
 
-**Correção.** Regra no `data/picom.conf`:
-`class_g = 'xsecurelock' && class_i = 'obscurer'` com `opacity = 0`,
-`fade = false`, `shadow = false`. O obscurer fica invisível só na
-composição do picom (onde nunca serve: a tela de bloqueio está acima). Quando
-o picom deixa de compor e esconde a sobreposição, quem desenha o obscurer
-é o X, e ele continua cobrindo a sessão. O `XSECURELOCK_COMPOSITE_OBSCURER=0`
-foi descartado por isso e o `XSECURELOCK_NO_COMPOSITE` não foi usado.
-Contas existentes ganham a regra uma vez (`big-wm-firstrun`,
-`migrate_picom_obscurer`, com cópia de segurança; quem a tirar fica sem ela),
-só quando o `picom.conf` da conta tem a linha exata `rules = (`: sem ela a
-marca da migração é criada do mesmo jeito e a regra precisa ser posta à mão
-(uma conta com o `picom.conf` mudado pode não recebê-la).
+**Correção.** Três regras no `data/picom.conf`, que mantêm o picom compondo
+durante o bloqueio:
 
-**Verificado.** `tests/integration/lock-compositor.sh` (no `make check`, 3
+- o obscurer (`class_g = 'xsecurelock' && class_i = 'obscurer'`) com
+  `opacity = 0.004`, `unredir = false`, `fade = false` e `shadow = false`:
+  invisível só na composição do picom, onde nunca serve (a tela de bloqueio está
+  acima). Com opacidade 0 o picom o ignora: a janela de tela cheia de baixo fazia
+  a composição parar e, com `vsync = false`, a sessão aparecia em alguns quadros;
+- a janela preta com que o servidor X cobre a tela ao apagar o monitor
+  (`override_redirect && fullscreen && !class_g && !name`) com
+  `unredir = false`;
+- `unredir = true` para todas: o pedido de não compor
+  (`_NET_WM_BYPASS_COMPOSITOR`) só vale para a janela de tela cheia da frente.
+
+Se mesmo assim o picom deixa de compor e esconde a sobreposição, quem desenha o
+obscurer é o X, e ele continua cobrindo a sessão. O
+`XSECURELOCK_COMPOSITE_OBSCURER=0` foi descartado por isso e o
+`XSECURELOCK_NO_COMPOSITE` não foi usado. Contas existentes ganham as regras uma
+vez (`big-wm-firstrun`, `migrate_picom_lock`, com cópia de segurança; quem as
+tirar fica sem elas), só quando o `picom.conf` da conta tem a linha exata
+`rules = (`: sem ela a marca da migração é criada do mesmo jeito e as regras
+precisam ser postas à mão.
+
+**Verificado.** `tests/integration/lock-compositor.sh` (no `make check`, 4
 ciclos; `BIG_WM_LOCK_CYCLES=30` para a rodada completa). Precisa de Xvfb,
 picom, xsecurelock (com o `saver_blank`) e xdotool; sem eles sai com 77, e o
 `tests/run.sh` conta como pulado (o log some). O ciclo de ataque (tela
 cheia pedindo para o picom não compor) roda a cada 5 ciclos e, com menos de
-5 (os 3 do `make check`), no último. Nele o ciclo falha se a janela de
-ataque não rodou ou se nenhum quadro bloqueado teve mais de 30% de branco
+5 (os 4 do `make check`), no último; os que apagam e acendem a tela bloqueada
+(um deles sobre um vídeo em tela cheia), no segundo e no terceiro de cada 5. O de
+ataque falha se a janela de ataque não rodou ou se nenhum quadro bloqueado teve
+mais de 30% de branco
 (o obscurer): o teste não mede quanto da sessão o obscurer cobriu. Ele
 conta também os quadros com a janela verde do ataque por cima (`ataque=`,
 em 07/11: 3 de 260): a corrida entre o atacante e o xsecurelock, que a

@@ -40,6 +40,14 @@ attack <segundos>
     Janela verde de tela cheia, override-redirect, levantada sem parar e
     pedindo _NET_WM_BYPASS_COMPOSITOR: o picom deixa de compor e esconde a
     janela de sobreposição, onde está a tela de bloqueio.
+
+fullscreen
+    Janela verde de tela cheia com o mesmo pedido, como a de um vídeo; fica
+    até ser encerrada.
+
+blank <segundos>
+    Liga e desliga o protetor de tela do X sem apagar a imagem: o servidor
+    cobre a tela com a janela preta que também cria ao apagar o monitor.
 """
 import ctypes
 import ctypes.util
@@ -348,6 +356,7 @@ def attack(seconds):
     win = X.XCreateWindow(d, ctypes.c_ulong(X.XDefaultRootWindow(d)), 0, 0,
                           X.XDisplayWidth(d, scr), X.XDisplayHeight(d, scr), 0, 0, 1, None,
                           ctypes.c_ulong(2 | 512), ctypes.byref(a))
+    X.XStoreName(d, ctypes.c_ulong(win), b"ataque")
     one = ctypes.c_long(1)
     X.XChangeProperty(d, ctypes.c_ulong(win),
                       ctypes.c_ulong(X.XInternAtom(d, b"_NET_WM_BYPASS_COMPOSITOR", 0)),
@@ -357,6 +366,37 @@ def attack(seconds):
         X.XMapRaised(d, ctypes.c_ulong(win))
         X.XFlush(d)
         time.sleep(0.05)
+
+
+def fullscreen():
+    d = ctypes.c_void_p(X.XOpenDisplay(None))
+    scr = X.XDefaultScreen(d)
+    a = SetAttr()
+    a.background_pixel = 0x00FF00
+    win = X.XCreateWindow(d, ctypes.c_ulong(X.XDefaultRootWindow(d)), 0, 0,
+                          X.XDisplayWidth(d, scr), X.XDisplayHeight(d, scr), 0, 0, 1, None,
+                          ctypes.c_ulong(2), ctypes.byref(a))
+    X.XStoreName(d, ctypes.c_ulong(win), b"video")
+    v = ctypes.c_ulong(X.XInternAtom(d, b"_NET_WM_STATE_FULLSCREEN", 0))
+    X.XChangeProperty(d, ctypes.c_ulong(win), ctypes.c_ulong(X.XInternAtom(d, b"_NET_WM_STATE", 0)),
+                      ctypes.c_ulong(4), 32, 0, ctypes.byref(v), 1)
+    one = ctypes.c_long(1)
+    X.XChangeProperty(d, ctypes.c_ulong(win),
+                      ctypes.c_ulong(X.XInternAtom(d, b"_NET_WM_BYPASS_COMPOSITOR", 0)),
+                      ctypes.c_ulong(6), 32, 0, ctypes.byref(one), 1)
+    X.XMapWindow(d, ctypes.c_ulong(win))
+    X.XFlush(d)
+    time.sleep(100000)
+
+
+def blank(seconds):
+    d = ctypes.c_void_p(X.XOpenDisplay(None))
+    X.XSetScreenSaver(d, 0, 0, 0, 1)  # DontPreferBlanking, AllowExposures
+    X.XForceScreenSaver(d, 1)
+    X.XFlush(d)
+    time.sleep(seconds)
+    X.XForceScreenSaver(d, 0)
+    X.XSync(d, 0)
 
 
 if __name__ == "__main__":
@@ -373,5 +413,9 @@ if __name__ == "__main__":
         count(int(sys.argv[2], 16), sys.argv[3], sys.argv[4])
     elif cmd == "attack":
         attack(float(sys.argv[2]))
+    elif cmd == "fullscreen":
+        fullscreen()
+    elif cmd == "blank":
+        blank(float(sys.argv[2]))
     else:
-        sys.exit(f"uso: {sys.argv[0]} capture|classify|find|attack ...")
+        sys.exit(f"uso: {sys.argv[0]} capture|classify|find|attack|fullscreen|blank ...")

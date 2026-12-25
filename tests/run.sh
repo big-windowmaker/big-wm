@@ -357,17 +357,26 @@ pass "grub-resolucao (EDID, vários monitores, ultrawide, BIOS/UEFI, backup, res
 home=$(mktemp -d)
 fakeroot=$destdir
 run_firstrun() {
+	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" \
+		-e "s|^kvantumdir=.*|kvantumdir=$home/kvantum|" \
+		-e "s|^ashyterm=.*|ashyterm=$home/ashyterm|" \
+		-e "s|^ashyterm_python=.*|ashyterm_python=(env PYTHONPATH=$home/ashyterm-py python3)|" \
+		-e "s|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|" \
+		-e "s|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|" \
+		session/bin/big-wm-firstrun >"$home/firstrun" || return 1
 	HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
-		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm \
-		bash -c "sed -e 's|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|' \\
-			-e 's|^kvantumdir=.*|kvantumdir=$home/kvantum|' \\
-			-e 's|^ashyterm=.*|ashyterm=$home/ashyterm|' \\
-			-e 's|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|' \\
-			-e 's|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|' \\
-			session/bin/big-wm-firstrun > '$home/firstrun' && bash '$home/firstrun' $2"
+		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm bash "$home/firstrun" "${@:2}"
 }
 mkdir -p "$home/kvantum/QTStepOpenStep"
 touch "$home/ashyterm"
+mkdir -p "$home/ashyterm-py/ashyterm/settings"
+touch "$home/ashyterm-py/ashyterm/__init__.py" "$home/ashyterm-py/ashyterm/settings/__init__.py"
+cat >"$home/ashyterm-py/ashyterm/settings/config.py" <<'EOF'
+class DefaultSettings:
+    @staticmethod
+    def get_defaults():
+        return {"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 16, "x": 0}
+EOF
 if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	for f in GNUstep/Defaults/WindowMaker GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState \
 		.config/wlmaker/Config.plist .config/wlmaker/RootMenu.plist \
@@ -387,8 +396,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	{ cat tests/data/fastfetch-config-2026-11.jsonc; echo "// meu"; } >"$home/.config/fastfetch/config.jsonc"
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	grep -q '^// meu$' "$home/.config/fastfetch/config.jsonc" || fail "firstrun trocou um fastfetch editado pelo usuário"
-	python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {"transparency": 22}' \
-		"$home/.config/ashyterm/settings.json" || fail "firstrun não ligou a transparência do AshyTerm"
+	# Conta sem o arquivo; depois, o que só tinha a transparência é refeito.
+	for conta in nova antiga; do
+		python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {
+			"color_scheme": 1, "font": "Mono 12", "shortcuts": {"copy": "<Control>c"}, "transparency": 22}' \
+			"$home/.config/ashyterm/settings.json" ||
+			fail "firstrun: AshyTerm sem a transparência ou os padrões dele (conta $conta)"
+		echo '{"transparency": 22}' >"$home/.config/ashyterm/settings.json"
+		run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	done
+	echo '{"transparency": 5}' >"$home/.config/ashyterm/settings.json"
+	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	grep -qx '{"transparency": 5}' "$home/.config/ashyterm/settings.json" || fail "firstrun trocou a configuração do AshyTerm do usuário"
 	# A pasta de imagens é a do xdg-user-dirs (Imagens com pt_BR instalado,
 	# Pictures sem o locale), nunca outra ao lado dela.
 	pictures=$(HOME=$home XDG_CONFIG_HOME=$home/.config xdg-user-dir PICTURES 2>/dev/null)
@@ -714,23 +733,70 @@ sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.
 	echo '# meu' >>"$home/.config/picom/picom.conf"
 	run_firstrun pt_BR.UTF-8 x11
 	tail -n1 "$home/.config/picom/picom.conf" | grep -qx '# meu' || fail "firstrun trocou o picom.conf editado"
-	# Regra do obscurer do xsecurelock (aviso ao desbloquear): entra uma vez
-	# num picom.conf com rules que não a tem, mesmo editado; tirada pelo
-	# usuário depois, não volta.
-	grep -q "class_g = 'xsecurelock' && class_i = 'obscurer'\"; opacity = 0; fade = false;" data/picom.conf ||
-		fail "picom.conf padrão sem a regra do obscurer do xsecurelock"
-	grep -v "class_i = 'obscurer'" data/picom.conf >"$home/.config/picom/picom.conf"
-	echo '# meu' >>"$home/.config/picom/picom.conf"
-	rm -f "$home/.config/big-wm/migracao-picom-obscurer"
+	# Regras do bloqueio de tela: num picom.conf editado entram uma vez, com a
+	# cópia do original, no lugar da regra do obscurer que o big-wm punha (ou
+	# sem ela, na conta que nunca a recebeu); tiradas pelo usuário, não voltam.
+	picom_conf=$home/.config/picom/picom.conf
+	lock_rules=$(grep '^  {.*unredir = ' data/picom.conf)
+	[ "$(wc -l <<<"$lock_rules")" = 3 ] || fail "picom.conf padrão sem as três regras do bloqueio de tela"
+	old_rule="  { match = \"class_g = 'xsecurelock' && class_i = 'obscurer'\"; opacity = 0; fade = false; shadow = false; },"
+	for old in "" "$old_rule"; do
+		rm -f "$home/.config/big-wm/migracao-picom-"* "$picom_conf".bak-*
+		[ -z "$old" ] || : >"$home/.config/big-wm/migracao-picom-obscurer"
+		{ grep -v '^  {.*unredir = ' data/picom.conf; printf '%s\n' "$old" '# meu'; } >"$picom_conf"
+		cp "$picom_conf" "$home/picom-antes"
+		run_firstrun pt_BR.UTF-8 x11
+		run_firstrun pt_BR.UTF-8 x11
+		[ "$(grep -A3 -x 'rules = (' "$picom_conf" | tail -n3)" = "$lock_rules" ] &&
+			[ "$(grep -c "class_i = 'obscurer'" "$picom_conf")" = 1 ] &&
+			tail -n1 "$picom_conf" | grep -qx '# meu' && cmp -s "$home/picom-antes" "$picom_conf".bak-* ||
+			fail "firstrun: regras do bloqueio no picom.conf: $(ls "$picom_conf"*; grep -n 'obscurer\|unredir\|# meu' "$picom_conf")"
+		cp "$home/picom-antes" "$picom_conf"
+		run_firstrun pt_BR.UTF-8 x11
+		cmp -s "$home/picom-antes" "$picom_conf" || fail "firstrun: regras do bloqueio tiradas pelo usuário voltaram"
+	done
+	# Quem já tinha tirado a regra do obscurer fica sem as novas.
+	rm -f "$home/.config/big-wm/migracao-picom-bloqueio"
+	{ grep -v '^  {.*unredir = ' data/picom.conf; echo '# meu'; } >"$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
+	grep -q "class_i = 'obscurer'" "$picom_conf" && fail "firstrun: regra do obscurer tirada pelo usuário voltou"
+	# Conta nova: as regras já vêm no padrão, e tiradas também não voltam.
+	rm -f "$home/.config/big-wm/migracao-picom-"* "$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
-	[ "$(grep -c "class_i = 'obscurer'" "$home/.config/picom/picom.conf")" = 1 ] &&
-		grep -A1 -x 'rules = (' "$home/.config/picom/picom.conf" | grep -q "class_i = 'obscurer'" &&
-		tail -n1 "$home/.config/picom/picom.conf" | grep -qx '# meu' ||
-		fail "firstrun: regra do obscurer no picom.conf: $(grep -n -A1 'rules = (' "$home/.config/picom/picom.conf")"
-	sed -i "/class_i = 'obscurer'/d" "$home/.config/picom/picom.conf"
+	cmp -s "$picom_conf" data/picom.conf || fail "firstrun: conta nova sem o picom.conf padrão"
+	grep -v '^  {.*unredir = ' data/picom.conf >"$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
-	grep -q "class_i = 'obscurer'" "$home/.config/picom/picom.conf" && fail "firstrun: regra do obscurer tirada pelo usuário voltou"
+	grep -q 'unredir = ' "$picom_conf" && fail "firstrun: regras tiradas pelo usuário voltaram na conta nova"
+	# A gravação que falha no meio não toca no original e fica para o próximo
+	# login; um atalho para o arquivo continua sendo atalho.
+	rm -f "$home/.config/big-wm/migracao-picom-"* "$picom_conf".bak-*
+	{ grep -v '^  {.*unredir = ' data/picom.conf; echo '# meu'; } >"$picom_conf"
+	cp "$picom_conf" "$home/picom-antes"
+	mkdir -p "$home/awk-cheio"
+	cat >"$home/awk-cheio/awk" <<EOF
+#!/bin/sh
+[ -n "\$rules" ] || exec $(command -v awk) "\$@"
+echo "# meio"
+exit 2
+EOF
+	chmod +x "$home/awk-cheio/awk"
+	mkdir -p "$home/cp-cheio"
+	cat >"$home/cp-cheio/cp" <<EOF
+#!/bin/sh
+case \$* in *picom.conf.bak-*) for f; do :; done; : >"\$f"; exit 1 ;; esac
+exec $(command -v cp) "\$@"
+EOF
+	chmod +x "$home/cp-cheio/cp"
+	for full in awk-cheio cp-cheio; do
+		PATH=$home/$full:$PATH run_firstrun pt_BR.UTF-8 x11
+		cmp -s "$home/picom-antes" "$picom_conf" && [ "$(ls "$home/.config/picom")" = picom.conf ] ||
+			fail "firstrun: a gravação que falhou ($full) estragou o picom.conf ou deixou sobras: $(ls "$home/.config/picom")"
+	done
+	mv "$picom_conf" "$home/picom-real" && ln -s "$home/picom-real" "$picom_conf"
+	run_firstrun pt_BR.UTF-8 x11
+	[ -L "$picom_conf" ] && [ "$(grep -c '^  {.*unredir = ' "$home/picom-real")" = 3 ] ||
+		fail "firstrun: a gravação que falhou não foi refeita, ou trocou o atalho por um arquivo"
+	rm -rf "$home/picom-antes" "$home/awk-cheio" "$home/cp-cheio" "$home/picom-real" "$picom_conf"
 	rm -f "$home"/.config/picom/picom.conf.bak-*
 	cp data/picom.conf "$home/.config/picom/picom.conf"
 	# Ícones com margem (windowmaker 10): o NO das contas antigas vira YES
@@ -1100,7 +1166,7 @@ assert b["browser"]["custom_chrome_frame"] is True and c == {}, (b, c)' \
 		fail "firstrun: barra de título do VS Code (ou trocou a escolha do usuário)"
 	# --reset: a configuração atual vai para um .bak e os padrões voltam.
 	printf 'meu\n' >"$home/GNUstep/Defaults/meu"
-	run_firstrun en_US.UTF-8 "--reset x11"
+	run_firstrun en_US.UTF-8 --reset x11
 	compgen -G "$home/GNUstep.bak-*/Defaults/meu" >/dev/null && [ ! -e "$home/GNUstep/Defaults/meu" ] &&
 		[ -e "$home/GNUstep/Defaults/WMRootMenu" ] || fail "firstrun --reset x11: sem a cópia da configuração anterior"
 	pass big-wm-firstrun
@@ -3978,8 +4044,21 @@ if [ -x "$lp/lp" ]; then
 			daemon() {
 				"$lp/lp" 2>>"$lp/log" &
 				lp_d=$!
-				for _ in $(seq 30); do [ -s "$lp/rt/big-wm-locate-pointer$DISPLAY.pid" ] && break; sleep 0.1; done
-				sleep 0.2
+				# Pronto para o SIGUSR1 do --show (o .pid pode ser o do daemon
+				# anterior).
+				for _ in $(seq 100); do
+					awk '/^Name:/ { n = $2 } /^SigCgt:/ { c = $2 }
+						END { exit !(n == "lp" && c ~ /[2367abef]..$/) }' "/proc/$lp_d/status" && break
+					sleep 0.05
+				done
+			}
+			normal() { # o cursor volta ao tamanho normal em até 5 s
+				local _
+				for _ in $(seq 100); do
+					[ "$("$lp/probe" now 2>/dev/null)" = "24x24 left_ptr" ] && return
+					sleep 0.05
+				done
+				return 1
 			}
 			grow() { # $1: ms até matar com o sinal $2 (vazio: animação inteira)
 				"$lp/probe" max "${1:-1500}" >"$lp/max" &
@@ -4007,9 +4086,10 @@ if [ -x "$lp/lp" ]; then
 			[ "$("$lp/probe" now)" = "24x24 left_ptr" ] || fail "locate-pointer: depois de SIGTERM: $("$lp/probe" now 2>&1)"
 			daemon
 			grow 450 KILL
+			: >"$lp/log"
 			daemon
+			normal || fail "locate-pointer: depois de SIGKILL e de outro daemon: $("$lp/probe" now 2>&1)"
 			grep -q 'assumindo o cursor "left_ptr"' "$lp/log" || fail "locate-pointer: o daemon novo não assumiu os cursores"
-			[ "$("$lp/probe" now)" = "24x24 left_ptr" ] || fail "locate-pointer: depois de SIGKILL e de outro daemon: $("$lp/probe" now 2>&1)"
 			kill "$lp_d"
 			wait "$lp_d"
 			# sem daemon: janela por cima, o cursor do servidor não muda de dono
@@ -4451,6 +4531,14 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		"$xr/outro" &
 		xr_o=$!
 		count() { [ -e "$xr/$1.log" ] && wc -l <"$xr/$1.log" || echo 0; }
+		# O picom chega a $1 SIGUSR1 (em até 10 s, com a máquina ocupada) e
+		# não passa disso: um a mais sairia 1 s depois (RESET_DELAY).
+		counted() {
+			local _
+			for _ in $(seq 100); do [ "$(count picom)" -ge "$1" ] && break; sleep 0.1; done
+			sleep 1.5
+			[ "$(count picom)" = "$1" ]
+		}
 		# sem compositor na tela, cada um espera até 5 s antes de vigiar
 		"$xr_bin" --picom-pid "$xr_p" 2>>"$xr/repaint.log" &
 		xr_r1=$!
@@ -4464,12 +4552,10 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		python3 -I tests/x11-root-configure.py 1360 768
 		sleep 0.3
 		python3 -I tests/x11-root-configure.py 1920 1080 # o xrandr muda em seguida
-		sleep 2
-		[ "$(count picom)" = 1 ] || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
+		counted 1 || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
 		[ "$(count outro)" = 0 ] || fail "x11-repaint: SIGUSR1 a um processo que não é o picom"
 		python3 -I tests/x11-root-configure.py 1280 800
-		sleep 2
-		[ "$(count picom)" = 2 ] || fail "x11-repaint: sem SIGUSR1 na segunda mudança de tamanho"
+		counted 2 || fail "x11-repaint: $(count picom) SIGUSR1 (esperados 2) depois da segunda mudança de tamanho"
 		# trocar a saída primária (o tamanho fica) também põe o picom no
 		# laço: o gatilho é o RRScreenChangeNotify. Antes, o tamanho que o
 		# helper guarda volta ao real (800x600): o servidor manda um
@@ -4477,12 +4563,11 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		# diferente ele sozinho daria o SIGUSR1, mesmo sem o RandR.
 		if command -v xrandr >/dev/null; then
 			python3 -I tests/x11-root-configure.py 800 600
-			sleep 2
+			counted 3 || fail "x11-repaint: $(count picom) SIGUSR1 (esperados 3) de volta ao tamanho real"
 			xr_base=$(count picom)
 			xr_out=$(xrandr | awk '$2 == "connected" { print $1; exit }')
 			xrandr --output "$xr_out" --primary
-			sleep 2
-			[ "$(count picom)" = $((xr_base + 1)) ] ||
+			counted $((xr_base + 1)) ||
 				fail "x11-repaint: $(($(count picom) - xr_base)) SIGUSR1 (esperado 1) depois de trocar a saída primária"
 		fi
 		# Tela bloqueada (xsecurelock): o SIGUSR1 espera o desbloqueio. Ao
@@ -4499,9 +4584,7 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		[ "$(count picom)" = "$xr_base" ] || fail "x11-repaint: SIGUSR1 com a tela bloqueada"
 		kill "$xr_l" 2>/dev/null
 		wait "$xr_l" 2>/dev/null
-		for _ in $(seq 50); do [ "$(count picom)" = $((xr_base + 1)) ] && break; sleep 0.1; done
-		sleep 1.5 # e nenhum segundo SIGUSR1 pelo mesmo desbloqueio
-		[ "$(count picom)" = $((xr_base + 1)) ] ||
+		counted $((xr_base + 1)) ||
 			fail "x11-repaint: $(($(count picom) - xr_base)) SIGUSR1 (esperado 1) depois do desbloqueio"
 		kill "$xr_p" "$xr_o" 2>/dev/null
 		wait "$xr_p" "$xr_o" 2>/dev/null
@@ -5408,13 +5491,18 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 					{ echo "FALHOU: auth_big_wm saiu com $au_status quando a janela do xsecurelock sumiu (esperado 1)" >&2; exit 1; }
 				! grep -q 'X Error' "$ls_dir/gone.err" ||
 					{ echo "FALHOU: a janela do xsecurelock sumiu e o tratador padrão do Xlib encerrou o auth_big_wm" >&2; exit 1; }
+				# Se o auth_big_wm saiu ao desenhar, antes de ler a tecla, ela
+				# ficou na fila e entraria na senha seguinte.
+				read -r -t 0.1 -n 1 _ <&7
 				# Com o controle de teste: o primeiro botão abre o teclado, o
 				# cursor vai a q e w, Start entrega "qw" ao authproto, que
 				# aceita. Os botões vão depois que o auth_big_wm abriu o
-				# controle (no modo de teste, o único que ele abre).
+				# controle (no modo de teste, o único que ele abre) e o authproto
+				# pediu a senha.
 				if [ -z "$pad_skip" ] && ! pad_skip=$(user_lock); then
 					sed -i 's/= certa ]/= qw ]/' "$ls_dir/helpers/authproto_pam"
 					printf '[Lock]\nKeyboardLayout=br\nKeyboardTouch=false\n' >"$ls_dir/cfg/big-wm/lock.conf"
+					auth_reset
 					"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 					au=$!
 					exec 8> >(exec "$ls_dir/vpad" "Big WM test pad $$" 2>/dev/null)
@@ -5428,6 +5516,7 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 						sleep 0.05
 					done
 					[ -n "$pad_open" ] || { kill "$au"; echo "FALHOU: auth_big_wm não abriu o controle de teste" >&2; exit 1; }
+					prompted 1
 					printf 'press A\nsleep 300\nhat down\npress A\nhat right\npress A\npress START\n' >&8
 					for _ in $(seq 40); do kill -0 "$au" 2>/dev/null || break; sleep 0.1; done
 					exec 8>&-
@@ -5444,7 +5533,7 @@ time.sleep(30)' >"$ls_dir/authwin2" &
 		# Bloqueio com o picom do Big WindowMaker: sem o aviso "INCOMPATIBLE
 		# COMPOSITOR" ao desbloquear e sem a sessão à mostra enquanto
 		# bloqueado (BIG_WM_LOCK_CYCLES=30 para a rodada completa).
-		tests/integration/lock-compositor.sh "$ls" data/picom.conf "${BIG_WM_LOCK_CYCLES:-3}" >"$ls_dir/lockc.log" 2>&1
+		tests/integration/lock-compositor.sh "$ls" data/picom.conf "${BIG_WM_LOCK_CYCLES:-4}" >"$ls_dir/lockc.log" 2>&1
 		case $? in
 		0 | 77) ;;
 		*) fail "bloqueio com o picom: $(tail -n4 "$ls_dir/lockc.log")" ;;

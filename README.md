@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.4.1-informational" alt="Versão 1.4.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.4.2-informational" alt="Versão 1.4.2">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -683,12 +683,15 @@ Dock e o Clip de monitor guarda os dois lugares juntos, e a gaveta do Dock
 abre para o lado oposto ao da borda em que ele está. O teclado Sun Type 6
 USB ganha as teclas de função por aplicativo e a lua que bloqueia a tela, e
 as teclas de volume e brilho mostram o valor na tela.
-A 1.4.1 (RC 3, 24/12/2026) sugere o
+A 1.4.2 (RC 3, 24/12/2026) sugere o
 [`big-recovery`](https://github.com/big-windowmaker/big-recovery), que na tela
 de login oferece a **Recuperação do sistema**: ela conhece as duas sessões do
 Big WindowMaker e devolve ao padrão a tela, o Dock, o menu e as preferências de
 cada uma. Os balões de notificação respondem ao clique mesmo com o disco ocupado:
-o servidor não espera mais por ele ao guardar o histórico.
+o servidor não espera mais por ele ao guardar o histórico. No X11, a tela
+de bloqueio não fica mais piscando com o aviso "INCOMPATIBLE COMPOSITOR" ao
+acordar o monitor ou por cima de um vídeo em tela cheia. O AshyTerm não avisa
+mais, na primeira abertura, que a configuração estava corrompida.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
