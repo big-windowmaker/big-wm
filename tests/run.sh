@@ -4032,8 +4032,21 @@ if [ -x "$lp/lp" ]; then
 			daemon() {
 				"$lp/lp" 2>>"$lp/log" &
 				lp_d=$!
-				for _ in $(seq 30); do [ -s "$lp/rt/big-wm-locate-pointer$DISPLAY.pid" ] && break; sleep 0.1; done
-				sleep 0.2
+				# Pronto para o SIGUSR1 do --show (o .pid pode ser o do daemon
+				# anterior).
+				for _ in $(seq 100); do
+					awk '/^Name:/ { n = $2 } /^SigCgt:/ { c = $2 }
+						END { exit !(n == "lp" && c ~ /[2367abef]..$/) }' "/proc/$lp_d/status" && break
+					sleep 0.05
+				done
+			}
+			normal() { # o cursor volta ao tamanho normal em até 5 s
+				local _
+				for _ in $(seq 100); do
+					[ "$("$lp/probe" now 2>/dev/null)" = "24x24 left_ptr" ] && return
+					sleep 0.05
+				done
+				return 1
 			}
 			grow() { # $1: ms até matar com o sinal $2 (vazio: animação inteira)
 				"$lp/probe" max "${1:-1500}" >"$lp/max" &
@@ -4061,9 +4074,10 @@ if [ -x "$lp/lp" ]; then
 			[ "$("$lp/probe" now)" = "24x24 left_ptr" ] || fail "locate-pointer: depois de SIGTERM: $("$lp/probe" now 2>&1)"
 			daemon
 			grow 450 KILL
+			: >"$lp/log"
 			daemon
+			normal || fail "locate-pointer: depois de SIGKILL e de outro daemon: $("$lp/probe" now 2>&1)"
 			grep -q 'assumindo o cursor "left_ptr"' "$lp/log" || fail "locate-pointer: o daemon novo não assumiu os cursores"
-			[ "$("$lp/probe" now)" = "24x24 left_ptr" ] || fail "locate-pointer: depois de SIGKILL e de outro daemon: $("$lp/probe" now 2>&1)"
 			kill "$lp_d"
 			wait "$lp_d"
 			# sem daemon: janela por cima, o cursor do servidor não muda de dono
