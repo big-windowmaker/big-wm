@@ -780,14 +780,23 @@ echo "# meio"
 exit 2
 EOF
 	chmod +x "$home/awk-cheio/awk"
-	PATH=$home/awk-cheio:$PATH run_firstrun pt_BR.UTF-8 x11
-	cmp -s "$home/picom-antes" "$picom_conf" && [ "$(ls "$home/.config/picom")" = picom.conf ] ||
-		fail "firstrun: a gravação que falhou estragou o picom.conf ou deixou sobras: $(ls "$home/.config/picom")"
+	mkdir -p "$home/cp-cheio"
+	cat >"$home/cp-cheio/cp" <<EOF
+#!/bin/sh
+case \$* in *picom.conf.bak-*) for f; do :; done; : >"\$f"; exit 1 ;; esac
+exec $(command -v cp) "\$@"
+EOF
+	chmod +x "$home/cp-cheio/cp"
+	for full in awk-cheio cp-cheio; do
+		PATH=$home/$full:$PATH run_firstrun pt_BR.UTF-8 x11
+		cmp -s "$home/picom-antes" "$picom_conf" && [ "$(ls "$home/.config/picom")" = picom.conf ] ||
+			fail "firstrun: a gravação que falhou ($full) estragou o picom.conf ou deixou sobras: $(ls "$home/.config/picom")"
+	done
 	mv "$picom_conf" "$home/picom-real" && ln -s "$home/picom-real" "$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
 	[ -L "$picom_conf" ] && [ "$(grep -c '^  {.*unredir = ' "$home/picom-real")" = 3 ] ||
 		fail "firstrun: a gravação que falhou não foi refeita, ou trocou o atalho por um arquivo"
-	rm -rf "$home/picom-antes" "$home/awk-cheio" "$home/picom-real" "$picom_conf"
+	rm -rf "$home/picom-antes" "$home/awk-cheio" "$home/cp-cheio" "$home/picom-real" "$picom_conf"
 	rm -f "$home"/.config/picom/picom.conf.bak-*
 	cp data/picom.conf "$home/.config/picom/picom.conf"
 	# Ícones com margem (windowmaker 10): o NO das contas antigas vira YES

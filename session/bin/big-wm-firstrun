@@ -365,11 +365,10 @@ migrate_picom_lock() {
 		{ grep -qxF "$old" "$conf" || [ ! -e "$config_home/big-wm/migracao-picom-obscurer" ]; }; then
 		# O arquivo de um atalho (dotfiles) é trocado no lugar dele.
 		conf=$(readlink -f "$conf") bak=$1.bak-$(date +%Y%m%d-%H%M%S)
-		new=$(mktemp "$conf.XXXXXX") || return 0
-		if ! { old=$old rules=$rules awk '$0 == ENVIRON["old"] { next } { print }
+		if ! { new=$(mktemp "$conf.XXXXXX") && old=$old rules=$rules awk '$0 == ENVIRON["old"] { next } { print }
 			$0 == "rules = (" { print ENVIRON["rules"] }' "$conf" >"$new" &&
 			chmod --reference="$conf" "$new" && cp -p "$conf" "$bak" && mv "$new" "$conf"; }; then
-			rm -f "$new"
+			rm -f "$new" "$bak"
 			log "picom.conf: regras do bloqueio de tela não gravadas: $conf"
 			return 0
 		fi
