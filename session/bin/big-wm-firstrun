@@ -356,19 +356,21 @@ migrate_picom_conf() {
 # lugar da regra do obscurer que o big-wm punha. Quem tirou essa regra, ou tirar
 # estas depois, fica sem elas; um arquivo sem a lista fica como está.
 migrate_picom_lock() {
-	local conf=$1 mark=$config_home/big-wm/migracao-picom-bloqueio bak rules
+	local conf=$1 mark=$config_home/big-wm/migracao-picom-bloqueio bak rules new
 	local old="  { match = \"class_g = 'xsecurelock' && class_i = 'obscurer'\"; opacity = 0; fade = false; shadow = false; },"
 	[ -w "$conf" ] && [ ! -e "$mark" ] || return 0
 	mkdir -p "${mark%/*}" || return 0
 	rules=$(grep '^  {.*unredir = ' "$datadir/picom.conf") || return 0
 	if grep -qx 'rules = (' "$conf" && ! grep -qF 'opacity = 0.004; unredir = false;' "$conf" &&
 		{ grep -qxF "$old" "$conf" || [ ! -e "$config_home/big-wm/migracao-picom-obscurer" ]; }; then
-		bak=$conf.bak-$(date +%Y%m%d-%H%M%S)
-		cp -p "$conf" "$bak" || return 0
-		if ! old=$old rules=$rules awk '$0 == ENVIRON["old"] { next } { print }
-			$0 == "rules = (" { print ENVIRON["rules"] }' "$bak" >"$conf"; then
-			cat "$bak" >"$conf"
-			log "picom.conf: regras do bloqueio de tela não gravadas (cópia em $bak)"
+		# O arquivo de um atalho (dotfiles) é trocado no lugar dele.
+		conf=$(readlink -f "$conf") bak=$1.bak-$(date +%Y%m%d-%H%M%S)
+		new=$(mktemp "$conf.XXXXXX") || return 0
+		if ! { old=$old rules=$rules awk '$0 == ENVIRON["old"] { next } { print }
+			$0 == "rules = (" { print ENVIRON["rules"] }' "$conf" >"$new" &&
+			chmod --reference="$conf" "$new" && cp -p "$conf" "$bak" && mv "$new" "$conf"; }; then
+			rm -f "$new"
+			log "picom.conf: regras do bloqueio de tela não gravadas: $conf"
 			return 0
 		fi
 		log "picom.conf: regras do bloqueio de tela: $conf"

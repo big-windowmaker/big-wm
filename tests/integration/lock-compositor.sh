@@ -97,6 +97,7 @@ until_ok() {
 	return 1
 }
 prompts() { [ -e "$c/auth.log" ] && [ "$(grep -c prompt "$c/auth.log")" -ge "$1" ]; }
+video_shown() { [ "$(python3 "$here/lock-frames.py" count 00ff00 100-110 100-110)" = 100 ]; }
 exited() { ! kill -0 "$xs" 2>/dev/null; }
 
 bad=0
@@ -115,7 +116,7 @@ for i in $(seq "$cycles"); do
 		python3 "$here/lock-frames.py" fullscreen &
 		video=$!
 		pids+=("$video")
-		sleep 1
+		until_ok video_shown || bad=$((bad + 1))
 	fi
 	python3 "$here/lock-frames.py" capture "$c" "$W" "$H" &
 	cap=$!
@@ -178,14 +179,14 @@ for i in $(seq "$cycles"); do
 	fi
 	# Ao bloquear por cima do vídeo o picom volta a compor: nessa passagem o
 	# obscurer aparece e a janela de sobreposição some por poucos quadros. Com
-	# a tela só apagada, nenhum dos dois.
+	# a tela só apagada, nenhum dos dois. O vídeo nunca aparece bloqueado.
 	if [ "$mode" = blank ] || [ "$mode" = video ]; then
 		hidden=$(grep -c 'Someone unmapped the composite overlay window' "$c.log")
 		echo "ciclo $i: janela de sobreposição escondida $hidden vez(es)"
 		seen=${r#*obscurer=}
 		most=0
 		[ "$mode" = video ] && most=20
-		((hidden <= most && ${seen%% *} <= most / 4)) || bad=$((bad + 1))
+		((hidden <= most && ${seen%% *} <= most / 4)) && [[ $r == *" ataque=0 "* ]] || bad=$((bad + 1))
 	fi
 	rm -f "$c"/*.ppm
 done

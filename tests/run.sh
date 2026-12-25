@@ -767,8 +767,8 @@ sys.stdout.write("".join(c if ord(c) < 128 else "".join("\\%03o" % b for b in c.
 	grep -v '^  {.*unredir = ' data/picom.conf >"$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
 	grep -q 'unredir = ' "$picom_conf" && fail "firstrun: regras tiradas pelo usuário voltaram na conta nova"
-	# A gravação que falha no meio devolve o original e fica para o próximo
-	# login.
+	# A gravação que falha no meio não toca no original e fica para o próximo
+	# login; um atalho para o arquivo continua sendo atalho.
 	rm -f "$home/.config/big-wm/migracao-picom-"* "$picom_conf".bak-*
 	{ grep -v '^  {.*unredir = ' data/picom.conf; echo '# meu'; } >"$picom_conf"
 	cp "$picom_conf" "$home/picom-antes"
@@ -781,10 +781,13 @@ exit 2
 EOF
 	chmod +x "$home/awk-cheio/awk"
 	PATH=$home/awk-cheio:$PATH run_firstrun pt_BR.UTF-8 x11
-	cmp -s "$home/picom-antes" "$picom_conf" || fail "firstrun: a gravação que falhou estragou o picom.conf"
+	cmp -s "$home/picom-antes" "$picom_conf" && [ "$(ls "$home/.config/picom")" = picom.conf ] ||
+		fail "firstrun: a gravação que falhou estragou o picom.conf ou deixou sobras: $(ls "$home/.config/picom")"
+	mv "$picom_conf" "$home/picom-real" && ln -s "$home/picom-real" "$picom_conf"
 	run_firstrun pt_BR.UTF-8 x11
-	[ "$(grep -c '^  {.*unredir = ' "$picom_conf")" = 3 ] || fail "firstrun: a gravação que falhou não foi refeita"
-	rm -rf "$home/picom-antes" "$home/awk-cheio"
+	[ -L "$picom_conf" ] && [ "$(grep -c '^  {.*unredir = ' "$home/picom-real")" = 3 ] ||
+		fail "firstrun: a gravação que falhou não foi refeita, ou trocou o atalho por um arquivo"
+	rm -rf "$home/picom-antes" "$home/awk-cheio" "$home/picom-real" "$picom_conf"
 	rm -f "$home"/.config/picom/picom.conf.bak-*
 	cp data/picom.conf "$home/.config/picom/picom.conf"
 	# Ícones com margem (windowmaker 10): o NO das contas antigas vira YES
