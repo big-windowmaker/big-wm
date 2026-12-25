@@ -335,8 +335,7 @@ migrate_icon_margin() {
 }
 
 # picom.conf copiado de uma versão anterior e não alterado (sha256 dos
-# padrões antigos): dá lugar ao atual. Um arquivo editado fica, com as regras do
-# bloqueio de tela.
+# padrões antigos): dá lugar ao atual. Um arquivo editado fica.
 migrate_picom_conf() {
 	local conf=$1
 	[ -f "$conf" ] || return 0
@@ -350,7 +349,6 @@ migrate_picom_conf() {
 			log "picom.conf padrão antigo substituído: $conf"
 		;;
 	esac
-	migrate_picom_lock "$conf"
 }
 
 # Regras do bloqueio de tela do picom.conf padrão (as que têm "unredir"):
@@ -360,16 +358,20 @@ migrate_picom_conf() {
 migrate_picom_lock() {
 	local conf=$1 mark=$config_home/big-wm/migracao-picom-bloqueio bak rules
 	local old="  { match = \"class_g = 'xsecurelock' && class_i = 'obscurer'\"; opacity = 0; fade = false; shadow = false; },"
-	[ -f "$conf" ] && [ ! -e "$mark" ] || return 0
+	[ -w "$conf" ] && [ ! -e "$mark" ] || return 0
 	mkdir -p "${mark%/*}" || return 0
 	rules=$(grep '^  {.*unredir = ' "$datadir/picom.conf") || return 0
-	if grep -qx 'rules = (' "$conf" && ! grep -qF "$rules" "$conf" &&
+	if grep -qx 'rules = (' "$conf" && ! grep -qF 'opacity = 0.004; unredir = false;' "$conf" &&
 		{ grep -qxF "$old" "$conf" || [ ! -e "$config_home/big-wm/migracao-picom-obscurer" ]; }; then
 		bak=$conf.bak-$(date +%Y%m%d-%H%M%S)
-		cp -p "$conf" "$bak" &&
-			old=$old rules=$rules awk '$0 == ENVIRON["old"] { next } { print }
-				$0 == "rules = (" { print ENVIRON["rules"] }' "$bak" >"$conf" &&
-			log "picom.conf: regras do bloqueio de tela: $conf"
+		cp -p "$conf" "$bak" || return 0
+		if ! old=$old rules=$rules awk '$0 == ENVIRON["old"] { next } { print }
+			$0 == "rules = (" { print ENVIRON["rules"] }' "$bak" >"$conf"; then
+			cat "$bak" >"$conf"
+			log "picom.conf: regras do bloqueio de tela não gravadas (cópia em $bak)"
+			return 0
+		fi
+		log "picom.conf: regras do bloqueio de tela: $conf"
 	fi
 	: >"$mark"
 }
@@ -1520,6 +1522,7 @@ setup_x11() {
 	# picom só lê um arquivo por vez; o padrão do sistema pertence ao pacote picom.
 	migrate_picom_conf "$config_home/picom/picom.conf"
 	install_default "$datadir/picom.conf" "$config_home/picom/picom.conf"
+	migrate_picom_lock "$config_home/picom/picom.conf"
 }
 
 # State.plist de versões anteriores, sem alteração do usuário: dá lugar ao

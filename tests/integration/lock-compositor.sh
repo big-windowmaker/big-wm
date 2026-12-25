@@ -114,6 +114,7 @@ for i in $(seq "$cycles"); do
 	if [ "$mode" = video ]; then
 		python3 "$here/lock-frames.py" fullscreen &
 		video=$!
+		pids+=("$video")
 		sleep 1
 	fi
 	python3 "$here/lock-frames.py" capture "$c" "$W" "$H" &
@@ -176,14 +177,15 @@ for i in $(seq "$cycles"); do
 		esac
 	fi
 	# Ao bloquear por cima do vídeo o picom volta a compor: nessa passagem o
-	# obscurer aparece e a janela de sobreposição some por poucos quadros.
+	# obscurer aparece e a janela de sobreposição some por poucos quadros. Com
+	# a tela só apagada, nenhum dos dois.
 	if [ "$mode" = blank ] || [ "$mode" = video ]; then
 		hidden=$(grep -c 'Someone unmapped the composite overlay window' "$c.log")
 		echo "ciclo $i: janela de sobreposição escondida $hidden vez(es)"
-		case "$r " in
-		*" obscurer="[0-5]" "*) ((hidden <= 20)) || bad=$((bad + 1)) ;;
-		*) bad=$((bad + 1)) ;;
-		esac
+		seen=${r#*obscurer=}
+		most=0
+		[ "$mode" = video ] && most=20
+		((hidden <= most && ${seen%% *} <= most / 4)) || bad=$((bad + 1))
 	fi
 	rm -f "$c"/*.ppm
 done
