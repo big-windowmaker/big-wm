@@ -4522,6 +4522,14 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		"$xr/outro" &
 		xr_o=$!
 		count() { [ -e "$xr/$1.log" ] && wc -l <"$xr/$1.log" || echo 0; }
+		# O picom chega a $1 SIGUSR1 (em até 10 s, com a máquina ocupada) e
+		# não passa disso: um a mais sairia 1 s depois (RESET_DELAY).
+		counted() {
+			local _
+			for _ in $(seq 100); do [ "$(count picom)" -ge "$1" ] && break; sleep 0.1; done
+			sleep 1.5
+			[ "$(count picom)" = "$1" ]
+		}
 		# sem compositor na tela, cada um espera até 5 s antes de vigiar
 		"$xr_bin" --picom-pid "$xr_p" 2>>"$xr/repaint.log" &
 		xr_r1=$!
@@ -4535,12 +4543,10 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		python3 -I tests/x11-root-configure.py 1360 768
 		sleep 0.3
 		python3 -I tests/x11-root-configure.py 1920 1080 # o xrandr muda em seguida
-		sleep 2
-		[ "$(count picom)" = 1 ] || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
+		counted 1 || fail "x11-repaint: $(count picom) SIGUSR1 (esperado 1) depois de mudar de tamanho"
 		[ "$(count outro)" = 0 ] || fail "x11-repaint: SIGUSR1 a um processo que não é o picom"
 		python3 -I tests/x11-root-configure.py 1280 800
-		sleep 2
-		[ "$(count picom)" = 2 ] || fail "x11-repaint: sem SIGUSR1 na segunda mudança de tamanho"
+		counted 2 || fail "x11-repaint: $(count picom) SIGUSR1 (esperados 2) depois da segunda mudança de tamanho"
 		# trocar a saída primária (o tamanho fica) também põe o picom no
 		# laço: o gatilho é o RRScreenChangeNotify. Antes, o tamanho que o
 		# helper guarda volta ao real (800x600): o servidor manda um
@@ -4548,12 +4554,11 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		# diferente ele sozinho daria o SIGUSR1, mesmo sem o RandR.
 		if command -v xrandr >/dev/null; then
 			python3 -I tests/x11-root-configure.py 800 600
-			sleep 2
+			counted 3 || fail "x11-repaint: $(count picom) SIGUSR1 (esperados 3) de volta ao tamanho real"
 			xr_base=$(count picom)
 			xr_out=$(xrandr | awk '$2 == "connected" { print $1; exit }')
 			xrandr --output "$xr_out" --primary
-			sleep 2
-			[ "$(count picom)" = $((xr_base + 1)) ] ||
+			counted $((xr_base + 1)) ||
 				fail "x11-repaint: $(($(count picom) - xr_base)) SIGUSR1 (esperado 1) depois de trocar a saída primária"
 		fi
 		# Tela bloqueada (xsecurelock): o SIGUSR1 espera o desbloqueio. Ao
@@ -4570,9 +4575,7 @@ if [ -n "$xvfb" ] && [ -x "$xr_bin" ]; then
 		[ "$(count picom)" = "$xr_base" ] || fail "x11-repaint: SIGUSR1 com a tela bloqueada"
 		kill "$xr_l" 2>/dev/null
 		wait "$xr_l" 2>/dev/null
-		for _ in $(seq 50); do [ "$(count picom)" = $((xr_base + 1)) ] && break; sleep 0.1; done
-		sleep 1.5 # e nenhum segundo SIGUSR1 pelo mesmo desbloqueio
-		[ "$(count picom)" = $((xr_base + 1)) ] ||
+		counted $((xr_base + 1)) ||
 			fail "x11-repaint: $(($(count picom) - xr_base)) SIGUSR1 (esperado 1) depois do desbloqueio"
 		kill "$xr_p" "$xr_o" 2>/dev/null
 		wait "$xr_p" "$xr_o" 2>/dev/null
