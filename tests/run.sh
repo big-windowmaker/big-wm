@@ -3319,6 +3319,13 @@ assert t.dock_layout(argv[2])[2] == 1, t.dock_layout(argv[2])
 mkdir -p "$tray/cfg/wlmaker" && cp "$tray/big-wm-tray.plist" "$tray/cfg/wlmaker/"
 [ "$(XDG_CONFIG_HOME="$tray/cfg" traypy 'print(t.read_prefs()["small"])')" = True ] ||
 	fail "big-wm-tray: Ícones pequenos das Configurações... do wlmaker"
+if python3 -I -c 'from gi.repository import GLib' 2>/dev/null; then
+	mkdir -p "$tray/cfg/big-wm"
+	starts() { XDG_CONFIG_HOME="$tray/cfg" traypy 'print(t.starts_with_session())'; }
+	[ "$(starts)" = True ] || fail "big-wm-tray: sem escolha gravada, inicia com a sessão"
+	printf '[big-wm-tray]\nAutostart=false\n' >"$tray/cfg/big-wm/dockapps.ini"
+	[ "$(starts)" = False ] || fail "big-wm-tray: \"Iniciar com a sessão\" desligado na Central de DockApps"
+fi
 # Ícones da bandeja: um símbolo rasterizado (preto sobre transparente) é
 # recolorido pela máscara alfa na cor do modo; um ícone colorido ou cheio
 # fica como veio (no automático); o estilo vem das preferências. Precisa do

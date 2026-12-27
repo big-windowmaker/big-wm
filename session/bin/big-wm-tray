@@ -11,7 +11,8 @@
 #                          idem, pelo autostart da sessão: não inicia se o
 #                          usuário a tirou do Dock (lista Removed do
 #                          ~/.config/wlmaker/Dockapps.plist, como os
-#                          dockapps no big-wm-dockapps)
+#                          dockapps no big-wm-dockapps) ou desligou
+#                          "Iniciar com a sessão" na Central de DockApps
 #   big-wm-tray --state    mostra o estado da bandeja em execução (testes)
 #
 # É um dockapp do wlmaker, como os outros: a superfície layer-shell com o
@@ -254,6 +255,18 @@ def removed(path=None):
     """Se o usuário tirou a bandeja do Dock (arrastou para fora): o wlmaker a
     põe em "Removed" do Dockapps.plist."""
     return DOCKAPP_NAME in plist_names(read_plist(path or dockapps_path()), "Removed")
+
+
+def starts_with_session(path=None):
+    """O "Iniciar com a sessão" da Central de DockApps, no dockapps.ini do
+    usuário; sem escolha gravada, sim."""
+    from gi.repository import GLib
+    choices = GLib.KeyFile()
+    try:
+        choices.load_from_file(path or os.path.join(config_home(), "big-wm", "dockapps.ini"), GLib.KeyFileFlags.NONE)
+        return choices.get_boolean(DOCKAPP_NAME, "Autostart")
+    except GLib.Error:
+        return True
 
 
 def mode_path():
@@ -1911,6 +1924,8 @@ def main():
         print("uso: big-wm-tray [--autostart | --state]", file=sys.stderr)
         return 2
     load_gi()
+    if sys.argv[1:] and not starts_with_session():
+        return 0
     if not Gtk.init_check(sys.argv)[0] or not GtkLayerShell.is_supported():
         print("big-wm-tray: precisa de um compositor Wayland com layer-shell", file=sys.stderr)
         return 1
