@@ -591,7 +591,7 @@ migrate_narrator_menu() {
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
-# Terminal do Thunar ("Abrir terminal aqui") e do exo-open: sem o
+# Terminal do gerenciador de arquivos ("Abrir terminal aqui") e do exo-open: sem o
 # xfce4-settings (xfce4-mime-helper), o exo só lê o TerminalEmulator do
 # ~/.config/xfce4/helpers.rc e, sem ele, procura o xfce4-terminal, que o Big
 # WindowMaker não tem ("Could not find fallback TerminalEmulator
@@ -602,7 +602,7 @@ setup_terminal_helper() {
 	command -v big-wm-terminal >/dev/null || return 0
 	grep -q '^TerminalEmulator=' "$rc" 2>/dev/null && return 0
 	mkdir -p "${rc%/*}" && echo "TerminalEmulator=big-wm-terminal" >>"$rc" &&
-		log "Thunar: terminal preferido pelo big-wm-terminal ($rc)"
+		log "arquivos: terminal preferido pelo big-wm-terminal ($rc)"
 }
 
 # Caminho -> URI file:// como o GTK (g_filename_to_uri) grava os favoritos:
@@ -620,7 +620,7 @@ file_uri() {
 }
 
 # Pastas do usuário (Documentos, Downloads, Imagens, Modelos, Músicas, Público,
-# Vídeos) nos Locais do Thunar e dos diálogos de arquivo do GTK: sem
+# Vídeos) nos Locais do gerenciador de arquivos e dos diálogos de arquivo do GTK: sem
 # favoritos (~/.config/gtk-3.0/bookmarks) só aparecem Computador, Pasta
 # pessoal, Área de trabalho, Recentes e Lixeira. Acrescenta as que faltam,
 # uma vez por conta: um favorito apagado depois pelo usuário não volta. Sem
@@ -654,7 +654,7 @@ setup_gtk_bookmarks() {
 		# Arquivo sem quebra de linha no fim: não colar no último favorito.
 		[ -s "$file" ] && [ -n "$(tail -c1 "$file")" ] && echo >>"$file"
 		printf '%s' "$add" >>"$file" || return 0
-		log "Thunar: pastas do usuário nos Locais ($file)"
+		log "arquivos: pastas do usuário nos Locais ($file)"
 	fi
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
@@ -1328,6 +1328,40 @@ migrate_icons_x11() {
 	log "ícones do tema Window Maker nos atributos: $attrs"
 }
 
+# O Big WM FileViewer no lugar do Thunar, que saiu da edição: o lançador do
+# Clip e do Dock, os atributos da janela e o item do Dock com Abas passam a
+# reconhecer o programa novo. Um ícone escolhido pelo usuário fica; o do
+# pacote do Thunar, que não existe mais, e a pasta padrão viram o do programa.
+#   migrate_file_manager ARQUIVO...
+migrate_file_manager() {
+	local file icon class='"big-wm-fileviewer.Big-wm-fileviewer"'
+	command -v big-wm-fileviewer >/dev/null || return 0
+	for file; do
+		{ [ -w "$file" ] && grep -qi 'thunar' "$file"; } || continue
+		icon=big-wm-fileviewer.png
+		[ "${file##*/}" = State.plist ] && icon=big-wm-fileviewer-56x56.png
+		cp -p -- "$file" "$file.tmp" || continue
+		# Atributos já gravados para o programa novo valem mais que os do Thunar.
+		grep -q "^[[:space:]]*$class = {" "$file" ||
+			sed -i "s/^\\([[:space:]]*\\)\"\\?thunar\\.Thunar\"\\? = {/\\1$class = {/" "$file.tmp"
+		if ! { sed -i \
+			-e "s/^\\([[:space:]]*Name = \\)\"\\?thunar\\.Thunar\"\\?;/\\1$class;/" \
+			-e 's/^\([[:space:]]*AppID = \)"\?thunar"\?;/\1"big-wm-fileviewer";/' \
+			-e 's#^\([[:space:]]*\(Command\|DropCommand\|CommandLine\) = "\?\)\(/usr/bin/\)\?[Tt]hunar\( [^"]*\)\?\("\?;\)#\1big-wm-fileviewer\4\5#' \
+			-e 's#^\([[:space:]]*\(Command\|CommandLine\) = \)big-wm-fileviewer;#\1"big-wm-fileviewer";#' \
+			-e "s#\"[^\"]*/org\\.xfce\\.thunar\\.\\(png\\|svg\\)\"#\"$icon\"#" \
+			-e 's/^Target=thunar\.desktop$/Target=big-wm-fileviewer.desktop/' "$file.tmp" &&
+			sed -z -i \
+				-e "s#\\($class = {[^{}]*Icon = \\)\"\\?big-wm-folder\\.png\"\\?;#\\1\"$icon\";#" \
+				-e "s#\\(AppID = \"big-wm-fileviewer\";[^{}]*Icon = \\)\"\\?big-wm-folder-56x56\\.png\"\\?;#\\1\"$icon\";#g" \
+				"$file.tmp"; } || cmp -s "$file" "$file.tmp"; then
+			rm -f "$file.tmp"
+		else
+			mv "$file.tmp" "$file" && log "Big WM FileViewer no lugar do Thunar: $file"
+		fi
+	done
+}
+
 # O Firefox agrupa as janelas sob um líder "firefox.Firefox" (a janela do
 # navegador é "Navigator.firefox"): é por ele que o Window Maker escolhe o
 # ícone do aplicativo e reconhece o lançador do Clip. O ícone escolhido para
@@ -1497,6 +1531,7 @@ setup_x11() {
 	migrate_icon_margin "$defaults/WindowMaker"
 	migrate_smooth_background "$defaults/WindowMaker"
 	migrate_firefox_x11 "$defaults"
+	migrate_file_manager "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_ashyterm_x11 "$defaults/WMWindowAttributes"
 	migrate_session_attrs_x11 "$defaults/WMWindowAttributes"
 	migrate_noappicon_x11 "$defaults/WMWindowAttributes" big-wm-tabbed-dock.Big-wm-tabbed-dock \
@@ -1971,6 +2006,7 @@ setup_wayland() {
 	migrate_browser_wayland "$dst/State.plist"
 	migrate_wayland_icons "$dst/State.plist"
 	migrate_wayland_dock_keys "$dst/State.plist"
+	migrate_file_manager "$dst/State.plist" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_app_launchers "$dst/State.plist" wlmaker wayland
 
 	# O layout de teclado vem do sistema (localectl ou console), como na sessão X11.

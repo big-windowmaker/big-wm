@@ -7,7 +7,7 @@ Nada disso vale fora delas; Plasma, GNOME e XFCE continuam com os temas deles.
 | Aplicativos | Tema | Pacote | Onde é ligado |
 |---|---|---|---|
 | Qt 5 e Qt 6 | QTStep OpenStep (Kvantum); QTStepOpenStepDark no modo escuro | `qtstep-kvantum` | `QT_STYLE_OVERRIDE=kvantum` em `big-wm-env.sh`; o tema vai para `~/.config/Kvantum/kvantum.kvconfig` (`big-wm-firstrun`, `big-wm-theme`) |
-| GTK 2, 3 e 4 (Thunar, Firefox...) | OneStepBack; OneStepBack-Dark no modo escuro | `onestepback-gtk-theme` | Wayland: `GTK_THEME=BigWindowMaker`, um link em `~/.local/share/themes` para o tema do modo ([tema-claro-escuro.md](tema-claro-escuro.md)), exportado ao D-Bus por `big-wm-session-ctl`; X11: XSETTINGS (`xsettingsd`) |
+| GTK 2, 3 e 4 (FileViewer, Firefox...) | OneStepBack; OneStepBack-Dark no modo escuro | `onestepback-gtk-theme` | Wayland: `GTK_THEME=BigWindowMaker`, um link em `~/.local/share/themes` para o tema do modo ([tema-claro-escuro.md](tema-claro-escuro.md)), exportado ao D-Bus por `big-wm-session-ctl`; X11: XSETTINGS (`xsettingsd`) |
 | Firefox | Netscape 4 (RetroThemesFirefox), só com o tema padrão do Firefox | `retrothemes-firefox` | `chrome/` copiado para o perfil por `big-wm-firstrun`; outro tema do `about:addons` vale sozinho |
 | AshyTerm (terminal padrão) | fundo translúcido (transparência 22) | `ashyterm` | `~/.config/ashyterm/settings.json` criado por `big-wm-firstrun` |
 | Dock, Clip e ícones | ícones do Window Maker em SVG (BigWindowMaker) | `big-wm-themes` | PNG gerados no build, nos atributos do Window Maker e no `State.plist` do wlmaker; o tema XDG é opcional |
@@ -59,8 +59,7 @@ Com a sessão aberta:
   `BigWindowMaker`, um link para o tema do modo que o `big-wm-theme` troca:
   tudo o que abre depois (menu, Dock, D-Bus, atalhos) sai no modo novo e o
   libadwaita aberto muda na hora; uma janela GTK 3 já aberta só muda depois
-  de fechada (o gtk-nocsd fixa o tema dela; o Thunar fica aberto em segundo
-  plano: `thunar -q`).
+  de fechada (o gtk-nocsd fixa o tema dela).
 - Qt: cada aplicativo lê o tema do Kvantum ao abrir.
 - wlmaker: a decoração das janelas, os menus, o Clip, o Dock e os
   ladrilhos dos dockapps mudam na hora (wlmaker 20+; antes, no próximo
@@ -300,8 +299,8 @@ imita o NeXTSTEP com três cinzas e uma cor. Para usar outro tema GTK nas
 sessões Big WindowMaker, defina `GTK_THEME` em `~/.config/environment.d/` ou
 `BIGWM_GTK_THEME=0`. Os aplicativos libadwaita ignoram temas GTK em boa parte.
 
-Um aplicativo GTK que já estava aberto antes do login (por exemplo o Thunar
-ativado pelo D-Bus) só muda depois de fechado: `thunar -q`.
+Um aplicativo GTK que já estava aberto antes do login (por exemplo um ativado
+pelo D-Bus) só muda depois de fechado.
 
 ## Todos os aplicativos, em todas as versões
 
@@ -538,8 +537,8 @@ Para recebê-lo de novo, apague também o `.big-wm-firefox`.
 
 Clip, Dock e os atalhos deles usam os ícones clássicos do Window Maker
 redesenhados em SVG (`themes/icons`, detalhes e origem no
-`themes/icons/README.md`): o clipe no Clip, o "N" do Netscape no Firefox, a
-pasta no Thunar, o monitor no terminal e os ladrilhos no botão Aplicativos.
+`themes/icons/README.md`): o clipe no Clip, o "N" do Netscape no Firefox, o
+arquivo de gavetas no Big WM FileViewer, o monitor no terminal e os ladrilhos no botão Aplicativos.
 O build gera os PNG de cada sessão a partir dos SVG: 64 px em
 `/usr/share/WindowMaker/Icons/big-wm-*.png` (X11, `WMWindowAttributes`) e
 56 px em `/usr/share/wlmaker/icons/big-wm-*-56x56.png` (Wayland,

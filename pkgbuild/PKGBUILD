@@ -14,7 +14,7 @@ pkgname=('big-wm-session' 'big-wm-wayland' 'big-wm-themes' 'big-wm-locate-pointe
 	'big-wm-notifications' 'big-wm-zoom' 'big-wm-lockscreen' 'big-wm-name'
 	'grub-theme-big-wm' 'plymouth-theme-big-wm' 'big-wm-welcome')
 epoch=1
-pkgver=1.4.2
+pkgver=1.5.0
 pkgrel=1
 # locate-pointer, zoom, lockscreen, session (big-wm-mic-tray) e wayland
 # (big-wm-kwin-screenshot) têm binários (x86_64); os demais, arch=any.
@@ -72,7 +72,7 @@ check() {
 package_big-wm-session() {
 	pkgdesc="Big WindowMaker: sessão X11 do Window Maker integrada ao BigLinux"
 	# x86_64 (o padrão): o big-wm-mic-tray é um binário (C, GIO).
-	# Aplicativos padrão das sessões (pastas no Thunar): o administrador pode
+	# Aplicativos padrão das sessões (pastas no Big WM FileViewer): o administrador pode
 	# editar, e o pacman não sobrescreve a edição.
 	backup=('etc/xdg/windowmaker-mimeapps.list' 'etc/xdg/wlmaker-mimeapps.list'
 	        'etc/xdg/windowmaker-xdg-terminals.list' 'etc/xdg/wlmaker-xdg-terminals.list')
@@ -203,11 +203,11 @@ package_big-wm-session() {
 		'biglinux-driver-manager: Configurações > Gerenciamento de Hardware'
 		'big-video-player: reprodutor de vídeo padrão das sessões'
 		'bigcam: webcam'
-		'thunar: gerenciador de arquivos do Clip'
+		'big-wm-fileviewer: gerenciador de arquivos do Clip'
 		'kvantum-qt5: QTStep também nos aplicativos Qt 5'
 		'firefox: navegador padrão (tema Netscape 4)'
 		'indicator-sound-switcher: trocar a saída e a entrada de som pela bandeja'
-		'ashyterm: terminal padrão (Ctrl+Alt+T, Abrir terminal aqui no Thunar)'
+		'ashyterm: terminal padrão (Ctrl+Alt+T, Abrir terminal aqui nas pastas)'
 		'network-manager-applet: rede na bandeja'
 		'bigsound: filtro de ruído do microfone na bandeja (big-wm-mic-tray)'
 		'wireplumber: teclas de volume e Silenciar microfone pela bandeja (wpctl)'

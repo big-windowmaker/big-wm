@@ -126,9 +126,9 @@
             Position = "0,1";
           },
           {
-            Name = thunar.Thunar;
-            Command = thunar;
-            DropCommand = "thunar %d";
+            Name = "big-wm-fileviewer.Big-wm-fileviewer";
+            Command = "big-wm-fileviewer";
+            DropCommand = "big-wm-fileviewer %d";
             AutoLaunch = NO;
             Forced = NO;
             BuggyApplication = NO;

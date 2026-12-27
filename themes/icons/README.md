@@ -9,7 +9,8 @@ X11 (Window Maker) e Wayland (wlmaker).
 |---|---|---|
 | `clip.svg` | `clip.tiff` (com o arame de `fornecidos/clipe.svg`) | Clip (X11 `Logo.WMClip`, Wayland `Clip.Icon`) |
 | `netscape.svg` | — (`fornecidos/Netscape_icon_2007.svg`) | Firefox no Clip (`Navigator.firefox`, lançador Wayland) |
-| `folder.svg`, `folder-home.svg` | — (pasta no estilo NeXTSTEP/GNUstep) | Thunar no Clip, pastas do tema |
+| `folder.svg`, `folder-home.svg` | — (pasta no estilo NeXTSTEP/GNUstep) | pastas do tema |
+| `fileviewer.svg` | — (ícone do [Big WM FileViewer](https://github.com/big-windowmaker/big-wm-fileviewer)) | gerenciador de arquivos no Clip |
 | `terminal.svg` | `Terminal.tiff` (com o prompt na tela) | terminal do Dock Wayland, `XTerm` |
 | `apps.svg` | — (ladrilhos do Window Maker em miniatura) | botão Aplicativos do Dock Wayland |
 | `tabbed-dock.svg` | — (prateleira com abas do OPENSTEP 4.0 beta) | Big Tabbed Dock |
@@ -27,7 +28,7 @@ O `make install-themes` instala cada SVG uma vez e gera o resto:
 
 - tema XDG **BigWindowMaker** em `/usr/share/icons/BigWindowMaker`: os
   desenhos em `scalable/apps/big-wm-*.svg` e os nomes padrão
-  (`utilities-terminal`, `org.xfce.thunar`, `folder`, `firefox`...) como
+  (`utilities-terminal`, `system-file-manager`, `folder`, `firefox`...) como
   links, conforme o arquivo `nomes`. O que não está lá vem dos temas
   herdados (`Inherits` do `index.theme`: bigicons-papient, breeze,
   Adwaita, hicolor);
@@ -42,7 +43,7 @@ Nenhum PNG fica no repositório: tudo sai do `rsvg-convert`.
 
 O tema não é ligado sozinho: Dock e Clip já usam os PNG acima, e os
 aplicativos continuam com o tema de ícones do sistema. Para usar os ícones
-do Window Maker também nos aplicativos GTK (Thunar, menus, diálogos):
+do Window Maker também nos aplicativos GTK (gerenciador de arquivos, menus, diálogos):
 
     gsettings set org.gnome.desktop.interface icon-theme BigWindowMaker
 

@@ -132,7 +132,7 @@ if make -s install DESTDIR="$destdir" >/dev/null; then
 	for d in $(sed -n 's/^Directories=//p' "$theme/index.theme" | tr ',' ' '); do
 		[ -d "$theme/$d" ] || fail "tema de ícones: falta o diretório $d do index.theme"
 	done
-	for name in places/folder apps/utilities-terminal apps/org.xfce.thunar apps/firefox apps/web-browser; do
+	for name in places/folder apps/utilities-terminal apps/big-wm-fileviewer apps/firefox apps/web-browser; do
 		[ -e "$theme/scalable/$name.svg" ] || fail "tema de ícones: falta $name"
 	done
 	for svg in themes/icons/svg/*.svg; do
@@ -827,10 +827,10 @@ EOF
 	done
 	# Ícones: conta nova já vem com o tema Window Maker em SVG.
 	attrs=$home/GNUstep/Defaults/WMWindowAttributes
-	grep -q '"big-wm-netscape.png"' "$attrs" && grep -q '"big-wm-folder.png"' "$attrs" ||
-		fail "firstrun: atributos novos sem os ícones do Netscape e da pasta"
+	grep -q '"big-wm-netscape.png"' "$attrs" && grep -q '"big-wm-fileviewer.png"' "$attrs" ||
+		fail "firstrun: atributos novos sem os ícones do Netscape e do FileViewer"
 	# Atributos de uma versão anterior, como o Window Maker os grava: o
-	# Firefox e o "*" ainda com os padrões antigos mudam; o Thunar com um
+	# Firefox e o "*" ainda com os padrões antigos mudam; o Gimp com um
 	# ícone escolhido pelo usuário e o Firefox de outra classe ficam.
 	cat >"$attrs" <<'EOF'
 {
@@ -841,7 +841,7 @@ EOF
   Navigator.firefox = {
     Icon = "/usr/share/icons/hicolor/64x64/apps/firefox.png";
   };
-  thunar.Thunar = {
+  gimp.Gimp = {
     Icon = "/home/usuario/minha-pasta.png";
   };
   "Navigator.Firefox-esr" = {
@@ -857,7 +857,7 @@ EOF
 	python3 -I tests/plistcheck.py --wings "$attrs" || fail "atributos migrados inválidos"
 	flat=$(tr -s ' \n' ' ' <"$attrs")
 	grep -qF 'Navigator.firefox = { Icon = "big-wm-netscape.png"; AlwaysUserIcon = YES; };' <<<"$flat" &&
-		grep -qF 'thunar.Thunar = { Icon = "/home/usuario/minha-pasta.png"; };' <<<"$flat" &&
+		grep -qF 'gimp.Gimp = { Icon = "/home/usuario/minha-pasta.png"; };' <<<"$flat" &&
 		grep -qF '"Navigator.Firefox-esr" = { Icon = "/usr/share/icons/hicolor/64x64/apps/firefox.png"; NoTitlebar = YES; };' <<<"$flat" &&
 		grep -qF '"*" = { Icon = "big-wm-defaultapp.png"; };' <<<"$flat" ||
 		fail "firstrun não migrou os ícones X11 corretamente: $flat"
@@ -867,6 +867,58 @@ EOF
 	# "Navigator.firefox" de versões anteriores passa a "firefox.Firefox".
 	grep -qF 'firefox.Firefox = { Icon = "big-wm-netscape.png"; AlwaysUserIcon = YES; };' \
 		<<<"$(tr -s ' \n' ' ' <"$attrs")" || fail "firstrun: firefox.Firefox sem o ícone escolhido para Navigator.firefox"
+	# O FileViewer no lugar do Thunar: só com ele instalado, e uma vez.
+	x11_state=$home/GNUstep/Defaults/WMState wl_state=$home/.config/wlmaker/State.plist
+	tabs=$home/.config/big-tabbed-dock/dock.conf fv=$home/fileviewer-bin
+	old_files() {
+		sed -e 's/Name = "big-wm-fileviewer.Big-wm-fileviewer";/Name = thunar.Thunar;/' \
+			-e 's/Command = "big-wm-fileviewer";/Command = thunar;/' \
+			-e 's/"big-wm-fileviewer %d"/"thunar %d"/' data/GNUstep/Defaults/WMState >"$x11_state"
+		sed -e 's/  "big-wm-fileviewer.Big-wm-fileviewer" = {/  thunar.Thunar = {/' \
+			-e 's/big-wm-fileviewer.png/big-wm-folder.png/' data/GNUstep/Defaults/WMWindowAttributes >"$attrs"
+		sed -e 's/AppID = "big-wm-fileviewer"/AppID = "thunar"/' \
+			-e 's/big-wm-fileviewer-56x56/big-wm-folder-56x56/' data/wlmaker/State.plist >"$wl_state"
+		mkdir -p "$fv" "${tabs%/*}" "${wl_state%/*}"
+		printf '[Item geral 1]\nType=app\nTarget=thunar.desktop\n[Item geral 2]\nType=app\nTarget=thunar.desktop.bak\n' >"$tabs"
+	}
+	cp "$attrs" "$home/attrs.orig"
+	mkdir -p "${wl_state%/*}"
+	old_files
+	if ! command -v big-wm-fileviewer >/dev/null; then
+		run_firstrun pt_BR.UTF-8 x11
+		grep -q 'Name = thunar\.Thunar;' "$x11_state" || fail "firstrun: tirou o Thunar do Clip sem o FileViewer instalado"
+	fi
+	printf '#!/bin/sh\n' >"$fv/big-wm-fileviewer" && chmod +x "$fv/big-wm-fileviewer"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	for f in "$x11_state" "$attrs" "$wl_state"; do
+		! grep -qi thunar "$f" && grep -q 'big-wm-fileviewer' "$f" || fail "firstrun: o Thunar continua em $f: $(grep -i thunar "$f")"
+	done
+	python3 -I tests/plistcheck.py --wings "$x11_state" && python3 -I tests/plistcheck.py --wings "$attrs" &&
+		python3 -I tests/plistcheck.py "$wl_state" || fail "firstrun: troca do Thunar gravou um arquivo inválido"
+	grep -qF '"big-wm-fileviewer.Big-wm-fileviewer" = { Icon = "big-wm-fileviewer.png";' <<<"$(tr -s ' \n' ' ' <"$attrs")" &&
+		grep -qF 'AppID = "big-wm-fileviewer"; Cell = "0,3"; CommandLine = "/usr/bin/big-wm-open files"; Icon = "big-wm-fileviewer-56x56.png";' \
+			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
+		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
+		fail "firstrun: FileViewer sem o ícone ou fora do Dock com Abas"
+	# Um ícone escolhido e um lançador arrastado pelo usuário, com o ícone do
+	# pacote que saiu.
+	cat >"$attrs" <<'EOF'
+{
+  "thunar.Thunar" = {
+    Icon = "/home/usuario/minha-pasta.png";
+  };
+}
+EOF
+	printf '{\n  Clip = {\n    Launchers = (\n      {\n        AppID = "thunar";\n        CommandLine = "/usr/bin/thunar /dados";\n        Icon = "/usr/share/icons/hicolor/128x128/apps/org.xfce.thunar.png";\n      }\n    );\n  };\n}\n' >"$wl_state"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	grep -qF '"big-wm-fileviewer.Big-wm-fileviewer" = { Icon = "/home/usuario/minha-pasta.png";' <<<"$(tr -s ' \n' ' ' <"$attrs")" ||
+		fail "firstrun: perdeu o ícone escolhido para o Thunar: $(cat "$attrs")"
+	grep -qF 'AppID = "big-wm-fileviewer"; CommandLine = "big-wm-fileviewer /dados"; Icon = "big-wm-fileviewer-56x56.png";' \
+		<<<"$(tr -s ' \n' ' ' <"$wl_state")" || fail "firstrun: lançador do Thunar posto pelo usuário não migrou: $(cat "$wl_state")"
+	rm -rf "${fv:?}" "${tabs%/*}" "$wl_state"
+	mv "$home/attrs.orig" "$attrs"
 	sed 's/Name = firefox\.Firefox;/Name = Navigator.firefox;/' data/GNUstep/Defaults/WMState >"$home/GNUstep/Defaults/WMState"
 	run_firstrun pt_BR.UTF-8 x11
 	grep -q 'Name = firefox\.Firefox;' "$home/GNUstep/Defaults/WMState" &&
@@ -1021,7 +1073,7 @@ EOF
 	# terminal-56x56.png e deve ficar como está.
 	wlstate=$home/.config/wlmaker/State.plist
 	sed -e 's/"big-wm-netscape-56x56.png"/"big-wm-browser-56x56.png"/' \
-		-e 's/"big-wm-folder-56x56.png"/"big-wm-files-56x56.png"/' \
+		-e 's/"big-wm-fileviewer-56x56.png"/"big-wm-files-56x56.png"/' \
 		-e 's/"big-wm-terminal-56x56.png"/"terminal-56x56.png"/' \
 		-e '/^    Icon = "big-wm-clip-56x56.png";/d' \
 		-e 's#^    Launchers = ($#&\n      {\n        CommandLine = "/usr/bin/xterm";\n        Icon = "terminal-56x56.png";\n      },#' \
@@ -1175,7 +1227,7 @@ else
 fi
 rm -rf "$home"
 
-# 6b. Pastas do usuário nos Locais do Thunar (favoritos do GTK).
+# 6b. Pastas do usuário nos Locais (favoritos do GTK).
 if command -v xdg-user-dir >/dev/null; then
 	home=$(mktemp -d)
 	bm=$home/.config/gtk-3.0/bookmarks
@@ -1217,7 +1269,7 @@ EOF
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	printf '%s\n' sftp://servidor/ "file://$home/Comum+Pasta" >"$home/esperado"
 	cmp -s "$bm" "$home/esperado" || { diff "$home/esperado" "$bm"; fail "firstrun: favoritos antigos ou pasta repetida"; }
-	pass "big-wm-firstrun: pastas do usuário nos Locais do Thunar"
+	pass "big-wm-firstrun: pastas do usuário nos Locais"
 	rm -rf "$home"
 fi
 
@@ -3224,7 +3276,7 @@ sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' | grep 
 	grep -qF 'Dockapps=(wlmeyes,wmcliphist,"wmake-zones-wl","big-wm-tabbed-dock-dockapp",' ||
 	fail "State.plist: ordem dos dockapps do Clip"
 [ "$(sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | sed -n 's/^ *\(AppID\|Cell\) = "\(.*\)";$/\2/p' | paste -sd' ')" = \
-	"firefox 0,2 thunar 0,3 org.communitybig.ashyterm 0,4 rofi 0,5" ] ||
+	"firefox 0,2 big-wm-fileviewer 0,3 org.communitybig.ashyterm 0,4 rofi 0,5" ] ||
 	fail "State.plist: lançadores do Clip (navegador, arquivos, terminal, aplicativos) nas células 0,2 a 0,5"
 grep -q 'Name = "wmake-zones.DockApp";' data/GNUstep/Defaults/WMState ||
 	fail "WMState: o ladrilho do wmake-zones no Dock do X11"
@@ -3269,7 +3321,7 @@ grep -q 'wmeyes' "$dk/d/WMState" && fail "Dock padrão: o wmeyes tirado pelo usu
 # Conta antiga com o wmcliphist no Clip: o Dock não ganha outro.
 rm -f "$dk"/cfg/big-wm/dock-*
 cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
-sed -i 's|            Name = thunar.Thunar;|            Name = wmcliphist.Wmcliphist;|' "$dk/d/WMState"
+sed -i 's|            Name = "big-wm-fileviewer.Big-wm-fileviewer";|            Name = wmcliphist.Wmcliphist;|' "$dk/d/WMState"
 dock_run
 [ "$(grep -c 'wmcliphist.Wmcliphist' "$dk/d/WMState")" = 1 ] || fail "Dock padrão: wmcliphist duplicado (já estava no Clip)"
 # Tela de 720 linhas: a coluna já vai até a posição 9 (controlador do Dock
@@ -3713,7 +3765,8 @@ pass "layout de teclado (localectl, console, padrão)"
 
 # Gerenciador de arquivos padrão: com o mimeapps.list da BigLinux (pastas
 # no Dolphin) e Kate, VSCodium, Catfish, Dolphin e Nautilus instalados
-# (todos se registram para inode/directory), a sessão abre pastas no Thunar;
+# (todos se registram para inode/directory), a sessão abre pastas no
+# Big WM FileViewer;
 # a escolha do usuário (~/.config/mimeapps.list) vale mais.
 if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; then
 	fm=$(mktemp -d)
@@ -3727,7 +3780,7 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	fmapp org.xfce.Catfish 'GTK;Utility;'
 	fmapp org.kde.dolphin 'Qt;KDE;System;FileTools;FileManager;'
 	fmapp org.gnome.Nautilus 'GNOME;GTK;Utility;Core;FileManager;'
-	fmapp thunar 'System;Core;GTK;FileTools;FileManager;'
+	fmapp big-wm-fileviewer 'System;Core;GTK;FileTools;FileManager;'
 	update-desktop-database -q "$fm/data/applications" 2>/dev/null
 	printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' >"$fm/etc/mimeapps.list"
 	cp data/xdg/windowmaker-mimeapps.list data/xdg/wlmaker-mimeapps.list "$fm/etc/"
@@ -3735,20 +3788,30 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 		XDG_CONFIG_DIRS="$fm/etc" XDG_DATA_DIRS="$fm/data")
 	for desk in WindowMaker wlmaker; do
 		got=$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk gio mime inode/directory 2>/dev/null | head -n1)
-		case $got in *thunar.desktop*) ;; *) fail "pastas ($desk): esperado Thunar, gio diz: $got" ;; esac
+		case $got in *big-wm-fileviewer.desktop*) ;; *) fail "pastas ($desk): esperado FileViewer, gio diz: $got" ;; esac
 		got=$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk xdg-mime query default inode/directory 2>/dev/null)
-		[ "$got" = thunar.desktop ] || fail "pastas ($desk): esperado Thunar, xdg-mime diz: $got"
+		[ "$got" = big-wm-fileviewer.desktop ] || fail "pastas ($desk): esperado FileViewer, xdg-mime diz: $got"
 	done
+	# Quem tinha escolhido o Thunar, que saiu da edição, fica com o padrão da
+	# sessão, e não com outro programa associado a pastas.
+	printf '[Added Associations]\ninode/directory=vscodium.desktop;\n[Default Applications]\ninode/directory=thunar.desktop\n' >"$fm/home/.config/mimeapps.list"
+	for desk in WindowMaker wlmaker; do
+		case $(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk gio mime inode/directory 2>/dev/null | head -n1) in
+		*big-wm-fileviewer.desktop*) ;; *) fail "pastas ($desk): com o Thunar removido, o gio não voltou ao FileViewer" ;; esac
+		[ "$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk xdg-mime query default inode/directory 2>/dev/null)" = big-wm-fileviewer.desktop ] ||
+			fail "pastas ($desk): com o Thunar removido, o xdg-mime não voltou ao FileViewer"
+	done
+	rm "$fm/home/.config/mimeapps.list"
 	# big-wm-open files: o padrão da sessão; um padrão que não é gerenciador
-	# de arquivos (Kate) cai no Thunar; a escolha do usuário (Nautilus) vale.
+	# de arquivos (Kate) cai no FileViewer; a escolha do usuário (Nautilus) vale.
 	printf '#!/bin/sh\necho "gtk-launch $*"\n' >"$fm/bin/gtk-launch"
-	printf '#!/bin/sh\necho "thunar $*"\n' >"$fm/bin/thunar"
-	chmod +x "$fm/bin/gtk-launch" "$fm/bin/thunar"
+	printf '#!/bin/sh\necho "big-wm-fileviewer $*"\n' >"$fm/bin/big-wm-fileviewer"
+	chmod +x "$fm/bin/gtk-launch" "$fm/bin/big-wm-fileviewer"
 	openfiles() { env "${fmenv[@]}" XDG_CURRENT_DESKTOP=WindowMaker PATH="$fm/bin:$PATH" \
 		BIGWM_LIBDIR=session/lib bash session/bin/big-wm-open files 2>/dev/null; }
-	[ "$(openfiles)" = "gtk-launch thunar.desktop $fm/home" ] || fail "big-wm-open files não abriu o Thunar: $(openfiles)"
+	[ "$(openfiles)" = "gtk-launch big-wm-fileviewer.desktop $fm/home" ] || fail "big-wm-open files não abriu o FileViewer: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.kde.kate.desktop;\n' >"$fm/home/.config/mimeapps.list"
-	[ "$(openfiles)" = "thunar $fm/home" ] || fail "big-wm-open files abriu um editor como gerenciador: $(openfiles)"
+	[ "$(openfiles)" = "big-wm-fileviewer $fm/home" ] || fail "big-wm-open files abriu um editor como gerenciador: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	[ "$(openfiles)" = "gtk-launch org.gnome.Nautilus.desktop $fm/home" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
 	# Vídeos: o Big Video Player, com o mimeapps.list da BigLinux (SMPlayer e
@@ -3800,7 +3863,7 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	cmp -s data/xdg/windowmaker-mimeapps.list data/xdg/wlmaker-mimeapps.list ||
 		fail "aplicativos padrão diferentes nas sessões X11 e Wayland"
 	rm -rf "$fm"
-	pass "pastas no Thunar; vídeos no Big Video Player; programas e pacotes baixados no Big Trust Alt (sem ele, no instalador de antes); escolha do usuário respeitada"
+	pass "pastas no Big WM FileViewer; vídeos no Big Video Player; programas e pacotes baixados no Big Trust Alt (sem ele, no instalador de antes); escolha do usuário respeitada"
 else
 	echo "aviso: gio/update-desktop-database ausentes, padrão de pastas não verificado" >&2
 fi

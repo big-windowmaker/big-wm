@@ -15,8 +15,8 @@
     Icon = "big-wm-netscape.png";
     AlwaysUserIcon = YES;
   };
-  thunar.Thunar = {
-    Icon = "big-wm-folder.png";
+  "big-wm-fileviewer.Big-wm-fileviewer" = {
+    Icon = "big-wm-fileviewer.png";
     AlwaysUserIcon = YES;
   };
   XTerm = {

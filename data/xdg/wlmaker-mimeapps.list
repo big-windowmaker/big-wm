@@ -4,9 +4,9 @@
 # O mimeapps.list da BigLinux (biglinux-mime) aponta pastas para o Dolphin.
 # Sem o Dolphin, o XDG escolhia o primeiro aplicativo que se registra para
 # inode/directory, e o Kate (editor de texto) virava o gerenciador de
-# arquivos. Aqui o Thunar é o padrão; a escolha do usuário (Abrir com >
-# Definir como padrão, xdg-mime default) fica no ~/.config/mimeapps.list e
-# vale mais que este arquivo.
+# arquivos. Aqui o Big WM FileViewer é o padrão; a escolha do usuário (Abrir
+# com > Definir como padrão, xdg-mime default) fica no
+# ~/.config/mimeapps.list e vale mais que este arquivo.
 #
 # Vídeos: o Big Video Player (biglinux), nos tipos que ele declara. O
 # mimeapps.list da BigLinux aponta vídeos para o SMPlayer e o VLC, que o
@@ -19,7 +19,7 @@
 # Wine. Sem ele instalado, o XDG pula para o próximo da lista (o que o
 # mimeapps.list da BigLinux já usava), então nada fica sem programa.
 [Default Applications]
-inode/directory=thunar.desktop;
+inode/directory=big-wm-fileviewer.desktop;
 application/mxf=br.com.biglinux.VideoPlayer.desktop;
 application/vnd.apple.mpegurl=br.com.biglinux.VideoPlayer.desktop;
 application/vnd.ms-asf=br.com.biglinux.VideoPlayer.desktop;

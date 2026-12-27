@@ -54,10 +54,10 @@
         Icon = "big-wm-netscape-56x56.png";
       },
       {
-        AppID = "thunar";
+        AppID = "big-wm-fileviewer";
         Cell = "0,3";
         CommandLine = "/usr/bin/big-wm-open files";
-        Icon = "big-wm-folder-56x56.png";
+        Icon = "big-wm-fileviewer-56x56.png";
       },
       {
         AppID = "org.communitybig.ashyterm";

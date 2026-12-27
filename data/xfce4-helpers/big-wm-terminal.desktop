@@ -1,5 +1,5 @@
 [Desktop Entry]
-# Terminal preferido do Big WindowMaker para o Thunar e o exo ("Abrir
+# Terminal preferido do Big WindowMaker para as pastas e o exo ("Abrir
 # terminal aqui"): o big-wm-terminal abre o terminal escolhido pelo usuário
 # (AshyTerm por padrão) na pasta. Usado pelo xfce4-mime-helper, quando o
 # xfce4-settings está instalado, e pelo exo-open sem ele (helpers.rc).

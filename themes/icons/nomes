@@ -19,8 +19,6 @@ apps/xterm                           terminal
 
 # Gerenciador de arquivos e pastas
 apps/system-file-manager             folder
-apps/org.xfce.thunar                 folder
-apps/thunar                          folder
 places/folder                        folder
 places/folder-documents              folder
 places/folder-download               folder

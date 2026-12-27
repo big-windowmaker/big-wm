@@ -108,7 +108,7 @@ jobs:
           name: big-wm-packages
           path: ${{ runner.temp }}/pkgs
 
-      - name: Pacotes do packages, tabbed-dock, display-resolution e clock-calendar (último build bem-sucedido em main)
+      - name: Pacotes do packages, tabbed-dock, display-resolution, clock-calendar e fileviewer (último build bem-sucedido em main)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -146,9 +146,12 @@ jobs:
           packages packages-onestepback-gtk-theme
           packages packages-retrothemes-firefox
           packages packages-wmpulsemixer
+          packages packages-libxfce4ui
+          packages packages-libthunarx
           tabbed-dock tabbed-dock-packages
           big-wm-display-resolution display-resolution-packages
           big-wm-clock-calendar clock-calendar-packages
+          big-wm-fileviewer fileviewer-packages
           LISTA
           find "$RUNNER_TEMP/pkgs" -name '*.pkg.tar.zst' -printf '%f\n' | sort
 

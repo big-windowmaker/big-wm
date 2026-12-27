@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.4.2-informational" alt="Versão 1.4.2">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.5.0-informational" alt="Versão 1.5.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -692,6 +692,11 @@ o servidor não espera mais por ele ao guardar o histórico. No X11, a tela
 de bloqueio não fica mais piscando com o aviso "INCOMPATIBLE COMPOSITOR" ao
 acordar o monitor ou por cima de um vídeo em tela cheia. O AshyTerm não avisa
 mais, na primeira abertura, que a configuração estava corrompida.
+A 1.5.0 (27/12/2026) abre as pastas no
+[Big WM FileViewer](https://github.com/big-windowmaker/big-wm-fileviewer), com
+a prateleira, o caminho de ícones e as colunas do NeXTSTEP, no lugar do Thunar.
+No primeiro login depois da atualização, o lançador do Clip e o item do Dock
+com Abas de quem já usava passam para ele.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -746,7 +751,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Som e fontes dos dockapps | `alsa-lib` `alsa-utils` `xorg-fonts-misc` `xorg-mkfontscale` |
 
 Opcionais: `big-recovery` (Recuperação do sistema na tela de login),
-`tts-biglinux` (Narrador), `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `thunar`,
+`tts-biglinux` (Narrador), `rofi`, `spectacle`, `xfce4-taskmanager`, `picom`, `big-wm-fileviewer`,
 `firefox`, `ashyterm`, `kvantum-qt5`, `indicator-sound-switcher`,
 `network-manager-applet`, `blueman`, `wireplumber`,
 `bigsound`, `fastfetch`, `wdm`,
@@ -1024,6 +1029,7 @@ relatórios datados: [docs/README.md](docs/README.md).
 | [big-windowmaker/tabbed-dock](https://github.com/big-windowmaker/tabbed-dock) | Dock horizontal com abas e o controlador no Dock (X11 e Wayland) |
 | [big-windowmaker/wmake-zones](https://github.com/big-windowmaker/wmake-zones) | Zonas de encaixe, mosaico automático e Rolagem (X11 e Wayland) |
 | [big-windowmaker/big-wm-display-resolution](https://github.com/big-windowmaker/big-wm-display-resolution) | Configurações > Monitores (X11 e Wayland) |
+| [big-windowmaker/big-wm-fileviewer](https://github.com/big-windowmaker/big-wm-fileviewer) | Gerenciador de arquivos: o File Viewer do NeXTSTEP sobre o código do Thunar (X11 e Wayland) |
 | [big-windowmaker/packages](https://github.com/big-windowmaker/packages) | PKGBUILDs do Window Maker, wlmaker, dockapps, temas retrô e gtk-nocsd, com os patches |
 | [big-windowmaker/build-iso](https://github.com/big-windowmaker/build-iso) | Pipeline da ISO e testes de instalação em VM |
 | [big-windowmaker/iso-profiles](https://github.com/big-windowmaker/iso-profiles) | Perfil da edição (fork do big-comm/iso-profiles) |

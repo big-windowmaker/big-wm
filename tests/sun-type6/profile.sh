@@ -184,8 +184,8 @@ check "Copiar num editor" "$(key Copy org.kde.kate)" Ctrl+C
 check "Copiar num terminal" "$(key Copy org.communitybig.ashyterm)" Ctrl+Shift+C
 check "Copiar no xterm: nada" "$(key Copy XTerm)" none
 for k in Undo Again Cut Open; do check "$k num terminal: nada" "$(key $k foot)" none; done
-check "Abrir no Thunar" "$(key Open Thunar)" Return
-check "Propriedades no Thunar" "$(key Props thunar)" Alt+Return
+check "Abrir no FileViewer" "$(key Open Big-wm-fileviewer)" Return
+check "Propriedades no FileViewer" "$(key Props big-wm-fileviewer)" Alt+Return
 check "Propriedades num editor" "$(key Props gedit)" "exec: big-wm-open preferences"
 check "Refazer no LibreOffice" "$(key Again libreoffice-writer)" Ctrl+Y
 check "Máquina virtual: a tecla passa" "$(key Copy virt-manager)" native

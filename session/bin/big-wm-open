@@ -42,22 +42,22 @@ browser)
 	exec xdg-open about:blank
 	;;
 files)
-	# Pastas abrem no aplicativo padrão de inode/directory (Thunar no Big
-	# WindowMaker, /etc/xdg/<sessão>-mimeapps.list; o usuário pode trocar).
+	# Pastas abrem no aplicativo padrão de inode/directory (o Big WM
+	# FileViewer, em /etc/xdg/<sessão>-mimeapps.list; o usuário pode trocar).
 	# Só vale se for mesmo um gerenciador de arquivos: o Kate e o VSCodium
 	# (editores) e o Catfish (busca) também se registram para pastas e já
-	# viraram o "padrão" por engano; aí, ou sem padrão, vai o Thunar.
+	# viraram o "padrão" por engano; aí, ou sem padrão, vai o Big WM FileViewer.
 	desktop=$(xdg-mime query default inode/directory 2>/dev/null)
 	if [ -n "$desktop" ] && [ "$(file_manager_category "$desktop")" = yes ]; then
 		exec gtk-launch "$desktop" "$HOME"
 	fi
-	command -v thunar >/dev/null && exec thunar "$HOME"
+	command -v big-wm-fileviewer >/dev/null && exec big-wm-fileviewer "$HOME"
 	exec xdg-open "$HOME"
 	;;
 terminal)
 	# Terminal escolhido pelo usuário (xdg-terminals.list), AshyTerm por
 	# padrão, com reservas e aviso quando não há nenhum: big-wm-terminal,
-	# o mesmo do "Abrir terminal aqui" do Thunar.
+	# o mesmo do "Abrir terminal aqui" do gerenciador de arquivos.
 	exec big-wm-terminal
 	;;
 clipboard)
