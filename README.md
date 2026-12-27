@@ -369,8 +369,8 @@ próximo login, e **Restaurar lançadores padrão**, no menu de clique direito,
 põe de volta só os que faltam: os que você acrescentou continuam lá.
 
 Outros 27 dockapps (calendário, bateria, clima, Wi-Fi, cubo 3D, discos...)
-entram pelo menu **Configurações > Dockapps** quando instalados. Um dockapp
-acoplado no Dock ou no Clip volta no próximo login, nas duas sessões. Detalhes:
+entram pela **Central de DockApps** (menu **Configurações**), que mostra cada
+um funcionando, instala, põe no Dock ou no Clip e tira. Um dockapp acoplado no Dock ou no Clip volta no próximo login, nas duas sessões. Detalhes:
 [docs/appicons-dock-clip.md](docs/appicons-dock-clip.md),
 [docs/wayland-dockapps.md](docs/wayland-dockapps.md),
 [docs/wayland-appicons.md](docs/wayland-appicons.md),
@@ -748,6 +748,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 | Scripts Python | `python` `python-gobject` `python-cairo` `gtk3` `gdk-pixbuf2>=2.44` `pango` `libx11` |
 | Modo claro/escuro e aparência NeXTSTEP | `glib2` `gtk-nocsd` `kvantum` `qtstep-kvantum` `onestepback-gtk-theme` `retrothemes-firefox` |
 | Dockapps padrão | `big-wm-clock-calendar` `wmclock` `wmsystemtray>=20260412-8` `wmix` `wmcpuload` `wmmemload` `wmnet` `wmpulsemixer>=0.2.2-1` `wmusic>=20260412-10` `playerctl` |
+| Central de DockApps | `big-wm-dockapp-center` `big-wm-dockapp-catalog` |
 | Som e fontes dos dockapps | `alsa-lib` `alsa-utils` `xorg-fonts-misc` `xorg-mkfontscale` |
 
 Opcionais: `big-recovery` (Recuperação do sistema na tela de login),
@@ -763,7 +764,7 @@ sintaxe ao editar um item), `brightnessctl` (brilho do notebook), `ddcutil`
 **Configurações** (`pavucontrol`, `nm-connection-editor`,
 `system-config-printer`, `cups`, `biglinux-driver-manager`, `pamac-gtk`,
 `big-system-config`; ver [docs/menu-configuracoes.md](docs/menu-configuracoes.md))
-e os 27 dockapps do menu **Configurações > Dockapps** (`wmcalclock`,
+e os 27 dockapps da **Central de DockApps** (`wmcalclock`,
 `wmbattery`, `wmweather`, `wmcube`, `wmwifi`, `pclock`...).
 
 ### `big-wm-wayland`

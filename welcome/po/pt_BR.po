@@ -340,8 +340,8 @@ msgid "Copy"
 msgstr "Copiar"
 
 #, python-brace-format
-msgid "{n} dockapps installed. Add them from the main menu: Settings > Dockapps."
-msgstr "{n} dockapps instalados. Acrescente pelo menu principal: Configurações > Dockapps."
+msgid "{n} dockapps installed. Add them from the main menu: Settings > DockApp Center."
+msgstr "{n} dockapps instalados. Acrescente pelo menu principal: Configurações > Central de DockApps."
 
 msgid "Not installed."
 msgstr "Não instalado."
@@ -349,8 +349,8 @@ msgstr "Não instalado."
 msgid "Running in the Dock."
 msgstr "Rodando no Dock."
 
-msgid "Installed; add it from the main menu: Settings > Dockapps."
-msgstr "Instalado; acrescente pelo menu principal: Configurações > Dockapps."
+msgid "Installed; add it from the main menu: Settings > DockApp Center."
+msgstr "Instalado; acrescente pelo menu principal: Configurações > Central de DockApps."
 
 msgid "Not available in this session."
 msgstr "Não disponível nesta sessão."

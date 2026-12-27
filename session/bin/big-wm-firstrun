@@ -840,6 +840,24 @@ migrate_recent_menu() {
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
+# Configurações > Dockapps passa a Configurações > Central de DockApps, uma vez
+# por menu (a marca): o submenu que o usuário puser de volta fica. Sem a
+# Central instalada, o item dela volta a ser o submenu.
+#   migrate_dockapp_center_menu MENU x11|wlmaker MARCA
+migrate_dockapp_center_menu() {
+	local menu=$1 flavor=$2 mark=$config_home/big-wm/migrations/dockapp-center-menu-$3
+	[ -w "$menu" ] || return 0
+	if ! command -v big-wm-dockapp-center >/dev/null; then
+		grep -q 'big-wm-dockapp-center' "$menu" &&
+			"$libdir/big-wm-menu-migrate" dockapp-menu "$menu" "$flavor"
+		rm -f "$mark"
+		return 0
+	fi
+	[ -e "$mark" ] && return 0
+	"$libdir/big-wm-menu-migrate" dockapp-center "$menu" "$flavor" || return 0
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
 # Configurações reorganizado (novembro de 2026) num menu editado: Organização
 # de janelas, Tela de bloqueio e Dockapps vindos de Aparência; rede,
 # impressão, Bluetooth e hardware novos (com o programa instalado); rótulos
@@ -1525,6 +1543,7 @@ setup_wmrootmenu() {
 	migrate_recent_menu "$menu" x11 x11
 	migrate_screen_reader_menu "$menu" x11
 	migrate_narrator_menu "$menu" x11
+	migrate_dockapp_center_menu "$menu" x11 x11
 }
 
 setup_x11() {
@@ -2012,6 +2031,7 @@ setup_wayland() {
 		migrate_report_menu "$dst/RootMenu.plist" ShellExecute wayland
 		migrate_screen_reader_menu "$dst/RootMenu.plist" wayland
 		migrate_narrator_menu "$dst/RootMenu.plist" wayland
+		migrate_dockapp_center_menu "$dst/RootMenu.plist" wlmaker wayland
 		# Um wlmaker que não conhece uma ação recusaria o menu inteiro: sem a
 		# ampliação saem a Lupa e Aumentar/Diminuir Escala (ZoomIn/ZoomOut);
 		# sem a caveira, Forçar o fechamento é o big-wm-kill.

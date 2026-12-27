@@ -38,7 +38,9 @@ makedepends=('git' 'python' 'desktop-file-utils' 'librsvg' 'json-glib' 'libdbusm
 # python-gobject e python-cairo: os testes do Python (bandeja, captura de tela
 # do Wayland, boas-vindas) importam o gi e o cairo; gtk-layer-shell: o das
 # cores da bandeja (sem ele, o teste é pulado com um aviso).
-checkdepends=('shellcheck' 'xdg-utils' 'python-gobject' 'python-cairo' 'gtk-layer-shell')
+# big-wm-dockapp-catalog: os testes do menu e do login dos dockapps leem o catálogo.
+checkdepends=('shellcheck' 'xdg-utils' 'python-gobject' 'python-cairo' 'gtk-layer-shell'
+	'big-wm-dockapp-catalog')
 source=("big-wm::${BIGWM_SOURCE:-git+$url.git}")
 sha256sums=('SKIP')
 
@@ -97,8 +99,9 @@ package_big-wm-session() {
 		'wmake-zones>=0.6.0'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt); 29: CommandKeys, as teclas
-		# multimídia e as do Sun Type 6
-		'windowmaker>=0.96.0.r130.g558e67f-29'
+		# multimídia e as do Sun Type 6; 31: a Central de DockApps vê e muda
+		# o Dock e o Clip
+		'windowmaker>=0.96.0.r130.g558e67f-31'
 		# big-wm-app-key: Copiar, Colar, Desfazer... do Sun Type 6 no X11
 		'xdotool'
 		# ss(8): o big-wm-session-ctl confere se o display da sessão do systemd
@@ -169,6 +172,9 @@ package_big-wm-session() {
 		# Relógio e Calendário no Dock (hora, agenda, lembretes, CalDAV);
 		# o wmclock fica para a volta (big-wm-dock-clock --undo).
 		'big-wm-clock-calendar>=0.1.0'
+		# Central de DockApps (menu Configurações) e o catálogo que ela, o
+		# menu e o login leem
+		'big-wm-dockapp-center' 'big-wm-dockapp-catalog'
 		# Fontes bitmap do X usadas pelos dockapps; o xorg-mkfontscale gera o
 		# fonts.dir, sem o qual o servidor X não as encontra.
 		'xorg-fonts-misc' 'xorg-mkfontscale'
@@ -220,8 +226,7 @@ package_big-wm-session() {
 		'wdm: tela de login no visual NeXT, com as duas sessões'
 		'xorg-xwininfo: dockapps novos só entram no Dock se couberem na altura da tela (big-wm-firstrun)'
 		'lightdm-slick-greeter: emblemas das sessões na tela de login'
-		# Catálogo do menu Configurações > Dockapps (big-wm-appmenu): cada dockapp
-		# aparece lá quando instalado. Pacotes do big-dockapps.
+		# Dockapps do catálogo (big-dockapps): a Central de DockApps os instala.
 		'wmcalclock: dockapp calendário e relógio'
 		'wmtime: dockapp relógio com data'
 		'wmclockmon: dockapp relógio com alarmes'
@@ -288,7 +293,7 @@ package_big-wm-wayland() {
 		# GeneratePlistMenuOnOpen, o menu Recentes refeito a cada abertura
 		# (0213); r96-29: ações AppKey e WindowRaiseLower, Repeat, opções por
 		# teclado e a cedilha no Chromium (0234, 0235)
-		'wlmaker>=1:0.8.r96.g5576886-29' 'xorg-xwayland' 'swaybg'
+		'wlmaker>=1:0.8.r96.g5576886-34' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.

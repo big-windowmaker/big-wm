@@ -28,6 +28,11 @@ pass() {
 	echo "ok: $*"
 }
 
+# O catálogo dos dockapps vem do pacote big-wm-dockapp-catalog (repositório
+# big-wm-dockapp-center); BIG_WM_DOCKAPP_CATALOG aponta para outro.
+[ -r "${BIG_WM_DOCKAPP_CATALOG:-/usr/share/big-wm-dockapps/dockapps.ini}" ] ||
+	fail "sem o catálogo dos dockapps (instale o big-wm-dockapp-catalog ou defina BIG_WM_DOCKAPP_CATALOG)"
+
 # 1. Scripts de shell (os de Python ficam com o passo 1b).
 shell_bins=() python_bins=()
 for f in session/bin/*; do
@@ -364,9 +369,14 @@ run_firstrun() {
 		-e "s|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|" \
 		-e "s|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|" \
 		session/bin/big-wm-firstrun >"$home/firstrun" || return 1
-	HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
+	PATH=$center_bin:$PATH HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
 		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm bash "$home/firstrun" "${@:2}"
 }
+# A Central de DockApps instalada: sem ela, o menu volta a ter Dockapps.
+center_bin=$home/center-bin
+mkdir -p "$center_bin"
+printf '#!/bin/sh\n' >"$center_bin/big-wm-dockapp-center"
+chmod +x "$center_bin/big-wm-dockapp-center"
 mkdir -p "$home/kvantum/QTStepOpenStep"
 touch "$home/ashyterm"
 mkdir -p "$home/ashyterm-py/ashyterm/settings"
@@ -433,7 +443,7 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	mkdir -p "$nolang/kvantum/QTStepOpenStep"
 	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" -e "s|^kvantumdir=.*|kvantumdir=$nolang/kvantum|" \
 		session/bin/big-wm-firstrun >"$nolang/firstrun"
-	env -u LANG -u LC_ALL HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
+	env -u LANG -u LC_ALL PATH="$center_bin:$PATH" HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
 		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm" BIGWM_FIREFOX_THEME="$nolang/nada" bash "$nolang/firstrun" x11 2>/dev/null
 	cmp -s "$nolang/GNUstep/Defaults/WMRootMenu" data/GNUstep/Defaults/WMRootMenu &&
 		grep -qx 'theme=QTStepOpenStep' "$nolang/.config/Kvantum/kvantum.kvconfig" ||
@@ -597,6 +607,44 @@ EOF
 	mm_firstrun C x11
 	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' "$old_menu" &&
 		fail "firstrun: itens do Configurações tirados pelo usuário voltaram"
+	# Configurações > Dockapps passa à Central de DockApps, uma vez; sem ela
+	# instalada, o submenu volta; o que o usuário mudou nele fica.
+	for m in x11:"$old_menu":data/GNUstep/Defaults/WMRootMenu.pt_BR wayland:"$wl_menu":data/wlmaker/RootMenu.plist.pt_BR; do
+		session=${m%%:*} new=${m##*:} dst=${m#*:}
+		dst=${dst%:*}
+		rm -rf "$home"/.config/big-wm/migrations
+		cp "$new" "$dst"
+		mv "$center_bin" "$center_bin.off"
+		if command -v big-wm-dockapp-center >/dev/null; then
+			echo "aviso: a Central de DockApps está instalada: menu sem ela não verificado" >&2
+		else
+			mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+			mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+			[ "$(grep -c -- '--dockapps")' "$dst")" = 1 ] && ! grep -q 'big-wm-dockapp-center' "$dst" ||
+				fail "firstrun ($session): sem a Central de DockApps, o menu não voltou a ter Dockapps"
+		fi
+		mv "$center_bin.off" "$center_bin"
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		cmp -s "$dst" "$new" || fail "firstrun ($session): Dockapps não passou à Central de DockApps: $(diff "$new" "$dst")"
+		line=$(grep -n 'big-wm-dockapp-center' "$new" | cut -d: -f1)
+		case $session in
+		x11) legacy='    ("Dockapps", OPEN_PLMENU, "|| big-wm-appmenu --dockapps"),' ;;
+		*) legacy='  ("Dockapps", GeneratePlistMenu, "big-wm-appmenu --wlmaker --dockapps"),' ;;
+		esac
+		sed "${line}a\\$legacy" "$new" >"$dst"
+		cp "$dst" "$home/com-os-dois"
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		cmp -s "$dst" "$home/com-os-dois" || fail "firstrun ($session): o Dockapps que o usuário pôs de volta saiu"
+		rm -rf "$home"/.config/big-wm/migrations
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		cmp -s "$dst" "$new" || fail "firstrun ($session): Dockapps e Central juntos depois da migração"
+		sed "${line}s/.*/${legacy/\"Dockapps\"/\"Meus ladrilhos\"}/" "$new" >"$dst"
+		rm -rf "$home"/.config/big-wm/migrations
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		grep -q '"Meus ladrilhos"' "$dst" && ! grep -q 'big-wm-dockapp-center' "$dst" ||
+			fail "firstrun ($session): o submenu com o rótulo do usuário mudou"
+	done
+	rm -f "$home/com-os-dois"
 	# Sem os programas novos instalados, os itens deles não entram.
 	rm -rf "$home"/.config/big-wm/migrations
 	git show "6804286:data/GNUstep/Defaults/WMRootMenu.pt_BR" >"$old_menu"
@@ -1986,18 +2034,20 @@ cat >"$wld/cfg/wlmaker/Dockapps.plist" <<'PLIST'
   Removed = (wlmnetgraph, wmnet);
 }
 PLIST
-run_dockapps() { # DISPLAY ou vazio
+run_dockapps() { # DISPLAY ou vazio, argumentos do big-wm-dockapps
+	local display=$1
+	shift
 	rm -f "$wld/log"
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -u WAYLAND_DISPLAY DISPLAY="$1" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIGWM_LIBDIR="$PWD/session/lib" \
+	env -u WAYLAND_DISPLAY DISPLAY="$display" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIGWM_LIBDIR="$PWD/session/lib" \
 		BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		[ -n "$DISPLAY" ] || unset DISPLAY
 		for f in wlmcalclock wlmclock wlmmixer wlmcpugraph wlmmemgraph wlmnetgraph wlmbattery wlmeyes big-wm-tray wmake-zones-wl outro-programa \
-			big-wm-tabbed-dock-dockapp big-wm-clock-calendar big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe; do
+			big-wm-tabbed-dock-dockapp big-wm-clock-calendar big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe wmcube; do
 			eval "$f() { echo \"$f\${GDK_BACKEND:+:\$GDK_BACKEND}\${1:+ \$*}\" >>\"\$LOG\"; }"
 			export -f "$f"
 		done
-		exec bash session/bin/big-wm-dockapps'
+		exec bash session/bin/big-wm-dockapps "$@"' dockapps "$@"
 	sort "$wld/log" 2>/dev/null | tr '\n' ','
 }
 mkdir -p "$wld/power/BAT0"
@@ -2043,37 +2093,51 @@ case $started in
 *) fail "big-wm-dockapps: lista do usuário com #: iniciou '$started'" ;;
 esac
 rm "$wld/cfg/big-wm/dockapps"
-# Os dockapps do X11 e os de GTK do big-wm-dockapps são os do catálogo do
-# menu: um que faltasse iniciaria como nativo, sem o XWayland garantido nem
-# a reabertura depois de uma queda dele.
-dl_bad=$(
-	x11_programs='' gtk_programs=''
-	eval "$(grep -E '^(x11_programs|gtk_programs)\+?=' session/bin/big-wm-dockapps)"
-	read -ra dl_x <<<"$x11_programs"
-	read -ra dl_g <<<"$gtk_programs"
-	n_x=0 n_g=0
-	while read -r kind p; do
-		case $kind in
-		X) n_x=$((n_x + 1)) list=$x11_programs ;;
-		*) n_g=$((n_g + 1)) list=$gtk_programs ;;
-		esac
-		case $list in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
-	done < <(python3 -I -B - <<'PY'
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
-menu = module_from_spec(spec_from_loader("menu", loader))
-loader.exec_module(menu)
-for p in sorted(menu.XWAYLAND_DOCKAPP_PROGRAMS):
-    print("X", p)
-for p in sorted(menu.GTK_DOCKAPPS):
-    print("G", p)
-PY
-	)
-	[ "${#dl_x[@]}" = "$n_x" ] && [ "${#dl_g[@]}" = "$n_g" ] || printf 'contagem %s/%s %s/%s' "${#dl_x[@]}" "$n_x" "${#dl_g[@]}" "$n_g"
-)
-[ -z "$dl_bad" ] && pass "big-wm-dockapps: dockapps do X11 e de GTK como no catálogo do menu" ||
-	fail "big-wm-dockapps: listas diferentes do big-wm-appmenu: $dl_bad"
+# A Central de DockApps (~/.config/big-wm/dockapps.ini): comando mudado,
+# "Iniciar com a sessão" desligado, um nativo escolhido ao lado do dockapp do
+# X11 de mesma função, dockapps próprios (só depois de liberados) e nada disso
+# interpretado pelo shell.
+cat >"$wld/cfg/big-wm/dockapps.ini" <<'INI'
+[wmusic]
+Command=wmusic;-c;$(touch intruso)\; echo;
+[wmcpuload]
+Autostart=true
+[wlmcpugraph]
+Autostart=true
+[wmshutdown]
+Autostart=false
+[local-wmCalClock]
+Name=Meu
+Command=wmcube;á b;
+Sessions=x11;xwayland;
+Class=meu.Dock
+Trusted=true
+[local-novo]
+Name=Novo
+Command=outro-programa;
+Sessions=wayland;
+INI
+printf '{\n  Order = (meu, "local-novo", outro-programa);\n  Removed = (wmcliphist);\n}\n' >"$wld/center.plist"
+cp "$wld/cfg/wlmaker/Dockapps.plist" "$wld/Dockapps.plist"
+cp "$wld/center.plist" "$wld/cfg/wlmaker/Dockapps.plist"
+started=$(run_dockapps ":99")
+# shellcheck disable=SC2016
+want='big-wm-clock-calendar,big-wm-tabbed-dock-dockapp,wlmcpugraph,wlmeyes --dockapp,wmake-zones-wl,wmcpuload,wmcube á b,wmmemload,wmnet -w,wmpulsemixer -w,wmusic -c $(touch intruso); echo,'
+if [ "$started" = "$want" ] && [ ! -e intruso ]; then
+	pass "big-wm-dockapps: o que o usuário mudou na Central de DockApps"
+else
+	fail "big-wm-dockapps: com o dockapps.ini, iniciou '$started', esperado '$want'"
+	rm -f intruso
+fi
+# --start: só o pedido, mesmo tirado antes.
+started=$(run_dockapps ":99" --start wmcliphist)$(run_dockapps ":99" --start local-wmCalClock)$(run_dockapps ":99" --start local-novo)$(run_dockapps "" --start wmcube)
+if [ "$started" = "wmcliphist:x11,wmcube á b," ]; then
+	pass "big-wm-dockapps --start: só o dockapp pedido, se pode rodar nesta sessão"
+else
+	fail "big-wm-dockapps --start: iniciou '$started'"
+fi
+mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
+rm "$wld/cfg/big-wm/dockapps.ini"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
