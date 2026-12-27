@@ -872,7 +872,7 @@ EOF
 	tabs=$home/.config/big-tabbed-dock/dock.conf fv=$home/fileviewer-bin
 	old_files() {
 		sed -e 's/Name = "big-wm-fileviewer.Big-wm-fileviewer";/Name = thunar.Thunar;/' \
-			-e 's/Command = "big-wm-fileviewer";/Command = thunar;/' \
+			-e 's/Command = "big-wm-open files";/Command = thunar;/' \
 			-e 's/"big-wm-fileviewer %d"/"thunar %d"/' data/GNUstep/Defaults/WMState >"$x11_state"
 		sed -e 's/  "big-wm-fileviewer.Big-wm-fileviewer" = {/  thunar.Thunar = {/' \
 			-e 's/big-wm-fileviewer.png/big-wm-folder.png/' data/GNUstep/Defaults/WMWindowAttributes >"$attrs"
@@ -897,6 +897,7 @@ EOF
 	python3 -I tests/plistcheck.py --wings "$x11_state" && python3 -I tests/plistcheck.py --wings "$attrs" &&
 		python3 -I tests/plistcheck.py "$wl_state" || fail "firstrun: troca do Thunar gravou um arquivo inválido"
 	grep -qF '"big-wm-fileviewer.Big-wm-fileviewer" = { Icon = "big-wm-fileviewer.png";' <<<"$(tr -s ' \n' ' ' <"$attrs")" &&
+		cmp -s data/GNUstep/Defaults/WMState "$x11_state" &&
 		grep -qF 'AppID = "big-wm-fileviewer"; Cell = "0,3"; CommandLine = "/usr/bin/big-wm-open files"; Icon = "big-wm-fileviewer-56x56.png";' \
 			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
 		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
@@ -917,6 +918,14 @@ EOF
 		fail "firstrun: perdeu o ícone escolhido para o Thunar: $(cat "$attrs")"
 	grep -qF 'AppID = "big-wm-fileviewer"; CommandLine = "big-wm-fileviewer /dados"; Icon = "big-wm-fileviewer-56x56.png";' \
 		<<<"$(tr -s ' \n' ' ' <"$wl_state")" || fail "firstrun: lançador do Thunar posto pelo usuário não migrou: $(cat "$wl_state")"
+	# Sem "%d", o WINGs grava o comando do arrasto sem aspas; o nome novo,
+	# com hífen, precisa delas.
+	sed -e 's/"big-wm-fileviewer.Big-wm-fileviewer"/Thunar.Thunar/' -e 's/"big-wm-open files"/"thunar \/dados"/' \
+		-e 's/DropCommand = "[^"]*"/DropCommand = thunar/' data/GNUstep/Defaults/WMState >"$x11_state"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	python3 -I tests/plistcheck.py --wings "$x11_state" &&
+		grep -qF 'Name = "big-wm-fileviewer.Big-wm-fileviewer"; Command = "big-wm-fileviewer /dados"; DropCommand = "big-wm-fileviewer";' \
+			<<<"$(tr -s ' \n' ' ' <"$x11_state")" || fail "firstrun: lançador do Thunar no Clip migrou errado: $(grep -i -A3 'thunar\|fileviewer' "$x11_state")"
 	rm -rf "${fv:?}" "${tabs%/*}" "$wl_state"
 	mv "$home/attrs.orig" "$attrs"
 	sed 's/Name = firefox\.Firefox;/Name = Navigator.firefox;/' data/GNUstep/Defaults/WMState >"$home/GNUstep/Defaults/WMState"
