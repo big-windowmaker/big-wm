@@ -383,6 +383,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		.config/picom/picom.conf; do
 		[ -e "$home/$f" ] || fail "firstrun não criou $f"
 	done
+	# Desligado logo depois do primeiro login, os arquivos ficam vazios: com o
+	# menu assim, o wlmaker não abre.
+	lost=(GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState .config/picom/picom.conf
+		.config/wlmaker/Config.plist .config/wlmaker/RootMenu.plist .config/wlmaker/State.plist)
+	mkdir "$home/before"
+	for f in "${lost[@]}"; do cp "$home/$f" "$home/before/" && : >"$home/$f"; done
+	run_firstrun pt_BR.UTF-8 wayland >/dev/null 2>&1 && run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	for f in "${lost[@]}"; do
+		cmp -s "$home/before/${f##*/}" "$home/$f" ||
+			fail "firstrun: $f vazio não voltou ao padrão: $(diff "$home/before/${f##*/}" "$home/$f" | head -5)"
+	done
+	rm -r "$home/before"
 	grep -q 'Aplicativos' "$home/GNUstep/Defaults/WMRootMenu" || fail "menu pt_BR não foi escolhido"
 	grep -qx 'theme=QTStepOpenStep' "$home/.config/Kvantum/kvantum.kvconfig" || fail "firstrun não escolheu o QTStep no Kvantum"
 	cmp -s "$home/.config/fastfetch/ascii-art" data/fastfetch/ascii-art &&

@@ -48,6 +48,22 @@ localized() {
 	done
 }
 
+# Se o computador desliga logo depois de um arquivo ser criado, ele pode ficar
+# vazio (o wlmaker não abre com o menu assim): sai, e volta como numa conta
+# nova. As marcas do que já foi posto uma vez saem com o arquivo, também no
+# --reset.
+discard_lost_files() {
+	local defaults=$gnustep/Defaults wayland=$config_home/wlmaker f
+	for f in "$defaults"/{WindowMaker,WMGLOBAL,WMState,WMRootMenu,WMWindowAttributes} \
+		"$wayland"/{Config,State,RootMenu}.plist "$config_home/picom/picom.conf"; do
+		[ -f "$f" ] && [ ! -s "$f" ] && rm -f "$f"
+	done
+	[ -e "$defaults/WMState" ] ||
+		rm -f "$config_home"/big-wm/{wmake-zones-dock,dock-wmcliphist,dock-wmshutdown,dock-wmeyes}
+	[ -e "$wayland/Config.plist" ] ||
+		rm -f "$wayland/.wprefs-sync.json" "$config_home/big-wm/migrations/special-keys-wayland"
+}
+
 # Copia src para dst somente se dst não existir.
 install_default() {
 	local src=$1 dst=$2 mode=${3:-644}
@@ -1513,6 +1529,7 @@ setup_wmrootmenu() {
 
 setup_x11() {
 	[ "$reset" = 1 ] && backup "$gnustep"
+	discard_lost_files
 
 	local src=$datadir/GNUstep
 	local defaults=$gnustep/Defaults
@@ -1977,6 +1994,7 @@ acute_cedilla() {
 setup_wayland() {
 	local dst=$config_home/wlmaker
 	[ "$reset" = 1 ] && backup "$dst"
+	discard_lost_files
 	setup_wprefs_defaults
 
 	migrate_wayland_state "$dst/State.plist"
