@@ -1131,6 +1131,20 @@ EOF
 	sed -i 's/^\([[:space:]]*SmoothWorkspaceBack = \)YES;/\1NO;/' "$prefs"
 	run_firstrun pt_BR.UTF-8 x11
 	grep -q '^[[:space:]]*SmoothWorkspaceBack = NO;' "$prefs" || fail "firstrun: desfez a escolha SmoothWorkspaceBack = NO do usuário"
+	# Borda das janelas: a clara do padrão anterior escurece uma vez, nas duas
+	# sessões; a cor escolhida depois, ou outra cor, fica.
+	for mask in x11 wayland; do
+		rm -f "$home/.config/big-wm/migrations/window-border"
+		sed -i 's/^\( *Frame\(Focused\)\?BorderColor = \).*/\1"#b6b6b3";/' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		[ "$(grep -c '^ *Frame\(Focused\)\?BorderColor = "#20262a";' "$prefs")" = 2 ] ||
+			fail "firstrun ($mask): a borda das janelas continua clara"
+		sed -i 's/^\( *FrameBorderColor = \).*/\1"#b6b6b3";/' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		grep -q '^ *FrameBorderColor = "#b6b6b3";' "$prefs" ||
+			fail "firstrun ($mask): desfez a cor da borda escolhida pelo usuário"
+	done
+	sed -i 's/^\( *FrameBorderColor = \).*/\1"#20262a";/' "$prefs"
 	# Lançadores do wlmaker de uma versão anterior (globo, pasta amarela e o
 	# terminal do wlmaker), com um lançador do usuário que também usa o
 	# terminal-56x56.png e deve ficar como está.

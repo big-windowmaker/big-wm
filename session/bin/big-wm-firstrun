@@ -430,6 +430,19 @@ migrate_smooth_background() {
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
+# Borda das janelas: a do padrão anterior tinha quase a cor do fundo delas, e
+# uma janela se confundia com a de trás. Passa à cor escura das divisórias,
+# uma vez; uma cor escolhida pelo usuário fica.
+migrate_window_border() {
+	local prefs=$1 mark=$config_home/big-wm/migrations/window-border
+	[ -e "$mark" ] || [ ! -w "$prefs" ] && return 0
+	if grep -q '^[[:space:]]*Frame\(Focused\)\?BorderColor = "#b6b6b3";' "$prefs"; then
+		sed -i 's/^\([[:space:]]*Frame\(Focused\)\?BorderColor = \)"#b6b6b3";/\1"#20262a";/' "$prefs" &&
+			log "janelas com borda escura: $prefs"
+	fi
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
 # "Restaurar posição do Dock" (Área de trabalho), logo depois de "Organizar
 # ícones": traz o Dock de volta quando ele some atrás das janelas ou num
 # monitor desligado (também pelo comando big-wm-dock-reset).
@@ -1565,6 +1578,7 @@ setup_x11() {
 	migrate_app_launchers "$defaults/WMState" x11 x11
 	migrate_icon_margin "$defaults/WindowMaker"
 	migrate_smooth_background "$defaults/WindowMaker"
+	migrate_window_border "$defaults/WindowMaker"
 	migrate_firefox_x11 "$defaults"
 	migrate_file_manager "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_ashyterm_x11 "$defaults/WMWindowAttributes"
@@ -1989,6 +2003,7 @@ setup_wprefs_defaults() {
 		install_default "$src/$f" "$defaults/$f"
 	done
 	setup_wmrootmenu
+	migrate_window_border "$gnustep/Defaults/WindowMaker"
 	# Sem este diretório o WPrefs não grava a velocidade do mouse
 	# (autostart com "xset m").
 	mkdir -p "$gnustep/Library/WindowMaker"
