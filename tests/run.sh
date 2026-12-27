@@ -2188,25 +2188,28 @@ echo wmclock >"$wld/cfg/big-wm/dockapps"
 rm -f "$wld/log" "$wld/fechar"
 fake_xwayland
 x1=$(cat "$wld/xpid")
-# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-setsid env DISPLAY=:97 WAYLAND_DISPLAY=wayland-t XDG_RUNTIME_DIR="$wld/run" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" W="$wld" \
-	BIG_WM_APPMENU=session/bin/big-wm-appmenu BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
-	wmclock() {
-		echo wmclock >>"$LOG"
-		local x
-		x=$(cat "$W/xpid")
-		while [ ! -e "$W/fechar" ]; do
-			s=$(cat "/proc/$x/stat" 2>/dev/null) || return 1
-			s=${s##*) }
-			[ "${s%% *}" = Z ] && return 1
-			sleep 0.2
-		done
-	}
-	export -f wmclock
-	exec bash session/bin/big-wm-dockapps' &
-da=$!
-for _ in $(seq 50); do [ -s "$wld/log" ] && break; sleep 0.1; done
-sleep 1.5
+dockapps_97() { # abre o wmclock falso e espera o XWayland dele ser visto
+	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
+	setsid env DISPLAY=:97 WAYLAND_DISPLAY=wayland-t XDG_RUNTIME_DIR="$wld/run" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" W="$wld" \
+		BIG_WM_APPMENU=session/bin/big-wm-appmenu BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
+		wmclock() {
+			echo wmclock >>"$LOG"
+			local x
+			x=$(cat "$W/xpid")
+			while [ ! -e "$W/fechar" ]; do
+				s=$(cat "/proc/$x/stat" 2>/dev/null) || return 1
+				s=${s##*) }
+				[ "${s%% *}" = Z ] && return 1
+				sleep 0.2
+			done
+		}
+		export -f wmclock
+		exec bash session/bin/big-wm-dockapps' &
+	da=$!
+	for _ in $(seq 50); do [ -s "$wld/log" ] && break; sleep 0.1; done
+	sleep 1.5
+}
+dockapps_97
 kill -9 "$x1"
 sleep 0.3
 zombie "$x1" || fail "big-wm-dockapps: o XWayland falso morto não ficou zumbi"
@@ -2225,6 +2228,21 @@ if [ "$(wc -l <"$wld/log")" = 2 ]; then
 	pass "big-wm-dockapps: o dockapp fechado com o XWayland de pé fica fechado"
 else
 	fail "big-wm-dockapps: um dockapp fechado com o XWayland de pé foi aberto de novo"
+fi
+# Sair e entrar logo: o XWayland caiu, e o socket já é o da sessão nova.
+kill -- "-$da" 2>/dev/null
+wait "$da" 2>/dev/null
+rm -f "$wld/log" "$wld/fechar"
+dockapps_97
+python3 -c 'import os,socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1] + "n"); os.replace(sys.argv[1] + "n", sys.argv[1])' "$wld/run/wayland-t"
+kill -9 "$(cat "$wld/xpid")"
+rm -f "$wld/xpid"
+fake_xwayland
+sleep 4
+if [ "$(wc -l <"$wld/log")" = 1 ]; then
+	pass "big-wm-dockapps: o laço de reabertura não passa para a sessão seguinte"
+else
+	fail "big-wm-dockapps: a sessão seguinte recebeu o dockapp da anterior"
 fi
 # O grupo inteiro: os laços de reabertura rodam em subshells.
 kill -- "-$da" 2>/dev/null

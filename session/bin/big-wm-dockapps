@@ -268,10 +268,13 @@ xwayland_pid() {
 # login. Roda o dockapp de novo quando o XWayland em que ele estava não
 # existe mais. Se o dockapp saiu com o XWayland de pé (fechado pelo
 # usuário, tirado do Dock), fica fechado, como antes. Sessão encerrada
-# (sem o socket do Wayland): para. Cinco quedas seguidas com menos de 10 s
-# de vida: desiste (programa quebrado, sem laço).
+# (o socket do Wayland sumiu ou já é o de outra sessão): para. Cinco quedas
+# seguidas com menos de 10 s de vida: desiste (programa quebrado, sem laço).
 keep_x11() {
-	local name=$1 quick=0 start xpid
+	local name=$1 quick=0 start xpid session
+	local wl=${WAYLAND_DISPLAY:-wayland-0}
+	[ "${wl#/}" != "$wl" ] || wl=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$wl
+	session=$(stat -c %i -- "$wl" 2>/dev/null)
 	shift
 	while :; do
 		start=$SECONDS
@@ -295,15 +298,13 @@ keep_x11() {
 			[ "$i" = 6 ] && return
 			sleep 0.5
 		done
-		local wl=${WAYLAND_DISPLAY:-wayland-0}
-		[ "${wl#/}" != "$wl" ] || wl=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$wl
-		[ -S "$wl" ] || return
 		if ((SECONDS - start < 10)); then quick=$((quick + 1)); else quick=0; fi
 		if ((quick >= 5)); then
 			logger -t big-wm-dockapps -- "$name caiu 5 vezes seguidas; não reabre mais" 2>/dev/null
 			return
 		fi
 		sleep 2
+		[ -n "$session" ] && [ "$(stat -c %i -- "$wl" 2>/dev/null)" = "$session" ] || return
 		# Outro big-wm-dockapps (autostart de novo) pode tê-lo aberto.
 		if running_here "$name"; then
 			logger -t big-wm-dockapps -- "$name já foi reaberto nesta sessão" 2>/dev/null
