@@ -607,23 +607,13 @@ EOF
 	mm_firstrun C x11
 	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' "$old_menu" &&
 		fail "firstrun: itens do Configurações tirados pelo usuário voltaram"
-	# Configurações > Dockapps passa à Central de DockApps, uma vez; sem ela
-	# instalada, o submenu volta; o que o usuário mudou nele fica.
+	# Configurações > Dockapps passa à Central de DockApps, uma vez; o que o
+	# usuário mudou nele fica.
 	for m in x11:"$old_menu":data/GNUstep/Defaults/WMRootMenu.pt_BR wayland:"$wl_menu":data/wlmaker/RootMenu.plist.pt_BR; do
 		session=${m%%:*} new=${m##*:} dst=${m#*:}
 		dst=${dst%:*}
 		rm -rf "$home"/.config/big-wm/migrations
 		cp "$new" "$dst"
-		mv "$center_bin" "$center_bin.off"
-		if command -v big-wm-dockapp-center >/dev/null; then
-			echo "aviso: a Central de DockApps está instalada: menu sem ela não verificado" >&2
-		else
-			mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
-			mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
-			[ "$(grep -c -- '--dockapps")' "$dst")" = 1 ] && ! grep -q 'big-wm-dockapp-center' "$dst" ||
-				fail "firstrun ($session): sem a Central de DockApps, o menu não voltou a ter Dockapps"
-		fi
-		mv "$center_bin.off" "$center_bin"
 		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
 		cmp -s "$dst" "$new" || fail "firstrun ($session): Dockapps não passou à Central de DockApps: $(diff "$new" "$dst")"
 		rm -rf "$home"/.config/big-wm/migrations

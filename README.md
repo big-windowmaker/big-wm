@@ -368,7 +368,7 @@ solto; o Dock encosta no lado mais próximo. No Wayland, a posição volta no
 próximo login, e **Restaurar lançadores padrão**, no menu de clique direito,
 põe de volta só os que faltam: os que você acrescentou continuam lá.
 
-Outros 27 dockapps (calendário, bateria, clima, Wi-Fi, cubo 3D, discos...)
+Outros dockapps (calendário, bateria, clima, Wi-Fi, cubo 3D, discos...)
 entram pela **Central de DockApps** (menu **Configurações**), que mostra cada
 um funcionando, instala, põe no Dock ou no Clip e tira. Um dockapp acoplado no Dock ou no Clip volta no próximo login, nas duas sessões. Detalhes:
 [docs/appicons-dock-clip.md](docs/appicons-dock-clip.md),
@@ -737,7 +737,7 @@ Pacotes de outros repositórios da organização usados aqui: `windowmaker`,
 
 | Função | Pacotes |
 |---|---|
-| Window Maker, temas e organização | `windowmaker>=0.96.0.r130.g558e67f-29` `big-wm-themes` `wmake-zones>=0.6.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
+| Window Maker, temas e organização | `windowmaker>=1:0.96.0.r130.g558e67f-32` `big-wm-themes` `wmake-zones>=0.6.0` `big-wm-tabbed-dock>=1:0.2.0` `big-wm-display-resolution` `big-wm-locate-pointer` |
 | Sessão e systemd `--user` | `bash` `dbus` `systemd` `xdg-utils` `xdg-user-dirs` `xorg-setxkbmap` `xorg-xrdb` `xorg-xrandr` `gettext` |
 | Portais, terminal e tema ao vivo | `xdg-desktop-portal-gtk` `xdg-terminal-exec` `xterm` (reserva) `xsettingsd` |
 | Notificações, polkit e bandeja | `big-wm-notifications` `dunst` (reserva) `libnotify` `polkit-gnome` `snixembed` `libdbusmenu-glib` `json-glib` (o `big-wm-mic-tray`, em C) |
@@ -764,14 +764,14 @@ sintaxe ao editar um item), `brightnessctl` (brilho do notebook), `ddcutil`
 **Configurações** (`pavucontrol`, `nm-connection-editor`,
 `system-config-printer`, `cups`, `biglinux-driver-manager`, `pamac-gtk`,
 `big-system-config`; ver [docs/menu-configuracoes.md](docs/menu-configuracoes.md))
-e os 27 dockapps da **Central de DockApps** (`wmcalclock`,
+e os dockapps da **Central de DockApps** (`wmcalclock`,
 `wmbattery`, `wmweather`, `wmcube`, `wmwifi`, `pclock`...).
 
 ### `big-wm-wayland`
 
 | Função | Pacotes |
 |---|---|
-| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-29` `xorg-xwayland` `bash` |
+| Compositor e sessão | `big-wm-session` `wlmaker>=1:0.8.r96.g5576886-35` `xorg-xwayland` `bash` |
 | Papel de parede, bloqueio e inatividade | `swaybg` `gtklock` (5 ou mais novo: o módulo do teclado é da versão 5) `swaylock` (reserva) `swayidle` |
 | Portal, captura de tela e área de transferência | `xdg-desktop-portal-wlr` `grim` `slurp` `wl-clipboard` |
 | Bandeja e Sobre (Python); Spectacle (`big-wm-kwin-screenshot`, em C, GIO) | `python` `python-gobject` `python-cairo` `gtk3` `gtk-layer-shell` `libdbusmenu-gtk3` `glib2` `gdk-pixbuf2` `pango` |

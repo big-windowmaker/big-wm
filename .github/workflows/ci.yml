@@ -59,7 +59,8 @@ jobs:
         run: |
           id=$(gh api -X GET repos/big-windowmaker/big-wm-dockapp-center/actions/artifacts \
             -f name=dockapp-center-packages -F per_page=20 \
-            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id')
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
+          [ -n "$id" ] || { echo "::error::o main do big-wm-dockapp-center não tem o artefato dockapp-center-packages"; exit 1; }
           gh api "repos/big-windowmaker/big-wm-dockapp-center/actions/artifacts/$id/zip" >"$RUNNER_TEMP/catalogo.zip"
           unzip -o -q "$RUNNER_TEMP/catalogo.zip" -d "$RUNNER_TEMP/catalogo"
           pacman -U --noconfirm "$RUNNER_TEMP"/catalogo/big-wm-dockapp-catalog-*.pkg.tar.zst

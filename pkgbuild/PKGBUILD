@@ -99,9 +99,9 @@ package_big-wm-session() {
 		'wmake-zones>=0.6.0'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt); 29: CommandKeys, as teclas
-		# multimídia e as do Sun Type 6; 31: a Central de DockApps vê e muda
+		# multimídia e as do Sun Type 6; 32: a Central de DockApps vê e muda
 		# o Dock e o Clip
-		'windowmaker>=0.96.0.r130.g558e67f-32'
+		'windowmaker>=1:0.96.0.r130.g558e67f-32'
 		# big-wm-app-key: Copiar, Colar, Desfazer... do Sun Type 6 no X11
 		'xdotool'
 		# ss(8): o big-wm-session-ctl confere se o display da sessão do systemd
@@ -259,7 +259,7 @@ package_big-wm-session() {
 		'wmudmount: dockapp discos e pendrives'
 		'mountapp: dockapp montar partições do fstab'
 		'wmshutdown: dockapp desligar e reiniciar'
-		'big-keyboard: dockapp teclado e controle na tela (Dockapps > Ferramentas)'
+		'big-keyboard: dockapp teclado e controle na tela (Central de DockApps)'
 	)
 
 	cd big-wm

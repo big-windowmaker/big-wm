@@ -843,19 +843,13 @@ migrate_recent_menu() {
 }
 
 # Configurações > Dockapps passa a Configurações > Central de DockApps, uma vez
-# por menu (a marca): o submenu que o usuário puser de volta fica. Sem a
-# Central instalada, o item dela volta a ser o submenu.
+# por menu (a marca): num menu editado, o submenu que o usuário puser de volta
+# fica.
 #   migrate_dockapp_center_menu MENU x11|wlmaker MARCA
 migrate_dockapp_center_menu() {
 	local menu=$1 flavor=$2 mark=$config_home/big-wm/migrations/dockapp-center-menu-$3
-	[ -w "$menu" ] || return 0
-	if ! command -v big-wm-dockapp-center >/dev/null; then
-		grep -q 'big-wm-dockapp-center' "$menu" &&
-			"$libdir/big-wm-menu-migrate" dockapp-menu "$menu" "$flavor"
-		rm -f "$mark"
-		return 0
-	fi
 	[ -e "$mark" ] && return 0
+	[ -w "$menu" ] || return 0
 	"$libdir/big-wm-menu-migrate" dockapp-center "$menu" "$flavor" ||
 		grep -q 'big-wm-dockapp-center' "$menu" || return 0
 	mkdir -p "${mark%/*}" && : >"$mark"
