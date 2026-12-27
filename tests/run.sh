@@ -626,6 +626,10 @@ EOF
 		mv "$center_bin.off" "$center_bin"
 		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
 		cmp -s "$dst" "$new" || fail "firstrun ($session): Dockapps não passou à Central de DockApps: $(diff "$new" "$dst")"
+		rm -rf "$home"/.config/big-wm/migrations
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		[ -e "$home/.config/big-wm/migrations/dockapp-center-menu-$session" ] ||
+			fail "firstrun ($session): menu que já tinha a Central ficou sem a marca da migração"
 		line=$(grep -n 'big-wm-dockapp-center' "$new" | cut -d: -f1)
 		case $session in
 		x11) legacy='    ("Dockapps", OPEN_PLMENU, "|| big-wm-appmenu --dockapps"),' ;;
