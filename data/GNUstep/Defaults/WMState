@@ -128,7 +128,7 @@
           {
             Name = "big-wm-fileviewer.Big-wm-fileviewer";
             Command = "big-wm-open files";
-            DropCommand = "big-wm-fileviewer %d";
+            DropCommand = "big-wm-open files %d";
             AutoLaunch = NO;
             Forced = NO;
             BuggyApplication = NO;

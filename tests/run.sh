@@ -927,7 +927,7 @@ EOF
 	old_files() {
 		sed -e 's/Name = "big-wm-fileviewer.Big-wm-fileviewer";/Name = thunar.Thunar;/' \
 			-e 's/Command = "big-wm-open files";/Command = thunar;/' \
-			-e 's/"big-wm-fileviewer %d"/"thunar %d"/' data/GNUstep/Defaults/WMState >"$x11_state"
+			-e 's/"big-wm-open files %d"/"thunar %d"/' data/GNUstep/Defaults/WMState >"$x11_state"
 		sed -e 's/  "big-wm-fileviewer.Big-wm-fileviewer" = {/  thunar.Thunar = {/' \
 			-e 's/big-wm-fileviewer.png/big-wm-folder.png/' data/GNUstep/Defaults/WMWindowAttributes >"$attrs"
 		sed -e 's/AppID = "big-wm-fileviewer"/AppID = "thunar"/' \
@@ -970,15 +970,15 @@ EOF
 	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
 	grep -qF '"big-wm-fileviewer.Big-wm-fileviewer" = { Icon = "/home/usuario/minha-pasta.png";' <<<"$(tr -s ' \n' ' ' <"$attrs")" ||
 		fail "firstrun: perdeu o ícone escolhido para o Thunar: $(cat "$attrs")"
-	grep -qF 'AppID = "big-wm-fileviewer"; CommandLine = "big-wm-fileviewer /dados"; Icon = "big-wm-fileviewer-56x56.png";' \
+	grep -qF 'AppID = "big-wm-fileviewer"; CommandLine = "big-wm-open files /dados"; Icon = "big-wm-fileviewer-56x56.png";' \
 		<<<"$(tr -s ' \n' ' ' <"$wl_state")" || fail "firstrun: lançador do Thunar posto pelo usuário não migrou: $(cat "$wl_state")"
 	# Sem "%d", o WINGs grava o comando do arrasto sem aspas; o nome novo,
 	# com hífen, precisa delas.
-	sed -e 's/"big-wm-fileviewer.Big-wm-fileviewer"/Thunar.Thunar/' -e 's/"big-wm-open files"/"thunar \/dados"/' \
+	sed -e 's/"big-wm-fileviewer.Big-wm-fileviewer"/Thunar.Thunar/' -e 's/"big-wm-open files"/"thunar \\"\/meus dados\\""/' \
 		-e 's/DropCommand = "[^"]*"/DropCommand = thunar/' data/GNUstep/Defaults/WMState >"$x11_state"
 	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
 	python3 -I tests/plistcheck.py --wings "$x11_state" &&
-		grep -qF 'Name = "big-wm-fileviewer.Big-wm-fileviewer"; Command = "big-wm-fileviewer /dados"; DropCommand = "big-wm-fileviewer";' \
+		grep -qF 'Name = "big-wm-fileviewer.Big-wm-fileviewer"; Command = "big-wm-open files \"/meus dados\""; DropCommand = "big-wm-open files";' \
 			<<<"$(tr -s ' \n' ' ' <"$x11_state")" || fail "firstrun: lançador do Thunar no Clip migrou errado: $(grep -i -A3 'thunar\|fileviewer' "$x11_state")"
 	rm -rf "${fv:?}" "${tabs%/*}" "$wl_state"
 	mv "$home/attrs.orig" "$attrs"
@@ -2196,7 +2196,7 @@ x1=$(cat "$wld/xpid")
 dockapps_97() { # abre o wmclock falso e espera o XWayland dele ser visto
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
 	setsid env DISPLAY=:97 WAYLAND_DISPLAY=wayland-t XDG_RUNTIME_DIR="$wld/run" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" W="$wld" \
-		BIG_WM_APPMENU=session/bin/big-wm-appmenu BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
+		BIGWM_LIBDIR="$PWD/session/lib" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		wmclock() {
 			echo wmclock >>"$LOG"
 			local x
@@ -3927,12 +3927,13 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	printf '#!/bin/sh\necho "big-wm-fileviewer $*"\n' >"$fm/bin/big-wm-fileviewer"
 	chmod +x "$fm/bin/gtk-launch" "$fm/bin/big-wm-fileviewer"
 	openfiles() { env "${fmenv[@]}" XDG_CURRENT_DESKTOP=WindowMaker PATH="$fm/bin:$PATH" \
-		BIGWM_LIBDIR=session/lib bash session/bin/big-wm-open files 2>/dev/null; }
+		BIGWM_LIBDIR=session/lib bash session/bin/big-wm-open files "$@" 2>/dev/null; }
 	[ "$(openfiles)" = "gtk-launch big-wm-fileviewer.desktop $fm/home" ] || fail "big-wm-open files não abriu o FileViewer: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.kde.kate.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	[ "$(openfiles)" = "big-wm-fileviewer $fm/home" ] || fail "big-wm-open files abriu um editor como gerenciador: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	[ "$(openfiles)" = "gtk-launch org.gnome.Nautilus.desktop $fm/home" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
+	[ "$(openfiles /a "/b c")" = "gtk-launch org.gnome.Nautilus.desktop /a /b c" ] || fail "big-wm-open files perdeu os caminhos soltos no Clip: $(openfiles /a "/b c")"
 	# Vídeos: o Big Video Player, com o mimeapps.list da BigLinux (SMPlayer e
 	# VLC) e o mpv instalado; a escolha do usuário (mpv) vale mais.
 	vidapp() { # id

@@ -59,7 +59,8 @@ Com a sessão aberta:
   `BigWindowMaker`, um link para o tema do modo que o `big-wm-theme` troca:
   tudo o que abre depois (menu, Dock, D-Bus, atalhos) sai no modo novo e o
   libadwaita aberto muda na hora; uma janela GTK 3 já aberta só muda depois
-  de fechada (o gtk-nocsd fixa o tema dela).
+  de fechada (o gtk-nocsd fixa o tema dela). O Thunar, se instalado, continua
+  em segundo plano com a janela fechada: `thunar -q` o encerra.
 - Qt: cada aplicativo lê o tema do Kvantum ao abrir.
 - wlmaker: a decoração das janelas, os menus, o Clip, o Dock e os
   ladrilhos dos dockapps mudam na hora (wlmaker 20+; antes, no próximo
@@ -300,7 +301,7 @@ sessões Big WindowMaker, defina `GTK_THEME` em `~/.config/environment.d/` ou
 `BIGWM_GTK_THEME=0`. Os aplicativos libadwaita ignoram temas GTK em boa parte.
 
 Um aplicativo GTK que já estava aberto antes do login (por exemplo um ativado
-pelo D-Bus) só muda depois de fechado.
+pelo D-Bus) só muda depois de encerrado (o Thunar, com `thunar -q`).
 
 ## Todos os aplicativos, em todas as versões
 

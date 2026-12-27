@@ -1376,8 +1376,8 @@ migrate_icons_x11() {
 # Clip e do Dock, os atributos da janela e o item do Dock com Abas passam a
 # reconhecer o programa novo. Um ícone escolhido pelo usuário fica; o do
 # pacote do Thunar, que não existe mais, e a pasta padrão viram o do programa.
-# O comando sem argumentos vira o "big-wm-open files", que segue o gerenciador
-# de arquivos escolhido.
+# O comando vira o "big-wm-open files", que segue o gerenciador de arquivos
+# escolhido, com os mesmos argumentos.
 #   migrate_file_manager ARQUIVO...
 migrate_file_manager() {
 	local file icon class='"big-wm-fileviewer.Big-wm-fileviewer"'
@@ -1393,8 +1393,7 @@ migrate_file_manager() {
 		if ! { sed -i \
 			-e "s/^\\([[:space:]]*Name = \\)\"\\?[Tt]hunar\\.Thunar\"\\?;/\\1$class;/" \
 			-e 's/^\([[:space:]]*AppID = \)"\?[Tt]hunar"\?;/\1"big-wm-fileviewer";/' \
-			-e 's#^\([[:space:]]*\(Command\|CommandLine\) = \)"\?\(/usr/bin/\)\?[Tt]hunar"\?;#\1"big-wm-open files";#' \
-			-e 's#^\([[:space:]]*\(Command\|DropCommand\|CommandLine\) = \)"\?\(/usr/bin/\)\?[Tt]hunar\( [^"]*\)\?"\?;#\1"big-wm-fileviewer\4";#' \
+			-e 's#^\([[:space:]]*\(Command\|DropCommand\|CommandLine\) = \)"\?\(/usr/bin/\)\?[Tt]hunar\( \(\\.\|[^"\\]\)*\)\?"\?;#\1"big-wm-open files\4";#' \
 			-e "s#\"[^\"]*/org\\.xfce\\.thunar\\.\\(png\\|svg\\)\"#\"$icon\"#" \
 			-e 's/^Target=thunar\.desktop$/Target=big-wm-fileviewer.desktop/' "$file.tmp" &&
 			sed -z -i \
