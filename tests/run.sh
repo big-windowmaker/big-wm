@@ -2114,14 +2114,15 @@ Autostart=false
 Name=Meu
 Command=wmcube;á b;
 Sessions=x11;xwayland;
-Class=meu.Dock
+Class=meu.app.Dock
+Instance=meu.app
 Trusted=true
 [local-novo]
 Name=Novo
 Command=outro-programa;
 Sessions=wayland;
 INI
-printf '{\n  Order = (meu, "local-novo", outro-programa);\n  Removed = (wmcliphist);\n}\n' >"$wld/center.plist"
+printf '{\n  Order = ("meu.app", "local-novo", outro-programa);\n  Removed = (wmcliphist);\n}\n' >"$wld/center.plist"
 cp "$wld/cfg/wlmaker/Dockapps.plist" "$wld/Dockapps.plist"
 cp "$wld/center.plist" "$wld/cfg/wlmaker/Dockapps.plist"
 started=$(run_dockapps ":99")

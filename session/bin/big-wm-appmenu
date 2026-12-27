@@ -173,7 +173,7 @@ class Dockapp:
         self.program = section.get("Program") or (os.path.basename(self.command[0]) if self.command else "")
         # Como o ladrilho se chama no wlmaker: a instância do WM_CLASS de um
         # dockapp do X11.
-        self.tile = section.get("Class", "").partition(".")[0] or self.program
+        self.tile = section.get("Instance") or section.get("Class", "").partition(".")[0] or self.program
 
     def argv(self, wayland):
         if self.user_command:
