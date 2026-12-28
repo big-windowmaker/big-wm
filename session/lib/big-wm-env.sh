@@ -16,7 +16,7 @@ if [ -z "$QT_STYLE_OVERRIDE" ] && [ -e /usr/lib/qt6/plugins/styles/libkvantum.so
 	export QT_STYLE_OVERRIDE=kvantum
 fi
 
-# Aplicativos GTK (Thunar, Firefox, libadwaita...) com o OneStepBack, o par
+# Aplicativos GTK (FileViewer, Firefox, libadwaita...) com o OneStepBack, o par
 # NeXTSTEP do QTStep dos aplicativos Qt, ou com o OneStepBack-Dark no modo
 # escuro (big-wm-theme dark, guardado em ~/.config/big-wm/theme). Só nas
 # sessões Big WindowMaker: Plasma, GNOME e XFCE seguem com o tema deles. Para

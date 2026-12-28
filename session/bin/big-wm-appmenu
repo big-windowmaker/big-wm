@@ -43,6 +43,7 @@
 # o "wmmenugen -parser:xdg", que abortava o menu inteiro quando um dos
 # diretórios não existia e não traduzia as categorias.
 
+import functools
 import gettext
 import hashlib
 import locale
@@ -114,84 +115,114 @@ def category_labels():
     return {key: _(value) for key, value in LABELS.items()}
 
 
-# Dockapps conhecidos: (comando, programa que precisa existir, rótulo, grupo).
-# wmclock e wmix abrem pelos wrappers da sessão (idioma do calendário,
-# placa de som); o wmusic abre o player de música padrão no clique duplo.
-# O wmpulsemixer (volume da saída e do microfone pelo PulseAudio/PipeWire)
-# é o volume padrão do Dock; -w é o modo dockapp dele (no wmusic e no wmnet
-# as letras querem dizer outra coisa: o wmusic vai sem -w).
-DOCKAPPS = (
-    # Relógios e calendário
-    ("big-wm-clock-calendar", "big-wm-clock-calendar", N_("Clock, calendar and agenda"), "clock"),
-    ("big-wm-clock", "wmclock", N_("Clock and calendar"), "clock"),
-    ("wmCalClock", "wmCalClock", N_("Calendar and clock"), "clock"),
-    ("wmtime", "wmtime", N_("Clock with date"), "clock"),
-    ("wmclockmon", "wmclockmon", N_("Clock with alarms"), "clock"),
-    ("wmtz", "wmtz", N_("World clock"), "clock"),
-    ("pclock", "pclock", N_("Analog clock"), "clock"),
-    ("minicontrol", "minicontrol", N_("Clock, WPrefs and shutdown"), "clock"),
-    # Sistema
-    ("wmcpuload", "wmcpuload", N_("CPU usage"), "system"),
-    ("wmcube", "wmcube", N_("3D CPU cube"), "system"),
-    ("wmcpufreq", "wmcpufreq", N_("CPU frequency"), "system"),
-    ("wmmon", "wmmon", N_("CPU, disk and memory"), "system"),
-    ("wmtop", "wmtop", N_("Busiest processes"), "system"),
-    ("wmmemload", "wmmemload", N_("Memory and swap"), "system"),
-    ("wmfsm", "wmfsm", N_("Filesystem usage"), "system"),
-    ("wmgtemp", "wmgtemp", N_("Temperature"), "system"),
-    # Rede e energia
-    ("wmnet", "wmnet", N_("Network traffic"), "net"),
-    ("wmwifi", "wmwifi", N_("Wi-Fi signal"), "net"),
-    ("wmbattery", "wmbattery", N_("Battery"), "net"),
-    ("wmapmload", "wmapmload", N_("Battery (LCD display)"), "net"),
-    # Som e música
-    ("wmpulsemixer -w", "wmpulsemixer", N_("Volume and microphone"), "sound"),
-    ("big-wm-mixer", "wmix", N_("Volume"), "sound"),
-    ('wmusic -c "big-wm-open music"', "wmusic", N_("Music player control"), "sound"),
-    # Tempo e céu
-    # Aeroporto de Guarulhos (código ICAO), a menos que ~/.wmweatherrc diga outro.
-    ("wmweather -s SBGR -m", "wmweather", N_("Weather"), "sky"),
-    # São Paulo; longitude positiva a oeste (wmsun -h).
-    ("wmsun -lat -23.55 -lon 46.63", "wmsun", N_("Sunrise and sunset"), "sky"),
-    ("wmmoonclock", "wmmoonclock", N_("Moon phase"), "sky"),
-    ("wmglobe", "wmglobe", N_("Earth globe"), "sky"),
-    # Ferramentas
-    ("big-wm-systemtray", "wmsystemtray", N_("System tray"), "tools"),
-    ("big-wm-tabbed-dock-dockapp", "big-wm-tabbed-dock-dockapp", N_("Tabbed Dock controller"), "tools"),
-    ("wmcliphist", "wmcliphist", N_("Clipboard history"), "tools"),
-    ("wmcalc", "wmcalc", N_("Calculator"), "tools"),
-    ("wmpager", "wmpager", N_("Workspace pager"), "tools"),
-    ("minidock", "minidock", N_("4-button launcher"), "tools"),
-    ("wmudmount", "wmudmount", N_("Disks and USB drives"), "tools"),
-    ("mount.app", "mount.app", N_("Mount fstab partitions"), "tools"),
-    ("wmshutdown", "wmshutdown", N_("Shut down and restart"), "tools"),
-    ("wmake-zones --dockapp", "wmake-zones", N_("Window organization"), "tools"),
-    # Teclado e controle na tela (pacote big-keyboard): dockapp X11, que o
-    # wlmaker acopla pelo XWayland (ele mesmo pede o backend X11 do GTK).
-    ("big-keyboard-dockapp", "big-keyboard-dockapp", N_("On-screen keyboard and gamepad"), "tools"),
-    # Diversão. Só X11: no Wayland um cliente não sabe onde o ponteiro está
-    # fora das próprias janelas (os olhos não teriam o que seguir).
-    ("wmeyes -w", "wmeyes", N_("Eyes that follow the pointer"), "fun"),
-)
-
+# Catálogo dos dockapps: o da Central de DockApps (pacote
+# big-wm-dockapp-catalog, que traz a descrição dos campos). O menu Dockapps, o
+# início com a sessão (big-wm-dockapps, big-wm-dockapps-autolaunch) e a
+# Central leem o mesmo arquivo.
+DOCKAPP_CATALOG = os.environ.get("BIG_WM_DOCKAPP_CATALOG", "/usr/share/big-wm-dockapps/dockapps.ini")
 # Submenus do menu Dockapps quando há muitos (o menu inteiro não cabe numa
 # tela de 768 linhas).
-DOCKAPP_GROUPS = (
-    ("clock", N_("Clocks and calendar")),
-    ("system", N_("System")),
-    ("net", N_("Network and power")),
-    ("sound", N_("Sound and music")),
-    ("sky", N_("Weather and sky")),
-    ("tools", N_("Tools")),
-    ("fun", N_("Fun")),
-)
 DOCKAPP_FLAT_MAX = 12
 
 
+def key_file_list(value):
+    """Lista de um arquivo de chaves do GLib: ";" separa, "\\" escapa."""
+    escapes = {"s": " ", "n": "\n", "t": "\t", "r": "\r"}
+    items = re.findall(r"((?:[^\\;]|\\.)*);|((?:[^\\;]|\\.)+)$", value or "")
+    return [re.sub(r"\\(.)", lambda m: escapes.get(m.group(1), m.group(1)), a or b) for a, b in items]
+
+
+def read_key_file(path):
+    """{seção: {chave: valor}}; sem o arquivo ou ilegível, vazio."""
+    parser = ConfigParser(interpolation=None, strict=False, delimiters=("=",), comment_prefixes=("#",))
+    parser.optionxform = str
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            parser.read_file(f)
+    except (OSError, ConfigError):
+        return {}
+    return {name: dict(parser[name]) for name in parser.sections()}
+
+
+def localized(section, key):
+    for suffix in locale_keys(message_locale()):
+        if f"{key}[{suffix}]" in section:
+            return section[f"{key}[{suffix}]"]
+    return section.get(key, "")
+
+
+class Dockapp:
+    local = False
+    trusted = True
+    autostart = None  # o usuário não escolheu
+    user_command = None
+
+    def __init__(self, dockapp_id, section):
+        self.id = dockapp_id
+        self.product = section.get("Product", dockapp_id)
+        self.name = localized(section, "Name")
+        self.wayland_reason = localized(section, "WaylandReason").rstrip(".")
+        self.group = section.get("Group", "")
+        self.command = key_file_list(section.get("Command"))
+        self.command_xwayland = key_file_list(section.get("CommandXwayland"))
+        self.command_configured = key_file_list(section.get("CommandConfigured"))
+        self.config_file = section.get("ConfigFile")
+        self.sessions = frozenset(key_file_list(section.get("Sessions")))
+        self.requires = key_file_list(section.get("Requires"))
+        self.gtk = is_true(section.get("Gtk"))
+        self.program = section.get("Program") or (os.path.basename(self.command[0]) if self.command else "")
+        # Como o ladrilho se chama no wlmaker: a instância do WM_CLASS de um
+        # dockapp do X11.
+        self.tile = section.get("Instance") or section.get("Class", "").partition(".")[0] or self.program
+
+    def argv(self, wayland):
+        if self.user_command:
+            return self.user_command
+        if self.config_file and self.command_configured \
+                and os.path.exists(os.path.join(os.path.expanduser("~"), self.config_file)):
+            return self.command_configured
+        return self.command_xwayland if wayland and self.command_xwayland else self.command
+
+
+@functools.cache
+def dockapps():
+    return tuple(d for d in (Dockapp(name, section) for name, section in read_key_file(DOCKAPP_CATALOG).items()
+                             if name != "Catalog" and not name.startswith("Group ")) if d.command)
+
+
+def user_dockapps(path):
+    """O catálogo com o que o usuário mudou na Central de DockApps (Command e
+    Autostart) e os dockapps que ele cadastrou lá."""
+    found = {d.id: d for d in dockapps()}
+    for name, section in read_key_file(path).items():
+        if name in found:
+            dockapp = found[name]
+        else:
+            dockapp = found[name] = Dockapp(name, section)
+            dockapp.local = True
+            dockapp.trusted = is_true(section.get("Trusted"))
+        if "Command" in section:
+            dockapp.user_command = key_file_list(section["Command"])
+        if "Autostart" in section:
+            dockapp.autostart = is_true(section["Autostart"])
+    return [d for d in found.values() if d.command]
+
+
+@functools.cache
+def dockapp_table(session):
+    """(comando, programa que precisa existir, nome, grupo) de uma sessão."""
+    return tuple((shlex.join(d.argv(session != "x11")), d.program, d.name, d.group)
+                 for d in dockapps() if session in d.sessions)
+
+
+def dockapp_groups():
+    catalog = read_key_file(DOCKAPP_CATALOG)
+    return tuple((group, localized(catalog.get("Group " + group, {}), "Name") or group)
+                 for group in key_file_list(catalog.get("Catalog", {}).get("Groups")))
+
+
 def dockapp_command(command, program, wayland=False):
-    if program == "wmweather" and os.path.exists(os.path.expanduser("~/.wmweatherrc")):
-        return "wmweather"
-    if wayland and program in GTK_DOCKAPPS:
+    if wayland and program in __getattr__("GTK_DOCKAPPS"):
         # GTK (wmcliphist, wmshutdown...) só desenha a janela de ícone no X11.
         return "env GDK_BACKEND=x11 BIG_WM_DOCKAPP_X11=1 " + command
     return command
@@ -201,7 +232,8 @@ def dockapp_available(program, has_battery):
     """Instalado e útil aqui (bateria, driver cpufreq, sensores)."""
     if shutil.which(program) is None:
         return False
-    if program in BATTERY_DOCKAPPS:
+    # Sem bateria (desktops, VMs) esses só mostram "?".
+    if program in __getattr__("BATTERY_DOCKAPPS"):
         return has_battery
     if program == "wmcpufreq":
         # Sem driver cpufreq (a maioria das VMs) ele sai na hora.
@@ -212,47 +244,6 @@ def dockapp_available(program, has_battery):
     return True
 
 
-# Dockapps do wlmaker: clientes Wayland do protocolo de ícones do wlmaker,
-# que aparecem como ladrilhos ao lado do Clip.
-WAYLAND_DOCKAPPS = (
-    ("wlmclock", "wlmclock", N_("Clock"), "clock"),
-    ("wlmcpugraph", "wlmcpugraph", N_("CPU usage"), "system"),
-    ("wlmmemgraph", "wlmmemgraph", N_("Memory"), "system"),
-    ("wlmnetgraph", "wlmnetgraph", N_("Network traffic"), "net"),
-    ("wlmbattery", "wlmbattery", N_("Battery"), "net"),
-    # A bandeja (SNI) é um dockapp adotado pelo wlmaker: tirada do Dock,
-    # volta por aqui.
-    ("big-wm-tray", "big-wm-tray", N_("System tray"), "system"),
-    ("wmake-zones-wl", "wmake-zones-wl", N_("Window organization"), "tools"),
-    # O wmeyes do X11 não vê o ponteiro fora das janelas X11 (o XWayland só
-    # sabe dele sobre elas); este, igual a ele, segue o ponteiro pela tela
-    # (protocolo de observação do wlmaker).
-    ("wlmeyes --dockapp", "wlmeyes", N_("Eyes that follow the pointer"), "fun"),
-)
-
-# Dockapps do X11 que o wlmaker põe no Dock e no Clip pelo XWayland, iguais
-# aos do X11 (o ladrilho é a janela de ícone do programa): todos os do
-# catálogo do X11, conferidos um a um no laboratório (docs/wayland-dockapps.md,
-# tabela de auditoria), menos os que têm um equivalente do Wayland (a bandeja,
-# a organização de janelas e os olhos, acima) e o wmpager (as áreas de
-# trabalho do wlmaker não chegam ao X11: ele não teria o que mostrar). O
-# wmnet precisa do -w (sem ele mapeia uma janela comum).
-_XWAYLAND_EQUIVALENT = {"wmsystemtray": "big-wm-tray", "wmake-zones": "wmake-zones-wl",
-                        "wmeyes": "wlmeyes"}
-_XWAYLAND_OUT = {"wmpager"}
-XWAYLAND_DOCKAPPS = tuple(
-    (("wmnet -w",) + d[1:]) if d[1] == "wmnet" else d
-    for d in DOCKAPPS if d[1] not in _XWAYLAND_EQUIVALENT and d[1] not in _XWAYLAND_OUT)
-# Os de GTK só desenham a janela de ícone com o backend X11; o
-# BIG_WM_DOCKAPP_X11 diz ao big-wm-open que os aplicativos abertos por eles
-# voltam ao backend da sessão (Wayland), sem herdar o GDK_BACKEND=x11.
-# O wmpulsemixer (GTK no menu de dispositivos) já pede o backend X11 sozinho.
-GTK_DOCKAPPS = frozenset({"wmcliphist", "wmshutdown", "minidock", "minicontrol", "wmudmount"})
-XWAYLAND_DOCKAPP_PROGRAMS = frozenset(d[1] for d in XWAYLAND_DOCKAPPS)
-
-
-# Sem bateria (desktops, VMs) esses só mostram "?".
-BATTERY_DOCKAPPS = {"wlmbattery", "wmbattery", "wmapmload"}
 # Disposição recomendada do volume e da música no Dock (pedida pelo menu).
 DOCK_AUDIO = os.environ.get("BIG_WM_DOCK_AUDIO", "/usr/lib/big-wm/big-wm-dock-audio")
 
@@ -264,40 +255,59 @@ def _listdir(path):
         return []
 
 
-# Programas dos dockapps X11: nunca no menu de aplicativos da sessão Wayland
-# (são ladrilhos, não aplicativos; os que funcionam lá ficam no menu
-# Dockapps). Os pacotes do big-dockapps já trazem NotShowIn=wlmaker nos
-# .desktop; isto cobre pacotes antigos e de terceiros.
-X11_DOCKAPP_PROGRAMS = frozenset(d[1] for d in DOCKAPPS) | {
-    "wmsmixer", "wmweather+", "wmhdplop", "wmload", "wmnd"}
+# Dockapps X11 de outros pacotes: como os do catálogo, nunca no menu de
+# aplicativos da sessão Wayland (são ladrilhos, não aplicativos).
+OTHER_X11_DOCKAPPS = frozenset({"wmsmixer", "wmweather+", "wmhdplop", "wmload", "wmnd"})
+
+
+def __getattr__(name):
+    """As tabelas do catálogo, lidas só por quem precisa delas (o menu
+    "Aplicativos" sai do cache sem abrir o catálogo)."""
+    if name == "DOCKAPPS":
+        return dockapp_table("x11")
+    if name == "XWAYLAND_DOCKAPPS":
+        return dockapp_table("xwayland")
+    if name == "WAYLAND_DOCKAPPS":
+        return dockapp_table("wayland")
+    if name == "DOCKAPP_GROUPS":
+        return dockapp_groups()
+    if name == "GTK_DOCKAPPS":
+        return frozenset(d.program for d in dockapps() if d.gtk)
+    if name == "BATTERY_DOCKAPPS":
+        return frozenset(d.program for d in dockapps() if "battery" in d.requires)
+    if name == "XWAYLAND_DOCKAPP_PROGRAMS":
+        return frozenset(d[1] for d in dockapp_table("xwayland"))
+    if name == "X11_DOCKAPP_PROGRAMS":
+        return OTHER_X11_DOCKAPPS | {d[1] for d in dockapp_table("x11")}
+    raise AttributeError(name)
 
 
 def is_x11_dockapp(entry):
     words = (entry.get("Exec") or "").split()
     program = os.path.basename(words[0].strip('"')) if words else ""
-    return program in X11_DOCKAPP_PROGRAMS or "DockApp" in split_list(entry.get("Categories"))
+    return program in __getattr__("X11_DOCKAPP_PROGRAMS") or "DockApp" in split_list(entry.get("Categories"))
 
 
 def render_dockapps(action):
     wayland = action == "ShellExecute"
-    catalog = DOCKAPPS
-    if wayland:
-        # Os do X11, com o XWayland da sessão (DISPLAY).
-        catalog = WAYLAND_DOCKAPPS + (XWAYLAND_DOCKAPPS if os.environ.get("DISPLAY") else ())
+    catalog = dockapp_table("wayland" if wayland else "x11")
+    if wayland and os.environ.get("DISPLAY"):
+        # Os do X11, com o XWayland da sessão.
+        catalog += dockapp_table("xwayland")
     has_battery = any(n.startswith("BAT") for n in _listdir("/sys/class/power_supply"))
     available = [d for d in catalog if dockapp_available(d[1], has_battery)]
 
     def item(d, indent):
         command, program, label, _group = d
-        label = f"{_(label)} ({program})"
+        label = f"{label} ({program})"
         return f"{indent}({quote(label)}, {action}, {quote(dockapp_command(command, program, wayland))})"
 
     items = []
     if len(available) > DOCKAPP_FLAT_MAX:
-        for group, title in DOCKAPP_GROUPS:
+        for group, title in dockapp_groups():
             entries = [item(d, "    ") for d in available if d[3] == group]
             if entries:
-                items.append("  (\n    " + quote(_(title)) + ",\n"
+                items.append("  (\n    " + quote(title) + ",\n"
                              + ",\n".join(entries) + "\n  )")
     else:
         items = [item(d, "  ") for d in available]
@@ -318,8 +328,8 @@ def render_dockapps(action):
 
 def _x11_only_dockapps():
     """Dockapps X11 instalados que não estão no menu Wayland."""
-    shown = set() if not os.environ.get("DISPLAY") else XWAYLAND_DOCKAPP_PROGRAMS
-    return sorted({d[1] for d in DOCKAPPS if d[1] not in shown and shutil.which(d[1])},
+    shown = {d[1] for d in dockapp_table("xwayland")} if os.environ.get("DISPLAY") else set()
+    return sorted({d[1] for d in dockapp_table("x11") if d[1] not in shown and shutil.which(d[1])},
                   key=str.casefold)
 
 
@@ -330,13 +340,15 @@ def x11_dockapps_note():
         body = _("Without XWayland, X11 dockapps stay in the Window Maker (X11) session: %s.") % ", ".join(names)
     else:
         parts = []
-        for name in names:
-            if name in _XWAYLAND_EQUIVALENT:
-                parts.append(f"{name} → {_XWAYLAND_EQUIVALENT[name]}")
-            elif name == "wmpager":
-                parts.append("wmpager (" + _("wlmaker's workspaces do not reach X11 programs") + ")")
+        for dockapp in sorted((d for d in dockapps() if "x11" in d.sessions and d.program in names),
+                              key=lambda d: d.program.casefold()):
+            native = [d.program for d in dockapps() if "wayland" in d.sessions and d.product == dockapp.product]
+            if native:
+                parts.append(f"{dockapp.program} → {native[0]}")
+            elif dockapp.wayland_reason:
+                parts.append(f"{dockapp.program} ({dockapp.wayland_reason})")
             else:
-                parts.append(name)
+                parts.append(dockapp.program)
         body = (_("Here these have a Wayland equivalent, or stay on X11: %s.") % "; ".join(parts) + " "
                 + _("The other X11 ones run on XWayland."))
     os.execvp("notify-send", ["notify-send", "-a", "Big WindowMaker", "-i", "dialog-information",

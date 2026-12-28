@@ -35,7 +35,7 @@ missing=$(grep -o 'Icon = "[^"]*"' "$attributes" | cut -d'"' -f2 | while read -r
 	*) [ -e "/usr/share/WindowMaker/Icons/$icon" ] || echo "$icon" ;;
 	esac
 done)
-if grep -q '"big-wm-netscape.png"' "$attributes" && grep -q '"big-wm-folder.png"' "$attributes" &&
+if grep -q '"big-wm-netscape.png"' "$attributes" && grep -q '"big-wm-fileviewer.png"' "$attributes" &&
 	[ -z "$missing" ]; then
 	record "x11: ícones do Clip (tema Window Maker em SVG)" PASS "WMWindowAttributes"
 else

@@ -474,13 +474,13 @@ class WelcomeWindow(Gtk.ApplicationWindow):
         if topic.action == "dockapps":
             n = len(self._installed_dockapps())
             return _("{n} dockapps installed. Add them from the main menu: Settings > "
-                     "Dockapps.").format(n=n), False, False
+                     "DockApp Center.").format(n=n), False, False
         if topic.needs_running:
             if not system.which(topic.needs_running):
                 return _("Not installed."), False, False
             if system.session_running(topic.needs_running):
                 return _("Running in the Dock."), False, False
-            return _("Installed; add it from the main menu: Settings > Dockapps."), False, False
+            return _("Installed; add it from the main menu: Settings > DockApp Center."), False, False
         if not topic.open:
             return "", False, False
         if self.session not in topic.open:

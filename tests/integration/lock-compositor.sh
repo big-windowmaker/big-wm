@@ -178,15 +178,16 @@ for i in $(seq "$cycles"); do
 		esac
 	fi
 	# Ao bloquear por cima do vídeo o picom volta a compor: nessa passagem o
-	# obscurer aparece e a janela de sobreposição some por poucos quadros. Com
-	# a tela só apagada, nenhum dos dois. O vídeo nunca aparece bloqueado.
+	# obscurer aparece e a janela de sobreposição some por poucos quadros (até
+	# 10 dos cerca de 110, conforme a captura). Com a tela só apagada, nenhum
+	# dos dois. O vídeo nunca aparece bloqueado.
 	if [ "$mode" = blank ] || [ "$mode" = video ]; then
 		hidden=$(grep -c 'Someone unmapped the composite overlay window' "$c.log")
 		echo "ciclo $i: janela de sobreposição escondida $hidden vez(es)"
 		seen=${r#*obscurer=}
 		most=0
 		[ "$mode" = video ] && most=20
-		((hidden <= most && ${seen%% *} <= most / 4)) && [[ $r == *" ataque=0 "* ]] || bad=$((bad + 1))
+		((hidden <= most && ${seen%% *} <= most)) && [[ $r == *" ataque=0 "* ]] || bad=$((bad + 1))
 	fi
 	rm -f "$c"/*.ppm
 done

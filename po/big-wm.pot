@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-20 05:11-0300\n"
+"POT-Creation-Date: 2026-12-27 12:47-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -180,322 +180,128 @@ msgstr ""
 msgid "Setup cancelled."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:95
+#: session/bin/big-wm-appmenu:96
 msgid "Applications"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:96
+#: session/bin/big-wm-appmenu:97
 msgid "Settings"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:97
+#: session/bin/big-wm-appmenu:98
 msgid "Games"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:98
+#: session/bin/big-wm-appmenu:99
 msgid "Education"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:99
+#: session/bin/big-wm-appmenu:100
 msgid "Science"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:100
+#: session/bin/big-wm-appmenu:101
 msgid "Development"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:101 session/bin/big-wm-doctor:415
+#: session/bin/big-wm-appmenu:102 session/bin/big-wm-doctor:415
 #: session/bin/big-wm-doctor:421 session/bin/big-wm-doctor:439
 #: session/bin/big-wm-doctor:444 session/bin/big-wm-doctor:511
 msgid "Graphics"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:102
+#: session/bin/big-wm-appmenu:103
 msgid "Multimedia"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:103
+#: session/bin/big-wm-appmenu:104
 msgid "Office"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:104
+#: session/bin/big-wm-appmenu:105
 msgid "Web Apps"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:105
+#: session/bin/big-wm-appmenu:106
 msgid "Internet"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:106 session/bin/big-wm-appmenu:181
-#: session/bin/big-wm-doctor:504
+#: session/bin/big-wm-appmenu:107 session/bin/big-wm-doctor:504
 msgid "System"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:107
+#: session/bin/big-wm-appmenu:108
 msgid "Accessories"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:108
+#: session/bin/big-wm-appmenu:109
 msgid "Other"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:125
-msgid "Clock, calendar and agenda"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:126
-msgid "Clock and calendar"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:127
-msgid "Calendar and clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:128
-msgid "Clock with date"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:129
-msgid "Clock with alarms"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:130
-msgid "World clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:131
-msgid "Analog clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:132
-msgid "Clock, WPrefs and shutdown"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:134 session/bin/big-wm-appmenu:219
-msgid "CPU usage"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:135
-msgid "3D CPU cube"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:136
-msgid "CPU frequency"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:137
-msgid "CPU, disk and memory"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:138
-msgid "Busiest processes"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:139
-msgid "Memory and swap"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:140
-msgid "Filesystem usage"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:141
-msgid "Temperature"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:143 session/bin/big-wm-appmenu:221
-msgid "Network traffic"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:144
-msgid "Wi-Fi signal"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:145 session/bin/big-wm-appmenu:222
-msgid "Battery"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:146
-msgid "Battery (LCD display)"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:148
-msgid "Volume and microphone"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:149 session/bin/big-wm-media:75
-#: session/bin/big-wm-media:81 session/bin/big-wm-media:104
-msgid "Volume"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:150
-msgid "Music player control"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:153
-msgid "Weather"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:155
-msgid "Sunrise and sunset"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:156
-msgid "Moon phase"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:157
-msgid "Earth globe"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:159 session/bin/big-wm-appmenu:225
-msgid "System tray"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:160
-msgid "Tabbed Dock controller"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:161
-msgid "Clipboard history"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:162
-msgid "Calculator"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:163
-msgid "Workspace pager"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:164
-msgid "4-button launcher"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:165
-msgid "Disks and USB drives"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:166
-msgid "Mount fstab partitions"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:167
-msgid "Shut down and restart"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:168 session/bin/big-wm-appmenu:226
-msgid "Window organization"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:171
-msgid "On-screen keyboard and gamepad"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:174 session/bin/big-wm-appmenu:230
-msgid "Eyes that follow the pointer"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:180
-msgid "Clocks and calendar"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:182
-msgid "Network and power"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:183
-msgid "Sound and music"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:184
-msgid "Weather and sky"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:185
-msgid "Tools"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:186
-msgid "Fun"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:218
-msgid "Clock"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:220
-msgid "Memory"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:305
+#: session/bin/big-wm-appmenu:315
 msgid "No dockapps installed"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:310
+#: session/bin/big-wm-appmenu:320
 msgid "Restore volume and music in the Dock"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:314
+#: session/bin/big-wm-appmenu:324
 msgid "About X11 dockapps"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:330
+#: session/bin/big-wm-appmenu:340
 #, python-format
 msgid ""
 "Without XWayland, X11 dockapps stay in the Window Maker (X11) session: %s."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:337
-msgid "wlmaker's workspaces do not reach X11 programs"
-msgstr ""
-
-#: session/bin/big-wm-appmenu:340
+#: session/bin/big-wm-appmenu:352
 #, python-format
 msgid "Here these have a Wayland equivalent, or stay on X11: %s."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:341
+#: session/bin/big-wm-appmenu:353
 msgid "The other X11 ones run on XWayland."
 msgstr ""
 
-#: session/bin/big-wm-appmenu:445
+#: session/bin/big-wm-appmenu:457
 msgid "Icon sets"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:453
+#: session/bin/big-wm-appmenu:465
 msgid "No icon themes installed"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:464 session/bin/big-wm-wallpaper:131
+#: session/bin/big-wm-appmenu:476 session/bin/big-wm-wallpaper:131
 msgid "Wallpapers"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:663
+#: session/bin/big-wm-appmenu:675
 msgid "Recent Applications"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:664
+#: session/bin/big-wm-appmenu:676
 msgid "Files and Folders"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:665
+#: session/bin/big-wm-appmenu:677
 msgid "Most Used"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:666
+#: session/bin/big-wm-appmenu:678
 msgid "Clear recent applications"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:667
+#: session/bin/big-wm-appmenu:679
 msgid "Stop remembering recent items"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:669
+#: session/bin/big-wm-appmenu:681
 msgid "Remember recent items"
 msgstr ""
 
-#: session/bin/big-wm-appmenu:670
+#: session/bin/big-wm-appmenu:682
 msgid "Recent"
 msgstr ""
 
@@ -2027,6 +1833,11 @@ msgstr ""
 
 #: session/bin/big-wm-lock:210 session/lockscreen/big-wm-lockscreen.c:210
 msgid "Date"
+msgstr ""
+
+#: session/bin/big-wm-media:75 session/bin/big-wm-media:81
+#: session/bin/big-wm-media:104
+msgid "Volume"
 msgstr ""
 
 #: session/bin/big-wm-media:75

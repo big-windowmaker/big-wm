@@ -70,7 +70,7 @@
     };
     Border = {
       Width = 1;
-      Color = "argb32:ffb6b6b3";
+      Color = "argb32:ff20262a";
     };
     Margin = {
       Width = 1;

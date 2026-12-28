@@ -1,6 +1,6 @@
 {
   FTitleColor = "#ffffff";
-  FrameBorderColor = "#b6b6b3";
+  FrameBorderColor = "#20262a";
   SelectCursor = (builtin, cross);
   QuestionCursor = (builtin, question_arrow);
   MenuDisabledColor = "#666666";
@@ -32,7 +32,7 @@
   TopRightResizeCursor = (builtin, top_right_corner);
   WaitCursor = (builtin, watch);
   HighlightColor = "#ffffff";
-  FrameFocusedBorderColor = "#b6b6b3";
+  FrameFocusedBorderColor = "#20262a";
   BottomRightResizeCursor = (builtin, bottom_right_corner);
   WindowTitleFont = "Noto Sans,sans serif:bold:pixelsize=12";
   CClipTitleColor = "#616161";

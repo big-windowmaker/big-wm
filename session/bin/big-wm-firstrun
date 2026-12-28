@@ -48,6 +48,22 @@ localized() {
 	done
 }
 
+# Se o computador desliga logo depois de um arquivo ser criado, ele pode ficar
+# vazio (o wlmaker não abre com o menu assim): sai, e volta como numa conta
+# nova. As marcas do que já foi posto uma vez saem com o arquivo, também no
+# --reset.
+discard_lost_files() {
+	local defaults=$gnustep/Defaults wayland=$config_home/wlmaker f
+	for f in "$defaults"/{WindowMaker,WMGLOBAL,WMState,WMRootMenu,WMWindowAttributes} \
+		"$wayland"/{Config,State,RootMenu}.plist "$config_home/picom/picom.conf"; do
+		[ -f "$f" ] && [ ! -s "$f" ] && rm -f "$f"
+	done
+	[ -e "$defaults/WMState" ] ||
+		rm -f "$config_home"/big-wm/{wmake-zones-dock,dock-wmcliphist,dock-wmshutdown,dock-wmeyes}
+	[ -e "$wayland/Config.plist" ] ||
+		rm -f "$wayland/.wprefs-sync.json" "$config_home/big-wm/migrations/special-keys-wayland"
+}
+
 # Copia src para dst somente se dst não existir.
 install_default() {
 	local src=$1 dst=$2 mode=${3:-644}
@@ -236,7 +252,9 @@ migrate_menu_default() {
 		3142c9d7fbb93fb6925350925247ab8f1c926c5384b42b167bffbdf46bab0b5e | \
 		4b16e5039b8453f2c9b4b19f4476d7abf15ab9b77738ee1df0ef3309fa4d344e | \
 		d12792ae3fdfc77332e29ede736ef05643681aa399f84a276779f937a7bc4252 | \
-		9b4ddb8637bfa2b8a3a7e30f0f13ca37c008c87b45dc2ff52347996e0caa90bd)
+		9b4ddb8637bfa2b8a3a7e30f0f13ca37c008c87b45dc2ff52347996e0caa90bd | \
+		950d033726ab94da28c237a1ef268b68ce4c3d5340d79f0b711f957a7c146996 | \
+		e187ff336c67c4f4d455a32b2bdbe23f5de6d15d37f1de9713820ae10be2e528)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu X11 antigo substituído: $menu"
 		;;
@@ -409,6 +427,19 @@ migrate_smooth_background() {
 			log "fundo com escala suave: $prefs"
 	fi
 	sed -i 's#^\([[:space:]]*WorkspaceBack = (\)spixmap\(, "/usr/share/backgrounds/big-wm/default\.jpg", "\#505075");\)#\1fpixmap\2#' "$prefs"
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
+# Borda das janelas: a do padrão anterior tinha quase a cor do fundo delas, e
+# uma janela se confundia com a de trás. Passa à cor escura das divisórias,
+# uma vez; uma cor escolhida pelo usuário fica.
+migrate_window_border() {
+	local prefs=$1 mark=$config_home/big-wm/migrations/window-border
+	[ -e "$mark" ] || [ ! -w "$prefs" ] && return 0
+	if grep -q '^[[:space:]]*Frame\(Focused\)\?BorderColor = "#b6b6b3";' "$prefs"; then
+		sed -i 's/^\([[:space:]]*Frame\(Focused\)\?BorderColor = \)"#b6b6b3";/\1"#20262a";/' "$prefs" &&
+			log "janelas com borda escura: $prefs"
+	fi
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
@@ -591,7 +622,7 @@ migrate_narrator_menu() {
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
-# Terminal do Thunar ("Abrir terminal aqui") e do exo-open: sem o
+# Terminal do gerenciador de arquivos ("Abrir terminal aqui") e do exo-open: sem o
 # xfce4-settings (xfce4-mime-helper), o exo só lê o TerminalEmulator do
 # ~/.config/xfce4/helpers.rc e, sem ele, procura o xfce4-terminal, que o Big
 # WindowMaker não tem ("Could not find fallback TerminalEmulator
@@ -602,7 +633,7 @@ setup_terminal_helper() {
 	command -v big-wm-terminal >/dev/null || return 0
 	grep -q '^TerminalEmulator=' "$rc" 2>/dev/null && return 0
 	mkdir -p "${rc%/*}" && echo "TerminalEmulator=big-wm-terminal" >>"$rc" &&
-		log "Thunar: terminal preferido pelo big-wm-terminal ($rc)"
+		log "arquivos: terminal preferido pelo big-wm-terminal ($rc)"
 }
 
 # Caminho -> URI file:// como o GTK (g_filename_to_uri) grava os favoritos:
@@ -620,7 +651,7 @@ file_uri() {
 }
 
 # Pastas do usuário (Documentos, Downloads, Imagens, Modelos, Músicas, Público,
-# Vídeos) nos Locais do Thunar e dos diálogos de arquivo do GTK: sem
+# Vídeos) nos Locais do gerenciador de arquivos e dos diálogos de arquivo do GTK: sem
 # favoritos (~/.config/gtk-3.0/bookmarks) só aparecem Computador, Pasta
 # pessoal, Área de trabalho, Recentes e Lixeira. Acrescenta as que faltam,
 # uma vez por conta: um favorito apagado depois pelo usuário não volta. Sem
@@ -654,7 +685,7 @@ setup_gtk_bookmarks() {
 		# Arquivo sem quebra de linha no fim: não colar no último favorito.
 		[ -s "$file" ] && [ -n "$(tail -c1 "$file")" ] && echo >>"$file"
 		printf '%s' "$add" >>"$file" || return 0
-		log "Thunar: pastas do usuário nos Locais ($file)"
+		log "arquivos: pastas do usuário nos Locais ($file)"
 	fi
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
@@ -821,6 +852,19 @@ migrate_recent_menu() {
 	[ -e "$mark" ] && return 0
 	[ -w "$menu" ] || return 0
 	"$libdir/big-wm-menu-migrate" recent-2026-12 "$menu" "$flavor" || return 0
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
+# Configurações > Dockapps passa a Configurações > Central de DockApps, uma vez
+# por menu (a marca): num menu editado, o submenu que o usuário puser de volta
+# fica.
+#   migrate_dockapp_center_menu MENU x11|wlmaker MARCA
+migrate_dockapp_center_menu() {
+	local menu=$1 flavor=$2 mark=$config_home/big-wm/migrations/dockapp-center-menu-$3
+	[ -e "$mark" ] && return 0
+	[ -w "$menu" ] || return 0
+	"$libdir/big-wm-menu-migrate" dockapp-center "$menu" "$flavor" ||
+		grep -q 'big-wm-dockapp-center' "$menu" || return 0
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
@@ -1328,6 +1372,41 @@ migrate_icons_x11() {
 	log "ícones do tema Window Maker nos atributos: $attrs"
 }
 
+# O Big WM FileViewer no lugar do Thunar, que saiu da edição: o lançador do
+# Clip e do Dock, os atributos da janela e o item do Dock com Abas passam a
+# reconhecer o programa novo. Um ícone escolhido pelo usuário fica; o do
+# pacote do Thunar, que não existe mais, e a pasta padrão viram o do programa.
+# O comando vira o "big-wm-open files", que segue o gerenciador de arquivos
+# escolhido, com os mesmos argumentos.
+#   migrate_file_manager ARQUIVO...
+migrate_file_manager() {
+	local file icon class='"big-wm-fileviewer.Big-wm-fileviewer"'
+	command -v big-wm-fileviewer >/dev/null || return 0
+	for file; do
+		{ [ -w "$file" ] && grep -qi 'thunar' "$file"; } || continue
+		icon=big-wm-fileviewer.png
+		[ "${file##*/}" = State.plist ] && icon=big-wm-fileviewer-56x56.png
+		cp -p -- "$file" "$file.tmp" || continue
+		# Atributos já gravados para o programa novo valem mais que os do Thunar.
+		grep -q "^[[:space:]]*$class = {" "$file" ||
+			sed -i "s/^\\([[:space:]]*\\)\"\\?[Tt]hunar\\.Thunar\"\\? = {/\\1$class = {/" "$file.tmp"
+		if ! { sed -i \
+			-e "s/^\\([[:space:]]*Name = \\)\"\\?[Tt]hunar\\.Thunar\"\\?;/\\1$class;/" \
+			-e 's/^\([[:space:]]*AppID = \)"\?[Tt]hunar"\?;/\1"big-wm-fileviewer";/' \
+			-e 's#^\([[:space:]]*\(Command\|DropCommand\|CommandLine\) = \)"\?\(/usr/bin/\)\?[Tt]hunar\( \(\\.\|[^"\\]\)*\)\?"\?;#\1"big-wm-open files\4";#' \
+			-e "s#\"[^\"]*/org\\.xfce\\.thunar\\.\\(png\\|svg\\)\"#\"$icon\"#" \
+			-e 's/^Target=thunar\.desktop$/Target=big-wm-fileviewer.desktop/' "$file.tmp" &&
+			sed -z -i \
+				-e "s#\\($class = {[^{}]*Icon = \\)\"\\?big-wm-folder\\.png\"\\?;#\\1\"$icon\";#" \
+				-e "s#\\(AppID = \"big-wm-fileviewer\";[^{}]*Icon = \\)\"\\?big-wm-folder-56x56\\.png\"\\?;#\\1\"$icon\";#g" \
+				"$file.tmp"; } || cmp -s "$file" "$file.tmp"; then
+			rm -f "$file.tmp"
+		else
+			mv "$file.tmp" "$file" && log "Big WM FileViewer no lugar do Thunar: $file"
+		fi
+	done
+}
+
 # O Firefox agrupa as janelas sob um líder "firefox.Firefox" (a janela do
 # navegador é "Navigator.firefox"): é por ele que o Window Maker escolhe o
 # ícone do aplicativo e reconhece o lançador do Clip. O ícone escolhido para
@@ -1473,10 +1552,12 @@ setup_wmrootmenu() {
 	migrate_recent_menu "$menu" x11 x11
 	migrate_screen_reader_menu "$menu" x11
 	migrate_narrator_menu "$menu" x11
+	migrate_dockapp_center_menu "$menu" x11 x11
 }
 
 setup_x11() {
 	[ "$reset" = 1 ] && backup "$gnustep"
+	discard_lost_files
 
 	local src=$datadir/GNUstep
 	local defaults=$gnustep/Defaults
@@ -1496,7 +1577,9 @@ setup_x11() {
 	migrate_app_launchers "$defaults/WMState" x11 x11
 	migrate_icon_margin "$defaults/WindowMaker"
 	migrate_smooth_background "$defaults/WindowMaker"
+	migrate_window_border "$defaults/WindowMaker"
 	migrate_firefox_x11 "$defaults"
+	migrate_file_manager "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_ashyterm_x11 "$defaults/WMWindowAttributes"
 	migrate_session_attrs_x11 "$defaults/WMWindowAttributes"
 	migrate_noappicon_x11 "$defaults/WMWindowAttributes" big-wm-tabbed-dock.Big-wm-tabbed-dock \
@@ -1590,7 +1673,9 @@ migrate_wayland_menu() {
 		c09e18709ecf3fea387104ba0bb0941f2170938efb1fd31519e3026cb2f43ab9 | \
 		e1255e9ff4f72e761d417234c255f18bf1f784f8c6071b960cc52a3468f1b4a1 | \
 		bb6cea671061c2770a7383b5ac1e85cacf2f4369770e16882b992739bb99caaa | \
-		96220e23d8f021fd369d46184b0deed6a963554528645a08a6017af6d9250f97)
+		96220e23d8f021fd369d46184b0deed6a963554528645a08a6017af6d9250f97 | \
+		709900d562e7fda8c0ef969a9c13051978b708f70cbdde4cbd3088921a14ce56 | \
+		ed96c3350338cce65aa5a250064cc6747a686f26a78d25128ba2214a6509dd0d)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu Wayland antigo substituído: $menu"
 		;;
@@ -1917,6 +2002,7 @@ setup_wprefs_defaults() {
 		install_default "$src/$f" "$defaults/$f"
 	done
 	setup_wmrootmenu
+	migrate_window_border "$gnustep/Defaults/WindowMaker"
 	# Sem este diretório o WPrefs não grava a velocidade do mouse
 	# (autostart com "xset m").
 	mkdir -p "$gnustep/Library/WindowMaker"
@@ -1940,6 +2026,7 @@ acute_cedilla() {
 setup_wayland() {
 	local dst=$config_home/wlmaker
 	[ "$reset" = 1 ] && backup "$dst"
+	discard_lost_files
 	setup_wprefs_defaults
 
 	migrate_wayland_state "$dst/State.plist"
@@ -1957,6 +2044,7 @@ setup_wayland() {
 		migrate_report_menu "$dst/RootMenu.plist" ShellExecute wayland
 		migrate_screen_reader_menu "$dst/RootMenu.plist" wayland
 		migrate_narrator_menu "$dst/RootMenu.plist" wayland
+		migrate_dockapp_center_menu "$dst/RootMenu.plist" wlmaker wayland
 		# Um wlmaker que não conhece uma ação recusaria o menu inteiro: sem a
 		# ampliação saem a Lupa e Aumentar/Diminuir Escala (ZoomIn/ZoomOut);
 		# sem a caveira, Forçar o fechamento é o big-wm-kill.
@@ -1971,6 +2059,7 @@ setup_wayland() {
 	migrate_browser_wayland "$dst/State.plist"
 	migrate_wayland_icons "$dst/State.plist"
 	migrate_wayland_dock_keys "$dst/State.plist"
+	migrate_file_manager "$dst/State.plist" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_app_launchers "$dst/State.plist" wlmaker wayland
 
 	# O layout de teclado vem do sistema (localectl ou console), como na sessão X11.

@@ -8,10 +8,11 @@
 # cobre o que foi acoplado antes, quando ele acoplava com AutoLaunch = No:
 # parado, um dockapp é só um ladrilho vazio no Dock. Na primeira vez que um
 # dockapp aparece acoplado, o AutoLaunch dele é ligado e o nome vai para uma
-# lista; se o usuário desligar depois, a escolha fica.
+# lista; se o usuário desligar depois, a escolha fica. A Central de DockApps
+# escreve nessa lista o que acopla ou muda com o início desligado.
 #
 # Dockapp é a entrada de classe "DockApp" (libdockapp) ou a de um programa do
-# catálogo do menu Configurações > Dockapps (big-wm-appmenu): wmfsm, wmglobe,
+# catálogo dos dockapps (big-wm-appmenu): wmfsm, wmglobe,
 # wmcliphist, wmeyes e os outros têm classes próprias.
 #
 # Roda antes do wmaker (startbigwm), que regrava o WMState ao sair.

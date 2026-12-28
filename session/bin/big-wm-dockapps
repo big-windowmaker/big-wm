@@ -4,7 +4,11 @@
 # Dockapps da sessão Wayland (wlmaker): ladrilhos ao lado do Clip, como os
 # dockapps do Dock na sessão X11. Iniciado pelo autostart.
 #
-#   big-wm-dockapps
+#   big-wm-dockapps              os da sessão
+#   big-wm-dockapps --start ID [CÓPIAS]
+#                                só este do catálogo, a pedido da Central de
+#                                DockApps, mesmo que tenha sido tirado antes;
+#                                com CÓPIAS, mais um até serem tantos
 #
 # A lista vem de ~/.config/big-wm/dockapps (um comando por linha, como no
 # shell; # comenta, com um espaço antes quando vem depois do comando)
@@ -17,14 +21,115 @@
 # e os olhos (wlmeyes --dockapp, igual ao wmeyes, que no XWayland não veria
 # o ponteiro). Sem o XWayland (sem DISPLAY) ou sem o programa do X11, o
 # nativo do wlmaker de mesma função. Havendo bateria, a bateria. Os outros
-# dockapps ficam em Configurações > Dockapps no menu.
+# dockapps ficam na Central de DockApps (Configurações).
 # Os que foram tirados do Dock ou do Clip (lista "Removed" do
-# ~/.config/wlmaker/Dockapps.plist) ficam de fora.
+# ~/.config/wlmaker/Dockapps.plist) ficam de fora. O que o usuário muda na
+# Central (~/.config/big-wm/dockapps.ini: comando, início com a sessão,
+# dockapps próprios) vale aqui.
 
 list=${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/dockapps
+start='' copies=1
+[ "${1:-}" = --start ] && start=${2:?} copies=${3:-1}
 
-# Programa que um comando roda, como o ladrilho se chama no wlmaker (o
-# WM_CLASS de um dockapp X11): os invólucros do Big WindowMaker rodam o
+# O que o catálogo (big-wm-appmenu), o usuário e o wlmaker dizem, uma linha
+# por fato, campos separados por tabulação:
+#   X PROGRAMA                    dockapp do X11: só com o XWayland
+#   G PROGRAMA                    de GTK: só desenha a janela de ícone com o
+#                                 backend X11
+#   T PROGRAMA LADRILHO           o nome dele no Dock, quando não é o programa
+#   C PROGRAMA COMANDO ARGV        comando que o usuário mudou
+#   R LADRILHO                    fora desta sessão: tirado do Dock ou do Clip,
+#                                 ou "Iniciar com a sessão" desligado
+#   P PROGRAMA COMANDO ARGV ESCOLHIDO
+#                                 acoplado; ESCOLHIDO: o usuário mandou iniciar,
+#                                 mesmo ao lado de outro de mesma função
+#   N PROGRAMA COMANDO ARGV CÓPIA  mais uma cópia, além da primeira, e o número
+#                                 dela
+#   S PROGRAMA COMANDO ARGV        o pedido por --start
+# ARGV: os argumentos, cada um seguido de um separador de unidades (\037). Um
+# comando do catálogo ou do usuário não passa pelo shell.
+declare -A tile_name user_command argv program
+x11_programs=' ' gtk_programs=' ' removed=' ' docked=() more=() more_copy=()
+while IFS=$'\t' read -r kind a b c d; do
+	case $kind in
+	X) x11_programs+="$a " ;;
+	G) gtk_programs+="$a " ;;
+	T) tile_name[$a]=$b ;;
+	C) user_command[$a]=$b argv[$b]=$c program[$b]=$a ;;
+	R) removed+="$a " ;;
+	P) docked+=("$d$b") argv[$b]=$c program[$b]=$a ;;
+	N) more+=("$b") more_copy+=("$d") argv[$b]=$c program[$b]=$a ;;
+	S) apps=("$b") argv[$b]=$c program[$b]=$a ;;
+	esac
+done < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, shlex, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+sys.dont_write_bytecode = True
+def load(name, path):
+    loader = SourceFileLoader(name, path)
+    module = module_from_spec(spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+def command(argv):
+    return shlex.join(argv), "".join(a + "\x1f" for a in argv)
+def say(*fields):
+    if not any(set(f) & set("\t\n") for f in fields):
+        print(*fields, sep="\t")
+start = sys.argv[1]
+config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+menu = load("big_wm_appmenu", os.environ["BIG_WM_APPMENU"])
+plist = load("big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
+here = {}
+for d in menu.user_dockapps(os.path.join(config, "big-wm", "dockapps.ini")):
+    if "xwayland" in d.sessions:
+        say("X", d.program)
+    if d.gtk:
+        say("G", d.program)
+    if d.tile != d.program:
+        say("T", d.program, d.tile)
+    if d.user_command and not d.local:
+        say("C", d.program, *command(d.user_command))
+    if d.autostart is False and not start:
+        say("R", d.tile)
+    if d.trusted and ("wayland" in d.sessions or ("xwayland" in d.sessions and os.environ.get("DISPLAY"))):
+        # A bandeja tem o próprio autostart (adotada pelo wlmaker).
+        if d.id == start:
+            say("S", d.program, *command(d.argv(True)))
+        elif d.program != "big-wm-tray":
+            here.setdefault(d.tile, d)
+if start:
+    sys.exit(0)
+try:
+    doc = plist.loads(open(os.path.join(config, "wlmaker", "Dockapps.plist"), encoding="utf-8").read(), "wlmaker")
+except (OSError, plist.PlistError):
+    doc = None
+def names(key):
+    value = doc.get(key) if isinstance(doc, dict) else None
+    return [n for n in value if isinstance(n, str)] if isinstance(value, list) else []
+# Estado do Dock e do Clip guardado pelo wlmaker: "Removed" são os que o
+# usuário tirou (arrastados para fora, como no Window Maker), que não iniciam
+# mais com a sessão até voltarem; "Order" (Clip) e "Dock", os acoplados.
+for n in names("Removed"):
+    say("R", n)
+# Os que a Central de DockApps acoplou para iniciar com a sessão vão junto.
+chosen = [n for n, d in here.items() if d.autostart]
+# A cópia que ficou onde o wlmaker a pôs só está em Cells, com a sua célula.
+cells = doc.get("Cells") if isinstance(doc, dict) else None
+cells = cells.get("Order") if isinstance(cells, dict) else None
+copies = [n for n in cells if ":" in n] if isinstance(cells, dict) else []
+for n in dict.fromkeys(names("Order") + names("Dock") + chosen + copies):
+    if n in here:
+        d = here[n]
+        say("P", d.program, *command(d.argv(True)), "!" if d.autostart else " ")
+        continue
+    # "wmclock:2", "wmclock:3": as cópias, com o nome que o wlmaker deu.
+    tile, _, number = n.rpartition(":")
+    d = here.get(tile)
+    if d and number.isdigit() and n not in names("Removed") and d.autostart is not False:
+        say("N", d.program, *command(d.argv(True)), number)
+' "$start")
+
+# Programa que um comando roda: os invólucros do Big WindowMaker rodam o
 # dockapp do X11 de mesmo papel.
 program_of() {
 	case $1 in
@@ -34,17 +139,8 @@ program_of() {
 	esac
 }
 
-# Dockapps do X11 (programas): só com o XWayland. Os do catálogo do menu
-# (big-wm-appmenu, XWAYLAND_DOCKAPPS), que inclui os do padrão; o teste
-# confere as duas listas. Cada nome entre espaços: o case procura " nome ".
-x11_programs=" big-wm-tabbed-dock-dockapp big-wm-clock-calendar wmclock wmpulsemixer wmix wmcpuload wmmemload wmnet wmcliphist"
-x11_programs+=" wmshutdown wmcube wmfsm wmglobe wmgtemp wmCalClock wmtime wmclockmon wmtz pclock minicontrol"
-x11_programs+=" wmcpufreq wmmon wmtop wmwifi wmbattery wmapmload wmusic wmweather wmsun wmmoonclock wmcalc"
-x11_programs+=" minidock wmudmount mount.app big-keyboard-dockapp "
-# Os de GTK só desenham a janela de ícone com o backend X11; os aplicativos
-# que eles abrem (big-wm-open) voltam ao Wayland (BIG_WM_DOCKAPP_X11).
-gtk_programs=" wmcliphist wmshutdown minidock minicontrol wmudmount "
-# (o wmpulsemixer já pede o backend X11 sozinho)
+# O ladrilho de um programa, entre espaços na lista $removed.
+is_removed() { [[ $removed == *" ${tile_name[$1]:-$1} "* ]]; }
 
 # O primeiro disponível de cada grupo "a|b|c".
 first_available() {
@@ -57,7 +153,7 @@ first_available() {
 		if ! command -v "$name" >/dev/null || ! command -v "$program" >/dev/null; then
 			continue
 		fi
-		echo "$alt"
+		echo "${user_command[$program]:-$alt}"
 		return
 	done
 }
@@ -91,7 +187,9 @@ same_function() {
 power_supply=${BIG_WM_POWER_SUPPLY:-/sys/class/power_supply}
 has_battery() { compgen -G "$power_supply/BAT*" >/dev/null; }
 
-if [ -r "$list" ]; then
+if [ -n "$start" ]; then
+	:
+elif [ -r "$list" ]; then
 	# Só as linhas de comentário saem: o eval de cada comando trata um
 	# " #" no fim da linha e mantém um "#" entre aspas.
 	mapfile -t apps < <(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$list")
@@ -104,54 +202,12 @@ else
 	has_battery && apps+=(wlmbattery)
 fi
 
-# Estado do Dock e do Clip guardado pelo wlmaker (~/.config/wlmaker/
-# Dockapps.plist): "Removed" são os dockapps que o usuário tirou (arrastados
-# para fora, como no Window Maker), que não iniciam mais com a sessão até
-# serem abertos de novo pelo menu; "Order" (Clip) e "Dock" são os que estão
-# acoplados. Um dockapp do catálogo do menu que ficou acoplado inicia com a
-# sessão, como um dockapp acoplado no X11.
-mapfile -t state < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, sys
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-sys.dont_write_bytecode = True
-def load(name, path):
-    loader = SourceFileLoader(name, path)
-    module = module_from_spec(spec_from_loader(name, loader))
-    loader.exec_module(module)
-    return module
-plist = load("big_wm_plist", os.path.join(os.environ.get("BIGWM_LIBDIR", "/usr/lib/big-wm"), "big-wm-plist"))
-try:
-    doc = plist.loads(open(sys.argv[1], encoding="utf-8").read(), "wlmaker")
-except (OSError, plist.PlistError):
-    sys.exit(0)
-if not isinstance(doc, dict):
-    sys.exit(0)
-def names(key):
-    value = doc.get(key)
-    return [n for n in value if isinstance(n, str)] if isinstance(value, list) else []
-catalog = {}
-path = os.environ.get("BIG_WM_APPMENU")
-if path:
-    try:
-        menu = load("big_wm_appmenu", path)
-        catalog = {d[1]: d[0] for d in menu.WAYLAND_DOCKAPPS}
-        if os.environ.get("DISPLAY"):
-            catalog.update({d[1]: d[0] for d in menu.XWAYLAND_DOCKAPPS})
-    except Exception:
-        pass
-# A bandeja tem o próprio autostart (adotada pelo wlmaker).
-catalog.pop("big-wm-tray", None)
-for n in names("Removed"):
-    print("R", n)
-for n in names("Order") + names("Dock"):
-    if n in catalog:
-        print("P", n, catalog[n])' "${XDG_CONFIG_HOME:-$HOME/.config}/wlmaker/Dockapps.plist" 2>/dev/null)
-removed=$(printf '%s\n' "${state[@]}" | sed -n 's/^R //p')
-for line in "${state[@]}"; do
-	[ "${line%% *}" = P ] || continue
-	rest=${line#P }
-	name=${rest%% *}
-	command=${rest#* }
+# Um dockapp do catálogo que ficou acoplado inicia com a sessão, como um
+# dockapp acoplado no X11.
+for line in "${docked[@]}"; do
+	chosen=${line:0:1}
+	command=${line:1}
+	name=${program[$command]}
 	[ "$name" != wlmbattery ] || has_battery || continue
 	# Já na lista, ele ou um de mesma função (um nativo acoplado antes
 	# não roda ao lado do dockapp do X11 que o substituiu).
@@ -160,9 +216,10 @@ for line in "${state[@]}"; do
 	# Um tirado do Dock (Removed) não conta: o posto é o que o usuário
 	# escolheu para a função.
 	for app in "${apps[@]}"; do
-		p=$(program_of "${app%% *}")
-		case $'\n'$removed$'\n' in *$'\n'"$p"$'\n'*) continue ;; esac
+		p=${program[$app]:-$(program_of "${app%% *}")}
+		is_removed "$p" && continue
 		[ "$p" = "$name" ] && known=1
+		[ "$chosen" = "!" ] && continue
 		case $x11_programs in *" $p "*)
 			for s in "${same[@]}"; do [ "$p" = "$s" ] && known=1; done ;;
 		esac
@@ -171,10 +228,11 @@ for line in "${state[@]}"; do
 done
 
 # Já rodando nesta sessão (mesmo DISPLAY do XWayland, ou mesmo
-# WAYLAND_DISPLAY): o autostart rodado de novo (wlmaker reiniciado, a
-# sessão restaurada) não abre um segundo ladrilho do mesmo dockapp.
+# WAYLAND_DISPLAY), a cópia $2: o autostart rodado de novo (wlmaker reiniciado,
+# a sessão restaurada) não abre um segundo ladrilho do mesmo dockapp. A cópia
+# vem de BIG_WM_DOCKAPP_COPY, no ambiente do processo; sem ela, é a primeira.
 running_here() {
-	local pid env want
+	local pid env want copy
 	case $x11_programs in
 	*" $1 "*) want=${DISPLAY:+DISPLAY=$DISPLAY} ;;
 	*) want=${WAYLAND_DISPLAY:+WAYLAND_DISPLAY=$WAYLAND_DISPLAY} ;;
@@ -184,7 +242,10 @@ running_here() {
 	for pid in $(pgrep -u "$(id -u)" -x -- "${1:0:15}" 2>/dev/null); do
 		is_program "$pid" "$1" || continue
 		env=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null) || continue
-		grep -qxF -- "$want" <<<"$env" && return 0
+		grep -qxF -- "$want" <<<"$env" || continue
+		copy=1
+		[[ $env =~ (^|$'\n')BIG_WM_DOCKAPP_COPY=([0-9]+) ]] && copy=${BASH_REMATCH[2]}
+		[ "$copy" != "$2" ] || return 0
 	done
 	return 1
 }
@@ -226,11 +287,15 @@ xwayland_pid() {
 # login. Roda o dockapp de novo quando o XWayland em que ele estava não
 # existe mais. Se o dockapp saiu com o XWayland de pé (fechado pelo
 # usuário, tirado do Dock), fica fechado, como antes. Sessão encerrada
-# (sem o socket do Wayland): para. Cinco quedas seguidas com menos de 10 s
-# de vida: desiste (programa quebrado, sem laço).
+# (o socket do Wayland sumiu ou já é o de outra sessão): para. Cinco quedas
+# seguidas com menos de 10 s de vida: desiste (programa quebrado, sem laço).
+# $2: qual das cópias é (1 para a primeira).
 keep_x11() {
-	local name=$1 quick=0 start xpid
-	shift
+	local name=$1 copy=$2 quick=0 start xpid session
+	local wl=${WAYLAND_DISPLAY:-wayland-0}
+	[ "${wl#/}" != "$wl" ] || wl=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$wl
+	session=$(stat -c %i -- "$wl" 2>/dev/null)
+	shift 2
 	while :; do
 		start=$SECONDS
 		"$@" &
@@ -253,17 +318,15 @@ keep_x11() {
 			[ "$i" = 6 ] && return
 			sleep 0.5
 		done
-		local wl=${WAYLAND_DISPLAY:-wayland-0}
-		[ "${wl#/}" != "$wl" ] || wl=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$wl
-		[ -S "$wl" ] || return
 		if ((SECONDS - start < 10)); then quick=$((quick + 1)); else quick=0; fi
 		if ((quick >= 5)); then
 			logger -t big-wm-dockapps -- "$name caiu 5 vezes seguidas; não reabre mais" 2>/dev/null
 			return
 		fi
 		sleep 2
+		[ -n "$session" ] && [ "$(stat -c %i -- "$wl" 2>/dev/null)" = "$session" ] || return
 		# Outro big-wm-dockapps (autostart de novo) pode tê-lo aberto.
-		if running_here "$name"; then
+		if running_here "$name" "$copy"; then
 			logger -t big-wm-dockapps -- "$name já foi reaberto nesta sessão" 2>/dev/null
 			return
 		fi
@@ -271,35 +334,61 @@ keep_x11() {
 	done
 }
 
-for app in "${apps[@]}"; do
-	name=${app%% *}
-	program=$(program_of "$name")
-	if [[ $name == *'#'* ]]; then
+# As cópias (more) vêm depois da primeira de cada um.
+declare -A launched
+todo=("${apps[@]}" "${more[@]}")
+for i in "${!todo[@]}"; do
+	app=${todo[i]}
+	words=()
+	[ -n "${argv[$app]:-}" ] && IFS=$'\037' read -ra words <<<"${argv[$app]}"
+	name=${words[0]:-${app%% *}}
+	runs=${program[$app]:-$(program_of "$name")}
+	if [[ ${#words[@]} = 0 && $name == *'#'* ]]; then
 		logger -t big-wm-dockapps -- "$list: \"$app\" não inicia: o # de um comentário pede um espaço antes" 2>/dev/null
 		continue
 	fi
-	case $'\n'$removed$'\n' in *$'\n'"$program"$'\n'*) continue ;; esac
-	command -v "$name" >/dev/null || continue
-	if running_here "$program"; then
-		logger -t big-wm-dockapps -- "$program já está aberto nesta sessão" 2>/dev/null
+	copy=$((${launched[$runs]:-0} + 1))
+	if [ -n "$start" ]; then
+		# A primeira que falta. Um acabado de tirar do Dock ainda está saindo.
+		for _ in {1..10}; do
+			for ((copy = 1; copy <= copies; copy++)); do
+				running_here "$runs" "$copy" || break 2
+			done
+			sleep 0.2
+		done
+	elif ((i >= ${#apps[@]})); then
+		[ "$runs" != wlmbattery ] || has_battery || continue
+		# A lista do usuário pode já ter aberto esta.
+		((copy <= ${more_copy[i - ${#apps[@]}]})) || continue
+		copy=${more_copy[i - ${#apps[@]}]}
+	elif is_removed "$runs"; then
 		continue
 	fi
+	command -v -- "$name" >/dev/null || continue
+	# Cada linha da lista do usuário é um comando do shell, com argumentos
+	# entre aspas.
+	[ "${#words[@]}" -gt 0 ] || words=(eval "$app")
+	# As guardadas vêm em qualquer ordem: só as da lista contam aqui.
+	((i >= ${#apps[@]})) || launched[$runs]=$copy
+	if [[ -n $start && $copy -gt $copies ]] || running_here "$runs" "$copy"; then
+		logger -t big-wm-dockapps -- "$runs já está aberto nesta sessão" 2>/dev/null
+		continue
+	fi
+	export BIG_WM_DOCKAPP_COPY=$copy
 	case $x11_programs in
-	*" $program "*)
+	*" $runs "*)
 		[ -n "${DISPLAY:-}" ] || continue
-		# Cada linha é um comando, com argumentos entre aspas (o
-		# wmusic -c "big-wm-open music" do catálogo).
 		case $gtk_programs in
-		*" $program "*)
-			(export GDK_BACKEND=x11 BIG_WM_DOCKAPP_X11=1; keep_x11 "$program" eval "$app") &
+		*" $runs "*)
+			(export GDK_BACKEND=x11 BIG_WM_DOCKAPP_X11=1; keep_x11 "$runs" "$copy" "${words[@]}") &
 			;;
 		*)
-			(keep_x11 "$program" eval "$app") &
+			(keep_x11 "$runs" "$copy" "${words[@]}") &
 			;;
 		esac
 		;;
 	*)
-		(eval "$app") &
+		("${words[@]}") &
 		;;
 	esac
 done

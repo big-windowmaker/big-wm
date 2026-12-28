@@ -59,6 +59,11 @@
 #       Executar.... Sai com 0 quando Recentes está no menu (posto agora ou
 #       já estava), 1 quando não se aplica (sem Executar..., ilegível).
 #
+#   big-wm-menu-migrate dockapp-center MENU x11|wlmaker
+#       Configurações > Dockapps (o submenu padrão, com o rótulo padrão)
+#       passa a Configurações > Central de DockApps. Sai com 0 quando o menu
+#       não tem mais o submenu padrão, 1 quando não se aplica (ilegível).
+#
 #   big-wm-menu-migrate force-close-2026-11 MENU
 #       Sessão > Forçar o fechamento (o item padrão, big-wm-kill) passa à
 #       caveira do wlmaker (ForceCloseSelect), se o wlmaker a conhece. Sai
@@ -161,7 +166,8 @@ def _arg_has(*parts):
 SETTINGS_ORDER = [
     ("zones", None),  # submenu com wmake-zones (tratado à parte)
     ("lock", _prog("big-wm-lock-settings")),
-    ("dockapps", _arg_has("big-wm-appmenu", "--dockapps")),
+    ("dockapps", lambda action, arg: program_of(arg) == "big-wm-dockapp-center"
+     or _arg_has("big-wm-appmenu", "--dockapps")(action, arg)),
     ("tabbed", _arg_has("big-wm-tabbed-dock", "--preferences")),
     ("monitors", _prog("big-wm-display-resolution", "arandr", "wdisplays")),
     ("network", _prog("nm-connection-editor")),
@@ -635,6 +641,45 @@ def recent_2026_12(path, flavor):
     return 0
 
 
+CENTER = "big-wm-dockapp-center"
+CENTER_LABELS = ("Central de DockApps", "DockApp Center")
+DOCKAPP_MENU = {"x11": ("OPEN_PLMENU", "|| big-wm-appmenu --dockapps"),
+                "wlmaker": ("GeneratePlistMenu", "big-wm-appmenu --wlmaker --dockapps")}
+
+
+def dockapp_center(path, flavor):
+    """O submenu Dockapps padrão pelo item da Central."""
+    with open(path, encoding="utf-8", errors="surrogateescape") as f:
+        text = f.read()
+    try:
+        root = parse(text, dialect_of(flavor))
+    except plist.PlistError:
+        return 1
+    launch = "EXEC" if flavor == "x11" else "ShellExecute"
+    pt = any(is_submenu(n) and label_of(n) == "Configurações" for n in root.items[1:])
+    has_center = any(program_of(arg) == CENTER for _action, arg in all_args(root))
+    ed = Editor(text)
+
+    def walk(menu):
+        kids = menu.items[1:]
+        for i, (prev, n) in enumerate(zip(menu.items, kids)):
+            if is_submenu(n):
+                walk(n)
+            elif label_of(n) == "Dockapps" and command_of(n) == DOCKAPP_MENU[flavor]:
+                if has_center and len(kids) > 1:
+                    ed.remove_item(n, prev, i == len(kids) - 1)
+                else:
+                    ed.replace_item(n, item_text(CENTER_LABELS[0 if pt else 1], launch, CENTER, flavor))
+
+    walk(root)
+    new_text = ed.apply()
+    if new_text != text:
+        parse(new_text, dialect_of(flavor))
+        write(path, new_text)
+        print(f"menu: Central de DockApps em {path}", file=sys.stderr)
+    return 0
+
+
 def force_close(path):
     """Forçar o fechamento padrão (big-wm-kill) -> a caveira do wlmaker."""
     if not wlmaker_knows("ForceCloseSelect"):
@@ -728,13 +773,16 @@ def main(argv):
         return launchers_2026_11(argv[2], argv[3])
     if len(argv) == 4 and argv[1] == "recent-2026-12" and argv[3] in ("x11", "wlmaker"):
         return recent_2026_12(argv[2], argv[3])
+    if len(argv) == 4 and argv[1] == "dockapp-center" and argv[3] in ("x11", "wlmaker"):
+        return dockapp_center(argv[2], argv[3])
     if len(argv) == 3 and argv[1] == "wlmaker-compat":
         return wlmaker_compat(argv[2])
     if len(argv) == 3 and argv[1] == "force-close-2026-11":
         return force_close(argv[2])
     if len(argv) == 3 and argv[1] == "exit-confirm-2026-11":
         return exit_confirm(argv[2])
-    print("uso: big-wm-menu-migrate settings-2026-11|add-tabbed|recent-2026-12 MENU x11|wlmaker\n"
+    print("uso: big-wm-menu-migrate settings-2026-11|add-tabbed|recent-2026-12|dockapp-center "
+          "MENU x11|wlmaker\n"
           "     big-wm-menu-migrate launchers-2026-11 STATE x11|wlmaker\n"
           "     big-wm-menu-migrate wlmaker-compat|force-close-2026-11|exit-confirm-2026-11 MENU", file=sys.stderr)
     return 2

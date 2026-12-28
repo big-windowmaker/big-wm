@@ -11,14 +11,15 @@
 #                          idem, pelo autostart da sessão: não inicia se o
 #                          usuário a tirou do Dock (lista Removed do
 #                          ~/.config/wlmaker/Dockapps.plist, como os
-#                          dockapps no big-wm-dockapps)
+#                          dockapps no big-wm-dockapps) ou desligou
+#                          "Iniciar com a sessão" na Central de DockApps
 #   big-wm-tray --state    mostra o estado da bandeja em execução (testes)
 #
 # É um dockapp do wlmaker, como os outros: a superfície layer-shell com o
 # namespace "wlmaker-dockapp" vira o conteúdo de um ladrilho do Dock, do
 # Clip ou de uma gaveta (o wlmaker a adota). Por isso se arrasta entre o
 # Dock e o Clip com o fantasma, sai com a explosão (kaboom) e fica de fora
-# das próximas sessões até ser aberta de novo (Configurações > Dockapps), tem o
+# das próximas sessões até ser aberta de novo (Central de DockApps), tem o
 # menu do Window Maker dos dockapps (Dock position, Add a drawer,
 # Configurações... com "Ícones pequenos", Terminar com confirmação) e segue o
 # nível do Dock. A região de entrada da superfície são só os ícones e as
@@ -254,6 +255,18 @@ def removed(path=None):
     """Se o usuário tirou a bandeja do Dock (arrastou para fora): o wlmaker a
     põe em "Removed" do Dockapps.plist."""
     return DOCKAPP_NAME in plist_names(read_plist(path or dockapps_path()), "Removed")
+
+
+def starts_with_session(path=None):
+    """O "Iniciar com a sessão" da Central de DockApps, no dockapps.ini do
+    usuário; sem escolha gravada, sim."""
+    from gi.repository import GLib
+    choices = GLib.KeyFile()
+    try:
+        choices.load_from_file(path or os.path.join(config_home(), "big-wm", "dockapps.ini"), GLib.KeyFileFlags.NONE)
+        return choices.get_boolean(DOCKAPP_NAME, "Autostart")
+    except GLib.Error:
+        return True
 
 
 def mode_path():
@@ -1905,12 +1918,14 @@ def main():
     if sys.argv[1:] == ["--autostart"]:
         if ADOPTED and removed():
             print("big-wm-tray: tirada do Dock (Removed do Dockapps.plist); "
-                  "abra pelo menu Configurações > Dockapps", file=sys.stderr)
+                  "abra pela Central de DockApps, no menu Configurações", file=sys.stderr)
             return 0
     elif sys.argv[1:]:
         print("uso: big-wm-tray [--autostart | --state]", file=sys.stderr)
         return 2
     load_gi()
+    if sys.argv[1:] and not starts_with_session():
+        return 0
     if not Gtk.init_check(sys.argv)[0] or not GtkLayerShell.is_supported():
         print("big-wm-tray: precisa de um compositor Wayland com layer-shell", file=sys.stderr)
         return 1

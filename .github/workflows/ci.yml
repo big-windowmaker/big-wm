@@ -12,6 +12,9 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     container:
       # manjarolinux/base:latest, fixado por digest (atualizado pelo mantenedor).
       image: docker.io/manjarolinux/base@sha256:a411decb8d219cb4b16b39618e9aa8ce8228acad9cba5b10420f804a20ca5c84
@@ -27,7 +30,7 @@ jobs:
               libxi libxfixes libxext libxcursor libxrandr libxres cairo gdk-pixbuf2 libxcb \
               xcb-util-keysyms libev pixman xorg-server-xvfb adwaita-cursors \
               grub freetype2 gsfonts xdg-utils python-gobject python-cairo libdbusmenu-gtk3 \
-              libxss xorg-xset namcap \
+              libxss xorg-xset namcap github-cli unzip \
               && break
             if [ "$attempt" -eq 3 ]; then
               echo "::error::pacman falhou em 3 tentativas"
@@ -49,6 +52,18 @@ jobs:
           # Histórico completo: os testes das migrações do firstrun montam os
           # menus padrão antigos com git show (num clone raso eles não existem).
           fetch-depth: 0
+
+      - name: Catálogo dos dockapps (último build bem-sucedido em main do big-wm-dockapp-center)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api -X GET repos/big-windowmaker/big-wm-dockapp-center/actions/artifacts \
+            -f name=dockapp-center-packages -F per_page=20 \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
+          [ -n "$id" ] || { echo "::error::o main do big-wm-dockapp-center não tem o artefato dockapp-center-packages"; exit 1; }
+          gh api "repos/big-windowmaker/big-wm-dockapp-center/actions/artifacts/$id/zip" >"$RUNNER_TEMP/catalogo.zip"
+          unzip -o -q "$RUNNER_TEMP/catalogo.zip" -d "$RUNNER_TEMP/catalogo"
+          pacman -U --noconfirm "$RUNNER_TEMP"/catalogo/big-wm-dockapp-catalog-*.pkg.tar.zst
 
       - name: Testes estáticos
         run: |
@@ -108,7 +123,7 @@ jobs:
           name: big-wm-packages
           path: ${{ runner.temp }}/pkgs
 
-      - name: Pacotes do packages, tabbed-dock, display-resolution e clock-calendar (último build bem-sucedido em main)
+      - name: Pacotes do packages, tabbed-dock, display-resolution, clock-calendar, fileviewer e dockapp-center (último build bem-sucedido em main)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -146,9 +161,13 @@ jobs:
           packages packages-onestepback-gtk-theme
           packages packages-retrothemes-firefox
           packages packages-wmpulsemixer
+          packages packages-libxfce4ui
+          packages packages-libthunarx
           tabbed-dock tabbed-dock-packages
           big-wm-display-resolution display-resolution-packages
           big-wm-clock-calendar clock-calendar-packages
+          big-wm-fileviewer fileviewer-packages
+          big-wm-dockapp-center dockapp-center-packages
           LISTA
           find "$RUNNER_TEMP/pkgs" -name '*.pkg.tar.zst' -printf '%f\n' | sort
 

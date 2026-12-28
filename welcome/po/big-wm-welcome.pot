@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm-welcome\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-11 22:52-0300\n"
+"POT-Creation-Date: 2026-12-27 12:47-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -398,7 +398,8 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
-"{n} dockapps installed. Add them from the main menu: Settings > Dockapps."
+"{n} dockapps installed. Add them from the main menu: Settings > DockApp "
+"Center."
 msgstr ""
 
 msgid "Not installed."
@@ -407,7 +408,7 @@ msgstr ""
 msgid "Running in the Dock."
 msgstr ""
 
-msgid "Installed; add it from the main menu: Settings > Dockapps."
+msgid "Installed; add it from the main menu: Settings > DockApp Center."
 msgstr ""
 
 msgid "Not available in this session."

@@ -42,7 +42,7 @@
     ("Editar zonas...", ShellExecute, "wmake-zones-prefs --editor"),
     ("Preferências...", ShellExecute, "wmake-zones-prefs")),
   ("Tela de bloqueio...", ShellExecute, "big-wm-lock-settings"),
-  ("Dockapps", GeneratePlistMenu, "big-wm-appmenu --wlmaker --dockapps"),
+  ("Central de DockApps", ShellExecute, "big-wm-dockapp-center"),
   ("Preferências do Dock com Abas", ShellExecute, "big-wm-tabbed-dock --preferences"),
   ("Monitores", ShellExecute, "big-wm-display-resolution"),
   ("Configurações avançadas de rede", ShellExecute, "nm-connection-editor"),

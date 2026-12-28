@@ -5,7 +5,7 @@
 # escolhas feitas em xdg-settings/xdg-mime. Usado pelo Dock, pelo Clip
 # e pelos menus das duas sessões.
 #
-#   big-wm-open browser | files | terminal | apps | run | music | clipboard |
+#   big-wm-open browser | files [CAMINHO...] | terminal | apps | run | music | clipboard |
 #               taskmanager | preferences
 
 # Modo claro/escuro escolhido depois do login (big-wm-theme): o aplicativo
@@ -42,22 +42,26 @@ browser)
 	exec xdg-open about:blank
 	;;
 files)
-	# Pastas abrem no aplicativo padrão de inode/directory (Thunar no Big
-	# WindowMaker, /etc/xdg/<sessão>-mimeapps.list; o usuário pode trocar).
+	shift
+	[ $# -gt 0 ] || set -- "$HOME"
+	# Pastas abrem no aplicativo padrão de inode/directory (o Big WM
+	# FileViewer, em /etc/xdg/<sessão>-mimeapps.list; o usuário pode trocar).
 	# Só vale se for mesmo um gerenciador de arquivos: o Kate e o VSCodium
 	# (editores) e o Catfish (busca) também se registram para pastas e já
-	# viraram o "padrão" por engano; aí, ou sem padrão, vai o Thunar.
+	# viraram o "padrão" por engano; aí, ou sem padrão, vai o Big WM FileViewer.
 	desktop=$(xdg-mime query default inode/directory 2>/dev/null)
 	if [ -n "$desktop" ] && [ "$(file_manager_category "$desktop")" = yes ]; then
-		exec gtk-launch "$desktop" "$HOME"
+		exec gtk-launch "$desktop" "$@"
 	fi
-	command -v thunar >/dev/null && exec thunar "$HOME"
-	exec xdg-open "$HOME"
+	command -v big-wm-fileviewer >/dev/null && exec big-wm-fileviewer "$@"
+	status=0
+	for path; do xdg-open "$path" || status=$?; done
+	exit "$status"
 	;;
 terminal)
 	# Terminal escolhido pelo usuário (xdg-terminals.list), AshyTerm por
 	# padrão, com reservas e aviso quando não há nenhum: big-wm-terminal,
-	# o mesmo do "Abrir terminal aqui" do Thunar.
+	# o mesmo do "Abrir terminal aqui" do gerenciador de arquivos.
 	exec big-wm-terminal
 	;;
 clipboard)

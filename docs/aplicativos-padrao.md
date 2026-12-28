@@ -99,7 +99,11 @@ chaves que mudam; entram por cima do .desktop original no `big-wm-appmenu`
 (iguais; o XDG lê `<sessão>-mimeapps.list` antes do `mimeapps.list` do
 sistema e depois do `~/.config/mimeapps.list` do usuário):
 
-- pastas: Thunar (já era);
+- pastas: **Big WM FileViewer** (`big-wm-fileviewer.desktop`), que também
+  responde ao "Mostrar na pasta" dos outros programas. Ele substituiu o
+  Thunar: o `big-wm-firstrun` troca o lançador do Clip, os atributos da janela
+  e o item do Dock com Abas de quem já usava, e o programa importa as ações
+  personalizadas e os atalhos;
 - vídeos: **Big Video Player** (`br.com.biglinux.VideoPlayer.desktop`) em
   todos os tipos que ele declara (`video/*`, `application/x-matroska`,
   `application/mxf`, `application/vnd.ms-asf`...);

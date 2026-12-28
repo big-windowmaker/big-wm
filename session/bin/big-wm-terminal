@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Abre o terminal preferido do usuário num diretório, opcionalmente rodando
-# um comando. É o "TerminalEmulator" do Thunar/exo ("Abrir terminal aqui"),
+# um comando. É o "TerminalEmulator" do FileViewer e do exo ("Abrir terminal aqui"),
 # do Dock, do Clip, dos menus e do Ctrl+Alt+T, nas duas sessões.
 #
 #   big-wm-terminal [--dir=DIR] [-e LINHA_DE_COMANDO | -- COMANDO [ARG...]]

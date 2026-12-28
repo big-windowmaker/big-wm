@@ -66,7 +66,7 @@
       ("Preferências...", EXEC, "wmake-zones-prefs")
     ),
     ("Tela de bloqueio...", EXEC, "big-wm-lock-settings"),
-    ("Dockapps", OPEN_PLMENU, "|| big-wm-appmenu --dockapps"),
+    ("Central de DockApps", EXEC, "big-wm-dockapp-center"),
     ("Preferências do Dock com Abas", EXEC, "big-wm-tabbed-dock --preferences"),
     (Monitores, EXEC, "big-wm-display-resolution"),
     ("Configurações avançadas de rede", EXEC, "nm-connection-editor"),

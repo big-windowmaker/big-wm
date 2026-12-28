@@ -54,8 +54,8 @@
   WindowTitleExtendSpace = 0;
   ResizebarBack = (solid, "rgb:c2/c0/c5");
   FrameBorderWidth = 1;
-  FrameBorderColor = "#b6b6b3";
-  FrameFocusedBorderColor = "#b6b6b3";
+  FrameBorderColor = "#20262a";
+  FrameFocusedBorderColor = "#20262a";
   FrameSelectedBorderColor = "#ffffff";
 
   MenuStyle = normal;

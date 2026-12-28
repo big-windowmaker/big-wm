@@ -54,7 +54,7 @@ stop_session() {
 
 # Correções de aplicativos da sessão Wayland (wayland-bin, que o
 # startbigwm-wayland põe no PATH) valem também para o que o systemd --user e
-# o D-Bus iniciam: Dock, Clip, Thunar. Só esse diretório entra ou sai; o
+# o D-Bus iniciam: Dock, Clip, FileViewer. Só esse diretório entra ou sai; o
 # resto do PATH do systemd --user fica como está.
 wayland_bin=/usr/lib/big-wm/wayland-bin
 set_wayland_bin() { # on|off

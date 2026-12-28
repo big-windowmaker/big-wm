@@ -28,6 +28,11 @@ pass() {
 	echo "ok: $*"
 }
 
+# O catálogo dos dockapps vem do pacote big-wm-dockapp-catalog (repositório
+# big-wm-dockapp-center); BIG_WM_DOCKAPP_CATALOG aponta para outro.
+[ -r "${BIG_WM_DOCKAPP_CATALOG:-/usr/share/big-wm-dockapps/dockapps.ini}" ] ||
+	fail "sem o catálogo dos dockapps (instale o big-wm-dockapp-catalog ou defina BIG_WM_DOCKAPP_CATALOG)"
+
 # 1. Scripts de shell (os de Python ficam com o passo 1b).
 shell_bins=() python_bins=()
 for f in session/bin/*; do
@@ -132,7 +137,7 @@ if make -s install DESTDIR="$destdir" >/dev/null; then
 	for d in $(sed -n 's/^Directories=//p' "$theme/index.theme" | tr ',' ' '); do
 		[ -d "$theme/$d" ] || fail "tema de ícones: falta o diretório $d do index.theme"
 	done
-	for name in places/folder apps/utilities-terminal apps/org.xfce.thunar apps/firefox apps/web-browser; do
+	for name in places/folder apps/utilities-terminal apps/big-wm-fileviewer apps/firefox apps/web-browser; do
 		[ -e "$theme/scalable/$name.svg" ] || fail "tema de ícones: falta $name"
 	done
 	for svg in themes/icons/svg/*.svg; do
@@ -364,9 +369,14 @@ run_firstrun() {
 		-e "s|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|" \
 		-e "s|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|" \
 		session/bin/big-wm-firstrun >"$home/firstrun" || return 1
-	HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
+	PATH=$center_bin:$PATH HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
 		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm bash "$home/firstrun" "${@:2}"
 }
+# A Central de DockApps instalada: sem ela, o menu volta a ter Dockapps.
+center_bin=$home/center-bin
+mkdir -p "$center_bin"
+printf '#!/bin/sh\n' >"$center_bin/big-wm-dockapp-center"
+chmod +x "$center_bin/big-wm-dockapp-center"
 mkdir -p "$home/kvantum/QTStepOpenStep"
 touch "$home/ashyterm"
 mkdir -p "$home/ashyterm-py/ashyterm/settings"
@@ -383,6 +393,18 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		.config/picom/picom.conf; do
 		[ -e "$home/$f" ] || fail "firstrun não criou $f"
 	done
+	# Desligado logo depois do primeiro login, os arquivos ficam vazios: com o
+	# menu assim, o wlmaker não abre.
+	lost=(GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState .config/picom/picom.conf
+		.config/wlmaker/Config.plist .config/wlmaker/RootMenu.plist .config/wlmaker/State.plist)
+	mkdir "$home/before"
+	for f in "${lost[@]}"; do cp "$home/$f" "$home/before/" && : >"$home/$f"; done
+	run_firstrun pt_BR.UTF-8 wayland >/dev/null 2>&1 && run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	for f in "${lost[@]}"; do
+		cmp -s "$home/before/${f##*/}" "$home/$f" ||
+			fail "firstrun: $f vazio não voltou ao padrão: $(diff "$home/before/${f##*/}" "$home/$f" | head -5)"
+	done
+	rm -r "$home/before"
 	grep -q 'Aplicativos' "$home/GNUstep/Defaults/WMRootMenu" || fail "menu pt_BR não foi escolhido"
 	grep -qx 'theme=QTStepOpenStep' "$home/.config/Kvantum/kvantum.kvconfig" || fail "firstrun não escolheu o QTStep no Kvantum"
 	cmp -s "$home/.config/fastfetch/ascii-art" data/fastfetch/ascii-art &&
@@ -421,7 +443,7 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 	mkdir -p "$nolang/kvantum/QTStepOpenStep"
 	sed -e "s|^datadir=.*|datadir=$fakeroot/usr/share/big-wm|" -e "s|^kvantumdir=.*|kvantumdir=$nolang/kvantum|" \
 		session/bin/big-wm-firstrun >"$nolang/firstrun"
-	env -u LANG -u LC_ALL HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
+	env -u LANG -u LC_ALL PATH="$center_bin:$PATH" HOME="$nolang" XDG_CONFIG_HOME="$nolang/.config" XDG_DATA_HOME="$nolang/.local/share" \
 		BIGWM_LIBDIR="$fakeroot/usr/lib/big-wm" BIGWM_FIREFOX_THEME="$nolang/nada" bash "$nolang/firstrun" x11 2>/dev/null
 	cmp -s "$nolang/GNUstep/Defaults/WMRootMenu" data/GNUstep/Defaults/WMRootMenu &&
 		grep -qx 'theme=QTStepOpenStep' "$nolang/.config/Kvantum/kvantum.kvconfig" ||
@@ -585,6 +607,38 @@ EOF
 	mm_firstrun C x11
 	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' "$old_menu" &&
 		fail "firstrun: itens do Configurações tirados pelo usuário voltaram"
+	# Configurações > Dockapps passa à Central de DockApps, uma vez; o que o
+	# usuário mudou nele fica.
+	for m in x11:"$old_menu":data/GNUstep/Defaults/WMRootMenu.pt_BR wayland:"$wl_menu":data/wlmaker/RootMenu.plist.pt_BR; do
+		session=${m%%:*} new=${m##*:} dst=${m#*:}
+		dst=${dst%:*}
+		rm -rf "$home"/.config/big-wm/migrations
+		cp "$new" "$dst"
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		cmp -s "$dst" "$new" || fail "firstrun ($session): Dockapps não passou à Central de DockApps: $(diff "$new" "$dst")"
+		rm -rf "$home"/.config/big-wm/migrations
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		[ -e "$home/.config/big-wm/migrations/dockapp-center-menu-$session" ] ||
+			fail "firstrun ($session): menu que já tinha a Central ficou sem a marca da migração"
+		line=$(grep -n 'big-wm-dockapp-center' "$new" | cut -d: -f1)
+		case $session in
+		x11) legacy='    ("Dockapps", OPEN_PLMENU, "|| big-wm-appmenu --dockapps"),' ;;
+		*) legacy='  ("Dockapps", GeneratePlistMenu, "big-wm-appmenu --wlmaker --dockapps"),' ;;
+		esac
+		sed "${line}a\\$legacy" "$new" >"$dst"
+		cp "$dst" "$home/com-os-dois"
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		cmp -s "$dst" "$home/com-os-dois" || fail "firstrun ($session): o Dockapps que o usuário pôs de volta saiu"
+		rm -rf "$home"/.config/big-wm/migrations
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		cmp -s "$dst" "$new" || fail "firstrun ($session): Dockapps e Central juntos depois da migração"
+		sed "${line}s/.*/${legacy/\"Dockapps\"/\"Meus ladrilhos\"}/" "$new" >"$dst"
+		rm -rf "$home"/.config/big-wm/migrations
+		mm_firstrun pt_BR.UTF-8 "$session" 2>/dev/null
+		grep -q '"Meus ladrilhos"' "$dst" && ! grep -q 'big-wm-dockapp-center' "$dst" ||
+			fail "firstrun ($session): o submenu com o rótulo do usuário mudou"
+	done
+	rm -f "$home/com-os-dois"
 	# Sem os programas novos instalados, os itens deles não entram.
 	rm -rf "$home"/.config/big-wm/migrations
 	git show "6804286:data/GNUstep/Defaults/WMRootMenu.pt_BR" >"$old_menu"
@@ -827,10 +881,10 @@ EOF
 	done
 	# Ícones: conta nova já vem com o tema Window Maker em SVG.
 	attrs=$home/GNUstep/Defaults/WMWindowAttributes
-	grep -q '"big-wm-netscape.png"' "$attrs" && grep -q '"big-wm-folder.png"' "$attrs" ||
-		fail "firstrun: atributos novos sem os ícones do Netscape e da pasta"
+	grep -q '"big-wm-netscape.png"' "$attrs" && grep -q '"big-wm-fileviewer.png"' "$attrs" ||
+		fail "firstrun: atributos novos sem os ícones do Netscape e do FileViewer"
 	# Atributos de uma versão anterior, como o Window Maker os grava: o
-	# Firefox e o "*" ainda com os padrões antigos mudam; o Thunar com um
+	# Firefox e o "*" ainda com os padrões antigos mudam; o Gimp com um
 	# ícone escolhido pelo usuário e o Firefox de outra classe ficam.
 	cat >"$attrs" <<'EOF'
 {
@@ -841,7 +895,7 @@ EOF
   Navigator.firefox = {
     Icon = "/usr/share/icons/hicolor/64x64/apps/firefox.png";
   };
-  thunar.Thunar = {
+  gimp.Gimp = {
     Icon = "/home/usuario/minha-pasta.png";
   };
   "Navigator.Firefox-esr" = {
@@ -857,7 +911,7 @@ EOF
 	python3 -I tests/plistcheck.py --wings "$attrs" || fail "atributos migrados inválidos"
 	flat=$(tr -s ' \n' ' ' <"$attrs")
 	grep -qF 'Navigator.firefox = { Icon = "big-wm-netscape.png"; AlwaysUserIcon = YES; };' <<<"$flat" &&
-		grep -qF 'thunar.Thunar = { Icon = "/home/usuario/minha-pasta.png"; };' <<<"$flat" &&
+		grep -qF 'gimp.Gimp = { Icon = "/home/usuario/minha-pasta.png"; };' <<<"$flat" &&
 		grep -qF '"Navigator.Firefox-esr" = { Icon = "/usr/share/icons/hicolor/64x64/apps/firefox.png"; NoTitlebar = YES; };' <<<"$flat" &&
 		grep -qF '"*" = { Icon = "big-wm-defaultapp.png"; };' <<<"$flat" ||
 		fail "firstrun não migrou os ícones X11 corretamente: $flat"
@@ -867,6 +921,67 @@ EOF
 	# "Navigator.firefox" de versões anteriores passa a "firefox.Firefox".
 	grep -qF 'firefox.Firefox = { Icon = "big-wm-netscape.png"; AlwaysUserIcon = YES; };' \
 		<<<"$(tr -s ' \n' ' ' <"$attrs")" || fail "firstrun: firefox.Firefox sem o ícone escolhido para Navigator.firefox"
+	# O FileViewer no lugar do Thunar: só com ele instalado, e uma vez.
+	x11_state=$home/GNUstep/Defaults/WMState wl_state=$home/.config/wlmaker/State.plist
+	tabs=$home/.config/big-tabbed-dock/dock.conf fv=$home/fileviewer-bin
+	old_files() {
+		sed -e 's/Name = "big-wm-fileviewer.Big-wm-fileviewer";/Name = thunar.Thunar;/' \
+			-e 's/Command = "big-wm-open files";/Command = thunar;/' \
+			-e 's/"big-wm-open files %d"/"thunar %d"/' data/GNUstep/Defaults/WMState >"$x11_state"
+		sed -e 's/  "big-wm-fileviewer.Big-wm-fileviewer" = {/  thunar.Thunar = {/' \
+			-e 's/big-wm-fileviewer.png/big-wm-folder.png/' data/GNUstep/Defaults/WMWindowAttributes >"$attrs"
+		sed -e 's/AppID = "big-wm-fileviewer"/AppID = "thunar"/' \
+			-e 's/big-wm-fileviewer-56x56/big-wm-folder-56x56/' data/wlmaker/State.plist >"$wl_state"
+		mkdir -p "$fv" "${tabs%/*}" "${wl_state%/*}"
+		printf '[Item geral 1]\nType=app\nTarget=thunar.desktop\n[Item geral 2]\nType=app\nTarget=thunar.desktop.bak\n' >"$tabs"
+	}
+	cp "$attrs" "$home/attrs.orig"
+	mkdir -p "${wl_state%/*}"
+	old_files
+	if ! command -v big-wm-fileviewer >/dev/null; then
+		run_firstrun pt_BR.UTF-8 x11
+		grep -q 'Name = thunar\.Thunar;' "$x11_state" || fail "firstrun: tirou o Thunar do Clip sem o FileViewer instalado"
+	fi
+	printf '#!/bin/sh\n' >"$fv/big-wm-fileviewer" && chmod +x "$fv/big-wm-fileviewer"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	for f in "$x11_state" "$attrs" "$wl_state"; do
+		! grep -qi thunar "$f" && grep -q 'big-wm-fileviewer' "$f" || fail "firstrun: o Thunar continua em $f: $(grep -i thunar "$f")"
+	done
+	python3 -I tests/plistcheck.py --wings "$x11_state" && python3 -I tests/plistcheck.py --wings "$attrs" &&
+		python3 -I tests/plistcheck.py "$wl_state" || fail "firstrun: troca do Thunar gravou um arquivo inválido"
+	grep -qF '"big-wm-fileviewer.Big-wm-fileviewer" = { Icon = "big-wm-fileviewer.png";' <<<"$(tr -s ' \n' ' ' <"$attrs")" &&
+		cmp -s data/GNUstep/Defaults/WMState "$x11_state" &&
+		grep -qF 'AppID = "big-wm-fileviewer"; Cell = "0,3"; CommandLine = "/usr/bin/big-wm-open files"; Icon = "big-wm-fileviewer-56x56.png";' \
+			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
+		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
+		fail "firstrun: FileViewer sem o ícone ou fora do Dock com Abas"
+	# Um ícone escolhido e um lançador arrastado pelo usuário, com o ícone do
+	# pacote que saiu.
+	cat >"$attrs" <<'EOF'
+{
+  "thunar.Thunar" = {
+    Icon = "/home/usuario/minha-pasta.png";
+  };
+}
+EOF
+	printf '{\n  Clip = {\n    Launchers = (\n      {\n        AppID = "thunar";\n        CommandLine = "/usr/bin/thunar /dados";\n        Icon = "/usr/share/icons/hicolor/128x128/apps/org.xfce.thunar.png";\n      }\n    );\n  };\n}\n' >"$wl_state"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	grep -qF '"big-wm-fileviewer.Big-wm-fileviewer" = { Icon = "/home/usuario/minha-pasta.png";' <<<"$(tr -s ' \n' ' ' <"$attrs")" ||
+		fail "firstrun: perdeu o ícone escolhido para o Thunar: $(cat "$attrs")"
+	grep -qF 'AppID = "big-wm-fileviewer"; CommandLine = "big-wm-open files /dados"; Icon = "big-wm-fileviewer-56x56.png";' \
+		<<<"$(tr -s ' \n' ' ' <"$wl_state")" || fail "firstrun: lançador do Thunar posto pelo usuário não migrou: $(cat "$wl_state")"
+	# Sem "%d", o WINGs grava o comando do arrasto sem aspas; o nome novo,
+	# com hífen, precisa delas.
+	sed -e 's/"big-wm-fileviewer.Big-wm-fileviewer"/Thunar.Thunar/' -e 's/"big-wm-open files"/"thunar \\"\/meus dados\\""/' \
+		-e 's/DropCommand = "[^"]*"/DropCommand = thunar/' data/GNUstep/Defaults/WMState >"$x11_state"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	python3 -I tests/plistcheck.py --wings "$x11_state" &&
+		grep -qF 'Name = "big-wm-fileviewer.Big-wm-fileviewer"; Command = "big-wm-open files \"/meus dados\""; DropCommand = "big-wm-open files";' \
+			<<<"$(tr -s ' \n' ' ' <"$x11_state")" || fail "firstrun: lançador do Thunar no Clip migrou errado: $(grep -i -A3 'thunar\|fileviewer' "$x11_state")"
+	rm -rf "${fv:?}" "${tabs%/*}" "$wl_state"
+	mv "$home/attrs.orig" "$attrs"
 	sed 's/Name = firefox\.Firefox;/Name = Navigator.firefox;/' data/GNUstep/Defaults/WMState >"$home/GNUstep/Defaults/WMState"
 	run_firstrun pt_BR.UTF-8 x11
 	grep -q 'Name = firefox\.Firefox;' "$home/GNUstep/Defaults/WMState" &&
@@ -1016,12 +1131,26 @@ EOF
 	sed -i 's/^\([[:space:]]*SmoothWorkspaceBack = \)YES;/\1NO;/' "$prefs"
 	run_firstrun pt_BR.UTF-8 x11
 	grep -q '^[[:space:]]*SmoothWorkspaceBack = NO;' "$prefs" || fail "firstrun: desfez a escolha SmoothWorkspaceBack = NO do usuário"
+	# Borda das janelas: a clara do padrão anterior escurece uma vez, nas duas
+	# sessões; a cor escolhida depois, ou outra cor, fica.
+	for mask in x11 wayland; do
+		rm -f "$home/.config/big-wm/migrations/window-border"
+		sed -i 's/^\( *Frame\(Focused\)\?BorderColor = \).*/\1"#b6b6b3";/' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		[ "$(grep -c '^ *Frame\(Focused\)\?BorderColor = "#20262a";' "$prefs")" = 2 ] ||
+			fail "firstrun ($mask): a borda das janelas continua clara"
+		sed -i 's/^\( *FrameBorderColor = \).*/\1"#b6b6b3";/' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		grep -q '^ *FrameBorderColor = "#b6b6b3";' "$prefs" ||
+			fail "firstrun ($mask): desfez a cor da borda escolhida pelo usuário"
+	done
+	sed -i 's/^\( *FrameBorderColor = \).*/\1"#20262a";/' "$prefs"
 	# Lançadores do wlmaker de uma versão anterior (globo, pasta amarela e o
 	# terminal do wlmaker), com um lançador do usuário que também usa o
 	# terminal-56x56.png e deve ficar como está.
 	wlstate=$home/.config/wlmaker/State.plist
 	sed -e 's/"big-wm-netscape-56x56.png"/"big-wm-browser-56x56.png"/' \
-		-e 's/"big-wm-folder-56x56.png"/"big-wm-files-56x56.png"/' \
+		-e 's/"big-wm-fileviewer-56x56.png"/"big-wm-files-56x56.png"/' \
 		-e 's/"big-wm-terminal-56x56.png"/"terminal-56x56.png"/' \
 		-e '/^    Icon = "big-wm-clip-56x56.png";/d' \
 		-e 's#^    Launchers = ($#&\n      {\n        CommandLine = "/usr/bin/xterm";\n        Icon = "terminal-56x56.png";\n      },#' \
@@ -1175,7 +1304,7 @@ else
 fi
 rm -rf "$home"
 
-# 6b. Pastas do usuário nos Locais do Thunar (favoritos do GTK).
+# 6b. Pastas do usuário nos Locais (favoritos do GTK).
 if command -v xdg-user-dir >/dev/null; then
 	home=$(mktemp -d)
 	bm=$home/.config/gtk-3.0/bookmarks
@@ -1217,7 +1346,7 @@ EOF
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	printf '%s\n' sftp://servidor/ "file://$home/Comum+Pasta" >"$home/esperado"
 	cmp -s "$bm" "$home/esperado" || { diff "$home/esperado" "$bm"; fail "firstrun: favoritos antigos ou pasta repetida"; }
-	pass "big-wm-firstrun: pastas do usuário nos Locais do Thunar"
+	pass "big-wm-firstrun: pastas do usuário nos Locais"
 	rm -rf "$home"
 fi
 
@@ -1913,18 +2042,20 @@ cat >"$wld/cfg/wlmaker/Dockapps.plist" <<'PLIST'
   Removed = (wlmnetgraph, wmnet);
 }
 PLIST
-run_dockapps() { # DISPLAY ou vazio
+run_dockapps() { # DISPLAY ou vazio, argumentos do big-wm-dockapps
+	local display=$1
+	shift
 	rm -f "$wld/log"
 	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-	env -u WAYLAND_DISPLAY DISPLAY="$1" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIGWM_LIBDIR="$PWD/session/lib" \
+	env -u WAYLAND_DISPLAY DISPLAY="$display" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIGWM_LIBDIR="$PWD/session/lib" \
 		BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
 		[ -n "$DISPLAY" ] || unset DISPLAY
 		for f in wlmcalclock wlmclock wlmmixer wlmcpugraph wlmmemgraph wlmnetgraph wlmbattery wlmeyes big-wm-tray wmake-zones-wl outro-programa \
-			big-wm-tabbed-dock-dockapp big-wm-clock-calendar big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe; do
+			big-wm-tabbed-dock-dockapp big-wm-clock-calendar big-wm-clock wmclock big-wm-mixer wmix wmpulsemixer wmusic wmcpuload wmmemload wmnet wmcliphist wmshutdown wmglobe wmcube; do
 			eval "$f() { echo \"$f\${GDK_BACKEND:+:\$GDK_BACKEND}\${1:+ \$*}\" >>\"\$LOG\"; }"
 			export -f "$f"
 		done
-		exec bash session/bin/big-wm-dockapps'
+		exec bash session/bin/big-wm-dockapps "$@"' dockapps "$@"
 	sort "$wld/log" 2>/dev/null | tr '\n' ','
 }
 mkdir -p "$wld/power/BAT0"
@@ -1970,37 +2101,83 @@ case $started in
 *) fail "big-wm-dockapps: lista do usuário com #: iniciou '$started'" ;;
 esac
 rm "$wld/cfg/big-wm/dockapps"
-# Os dockapps do X11 e os de GTK do big-wm-dockapps são os do catálogo do
-# menu: um que faltasse iniciaria como nativo, sem o XWayland garantido nem
-# a reabertura depois de uma queda dele.
-dl_bad=$(
-	x11_programs='' gtk_programs=''
-	eval "$(grep -E '^(x11_programs|gtk_programs)\+?=' session/bin/big-wm-dockapps)"
-	read -ra dl_x <<<"$x11_programs"
-	read -ra dl_g <<<"$gtk_programs"
-	n_x=0 n_g=0
-	while read -r kind p; do
-		case $kind in
-		X) n_x=$((n_x + 1)) list=$x11_programs ;;
-		*) n_g=$((n_g + 1)) list=$gtk_programs ;;
-		esac
-		case $list in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
-	done < <(python3 -I -B - <<'PY'
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-loader = SourceFileLoader("menu", "session/bin/big-wm-appmenu")
-menu = module_from_spec(spec_from_loader("menu", loader))
-loader.exec_module(menu)
-for p in sorted(menu.XWAYLAND_DOCKAPP_PROGRAMS):
-    print("X", p)
-for p in sorted(menu.GTK_DOCKAPPS):
-    print("G", p)
-PY
-	)
-	[ "${#dl_x[@]}" = "$n_x" ] && [ "${#dl_g[@]}" = "$n_g" ] || printf 'contagem %s/%s %s/%s' "${#dl_x[@]}" "$n_x" "${#dl_g[@]}" "$n_g"
-)
-[ -z "$dl_bad" ] && pass "big-wm-dockapps: dockapps do X11 e de GTK como no catálogo do menu" ||
-	fail "big-wm-dockapps: listas diferentes do big-wm-appmenu: $dl_bad"
+# A Central de DockApps (~/.config/big-wm/dockapps.ini): comando mudado,
+# "Iniciar com a sessão" desligado, um nativo escolhido ao lado do dockapp do
+# X11 de mesma função, dockapps próprios (só depois de liberados) e nada disso
+# interpretado pelo shell.
+cat >"$wld/cfg/big-wm/dockapps.ini" <<'INI'
+[wmusic]
+Command=wmusic;-c;$(touch intruso)\; echo;
+[wmcpuload]
+Autostart=true
+[wlmcpugraph]
+Autostart=true
+[wmshutdown]
+Autostart=false
+[local-wmCalClock]
+Name=Meu
+Command=wmcube;á b;
+Sessions=x11;xwayland;
+Class=meu.app.Dock
+Instance=meu.app
+Trusted=true
+[local-novo]
+Name=Novo
+Command=outro-programa;
+Sessions=wayland;
+INI
+printf '{\n  Order = ("meu.app", "local-novo", outro-programa);\n  Removed = (wmcliphist);\n}\n' >"$wld/center.plist"
+cp "$wld/cfg/wlmaker/Dockapps.plist" "$wld/Dockapps.plist"
+cp "$wld/center.plist" "$wld/cfg/wlmaker/Dockapps.plist"
+started=$(run_dockapps ":99")
+# shellcheck disable=SC2016
+want='big-wm-clock-calendar,big-wm-tabbed-dock-dockapp,wlmcpugraph,wlmeyes --dockapp,wmake-zones-wl,wmcpuload,wmcube á b,wmmemload,wmnet -w,wmpulsemixer -w,wmusic -c $(touch intruso); echo,'
+if [ "$started" = "$want" ] && [ ! -e intruso ]; then
+	pass "big-wm-dockapps: o que o usuário mudou na Central de DockApps"
+else
+	fail "big-wm-dockapps: com o dockapps.ini, iniciou '$started', esperado '$want'"
+	rm -f intruso
+fi
+# --start: só o pedido, mesmo tirado antes.
+started=$(run_dockapps ":99" --start wmcliphist)$(run_dockapps ":99" --start local-wmCalClock)$(run_dockapps ":99" --start local-novo)$(run_dockapps "" --start wmcube)
+if [ "$started" = "wmcliphist:x11,wmcube á b," ]; then
+	pass "big-wm-dockapps --start: só o dockapp pedido, se pode rodar nesta sessão"
+else
+	fail "big-wm-dockapps --start: iniciou '$started'"
+fi
+rm "$wld/cfg/big-wm/dockapps.ini"
+# As cópias que o wlmaker chama de "wmcube:2" e "wmcube:3" voltam no login,
+# menos a tirada; a primeira pode ter sido tirada, e as outras não. A que
+# nunca foi movida só tem a célula.
+printf '{\n  Order = (wmglobe, "wmglobe:2");\n  Dock = ("wmcube:2", "wmcube:3");\n  Removed = (wmcube, "wmcube:3");\n  Cells = { Order = { "wmglobe:2" = "0,2"; "wmglobe:4" = "0,4"; "wmcube:3" = "0,5"; wlmnetgraph = "0,6"; }; };\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+started=$(run_dockapps ":99")
+if [ "$(grep -c '^wmglobe$' "$wld/log")" = 3 ] && ! grep -q '^wlmnetgraph$' "$wld/log" && [ "$(grep -c '^wmcube$' "$wld/log")" = 1 ]; then
+	pass "big-wm-dockapps: cada cópia de um dockapp volta com a sessão, menos as tiradas"
+else
+	fail "big-wm-dockapps: com cópias, iniciou '$started'"
+fi
+printf '{\n  Order = (wlmbattery, "wlmbattery:2");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+case $(run_dockapps ":99") in
+*wlmbattery*) fail "big-wm-dockapps sem bateria: iniciou a cópia do medidor de bateria" ;;
+*) pass "big-wm-dockapps sem bateria: a cópia do medidor também não inicia" ;;
+esac
+# Com só uma das cópias rodando, as outras são abertas, em qualquer ordem.
+printf '{\n  Order = (wmglobe, "wmglobe:4", "wmglobe:2", "wmglobe:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+(export DISPLAY=:99 BIG_WM_DOCKAPP_COPY=2; exec -a wmglobe python3 -c 'import ctypes,time; ctypes.CDLL(None).prctl(15, b"wmglobe"); time.sleep(30)') &
+globe=$!
+sleep 0.5
+run_dockapps ":99" >/dev/null
+missing=$(grep -c '^wmglobe$' "$wld/log")
+run_dockapps ":99" --start wmglobe 2 >/dev/null
+first=$(grep -c '^wmglobe$' "$wld/log")
+kill "$globe" 2>/dev/null
+wait "$globe" 2>/dev/null
+if [ "$missing" = 3 ] && [ "$first" = 1 ]; then
+	pass "big-wm-dockapps: com uma cópia rodando, abre só as que faltam"
+else
+	fail "big-wm-dockapps: com a cópia 2 rodando, abriu $missing das 3 que faltavam, e --start, $first"
+fi
+mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
@@ -2047,25 +2224,28 @@ echo wmclock >"$wld/cfg/big-wm/dockapps"
 rm -f "$wld/log" "$wld/fechar"
 fake_xwayland
 x1=$(cat "$wld/xpid")
-# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
-setsid env DISPLAY=:97 WAYLAND_DISPLAY=wayland-t XDG_RUNTIME_DIR="$wld/run" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" W="$wld" \
-	BIG_WM_APPMENU=session/bin/big-wm-appmenu BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
-	wmclock() {
-		echo wmclock >>"$LOG"
-		local x
-		x=$(cat "$W/xpid")
-		while [ ! -e "$W/fechar" ]; do
-			s=$(cat "/proc/$x/stat" 2>/dev/null) || return 1
-			s=${s##*) }
-			[ "${s%% *}" = Z ] && return 1
-			sleep 0.2
-		done
-	}
-	export -f wmclock
-	exec bash session/bin/big-wm-dockapps' &
-da=$!
-for _ in $(seq 50); do [ -s "$wld/log" ] && break; sleep 0.1; done
-sleep 1.5
+dockapps_97() { # abre o wmclock falso e espera o XWayland dele ser visto
+	# shellcheck disable=SC2016 # o script entre aspas simples roda no bash -c
+	setsid env DISPLAY=:97 WAYLAND_DISPLAY=wayland-t XDG_RUNTIME_DIR="$wld/run" XDG_CONFIG_HOME="$wld/cfg" LOG="$wld/log" W="$wld" \
+		BIGWM_LIBDIR="$PWD/session/lib" BIG_WM_APPMENU=session/bin/big-wm-appmenu BIG_WM_POWER_SUPPLY="$wld/power" bash -c '
+		wmclock() {
+			echo wmclock >>"$LOG"
+			local x
+			x=$(cat "$W/xpid")
+			while [ ! -e "$W/fechar" ]; do
+				s=$(cat "/proc/$x/stat" 2>/dev/null) || return 1
+				s=${s##*) }
+				[ "${s%% *}" = Z ] && return 1
+				sleep 0.2
+			done
+		}
+		export -f wmclock
+		exec bash session/bin/big-wm-dockapps' &
+	da=$!
+	for _ in $(seq 50); do [ -s "$wld/log" ] && break; sleep 0.1; done
+	sleep 1.5
+}
+dockapps_97
 kill -9 "$x1"
 sleep 0.3
 zombie "$x1" || fail "big-wm-dockapps: o XWayland falso morto não ficou zumbi"
@@ -2084,6 +2264,21 @@ if [ "$(wc -l <"$wld/log")" = 2 ]; then
 	pass "big-wm-dockapps: o dockapp fechado com o XWayland de pé fica fechado"
 else
 	fail "big-wm-dockapps: um dockapp fechado com o XWayland de pé foi aberto de novo"
+fi
+# Sair e entrar logo: o XWayland caiu, e o socket já é o da sessão nova.
+kill -- "-$da" 2>/dev/null
+wait "$da" 2>/dev/null
+rm -f "$wld/log" "$wld/fechar"
+dockapps_97
+python3 -c 'import os,socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1] + "n"); os.replace(sys.argv[1] + "n", sys.argv[1])' "$wld/run/wayland-t"
+kill -9 "$(cat "$wld/xpid")"
+rm -f "$wld/xpid"
+fake_xwayland
+sleep 4
+if [ "$(wc -l <"$wld/log")" = 1 ]; then
+	pass "big-wm-dockapps: o laço de reabertura não passa para a sessão seguinte"
+else
+	fail "big-wm-dockapps: a sessão seguinte recebeu o dockapp da anterior"
 fi
 # O grupo inteiro: os laços de reabertura rodam em subshells.
 kill -- "-$da" 2>/dev/null
@@ -3178,6 +3373,13 @@ assert t.dock_layout(argv[2])[2] == 1, t.dock_layout(argv[2])
 mkdir -p "$tray/cfg/wlmaker" && cp "$tray/big-wm-tray.plist" "$tray/cfg/wlmaker/"
 [ "$(XDG_CONFIG_HOME="$tray/cfg" traypy 'print(t.read_prefs()["small"])')" = True ] ||
 	fail "big-wm-tray: Ícones pequenos das Configurações... do wlmaker"
+if python3 -I -c 'from gi.repository import GLib' 2>/dev/null; then
+	mkdir -p "$tray/cfg/big-wm"
+	starts() { XDG_CONFIG_HOME="$tray/cfg" traypy 'print(t.starts_with_session())'; }
+	[ "$(starts)" = True ] || fail "big-wm-tray: sem escolha gravada, inicia com a sessão"
+	printf '[big-wm-tray]\nAutostart=false\n' >"$tray/cfg/big-wm/dockapps.ini"
+	[ "$(starts)" = False ] || fail "big-wm-tray: \"Iniciar com a sessão\" desligado na Central de DockApps"
+fi
 # Ícones da bandeja: um símbolo rasterizado (preto sobre transparente) é
 # recolorido pela máscara alfa na cor do modo; um ícone colorido ou cheio
 # fica como veio (no automático); o estilo vem das preferências. Precisa do
@@ -3224,7 +3426,7 @@ sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' | grep 
 	grep -qF 'Dockapps=(wlmeyes,wmcliphist,"wmake-zones-wl","big-wm-tabbed-dock-dockapp",' ||
 	fail "State.plist: ordem dos dockapps do Clip"
 [ "$(sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | sed -n 's/^ *\(AppID\|Cell\) = "\(.*\)";$/\2/p' | paste -sd' ')" = \
-	"firefox 0,2 thunar 0,3 org.communitybig.ashyterm 0,4 rofi 0,5" ] ||
+	"firefox 0,2 big-wm-fileviewer 0,3 org.communitybig.ashyterm 0,4 rofi 0,5" ] ||
 	fail "State.plist: lançadores do Clip (navegador, arquivos, terminal, aplicativos) nas células 0,2 a 0,5"
 grep -q 'Name = "wmake-zones.DockApp";' data/GNUstep/Defaults/WMState ||
 	fail "WMState: o ladrilho do wmake-zones no Dock do X11"
@@ -3269,7 +3471,7 @@ grep -q 'wmeyes' "$dk/d/WMState" && fail "Dock padrão: o wmeyes tirado pelo usu
 # Conta antiga com o wmcliphist no Clip: o Dock não ganha outro.
 rm -f "$dk"/cfg/big-wm/dock-*
 cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
-sed -i 's|            Name = thunar.Thunar;|            Name = wmcliphist.Wmcliphist;|' "$dk/d/WMState"
+sed -i 's|            Name = "big-wm-fileviewer.Big-wm-fileviewer";|            Name = wmcliphist.Wmcliphist;|' "$dk/d/WMState"
 dock_run
 [ "$(grep -c 'wmcliphist.Wmcliphist' "$dk/d/WMState")" = 1 ] || fail "Dock padrão: wmcliphist duplicado (já estava no Clip)"
 # Tela de 720 linhas: a coluna já vai até a posição 9 (controlador do Dock
@@ -3713,7 +3915,8 @@ pass "layout de teclado (localectl, console, padrão)"
 
 # Gerenciador de arquivos padrão: com o mimeapps.list da BigLinux (pastas
 # no Dolphin) e Kate, VSCodium, Catfish, Dolphin e Nautilus instalados
-# (todos se registram para inode/directory), a sessão abre pastas no Thunar;
+# (todos se registram para inode/directory), a sessão abre pastas no
+# Big WM FileViewer;
 # a escolha do usuário (~/.config/mimeapps.list) vale mais.
 if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; then
 	fm=$(mktemp -d)
@@ -3727,7 +3930,7 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	fmapp org.xfce.Catfish 'GTK;Utility;'
 	fmapp org.kde.dolphin 'Qt;KDE;System;FileTools;FileManager;'
 	fmapp org.gnome.Nautilus 'GNOME;GTK;Utility;Core;FileManager;'
-	fmapp thunar 'System;Core;GTK;FileTools;FileManager;'
+	fmapp big-wm-fileviewer 'System;Core;GTK;FileTools;FileManager;'
 	update-desktop-database -q "$fm/data/applications" 2>/dev/null
 	printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' >"$fm/etc/mimeapps.list"
 	cp data/xdg/windowmaker-mimeapps.list data/xdg/wlmaker-mimeapps.list "$fm/etc/"
@@ -3735,22 +3938,33 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 		XDG_CONFIG_DIRS="$fm/etc" XDG_DATA_DIRS="$fm/data")
 	for desk in WindowMaker wlmaker; do
 		got=$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk gio mime inode/directory 2>/dev/null | head -n1)
-		case $got in *thunar.desktop*) ;; *) fail "pastas ($desk): esperado Thunar, gio diz: $got" ;; esac
+		case $got in *big-wm-fileviewer.desktop*) ;; *) fail "pastas ($desk): esperado FileViewer, gio diz: $got" ;; esac
 		got=$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk xdg-mime query default inode/directory 2>/dev/null)
-		[ "$got" = thunar.desktop ] || fail "pastas ($desk): esperado Thunar, xdg-mime diz: $got"
+		[ "$got" = big-wm-fileviewer.desktop ] || fail "pastas ($desk): esperado FileViewer, xdg-mime diz: $got"
 	done
+	# Quem tinha escolhido o Thunar, que saiu da edição, fica com o padrão da
+	# sessão, e não com outro programa associado a pastas.
+	printf '[Added Associations]\ninode/directory=vscodium.desktop;\n[Default Applications]\ninode/directory=thunar.desktop\n' >"$fm/home/.config/mimeapps.list"
+	for desk in WindowMaker wlmaker; do
+		case $(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk gio mime inode/directory 2>/dev/null | head -n1) in
+		*big-wm-fileviewer.desktop*) ;; *) fail "pastas ($desk): com o Thunar removido, o gio não voltou ao FileViewer" ;; esac
+		[ "$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk xdg-mime query default inode/directory 2>/dev/null)" = big-wm-fileviewer.desktop ] ||
+			fail "pastas ($desk): com o Thunar removido, o xdg-mime não voltou ao FileViewer"
+	done
+	rm "$fm/home/.config/mimeapps.list"
 	# big-wm-open files: o padrão da sessão; um padrão que não é gerenciador
-	# de arquivos (Kate) cai no Thunar; a escolha do usuário (Nautilus) vale.
-	printf '#!/bin/sh\necho "gtk-launch $*"\n' >"$fm/bin/gtk-launch"
-	printf '#!/bin/sh\necho "thunar $*"\n' >"$fm/bin/thunar"
-	chmod +x "$fm/bin/gtk-launch" "$fm/bin/thunar"
+	# de arquivos (Kate) cai no FileViewer; a escolha do usuário (Nautilus) vale.
+	printf '#!/bin/sh\nprintf "gtk-launch"; printf " <%%s>" "$@"; echo\n' >"$fm/bin/gtk-launch"
+	printf '#!/bin/sh\necho "big-wm-fileviewer $*"\n' >"$fm/bin/big-wm-fileviewer"
+	chmod +x "$fm/bin/gtk-launch" "$fm/bin/big-wm-fileviewer"
 	openfiles() { env "${fmenv[@]}" XDG_CURRENT_DESKTOP=WindowMaker PATH="$fm/bin:$PATH" \
-		BIGWM_LIBDIR=session/lib bash session/bin/big-wm-open files 2>/dev/null; }
-	[ "$(openfiles)" = "gtk-launch thunar.desktop $fm/home" ] || fail "big-wm-open files não abriu o Thunar: $(openfiles)"
+		BIGWM_LIBDIR=session/lib bash session/bin/big-wm-open files "$@" 2>/dev/null; }
+	[ "$(openfiles)" = "gtk-launch <big-wm-fileviewer.desktop> <$fm/home>" ] || fail "big-wm-open files não abriu o FileViewer: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.kde.kate.desktop;\n' >"$fm/home/.config/mimeapps.list"
-	[ "$(openfiles)" = "thunar $fm/home" ] || fail "big-wm-open files abriu um editor como gerenciador: $(openfiles)"
+	[ "$(openfiles)" = "big-wm-fileviewer $fm/home" ] || fail "big-wm-open files abriu um editor como gerenciador: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' >"$fm/home/.config/mimeapps.list"
-	[ "$(openfiles)" = "gtk-launch org.gnome.Nautilus.desktop $fm/home" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
+	[ "$(openfiles)" = "gtk-launch <org.gnome.Nautilus.desktop> <$fm/home>" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
+	[ "$(openfiles /a "/b c")" = "gtk-launch <org.gnome.Nautilus.desktop> </a> </b c>" ] || fail "big-wm-open files perdeu os caminhos soltos no Clip: $(openfiles /a "/b c")"
 	# Vídeos: o Big Video Player, com o mimeapps.list da BigLinux (SMPlayer e
 	# VLC) e o mpv instalado; a escolha do usuário (mpv) vale mais.
 	vidapp() { # id
@@ -3800,7 +4014,7 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	cmp -s data/xdg/windowmaker-mimeapps.list data/xdg/wlmaker-mimeapps.list ||
 		fail "aplicativos padrão diferentes nas sessões X11 e Wayland"
 	rm -rf "$fm"
-	pass "pastas no Thunar; vídeos no Big Video Player; programas e pacotes baixados no Big Trust Alt (sem ele, no instalador de antes); escolha do usuário respeitada"
+	pass "pastas no Big WM FileViewer; vídeos no Big Video Player; programas e pacotes baixados no Big Trust Alt (sem ele, no instalador de antes); escolha do usuário respeitada"
 else
 	echo "aviso: gio/update-desktop-database ausentes, padrão de pastas não verificado" >&2
 fi
