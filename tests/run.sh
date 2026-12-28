@@ -2161,8 +2161,8 @@ case $(run_dockapps ":99") in
 *wlmbattery*) fail "big-wm-dockapps sem bateria: iniciou a cópia do medidor de bateria" ;;
 *) pass "big-wm-dockapps sem bateria: a cópia do medidor também não inicia" ;;
 esac
-# Com só uma das cópias rodando, as outras são abertas.
-printf '{\n  Order = (wmglobe, "wmglobe:2", "wmglobe:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+# Com só uma das cópias rodando, as outras são abertas, em qualquer ordem.
+printf '{\n  Order = (wmglobe, "wmglobe:4", "wmglobe:2", "wmglobe:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
 (export DISPLAY=:99 BIG_WM_DOCKAPP_COPY=2; exec -a wmglobe python3 -c 'import ctypes,time; ctypes.CDLL(None).prctl(15, b"wmglobe"); time.sleep(30)') &
 globe=$!
 sleep 0.5
@@ -2172,10 +2172,10 @@ run_dockapps ":99" --start wmglobe 2 >/dev/null
 first=$(grep -c '^wmglobe$' "$wld/log")
 kill "$globe" 2>/dev/null
 wait "$globe" 2>/dev/null
-if [ "$missing" = 2 ] && [ "$first" = 1 ]; then
+if [ "$missing" = 3 ] && [ "$first" = 1 ]; then
 	pass "big-wm-dockapps: com uma cópia rodando, abre só as que faltam"
 else
-	fail "big-wm-dockapps: com a cópia 2 rodando, abriu $missing das 2 que faltavam, e --start, $first"
+	fail "big-wm-dockapps: com a cópia 2 rodando, abriu $missing das 3 que faltavam, e --start, $first"
 fi
 mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros

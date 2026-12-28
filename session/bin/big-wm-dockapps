@@ -368,7 +368,8 @@ for i in "${!todo[@]}"; do
 	# Cada linha da lista do usuário é um comando do shell, com argumentos
 	# entre aspas.
 	[ "${#words[@]}" -gt 0 ] || words=(eval "$app")
-	launched[$runs]=$copy
+	# As guardadas vêm em qualquer ordem: só as da lista contam aqui.
+	((i >= ${#apps[@]})) || launched[$runs]=$copy
 	if [[ -n $start && $copy -gt $copies ]] || running_here "$runs" "$copy"; then
 		logger -t big-wm-dockapps -- "$runs já está aberto nesta sessão" 2>/dev/null
 		continue
