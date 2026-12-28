@@ -54,7 +54,9 @@ files)
 		exec gtk-launch "$desktop" "$@"
 	fi
 	command -v big-wm-fileviewer >/dev/null && exec big-wm-fileviewer "$@"
-	for path; do xdg-open "$path"; done
+	status=0
+	for path; do xdg-open "$path" || status=$?; done
+	exit "$status"
 	;;
 terminal)
 	# Terminal escolhido pelo usuário (xdg-terminals.list), AshyTerm por
