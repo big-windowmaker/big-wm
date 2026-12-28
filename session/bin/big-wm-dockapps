@@ -113,7 +113,11 @@ for n in names("Removed"):
     say("R", n)
 # Os que a Central de DockApps acoplou para iniciar com a sessão vão junto.
 chosen = [n for n, d in here.items() if d.autostart]
-for n in dict.fromkeys(names("Order") + names("Dock") + chosen):
+# A cópia que ficou onde o wlmaker a pôs só está em Cells, com a sua célula.
+cells = doc.get("Cells") if isinstance(doc, dict) else None
+cells = cells.get("Order") if isinstance(cells, dict) else None
+copies = [n for n in cells if ":" in n] if isinstance(cells, dict) else []
+for n in dict.fromkeys(names("Order") + names("Dock") + chosen + copies):
     if n in here:
         d = here[n]
         say("P", d.program, *command(d.argv(True)), "!" if d.autostart else " ")

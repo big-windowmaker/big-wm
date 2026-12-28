@@ -2147,10 +2147,11 @@ else
 fi
 rm "$wld/cfg/big-wm/dockapps.ini"
 # As cópias que o wlmaker chama de "wmcube:2" e "wmcube:3" voltam no login,
-# menos a tirada; a primeira pode ter sido tirada, e as outras não.
-printf '{\n  Order = (wmglobe, "wmglobe:2");\n  Dock = ("wmcube:2", "wmcube:3");\n  Removed = (wmcube, "wmcube:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+# menos a tirada; a primeira pode ter sido tirada, e as outras não. A que
+# nunca foi movida só tem a célula.
+printf '{\n  Order = (wmglobe, "wmglobe:2");\n  Dock = ("wmcube:2", "wmcube:3");\n  Removed = (wmcube, "wmcube:3");\n  Cells = { Order = { "wmglobe:2" = "0,2"; "wmglobe:4" = "0,4"; "wmcube:3" = "0,5"; wlmnetgraph = "0,6"; }; };\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
 started=$(run_dockapps ":99")
-if [ "$(grep -c '^wmglobe$' "$wld/log")" = 2 ] && [ "$(grep -c '^wmcube$' "$wld/log")" = 1 ]; then
+if [ "$(grep -c '^wmglobe$' "$wld/log")" = 3 ] && ! grep -q '^wlmnetgraph$' "$wld/log" && [ "$(grep -c '^wmcube$' "$wld/log")" = 1 ]; then
 	pass "big-wm-dockapps: cada cópia de um dockapp volta com a sessão, menos as tiradas"
 else
 	fail "big-wm-dockapps: com cópias, iniciou '$started'"
