@@ -2145,6 +2145,15 @@ if [ "$started" = "wmcliphist:x11,wmcube á b," ]; then
 else
 	fail "big-wm-dockapps --start: iniciou '$started'"
 fi
+# As cópias que o wlmaker chama de "wmcube:2" e "wmcube:3" voltam no login,
+# menos a tirada; a primeira pode ter sido tirada, e as outras não.
+printf '{\n  Order = (wmglobe, "wmglobe:2");\n  Dock = ("wmcube:2", "wmcube:3");\n  Removed = (wmcube, "wmcube:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+started=$(run_dockapps ":99")
+if [ "$(grep -c '^wmglobe$' "$wld/log")" = 2 ] && [ "$(grep -c '^wmcube$' "$wld/log")" = 1 ]; then
+	pass "big-wm-dockapps: cada cópia de um dockapp volta com a sessão, menos as tiradas"
+else
+	fail "big-wm-dockapps: com cópias, iniciou '$started'"
+fi
 mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
 rm "$wld/cfg/big-wm/dockapps.ini"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros

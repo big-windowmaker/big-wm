@@ -5,8 +5,10 @@
 # dockapps do Dock na sessão X11. Iniciado pelo autostart.
 #
 #   big-wm-dockapps              os da sessão
-#   big-wm-dockapps --start ID   só este do catálogo, a pedido da Central de
-#                                DockApps, mesmo que tenha sido tirado antes
+#   big-wm-dockapps --start ID [CÓPIAS]
+#                                só este do catálogo, a pedido da Central de
+#                                DockApps, mesmo que tenha sido tirado antes;
+#                                com CÓPIAS, mais um até serem tantos
 #
 # A lista vem de ~/.config/big-wm/dockapps (um comando por linha, como no
 # shell; # comenta, com um espaço antes quando vem depois do comando)
@@ -26,8 +28,8 @@
 # dockapps próprios) vale aqui.
 
 list=${XDG_CONFIG_HOME:-$HOME/.config}/big-wm/dockapps
-start=
-[ "${1:-}" = --start ] && start=${2:?}
+start='' copies=1
+[ "${1:-}" = --start ] && start=${2:?} copies=${3:-1}
 
 # O que o catálogo (big-wm-appmenu), o usuário e o wlmaker dizem, uma linha
 # por fato, campos separados por tabulação:
@@ -41,11 +43,12 @@ start=
 #   P PROGRAMA COMANDO ARGV ESCOLHIDO
 #                                 acoplado; ESCOLHIDO: o usuário mandou iniciar,
 #                                 mesmo ao lado de outro de mesma função
+#   N PROGRAMA COMANDO ARGV        mais uma cópia, além da primeira
 #   S PROGRAMA COMANDO ARGV        o pedido por --start
 # ARGV: os argumentos, cada um seguido de um separador de unidades (\037). Um
 # comando do catálogo ou do usuário não passa pelo shell.
 declare -A tile_name user_command argv program
-x11_programs=' ' gtk_programs=' ' removed=' ' docked=()
+x11_programs=' ' gtk_programs=' ' removed=' ' docked=() more=()
 while IFS=$'\t' read -r kind a b c d; do
 	case $kind in
 	X) x11_programs+="$a " ;;
@@ -54,6 +57,7 @@ while IFS=$'\t' read -r kind a b c d; do
 	C) user_command[$a]=$b argv[$b]=$c program[$b]=$a ;;
 	R) removed+="$a " ;;
 	P) docked+=("$d$b") argv[$b]=$c program[$b]=$a ;;
+	N) more+=("$b") argv[$b]=$c program[$b]=$a ;;
 	S) apps=("$b") argv[$b]=$c program[$b]=$a ;;
 	esac
 done < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, shlex, sys
@@ -112,6 +116,12 @@ for n in dict.fromkeys(names("Order") + names("Dock") + chosen):
     if n in here:
         d = here[n]
         say("P", d.program, *command(d.argv(True)), "!" if d.autostart else " ")
+        continue
+    # "wmclock:2", "wmclock:3": as cópias, com o nome que o wlmaker deu.
+    tile, _, number = n.rpartition(":")
+    d = here.get(tile)
+    if d and number.isdigit() and n not in names("Removed") and d.autostart is not False:
+        say("N", d.program, *command(d.argv(True)))
 ' "$start")
 
 # Programa que um comando roda: os invólucros do Big WindowMaker rodam o
@@ -213,10 +223,11 @@ for line in "${docked[@]}"; do
 done
 
 # Já rodando nesta sessão (mesmo DISPLAY do XWayland, ou mesmo
-# WAYLAND_DISPLAY): o autostart rodado de novo (wlmaker reiniciado, a
-# sessão restaurada) não abre um segundo ladrilho do mesmo dockapp.
+# WAYLAND_DISPLAY), $2 vezes ou mais (uma, sem dizer): o autostart rodado de
+# novo (wlmaker reiniciado, a sessão restaurada) não abre um segundo ladrilho
+# do mesmo dockapp.
 running_here() {
-	local pid env want
+	local pid env want left=${2:-1}
 	case $x11_programs in
 	*" $1 "*) want=${DISPLAY:+DISPLAY=$DISPLAY} ;;
 	*) want=${WAYLAND_DISPLAY:+WAYLAND_DISPLAY=$WAYLAND_DISPLAY} ;;
@@ -226,7 +237,9 @@ running_here() {
 	for pid in $(pgrep -u "$(id -u)" -x -- "${1:0:15}" 2>/dev/null); do
 		is_program "$pid" "$1" || continue
 		env=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null) || continue
-		grep -qxF -- "$want" <<<"$env" && return 0
+		grep -qxF -- "$want" <<<"$env" || continue
+		left=$((left - 1))
+		[ "$left" -gt 0 ] || return 0
 	done
 	return 1
 }
@@ -270,12 +283,13 @@ xwayland_pid() {
 # usuário, tirado do Dock), fica fechado, como antes. Sessão encerrada
 # (o socket do Wayland sumiu ou já é o de outra sessão): para. Cinco quedas
 # seguidas com menos de 10 s de vida: desiste (programa quebrado, sem laço).
+# $2: qual das cópias é (1 para a primeira).
 keep_x11() {
-	local name=$1 quick=0 start xpid session
+	local name=$1 copy=$2 quick=0 start xpid session
 	local wl=${WAYLAND_DISPLAY:-wayland-0}
 	[ "${wl#/}" != "$wl" ] || wl=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$wl
 	session=$(stat -c %i -- "$wl" 2>/dev/null)
-	shift
+	shift 2
 	while :; do
 		start=$SECONDS
 		"$@" &
@@ -306,7 +320,7 @@ keep_x11() {
 		sleep 2
 		[ -n "$session" ] && [ "$(stat -c %i -- "$wl" 2>/dev/null)" = "$session" ] || return
 		# Outro big-wm-dockapps (autostart de novo) pode tê-lo aberto.
-		if running_here "$name"; then
+		if running_here "$name" "$copy"; then
 			logger -t big-wm-dockapps -- "$name já foi reaberto nesta sessão" 2>/dev/null
 			return
 		fi
@@ -314,7 +328,13 @@ keep_x11() {
 	done
 }
 
-for app in "${apps[@]}"; do
+# As cópias vêm depois da primeira. Com uma já aberta, esta não é a entrada na
+# sessão, e elas também estão.
+for i in "${!more[@]}"; do
+	running_here "${program[${more[i]}]}" && unset 'more[i]'
+done
+declare -A launched
+for app in "${apps[@]}" "${more[@]}"; do
 	words=()
 	[ -n "${argv[$app]:-}" ] && IFS=$'\037' read -ra words <<<"${argv[$app]}"
 	name=${words[0]:-${app%% *}}
@@ -323,24 +343,33 @@ for app in "${apps[@]}"; do
 		logger -t big-wm-dockapps -- "$list: \"$app\" não inicia: o # de um comentário pede um espaço antes" 2>/dev/null
 		continue
 	fi
-	[ -z "$start" ] && is_removed "$runs" && continue
+	copy=$((${launched[$runs]:-0} + 1))
+	[ -n "$start" ] && copy=$copies
+	# A primeira pode ter sido tirada, e as outras não.
+	[ -z "$start" ] && [ "$copy" = 1 ] && is_removed "$runs" && launched[$runs]=1 && continue
 	command -v -- "$name" >/dev/null || continue
 	# Cada linha da lista do usuário é um comando do shell, com argumentos
 	# entre aspas.
 	[ "${#words[@]}" -gt 0 ] || words=(eval "$app")
-	if running_here "$runs"; then
+	# Um acabado de tirar do Dock ainda está saindo.
+	[ -z "$start" ] || for _ in {1..10}; do
+		running_here "$runs" "$copy" || break
+		sleep 0.2
+	done
+	if running_here "$runs" "$copy"; then
 		logger -t big-wm-dockapps -- "$runs já está aberto nesta sessão" 2>/dev/null
 		continue
 	fi
+	launched[$runs]=$copy
 	case $x11_programs in
 	*" $runs "*)
 		[ -n "${DISPLAY:-}" ] || continue
 		case $gtk_programs in
 		*" $runs "*)
-			(export GDK_BACKEND=x11 BIG_WM_DOCKAPP_X11=1; keep_x11 "$runs" "${words[@]}") &
+			(export GDK_BACKEND=x11 BIG_WM_DOCKAPP_X11=1; keep_x11 "$runs" "$copy" "${words[@]}") &
 			;;
 		*)
-			(keep_x11 "$runs" "${words[@]}") &
+			(keep_x11 "$runs" "$copy" "${words[@]}") &
 			;;
 		esac
 		;;
