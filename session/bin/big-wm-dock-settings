@@ -315,13 +315,14 @@ def run_dialog(kind, args):
 
     win = Gtk.Dialog(title=T['title'])
     win.set_default_size(420, -1)
-    win.set_resizable(False)
     win.add_button(T['cancel'], Gtk.ResponseType.CANCEL)
     win.add_button(T['ok'], Gtk.ResponseType.OK)
     win.set_default_response(Gtk.ResponseType.OK)
-    box = win.get_content_area()
-    box.set_spacing(8)
-    box.set_border_width(10)
+    # O formulário rola numa tela baixa; Cancelar e OK ficam à vista.
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=10)
+    scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True)
+    scroll.add(box)
+    win.get_content_area().pack_start(scroll, True, True, 0)
     head = Gtk.Label()
     head.set_markup('<b>%s</b>' % GLib_escape(name))
     head.set_xalign(0)

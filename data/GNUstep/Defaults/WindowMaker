@@ -34,6 +34,7 @@
   AntialiasedText = YES;
 
   WindowSnapping = YES;
+  NoWindowOverDock = YES;
   DbClickFullScreen = NO;
   HotCorners = NO;
   HotCornerDelay = 250;

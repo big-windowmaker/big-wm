@@ -21,7 +21,7 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf, GLib, Gtk  # noqa: E402
+from gi.repository import GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
 
 # Textos: catálogo "big-wm" (po/ na raiz do big-wm), msgids em inglês. Como
 # na glibc, o LANGUAGE não vale no locale C. BIGWM_LOCALEDIR: catálogos
@@ -72,6 +72,7 @@ KEYBOARD_COMBOS = [("KeyboardLayout", N_("Layout:"),
                    ("KeyboardTheme", N_("Theme:"),
                     [("auto", N_("Automatic (follow the session)")), ("light", N_("Light (OPENSTEP)")),
                      ("dark", N_("Dark"))])]
+PREVIEW = (400, 225)
 DEFAULTS = {"Background": "blur", "Image": "", "Blur": "4", "Dim": "45", "ShowLogo": "true",
             "ShowUser": "true", "ShowClock": "true", "ShowDate": "true", "ShowCapsLock": "true",
             "ShowKeyboardLayout": "true", "VirtualKeyboard": "true", "VirtualKeyboardButton": "true",
@@ -116,6 +117,14 @@ def save(conf):
     os.replace(tmp, CONF)
 
 
+def combo_new():
+    """O texto do item escolhido encurta em vez de alargar a janela."""
+    combo = Gtk.ComboBoxText()
+    for cell in combo.get_cells():
+        cell.props.ellipsize = Pango.EllipsizeMode.END
+    return combo
+
+
 class Settings(Gtk.Window):
     def __init__(self):
         super().__init__(title=_("Lock screen"))
@@ -129,16 +138,20 @@ class Settings(Gtk.Window):
         self.pending = 0
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add(outer)
-        # Duas colunas (cabe numa tela de 768 linhas): prévia e fundo à
-        # esquerda; janela de sessão e teclado na tela à direita.
+        # Duas colunas: prévia e fundo à esquerda; janela de sessão e teclado
+        # na tela à direita. Rolam quando a tela é menor; os botões ficam.
         columns = Gtk.Box(spacing=10)
-        outer.pack_start(columns, False, False, 0)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                    propagate_natural_height=True, min_content_height=240)
+        scroll.add(columns)
+        outer.pack_start(scroll, True, True, 0)
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         columns.pack_start(left, False, False, 0)
         columns.pack_start(right, True, True, 0)
 
         self.image = Gtk.Image()
+        self.image.set_size_request(*PREVIEW)
         frame = Gtk.Frame(label=_("Preview"))
         frame.add(self.image)
         left.pack_start(frame, False, False, 0)
@@ -147,7 +160,7 @@ class Settings(Gtk.Window):
         bgframe = Gtk.Frame(label=_("Background"))
         bgframe.add(grid)
         left.pack_start(bgframe, False, False, 0)
-        self.bg = Gtk.ComboBoxText()
+        self.bg = combo_new()
         for key, label in BACKGROUNDS:
             self.bg.append(key, _(label))
         self.bg.set_active_id(self.conf["Background"])
@@ -186,7 +199,7 @@ class Settings(Gtk.Window):
         maskrow = Gtk.Box(spacing=10, margin_top=4)
         masklabel = Gtk.Label(label=_("Password characters:"), xalign=1)
         maskrow.pack_start(masklabel, False, False, 0)
-        self.mask = Gtk.ComboBoxText()
+        self.mask = combo_new()
         for value, label in MASKS:
             self.mask.append(value, _(label))
         self.mask.set_active_id(self.conf["PasswordMask"])
@@ -209,7 +222,7 @@ class Settings(Gtk.Window):
             self.checks[key] = c
         self.combos = {}
         for row, (key, label, options) in enumerate(KEYBOARD_COMBOS, len(KEYBOARD_CHECKS)):
-            combo = Gtk.ComboBoxText()
+            combo = combo_new()
             kbox.attach(Gtk.Label(label=_(label), xalign=1, mnemonic_widget=combo), 0, row, 1, 1)
             for value, option in options:
                 combo.append(value, _(option))
@@ -290,7 +303,7 @@ class Settings(Gtk.Window):
     def refresh(self):
         self.pending = 0
         try:
-            subprocess.run(["big-wm-lockscreen", "preview", self.preview_file, "640x360"],
+            subprocess.run(["big-wm-lockscreen", "preview", self.preview_file, f"{PREVIEW[0]}x{PREVIEW[1]}"],
                            check=True, timeout=10)
             self.image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file(self.preview_file))
         except (OSError, subprocess.SubprocessError, GLib.Error):

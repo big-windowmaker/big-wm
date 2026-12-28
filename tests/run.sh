@@ -1145,6 +1145,21 @@ EOF
 			fail "firstrun ($mask): desfez a cor da borda escolhida pelo usuário"
 	done
 	sed -i 's/^\( *FrameBorderColor = \).*/\1"#20262a";/' "$prefs"
+	# A coluna do Dock fora da área das janelas: entra uma vez no arquivo sem a
+	# chave; um valor já gravado fica.
+	for mask in x11 wayland; do
+		rm -f "$home/.config/big-wm/migrations/window-over-dock"
+		sed -i '/^ *NoWindowOverDock = /d' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		[ "$(grep -c '^  NoWindowOverDock = YES;$' "$prefs")" = 1 ] && python3 -I tests/plistcheck.py "$prefs" >/dev/null ||
+			fail "firstrun ($mask): as janelas continuam por cima do Dock"
+		rm -f "$home/.config/big-wm/migrations/window-over-dock"
+		sed -i 's/^\( *NoWindowOverDock = \).*/\1NO;/' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		grep -q '^  NoWindowOverDock = NO;$' "$prefs" ||
+			fail "firstrun ($mask): desfez o NoWindowOverDock = NO escolhido pelo usuário"
+	done
+	sed -i 's/^\( *NoWindowOverDock = \).*/\1YES;/' "$prefs"
 	# Lançadores do wlmaker de uma versão anterior (globo, pasta amarela e o
 	# terminal do wlmaker), com um lançador do usuário que também usa o
 	# terminal-56x56.png e deve ficar como está.
