@@ -43,12 +43,13 @@ start='' copies=1
 #   P PROGRAMA COMANDO ARGV ESCOLHIDO
 #                                 acoplado; ESCOLHIDO: o usuário mandou iniciar,
 #                                 mesmo ao lado de outro de mesma função
-#   N PROGRAMA COMANDO ARGV        mais uma cópia, além da primeira
+#   N PROGRAMA COMANDO ARGV CÓPIA  mais uma cópia, além da primeira, e o número
+#                                 dela
 #   S PROGRAMA COMANDO ARGV        o pedido por --start
 # ARGV: os argumentos, cada um seguido de um separador de unidades (\037). Um
 # comando do catálogo ou do usuário não passa pelo shell.
 declare -A tile_name user_command argv program
-x11_programs=' ' gtk_programs=' ' removed=' ' docked=() more=()
+x11_programs=' ' gtk_programs=' ' removed=' ' docked=() more=() more_copy=()
 while IFS=$'\t' read -r kind a b c d; do
 	case $kind in
 	X) x11_programs+="$a " ;;
@@ -57,7 +58,7 @@ while IFS=$'\t' read -r kind a b c d; do
 	C) user_command[$a]=$b argv[$b]=$c program[$b]=$a ;;
 	R) removed+="$a " ;;
 	P) docked+=("$d$b") argv[$b]=$c program[$b]=$a ;;
-	N) more+=("$b") argv[$b]=$c program[$b]=$a ;;
+	N) more+=("$b") more_copy+=("$d") argv[$b]=$c program[$b]=$a ;;
 	S) apps=("$b") argv[$b]=$c program[$b]=$a ;;
 	esac
 done < <(BIG_WM_APPMENU=${BIG_WM_APPMENU:-$(command -v big-wm-appmenu)} python3 -I -c 'import os, shlex, sys
@@ -121,7 +122,7 @@ for n in dict.fromkeys(names("Order") + names("Dock") + chosen):
     tile, _, number = n.rpartition(":")
     d = here.get(tile)
     if d and number.isdigit() and n not in names("Removed") and d.autostart is not False:
-        say("N", d.program, *command(d.argv(True)))
+        say("N", d.program, *command(d.argv(True)), number)
 ' "$start")
 
 # Programa que um comando roda: os invólucros do Big WindowMaker rodam o
@@ -223,11 +224,11 @@ for line in "${docked[@]}"; do
 done
 
 # Já rodando nesta sessão (mesmo DISPLAY do XWayland, ou mesmo
-# WAYLAND_DISPLAY), $2 vezes ou mais (uma, sem dizer): o autostart rodado de
-# novo (wlmaker reiniciado, a sessão restaurada) não abre um segundo ladrilho
-# do mesmo dockapp.
+# WAYLAND_DISPLAY), a cópia $2: o autostart rodado de novo (wlmaker reiniciado,
+# a sessão restaurada) não abre um segundo ladrilho do mesmo dockapp. A cópia
+# vem de BIG_WM_DOCKAPP_COPY, no ambiente do processo; sem ela, é a primeira.
 running_here() {
-	local pid env want left=${2:-1}
+	local pid env want copy
 	case $x11_programs in
 	*" $1 "*) want=${DISPLAY:+DISPLAY=$DISPLAY} ;;
 	*) want=${WAYLAND_DISPLAY:+WAYLAND_DISPLAY=$WAYLAND_DISPLAY} ;;
@@ -238,8 +239,9 @@ running_here() {
 		is_program "$pid" "$1" || continue
 		env=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null) || continue
 		grep -qxF -- "$want" <<<"$env" || continue
-		left=$((left - 1))
-		[ "$left" -gt 0 ] || return 0
+		copy=1
+		[[ $env =~ (^|$'\n')BIG_WM_DOCKAPP_COPY=([0-9]+) ]] && copy=${BASH_REMATCH[2]}
+		[ "$copy" != "$2" ] || return 0
 	done
 	return 1
 }
@@ -328,13 +330,11 @@ keep_x11() {
 	done
 }
 
-# As cópias vêm depois da primeira. Com uma já aberta, esta não é a entrada na
-# sessão, e elas também estão.
-for i in "${!more[@]}"; do
-	running_here "${program[${more[i]}]}" && unset 'more[i]'
-done
+# As cópias (more) vêm depois da primeira de cada um.
 declare -A launched
-for app in "${apps[@]}" "${more[@]}"; do
+todo=("${apps[@]}" "${more[@]}")
+for i in "${!todo[@]}"; do
+	app=${todo[i]}
 	words=()
 	[ -n "${argv[$app]:-}" ] && IFS=$'\037' read -ra words <<<"${argv[$app]}"
 	name=${words[0]:-${app%% *}}
@@ -344,23 +344,32 @@ for app in "${apps[@]}" "${more[@]}"; do
 		continue
 	fi
 	copy=$((${launched[$runs]:-0} + 1))
-	[ -n "$start" ] && copy=$copies
-	# A primeira pode ter sido tirada, e as outras não.
-	[ -z "$start" ] && [ "$copy" = 1 ] && is_removed "$runs" && launched[$runs]=1 && continue
+	if [ -n "$start" ]; then
+		# A primeira que falta. Um acabado de tirar do Dock ainda está saindo.
+		for _ in {1..10}; do
+			for ((copy = 1; copy <= copies; copy++)); do
+				running_here "$runs" "$copy" || break 2
+			done
+			sleep 0.2
+		done
+	elif ((i >= ${#apps[@]})); then
+		[ "$runs" != wlmbattery ] || has_battery || continue
+		# A lista do usuário pode já ter aberto esta.
+		((copy <= ${more_copy[i - ${#apps[@]}]})) || continue
+		copy=${more_copy[i - ${#apps[@]}]}
+	elif is_removed "$runs"; then
+		continue
+	fi
 	command -v -- "$name" >/dev/null || continue
 	# Cada linha da lista do usuário é um comando do shell, com argumentos
 	# entre aspas.
 	[ "${#words[@]}" -gt 0 ] || words=(eval "$app")
-	# Um acabado de tirar do Dock ainda está saindo.
-	[ -z "$start" ] || for _ in {1..10}; do
-		running_here "$runs" "$copy" || break
-		sleep 0.2
-	done
-	if running_here "$runs" "$copy"; then
+	launched[$runs]=$copy
+	if [[ -n $start && $copy -gt $copies ]] || running_here "$runs" "$copy"; then
 		logger -t big-wm-dockapps -- "$runs já está aberto nesta sessão" 2>/dev/null
 		continue
 	fi
-	launched[$runs]=$copy
+	export BIG_WM_DOCKAPP_COPY=$copy
 	case $x11_programs in
 	*" $runs "*)
 		[ -n "${DISPLAY:-}" ] || continue

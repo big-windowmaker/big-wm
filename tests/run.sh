@@ -2145,6 +2145,7 @@ if [ "$started" = "wmcliphist:x11,wmcube á b," ]; then
 else
 	fail "big-wm-dockapps --start: iniciou '$started'"
 fi
+rm "$wld/cfg/big-wm/dockapps.ini"
 # As cópias que o wlmaker chama de "wmcube:2" e "wmcube:3" voltam no login,
 # menos a tirada; a primeira pode ter sido tirada, e as outras não.
 printf '{\n  Order = (wmglobe, "wmglobe:2");\n  Dock = ("wmcube:2", "wmcube:3");\n  Removed = (wmcube, "wmcube:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
@@ -2154,8 +2155,28 @@ if [ "$(grep -c '^wmglobe$' "$wld/log")" = 2 ] && [ "$(grep -c '^wmcube$' "$wld/
 else
 	fail "big-wm-dockapps: com cópias, iniciou '$started'"
 fi
+printf '{\n  Order = (wlmbattery, "wlmbattery:2");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+case $(run_dockapps ":99") in
+*wlmbattery*) fail "big-wm-dockapps sem bateria: iniciou a cópia do medidor de bateria" ;;
+*) pass "big-wm-dockapps sem bateria: a cópia do medidor também não inicia" ;;
+esac
+# Com só uma das cópias rodando, as outras são abertas.
+printf '{\n  Order = (wmglobe, "wmglobe:2", "wmglobe:3");\n}\n' >"$wld/cfg/wlmaker/Dockapps.plist"
+(export DISPLAY=:99 BIG_WM_DOCKAPP_COPY=2; exec -a wmglobe python3 -c 'import ctypes,time; ctypes.CDLL(None).prctl(15, b"wmglobe"); time.sleep(30)') &
+globe=$!
+sleep 0.5
+run_dockapps ":99" >/dev/null
+missing=$(grep -c '^wmglobe$' "$wld/log")
+run_dockapps ":99" --start wmglobe 2 >/dev/null
+first=$(grep -c '^wmglobe$' "$wld/log")
+kill "$globe" 2>/dev/null
+wait "$globe" 2>/dev/null
+if [ "$missing" = 2 ] && [ "$first" = 1 ]; then
+	pass "big-wm-dockapps: com uma cópia rodando, abre só as que faltam"
+else
+	fail "big-wm-dockapps: com a cópia 2 rodando, abriu $missing das 2 que faltavam, e --start, $first"
+fi
 mv "$wld/Dockapps.plist" "$wld/cfg/wlmaker/Dockapps.plist"
-rm "$wld/cfg/big-wm/dockapps.ini"
 # A barra do Dock com Abas (comm "big-wm-tabbed-d", os 15 primeiros
 # caracteres) rodando no mesmo DISPLAY não é o controlador: ele inicia. Um
 # controlador de verdade rodando, sim (não abre um segundo).
@@ -3932,17 +3953,17 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	rm "$fm/home/.config/mimeapps.list"
 	# big-wm-open files: o padrão da sessão; um padrão que não é gerenciador
 	# de arquivos (Kate) cai no FileViewer; a escolha do usuário (Nautilus) vale.
-	printf '#!/bin/sh\necho "gtk-launch $*"\n' >"$fm/bin/gtk-launch"
+	printf '#!/bin/sh\nprintf "gtk-launch"; printf " <%%s>" "$@"; echo\n' >"$fm/bin/gtk-launch"
 	printf '#!/bin/sh\necho "big-wm-fileviewer $*"\n' >"$fm/bin/big-wm-fileviewer"
 	chmod +x "$fm/bin/gtk-launch" "$fm/bin/big-wm-fileviewer"
 	openfiles() { env "${fmenv[@]}" XDG_CURRENT_DESKTOP=WindowMaker PATH="$fm/bin:$PATH" \
 		BIGWM_LIBDIR=session/lib bash session/bin/big-wm-open files "$@" 2>/dev/null; }
-	[ "$(openfiles)" = "gtk-launch big-wm-fileviewer.desktop $fm/home" ] || fail "big-wm-open files não abriu o FileViewer: $(openfiles)"
+	[ "$(openfiles)" = "gtk-launch <big-wm-fileviewer.desktop> <$fm/home>" ] || fail "big-wm-open files não abriu o FileViewer: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.kde.kate.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	[ "$(openfiles)" = "big-wm-fileviewer $fm/home" ] || fail "big-wm-open files abriu um editor como gerenciador: $(openfiles)"
 	printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' >"$fm/home/.config/mimeapps.list"
-	[ "$(openfiles)" = "gtk-launch org.gnome.Nautilus.desktop $fm/home" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
-	[ "$(openfiles /a "/b c")" = "gtk-launch org.gnome.Nautilus.desktop /a /b c" ] || fail "big-wm-open files perdeu os caminhos soltos no Clip: $(openfiles /a "/b c")"
+	[ "$(openfiles)" = "gtk-launch <org.gnome.Nautilus.desktop> <$fm/home>" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
+	[ "$(openfiles /a "/b c")" = "gtk-launch <org.gnome.Nautilus.desktop> </a> </b c>" ] || fail "big-wm-open files perdeu os caminhos soltos no Clip: $(openfiles /a "/b c")"
 	# Vídeos: o Big Video Player, com o mimeapps.list da BigLinux (SMPlayer e
 	# VLC) e o mpv instalado; a escolha do usuário (mpv) vale mais.
 	vidapp() { # id
