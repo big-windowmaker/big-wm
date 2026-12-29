@@ -66,7 +66,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-send-key session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-layout session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-send-key session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -2324,6 +2324,11 @@ if out=$(python3 -I tests/dockapps/test_dock_clock.py 2>&1); then
 else
 	fail "big-wm-dock-clock: $out"
 fi
+if out=$(python3 -I tests/dockapps/test_dock_layout.py 2>&1); then
+	pass "big-wm-dock-layout: Dock e Clip do X11 nas posições da sessão Wayland, escolhas do usuário respeitadas"
+else
+	fail "big-wm-dock-layout: $out"
+fi
 if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
 	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
 else
@@ -3449,9 +3454,10 @@ sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' | grep 
 	"firefox 0,2 big-wm-fileviewer 0,3 org.communitybig.ashyterm 0,4 rofi 0,5" ] ||
 	fail "State.plist: lançadores do Clip (navegador, arquivos, terminal, aplicativos) nas células 0,2 a 0,5"
 grep -q 'Name = "wmake-zones.DockApp";' data/GNUstep/Defaults/WMState ||
-	fail "WMState: o ladrilho do wmake-zones no Dock do X11"
+	fail "WMState: o ladrilho do wmake-zones no Clip do X11"
 
-# Dockapps padrão (wmcliphist, wmshutdown, wmeyes): entram no Dock uma vez,
+# Dockapps padrão (wmcliphist, wmshutdown, wmeyes) numa conta com o Dock
+# anterior, que não os tinha: entram no Dock uma vez,
 # na primeira posição livre, com o WM_CLASS que o Window Maker casa com o
 # programa; sem cópia de quem já está no Clip; quem o usuário tirou não
 # volta; Dock cheio (a coluna passa da tela) fica de fora, sem marca.
@@ -3461,6 +3467,7 @@ for c in wmcliphist wmshutdown wmeyes wmake-zones; do printf '#!/bin/sh\n' >"$dk
 # shellcheck disable=SC2016 # o $DK_HEIGHT é do xwininfo falso, não daqui
 printf '#!/bin/sh\necho "  Height: ${DK_HEIGHT:-1080}"\n' >"$dk/bin/xwininfo"
 chmod +x "$dk"/bin/*
+git show b274d12:data/GNUstep/Defaults/WMState >"$dk/WMState.antes"
 dock_run() {
 	# shellcheck disable=SC2016
 	PATH=$dk/bin:$PATH config_home=$dk/cfg bash -c '
@@ -3468,7 +3475,7 @@ dock_run() {
 		eval "$(sed -n "/^dock_add_once()/,/^}/p; /^migrate_wmake_zones_dock()/,/^}/p; /^migrate_default_dockapps()/,/^}/p" session/bin/big-wm-firstrun)"
 		migrate_wmake_zones_dock "$1"; migrate_default_dockapps "$1"' _ "$dk/d"
 }
-cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
+cp "$dk/WMState.antes" "$dk/d/WMState"
 dock_run
 dock_run
 for n in wmcliphist.Wmcliphist wmshutdown.Wmshutdown wmeyes.WMeyes; do
@@ -3490,14 +3497,14 @@ dock_run
 grep -q 'wmeyes' "$dk/d/WMState" && fail "Dock padrão: o wmeyes tirado pelo usuário voltou"
 # Conta antiga com o wmcliphist no Clip: o Dock não ganha outro.
 rm -f "$dk"/cfg/big-wm/dock-*
-cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
+cp "$dk/WMState.antes" "$dk/d/WMState"
 sed -i 's|            Name = "big-wm-fileviewer.Big-wm-fileviewer";|            Name = wmcliphist.Wmcliphist;|' "$dk/d/WMState"
 dock_run
 [ "$(grep -c 'wmcliphist.Wmcliphist' "$dk/d/WMState")" = 1 ] || fail "Dock padrão: wmcliphist duplicado (já estava no Clip)"
 # Tela de 720 linhas: a coluna já vai até a posição 9 (controlador do Dock
 # com Abas acima da bandeja, volume e música abaixo); cabe só a 10.
 rm -f "$dk"/cfg/big-wm/dock-*
-cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
+cp "$dk/WMState.antes" "$dk/d/WMState"
 DK_HEIGHT=720 dock_run
 grep -q 'wmcliphist.Wmcliphist' "$dk/d/WMState" && ! grep -q 'wmshutdown\|wmeyes' "$dk/d/WMState" &&
 	[ ! -e "$dk/cfg/big-wm/dock-wmshutdown" ] ||
@@ -4938,7 +4945,7 @@ printf '#!/bin/sh\necho "$1 W=${WAYLAND_DISPLAY:-} D=${DISPLAY:-}" >>"$SW_LOG"\n
 for f in big-wm-monitors big-wm-theme setxkbmap xrdb wmaker big-wm-appmenu; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
 done
-for f in big-wm-dock-clock big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
+for f in big-wm-dock-clock big-wm-dock-layout big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"
 done
 printf 'big_wm_keyboard() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"

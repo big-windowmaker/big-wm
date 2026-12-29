@@ -53,9 +53,9 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 
 - **Duas sessões, a mesma cara.** Window Maker no X11 e wlmaker no Wayland,
   com o mesmo tema, papel de parede, menus, Dock e atalhos.
-- **Pronto no primeiro login.** Dock com Relógio e Calendário, bandeja,
-  volume, música, CPU, memória, rede e organização de janelas; Clip com
-  navegador e arquivos; menu Aplicativos por categoria, traduzido;
+- **Pronto no primeiro login.** Dock com Relógio e Calendário, CPU,
+  memória, rede, música, volume, desligar e bandeja; Clip com navegador,
+  arquivos, terminal, aplicativos e organização de janelas; menu Aplicativos por categoria, traduzido;
   boas-vindas com tutorial.
 - **Aparência NeXTSTEP em tudo.** Qt (QTStep), GTK 2/3/4 e libadwaita
   (OneStepBack + barra de título do Window Maker), Firefox (Netscape 4) e
@@ -339,28 +339,33 @@ mudou. As duas sessões rodam o autostart XDG pelo systemd `--user`.
 
 ### ⚓ Dock, Clip e dockapps
 
-O **Dock** fica à direita, como no NeXTSTEP; o **Clip**, no alto à esquerda,
-guarda os lançadores da área de trabalho (navegador e gerenciador de arquivos
-padrão). Dockapps padrão, de cima para baixo:
+O **Dock** fica à direita, como no NeXTSTEP, com os dockapps do sistema; o
+**Clip**, no alto à esquerda, guarda os lançadores e os dockapps da área de
+trabalho. A ordem é a mesma nas duas sessões. No Dock, de cima para baixo:
 
-| Dockapp | Função | X11 | Wayland |
-|---|---|---|---|
-| `big-wm-clock-calendar` | Relógio e Calendário: hora, data, próximo compromisso, agenda e lembretes; abre o calendário (local, ICS e CalDAV). O `wmclock` volta com `/usr/lib/big-wm/big-wm-dock-clock --undo` | ✅ | ✅ |
-| `big-wm-tabbed-dock-dockapp` | controlador do Dock com Abas: alinhamento, borda, monitor | ✅ | ✅ |
-| bandeja | `wmsystemtray` no X11, `big-wm-tray` no Wayland, com paginação | ✅ | ✅ |
-| `wmpulsemixer` | volume da saída e do microfone (PulseAudio/PipeWire) | ✅ | ✅ |
-| `wmusic` | controle de música (MPRIS) | ✅ | ✅ |
-| `wmcpuload`, `wmmemload`, `wmnet` | CPU, memória e rede | ✅ | ✅ |
-| `wmake-zones` | modo da organização de janelas (Zonas, Mosaico, Rolagem, desligado) | ✅ | ✅ (`wmake-zones-wl`) |
-| `wmcliphist` | histórico da área de transferência (os mesmos favoritos da janela do Super+V); vem com o `big-wm-session` e entra no Dock | ✅ | ✅ |
-| `wmshutdown`, `wlmeyes` | desligar e os olhos que seguem o ponteiro | — | ✅ |
+| Dockapp | Função |
+|---|---|
+| `big-wm-clock-calendar` | Relógio e Calendário: hora, data, próximo compromisso, agenda e lembretes; abre o calendário (local, ICS e CalDAV). O `wmclock` volta com `/usr/lib/big-wm/big-wm-dock-clock --undo` |
+| `wmcpuload`, `wmmemload`, `wmnet` | CPU, memória e rede |
+| `wmusic` | controle de música (MPRIS) |
+| `wmpulsemixer` | volume da saída e do microfone (PulseAudio/PipeWire) |
+| `wmshutdown` | desligar e reiniciar, com confirmação |
+| bandeja | `wmsystemtray` no X11, `big-wm-tray` no Wayland, com paginação |
 
-No Wayland, a ordem padrão de uma conta nova é: Clip com `wlmeyes`,
-navegador, arquivos, terminal, aplicativos (`rofi`), `wmcliphist`,
-`wmake-zones-wl` e o controlador do Dock com Abas; Dock com `big-wm-clock-calendar`,
-`wmcpuload`, `wmmemload`, `wmnet`, `wmusic`, `wmpulsemixer`, `wmshutdown` e
-a bandeja. Soltar um ícone em cima de outro, no Dock ou no Clip, põe o ícone
-ali e empurra os de baixo uma posição.
+E no Clip:
+
+| Ícone | Função |
+|---|---|
+| `wmeyes` (X11), `wlmeyes` (Wayland) | os olhos que seguem o ponteiro |
+| navegador, arquivos, terminal, aplicativos | lançadores; abrem os programas padrão |
+| `wmcliphist` | histórico da área de transferência (os mesmos favoritos da janela do Super+V) |
+| `wmake-zones` (X11), `wmake-zones-wl` (Wayland) | modo da organização de janelas (Zonas, Mosaico, Rolagem, desligado) |
+| `big-wm-tabbed-dock-dockapp` | controlador do Dock com Abas: alinhamento, borda, monitor |
+
+Numa conta que já existia, o Dock e o Clip do X11 passam a essa ordem no
+próximo login se ainda estiverem como vieram; o que você arrumou fica como
+está. No Wayland, soltar um ícone em cima de outro, no Dock ou no Clip, põe o
+ícone ali e empurra os de baixo uma posição.
 
 Nas duas sessões, segurar o primeiro quadrado do Dock ou o do Clip e arrastar
 leva tudo o que está acoplado, também para outro monitor. O Clip fica onde for

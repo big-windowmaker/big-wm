@@ -4,8 +4,8 @@
 
 | Sessão | Arquivo | Ordem |
 |---|---|---|
-| X11 | `data/GNUstep/Defaults/WMState` | Logo 0,0 · wmclock 0,1 · bandeja (`wmsystemtray`, pelo `big-wm-systemtray`) 0,2 · **wmpulsemixer 0,3** · **wmusic 0,4** · wmcpuload 0,5 · wmmemload 0,6 · wmnet 0,7 · wmake-zones 0,8 |
-| Wayland | `data/wlmaker/State.plist` (`Dock.Dockapps`) | wmclock · `big-wm-tray` · **wmpulsemixer** · **wmusic** · wmcpuload · wmmemload · wmnet · wmake-zones-wl · wmcliphist · wmshutdown · wlmeyes |
+| X11 | `data/GNUstep/Defaults/WMState` | Dock: logo 0,0 · big-wm-clock-calendar · wmcpuload · wmmemload · wmnet · **wmusic** · **wmpulsemixer** · wmshutdown · bandeja (`wmsystemtray`, pelo `big-wm-systemtray`). Clip: wmeyes · navegador · arquivos · terminal · aplicativos · wmcliphist · wmake-zones · controlador do Dock com Abas |
+| Wayland | `data/wlmaker/State.plist` (`Dock.Dockapps`, `Clip.Launchers`, `Clip.Dockapps`) | A mesma, sem o logo, com `big-wm-tray` no lugar da bandeja, `wlmeyes` no do wmeyes e `wmake-zones-wl` no do wmake-zones |
 
 - **Bandeja do X11.** No X11 a bandeja continua o `wmsystemtray`. Não foi criado um `big-wm-tray` no X11 só para ter o mesmo nome.
 - **Entradas do X11.**
@@ -63,7 +63,7 @@ Menu **Aparência/Configurações > Dockapps > "Restaurar volume e música no Do
 
 - pede a disposição recomendada para o próximo login das duas sessões, com uma notificação dizendo isso;
 - o Window Maker regrava o `WMState` e o wlmaker o `Dockapps.plist` ao sair, então a mudança com a sessão aberta se perderia;
-- no login, o volume e a música vão para logo abaixo da bandeja, o wmix sai, duplicatas no Clip saem e os ladrilhos de baixo seguem na ordem deles.
+- no login, a música e o volume vão para o lugar deles no Dock padrão, abaixo da rede, o wmix sai, duplicatas no Clip saem e os ladrilhos de baixo seguem na ordem deles.
 
 ## Catálogo do menu Dockapps
 

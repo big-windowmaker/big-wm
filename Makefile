@@ -379,6 +379,7 @@ install-session: $(MIC_TRAY)
 	$(INSTALL_BIN) session/lib/big-wm-dock-audio $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-audio
 	$(INSTALL_BIN) session/lib/big-wm-dock-controller $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-controller
 	$(INSTALL_BIN) session/lib/big-wm-dock-clock $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-clock
+	$(INSTALL_BIN) session/lib/big-wm-dock-layout $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-layout
 	$(INSTALL_BIN) session/lib/big-wm-dock-commands $(DESTDIR)$(LIBDIR)/big-wm/big-wm-dock-commands
 	$(INSTALL_BIN) session/lib/big-wm-clip-add $(DESTDIR)$(LIBDIR)/big-wm/big-wm-clip-add
 	$(INSTALL_BIN) session/lib/big-wm-send-key $(DESTDIR)$(LIBDIR)/big-wm/big-wm-send-key
