@@ -562,10 +562,11 @@ EOF
 	# Configurações reorganizado (novembro de 2026) num menu editado, nas duas
 	# sessões e nos dois idiomas: Organização de janelas, Tela de bloqueio e
 	# Dockapps saem de Aparência; rótulos padrão renomeados; rede, impressão,
-	# Bluetooth e hardware entram (com o programa instalado); Lupa (ZoomIn) no
-	# wlmaker; Ampliar/Reduzir a tela (escala da saída) saem; ordem nova; o
+	# Bluetooth e hardware entram (com o programa instalado); a Lupa é o
+	# wmagnify; Ampliar/Reduzir a tela (escala da saída) saem; ordem nova; o
 	# item do usuário fica depois do que o precedia; Aumentar/Diminuir Escala
-	# em Aparência. Uma vez: tirado pelo usuário depois, não volta.
+	# em Aparência; os itens com atalho que faltavam (Restaurar a janela,
+	# Escolher a zona, Gerenciador de tarefas) entram. Uma vez: tirado pelo usuário depois, não volta.
 	for lang in pt_BR.UTF-8 C; do
 		case $lang in pt_BR*) sfx=.pt_BR ;; *) sfx= ;; esac
 		rm -rf "$home"/.config/big-wm/migrations
@@ -597,15 +598,17 @@ EOF
 		[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-x11" ] &&
 			[ -e "$home/.config/big-wm/migrations/tabbed-dock-menu-x11" ] &&
 			[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-wayland" ] &&
-			[ -e "$home/.config/big-wm/migrations/tabbed-dock-menu-wayland" ] ||
+			[ -e "$home/.config/big-wm/migrations/tabbed-dock-menu-wayland" ] &&
+			[ -e "$home/.config/big-wm/migrations/shortcut-items-menu-x11" ] &&
+			[ -e "$home/.config/big-wm/migrations/shortcut-items-menu-wayland" ] ||
 			fail "firstrun ($lang): marcas da migração do Configurações: $(ls "$home/.config/big-wm/migrations")"
 	done
 	# Tirados pelo usuário depois (Bluetooth, Dock com Abas): não voltam.
 	git show "6804286:data/GNUstep/Defaults/WMRootMenu" >"$old_menu"
 	mm_firstrun C x11
-	sed -i -e '/blueman-manager/d' -e '/big-wm-tabbed-dock --preferences/d' "$old_menu"
+	sed -i -e '/blueman-manager/d' -e '/big-wm-tabbed-dock --preferences/d' -e '/wmake-zones restore"/d' "$old_menu"
 	mm_firstrun C x11
-	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' "$old_menu" &&
+	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' -e 'wmake-zones restore"' "$old_menu" &&
 		fail "firstrun: itens do Configurações tirados pelo usuário voltaram"
 	# Configurações > Dockapps passa à Central de DockApps, uma vez; o que o
 	# usuário mudou nele fica.
@@ -674,7 +677,7 @@ EOF
 		grep -q '("Preferências do Dock com Abas", ShellExecute, "big-wm-tabbed-dock --preferences")' "$wl_menu" &&
 		grep -q '("Gerenciador de Bluetooth", ShellExecute, "blueman-manager")' "$wl_menu" &&
 		grep -q '(Monitores, ShellExecute, "big-wm-display-resolution")' "$wl_menu" &&
-		grep -q '(Lupa, ZoomIn)' "$wl_menu" && grep -q '("Aumentar Escala", ZoomIn)' "$wl_menu" &&
+		grep -q '(Lupa, ShellExecute, wmagnify)' "$wl_menu" && grep -q '("Aumentar Escala", ZoomIn)' "$wl_menu" &&
 		! grep -q 'OutputMagnify' "$wl_menu" ||
 		fail "firstrun wayland: Configurações não chegou ao menu do wlmaker convertido: $(sed -n '/Aparência/,/Captura/p' "$wl_menu")"
 	ls "$home"/.config/wlmaker/RootMenu.plist.bak-* >/dev/null 2>&1 &&
@@ -1958,7 +1961,8 @@ BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
 if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
 	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&
-	grep -q '("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))' "$bx/menu.plist"; then
+	grep -A1 '("WindowMaker (WPrefs)", ShellExecute, "WPrefs"),' "$bx/menu.plist" |
+	grep -q '("Lupa", ShellExecute, "wmagnify")))'; then
 	pass "big-wm-menu-migrate: comentários do usuário ficam no Configurações reorganizado"
 else
 	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
@@ -1984,7 +1988,8 @@ if out=$(diff - "$bx/menu.plist" <<'MENU'
        em duas linhas */
     ("Meu item", ShellExecute, "meu"),
     // a lupa antiga
-    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))
+    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs"),
+    ("Lupa", ShellExecute, "wmagnify")))
 MENU
 ); then
 	pass "big-wm-menu-migrate: comentários de um item tirado do Configurações ficam"

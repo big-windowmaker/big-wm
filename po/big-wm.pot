@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-27 12:47-0300\n"
+"POT-Creation-Date: 2026-12-29 01:56-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -429,7 +429,7 @@ msgstr ""
 
 #: session/bin/big-wm-clipboard:1480 session/bin/big-wm-clipboard:2031
 #: session/bin/big-wm-clipboard:2084 session/bin/big-wm-doctor:612
-#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:570
+#: session/bin/big-wm-lock-settings:251 session/mic-tray/big-wm-mic-tray.c:570
 #: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr ""
@@ -1452,7 +1452,7 @@ msgstr ""
 msgid "Nothing (hide the length too)"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:201
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:214
 #: session/lockscreen/big-wm-lockscreen.c:210
 #: session/lockscreen/gtklock-keyboard.c:231
 #: session/lockscreen/gtklock-keyboard.c:360
@@ -1519,47 +1519,47 @@ msgstr ""
 msgid "Dark"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:121
+#: session/bin/big-wm-lock-settings:130
 msgid "Lock screen"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:142
+#: session/bin/big-wm-lock-settings:155
 msgid "Preview"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:147
+#: session/bin/big-wm-lock-settings:160
 msgid "Background"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:155
+#: session/bin/big-wm-lock-settings:168
 msgid "Background image"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:170
+#: session/bin/big-wm-lock-settings:183
 msgid "Background:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:170
+#: session/bin/big-wm-lock-settings:183
 msgid "Image:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:171
+#: session/bin/big-wm-lock-settings:184
 msgid "Blur:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:171
+#: session/bin/big-wm-lock-settings:184
 msgid "Darkening (%):"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:176
+#: session/bin/big-wm-lock-settings:189
 msgid "Locked session window"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:187
+#: session/bin/big-wm-lock-settings:200
 msgid "Password characters:"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:224
+#: session/bin/big-wm-lock-settings:237
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1568,15 +1568,15 @@ msgid ""
 "programs. The desktop capture is blurred in memory and deleted on unlock."
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:232
+#: session/bin/big-wm-lock-settings:245
 msgid "Restore defaults"
 msgstr ""
 
-#: session/bin/big-wm-lock-settings:235
+#: session/bin/big-wm-lock-settings:248
 msgid "Lock now"
 msgstr ""
 
-#: session/bin/big-wm-scrcpy:97 session/bin/big-wm-tray:207
+#: session/bin/big-wm-scrcpy:97 session/bin/big-wm-tray:208
 msgid "_Close"
 msgstr ""
 
@@ -1677,68 +1677,68 @@ msgstr ""
 msgid "Install the <b>scrcpy</b> and <b>android-tools</b> packages."
 msgstr ""
 
-#: session/bin/big-wm-tray:202
+#: session/bin/big-wm-tray:203
 msgid ""
 "System tray\n"
 "(big-wm-tray)"
 msgstr ""
 
-#: session/bin/big-wm-tray:203
+#: session/bin/big-wm-tray:204
 msgid "Settings..."
 msgstr ""
 
-#: session/bin/big-wm-tray:204
+#: session/bin/big-wm-tray:205
 msgid "Kill"
 msgstr ""
 
-#: session/bin/big-wm-tray:205
+#: session/bin/big-wm-tray:206
 msgid "Tray settings"
 msgstr ""
 
-#: session/bin/big-wm-tray:206
+#: session/bin/big-wm-tray:207
 msgid "Small icons (16×16, nine per page, like wmsystemtray -s)"
 msgstr ""
 
-#: session/bin/big-wm-tray:208
+#: session/bin/big-wm-tray:209
 msgid "Kill Application"
 msgstr ""
 
-#: session/bin/big-wm-tray:209
+#: session/bin/big-wm-tray:210
 msgid ""
 "big-wm-tray will be forcibly closed.\n"
 "Any unsaved changes will be lost.\n"
 "Please confirm."
 msgstr ""
 
-#: session/bin/big-wm-tray:210
+#: session/bin/big-wm-tray:211
 msgid "_Yes"
 msgstr ""
 
-#: session/bin/big-wm-tray:211
+#: session/bin/big-wm-tray:212
 msgid "_No"
 msgstr ""
 
 #. TRANSLATORS: Workspaces menu: add a new workspace.
-#: session/bin/big-wm-wprefs-sync:690
+#: session/bin/big-wm-wprefs-sync:692
 msgid "New"
 msgstr ""
 
 #. TRANSLATORS: Workspaces menu: remove the last workspace.
-#: session/bin/big-wm-wprefs-sync:692
+#: session/bin/big-wm-wprefs-sync:694
 msgid "Destroy last"
 msgstr ""
 
 #. TRANSLATORS: Workspaces menu: go to the previous workspace.
-#: session/bin/big-wm-wprefs-sync:694
+#: session/bin/big-wm-wprefs-sync:696
 msgid "Previous"
 msgstr ""
 
 #. TRANSLATORS: Workspaces menu: go to the next workspace.
-#: session/bin/big-wm-wprefs-sync:696
+#: session/bin/big-wm-wprefs-sync:698
 msgid "Next"
 msgstr ""
 
-#: session/bin/big-wm-wprefs-sync:697
+#: session/bin/big-wm-wprefs-sync:699
 msgid "Reload configuration"
 msgstr ""
 

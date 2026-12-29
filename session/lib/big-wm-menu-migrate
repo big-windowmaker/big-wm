@@ -18,7 +18,7 @@
 #       - entram, se o programa estiver instalado: Configurações avançadas
 #         de rede, Configurações da impressão, Gerenciador de impressão,
 #         Gerenciador de Bluetooth, Gerenciamento de Hardware; no wlmaker, a
-#         Lupa (ZoomIn);
+#         Lupa (wmagnify);
 #       - no wlmaker saem Ampliar a tela/Reduzir a tela/Salvar o estado dos
 #         monitores (OutputMagnify/OutputReduce/OutputSaveState: escala da
 #         saída, não ampliação; Monitores faz isso);
@@ -431,8 +431,8 @@ def settings_2026_11(path, flavor):
             continue
         items.append((key, item_text(label_pt if pt else label_en, "ShellExecute", arg, flavor)))
         present.add(key)
-    if flavor == "wlmaker" and "lupa" not in present and zoom:
-        items.append(("lupa", item_text("Lupa" if pt else "Magnifier", "ZoomIn", None, flavor)))
+    if flavor == "wlmaker" and "lupa" not in present:
+        items.append(("lupa", item_text("Lupa" if pt else "Magnifier", "ShellExecute", "wmagnify", flavor)))
     if pending and items:
         items[-1] = (items[-1][0], pending + items[-1][1])
 
@@ -680,6 +680,61 @@ def dockapp_center(path, flavor):
     return 0
 
 
+# Itens que entraram nos menus padrão em dezembro de 2026: o comando do item
+# vizinho -> (comando, rótulos, antes ou depois dele). Os outros já estavam no
+# menu de cada sessão: num menu editado, a falta deles é escolha do usuário.
+SHORTCUT_ITEMS = {
+    "x11": {"wmake-zones restore-all":
+            ("wmake-zones restore", "Restaurar a janela", "Restore the window", "before")},
+    "wlmaker": {"wmake-zones autotile toggle":
+                ("wmake-zones picker", "Escolher a zona", "Choose a zone", "after"),
+                "big-wm-kill":
+                ("big-wm-open taskmanager", "Gerenciador de tarefas", "Task manager", "after")},
+}
+
+
+def shortcut_items(path, flavor):
+    """Os itens de SHORTCUT_ITEMS ao lado do vizinho, em cada submenu que o
+    tem; o resto fica byte a byte."""
+    with open(path, encoding="utf-8", errors="surrogateescape") as f:
+        text = f.read()
+    try:
+        root = parse(text, dialect_of(flavor))
+    except plist.PlistError:
+        return 1
+    pt = any(is_submenu(n) and label_of(n) == "Configurações" for n in root.items[1:])
+    ed = Editor(text)
+
+    def command(node):
+        action, arg = command_of(node)
+        if action == "Zones":
+            return f"wmake-zones {arg}"
+        return "big-wm-kill" if action == "ForceCloseSelect" else arg
+
+    def walk(menu):
+        kids = menu.items[1:]
+        have = {command(n) for n in kids if not is_submenu(n)}
+        for n in kids:
+            if is_submenu(n):
+                walk(n)
+                continue
+            new, label_pt, label_en, side = SHORTCUT_ITEMS[flavor].get(command(n), (None,) * 4)
+            if new is None or new in have:
+                continue
+            action, arg = ("Zones", new.partition(" ")[2]) if command_of(n)[0] == "Zones" else ("ShellExecute", new)
+            item = item_text(label_pt if pt else label_en, action, arg, flavor)
+            around = [item, text[n.start:n.end]] if side == "before" else [text[n.start:n.end], item]
+            ed.replace_item(n, (",\n" + ed.indent_of(n, menu)).join(around))
+
+    walk(root)
+    new_text = ed.apply()
+    if new_text != text:
+        parse(new_text, dialect_of(flavor))
+        write(path, new_text)
+        print(f"menu: itens com atalho em {path}", file=sys.stderr)
+    return 0
+
+
 def force_close(path):
     """Forçar o fechamento padrão (big-wm-kill) -> a caveira do wlmaker."""
     if not wlmaker_knows("ForceCloseSelect"):
@@ -775,14 +830,16 @@ def main(argv):
         return recent_2026_12(argv[2], argv[3])
     if len(argv) == 4 and argv[1] == "dockapp-center" and argv[3] in ("x11", "wlmaker"):
         return dockapp_center(argv[2], argv[3])
+    if len(argv) == 4 and argv[1] == "shortcut-items-2026-12" and argv[3] in ("x11", "wlmaker"):
+        return shortcut_items(argv[2], argv[3])
     if len(argv) == 3 and argv[1] == "wlmaker-compat":
         return wlmaker_compat(argv[2])
     if len(argv) == 3 and argv[1] == "force-close-2026-11":
         return force_close(argv[2])
     if len(argv) == 3 and argv[1] == "exit-confirm-2026-11":
         return exit_confirm(argv[2])
-    print("uso: big-wm-menu-migrate settings-2026-11|add-tabbed|recent-2026-12|dockapp-center "
-          "MENU x11|wlmaker\n"
+    print("uso: big-wm-menu-migrate settings-2026-11|add-tabbed|recent-2026-12|dockapp-center|"
+          "shortcut-items-2026-12 MENU x11|wlmaker\n"
           "     big-wm-menu-migrate launchers-2026-11 STATE x11|wlmaker\n"
           "     big-wm-menu-migrate wlmaker-compat|force-close-2026-11|exit-confirm-2026-11 MENU", file=sys.stderr)
     return 2

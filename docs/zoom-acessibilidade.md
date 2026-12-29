@@ -27,7 +27,7 @@ Não havia ampliação de tela utilizável:
 - Wayland: o wlmaker só tinha `OutputMagnify`/`OutputReduce`, que mudam a
   escala da saída (o tamanho lógico da tela muda, as janelas se rearranjam —
   é mudar a resolução, não ampliar).
-- X11: só o `wmagnify` (Lupa), uma janela separada que mostra uma cópia
+- X11: só o `wmagnify` (Lupa, hoje nas duas sessões), uma janela separada que mostra uma cópia
   ampliada de um pedaço da tela (capturas repetidas, sem entrada).
 
 ## Causa / restrições de cada sessão

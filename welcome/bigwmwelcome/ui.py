@@ -672,7 +672,7 @@ class WelcomeWindow(Gtk.ApplicationWindow):
             b.connect("clicked", lambda *_a: system.spawn(["onboard"]))
             area.pack_start(b, False, False, 0)
             added = True
-        if self.session == system.X11 and system.which("wmagnify"):
+        if system.which("wmagnify"):
             b = Gtk.Button(label=_("Magnifier: a window with the area around the pointer"))
             b.connect("clicked", lambda *_a: system.spawn(["wmagnify"]))
             area.pack_start(b, False, False, 0)
@@ -690,10 +690,6 @@ class WelcomeWindow(Gtk.ApplicationWindow):
                                           "Ctrl+Alt+0 goes back to normal; also in the main "
                                           "menu: Appearance > Zoom in and Zoom out."),
                                   xalign=0, wrap=True, max_width_chars=50), False, False, 0)
-        if self.session == system.WAYLAND:
-            area.pack_start(Gtk.Label(label=_("The magnifier window is available in the X11 "
-                                              "session."),
-                                      xalign=0, wrap=True, max_width_chars=50), False, False, 0)
         d.show_all()
         d.run()
         d.destroy()

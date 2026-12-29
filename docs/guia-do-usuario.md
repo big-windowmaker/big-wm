@@ -18,7 +18,8 @@ técnicos e a tabela completa de atalhos estão no [README](../README.md).
 
 ## Atalhos essenciais
 
-Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões.
+Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões, e o menu
+raiz mostra o atalho ao lado de cada item.
 
 | Para | Aperte |
 | --- | --- |
@@ -34,6 +35,7 @@ Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões.
 | Gerenciador de tarefas | Ctrl+Shift+Esc |
 | Área de trabalho anterior / seguinte | Ctrl+Alt+← / Ctrl+Alt+→ |
 | Ampliar a tela | Ctrl+Alt+roda do mouse |
+| Ver ampliado o que está embaixo do ponteiro | **Configurações > Lupa** (`+`, `-` ou a roda do mouse mudam o aumento) |
 | Ligar / desligar o leitor de tela (Orca) | Super+Alt+S (também em **Configurações**) |
 | Ler em voz alta o texto selecionado (Narrador) / parar a leitura | Alt+V (também em **Configurações**) |
 

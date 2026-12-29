@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-27 12:47-0300\n"
+"POT-Creation-Date: 2026-12-29 01:56-0300\n"
 "PO-Revision-Date: 2026-11-09 06:30-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -442,7 +442,7 @@ msgstr "Copiar"
 
 #: session/bin/big-wm-clipboard:1480 session/bin/big-wm-clipboard:2031
 #: session/bin/big-wm-clipboard:2084 session/bin/big-wm-doctor:612
-#: session/bin/big-wm-lock-settings:238 session/mic-tray/big-wm-mic-tray.c:570
+#: session/bin/big-wm-lock-settings:251 session/mic-tray/big-wm-mic-tray.c:570
 #: session/notifications/ui-center.c:703 session/notifications/ui-toast.c:211
 msgid "Close"
 msgstr "Fechar"
@@ -1525,7 +1525,7 @@ msgstr "Losangos ◆"
 msgid "Nothing (hide the length too)"
 msgstr "Nada (esconde também o tamanho)"
 
-#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:201
+#: session/bin/big-wm-lock-settings:64 session/bin/big-wm-lock-settings:214
 #: session/lockscreen/big-wm-lockscreen.c:210
 #: session/lockscreen/gtklock-keyboard.c:231
 #: session/lockscreen/gtklock-keyboard.c:360
@@ -1592,47 +1592,47 @@ msgstr "Claro (OPENSTEP)"
 msgid "Dark"
 msgstr "Escuro"
 
-#: session/bin/big-wm-lock-settings:121
+#: session/bin/big-wm-lock-settings:130
 msgid "Lock screen"
 msgstr "Tela de bloqueio"
 
-#: session/bin/big-wm-lock-settings:142
+#: session/bin/big-wm-lock-settings:155
 msgid "Preview"
 msgstr "Prévia"
 
-#: session/bin/big-wm-lock-settings:147
+#: session/bin/big-wm-lock-settings:160
 msgid "Background"
 msgstr "Fundo"
 
-#: session/bin/big-wm-lock-settings:155
+#: session/bin/big-wm-lock-settings:168
 msgid "Background image"
 msgstr "Imagem de fundo"
 
-#: session/bin/big-wm-lock-settings:170
+#: session/bin/big-wm-lock-settings:183
 msgid "Background:"
 msgstr "Fundo:"
 
-#: session/bin/big-wm-lock-settings:170
+#: session/bin/big-wm-lock-settings:183
 msgid "Image:"
 msgstr "Imagem:"
 
-#: session/bin/big-wm-lock-settings:171
+#: session/bin/big-wm-lock-settings:184
 msgid "Blur:"
 msgstr "Desfoque:"
 
-#: session/bin/big-wm-lock-settings:171
+#: session/bin/big-wm-lock-settings:184
 msgid "Darkening (%):"
 msgstr "Escurecimento (%):"
 
-#: session/bin/big-wm-lock-settings:176
+#: session/bin/big-wm-lock-settings:189
 msgid "Locked session window"
 msgstr "Janela de sessão bloqueada"
 
-#: session/bin/big-wm-lock-settings:187
+#: session/bin/big-wm-lock-settings:200
 msgid "Password characters:"
 msgstr "Caracteres da senha:"
 
-#: session/bin/big-wm-lock-settings:224
+#: session/bin/big-wm-lock-settings:237
 msgid ""
 "The password never shows: each character becomes the sign chosen above (or "
 "nothing), and it is checked by the system's PAM (xsecurelock on X11, gtklock "
@@ -1647,15 +1647,15 @@ msgstr ""
 "outros programas. A captura da área de trabalho é desfocada na memória e "
 "apagada ao desbloquear."
 
-#: session/bin/big-wm-lock-settings:232
+#: session/bin/big-wm-lock-settings:245
 msgid "Restore defaults"
 msgstr "Restaurar padrões"
 
-#: session/bin/big-wm-lock-settings:235
+#: session/bin/big-wm-lock-settings:248
 msgid "Lock now"
 msgstr "Bloquear agora"
 
-#: session/bin/big-wm-scrcpy:97 session/bin/big-wm-tray:207
+#: session/bin/big-wm-scrcpy:97 session/bin/big-wm-tray:208
 msgid "_Close"
 msgstr "_Fechar"
 
@@ -1784,7 +1784,7 @@ msgstr "O scrcpy não está instalado"
 msgid "Install the <b>scrcpy</b> and <b>android-tools</b> packages."
 msgstr "Instale os pacotes <b>scrcpy</b> e <b>android-tools</b>."
 
-#: session/bin/big-wm-tray:202
+#: session/bin/big-wm-tray:203
 msgid ""
 "System tray\n"
 "(big-wm-tray)"
@@ -1792,27 +1792,27 @@ msgstr ""
 "Bandeja do sistema\n"
 "(big-wm-tray)"
 
-#: session/bin/big-wm-tray:203
+#: session/bin/big-wm-tray:204
 msgid "Settings..."
 msgstr "Configurações..."
 
-#: session/bin/big-wm-tray:204
+#: session/bin/big-wm-tray:205
 msgid "Kill"
 msgstr "Terminar"
 
-#: session/bin/big-wm-tray:205
+#: session/bin/big-wm-tray:206
 msgid "Tray settings"
 msgstr "Configurações da bandeja"
 
-#: session/bin/big-wm-tray:206
+#: session/bin/big-wm-tray:207
 msgid "Small icons (16×16, nine per page, like wmsystemtray -s)"
 msgstr "Ícones pequenos (16×16, nove por página, como o wmsystemtray -s)"
 
-#: session/bin/big-wm-tray:208
+#: session/bin/big-wm-tray:209
 msgid "Kill Application"
 msgstr "Terminar aplicação"
 
-#: session/bin/big-wm-tray:209
+#: session/bin/big-wm-tray:210
 msgid ""
 "big-wm-tray will be forcibly closed.\n"
 "Any unsaved changes will be lost.\n"
@@ -1822,35 +1822,35 @@ msgstr ""
 "Qualquer mudança não salva será perdida.\n"
 "Confirme, por favor."
 
-#: session/bin/big-wm-tray:210
+#: session/bin/big-wm-tray:211
 msgid "_Yes"
 msgstr "_Sim"
 
-#: session/bin/big-wm-tray:211
+#: session/bin/big-wm-tray:212
 msgid "_No"
 msgstr "_Não"
 
 #. TRANSLATORS: Workspaces menu: add a new workspace.
-#: session/bin/big-wm-wprefs-sync:690
+#: session/bin/big-wm-wprefs-sync:692
 msgid "New"
 msgstr "Nova"
 
 #. TRANSLATORS: Workspaces menu: remove the last workspace.
-#: session/bin/big-wm-wprefs-sync:692
+#: session/bin/big-wm-wprefs-sync:694
 msgid "Destroy last"
 msgstr "Remover a última"
 
 #. TRANSLATORS: Workspaces menu: go to the previous workspace.
-#: session/bin/big-wm-wprefs-sync:694
+#: session/bin/big-wm-wprefs-sync:696
 msgid "Previous"
 msgstr "Anterior"
 
 #. TRANSLATORS: Workspaces menu: go to the next workspace.
-#: session/bin/big-wm-wprefs-sync:696
+#: session/bin/big-wm-wprefs-sync:698
 msgid "Next"
 msgstr "Próxima"
 
-#: session/bin/big-wm-wprefs-sync:697
+#: session/bin/big-wm-wprefs-sync:699
 msgid "Reload configuration"
 msgstr "Recarregar a configuração"
 

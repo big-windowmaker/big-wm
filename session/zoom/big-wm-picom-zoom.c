@@ -298,6 +298,7 @@ static struct {
     bool has_randr;
     bool motion_selected;
     xcb_keycode_t key_zero;
+    bool keys_grabbed;
     ev_io io;
     ev_prepare prep;
     ev_timer anim;
@@ -568,6 +569,7 @@ static void grab_keys(void)
             free(e);
         }
     }
+    z.keys_grabbed = !failed;
     if (failed)
         fprintf(stderr, "big-wm-zoom: outro programa já usa Ctrl+Alt+rolagem ou "
                         "Ctrl+Alt+0; esses atalhos podem não funcionar\n");
@@ -580,6 +582,26 @@ static xcb_atom_t intern(const char *name)
     xcb_atom_t atom = a ? a->atom : XCB_ATOM_NONE;
     free(a);
     return atom;
+}
+
+/* Conta ao Window Maker as teclas do zoom, para o menu raiz mostrá-las ao lado
+ * dos comandos: _WMAKER_COMMAND_KEYS, uma linha "comando\tteclas" por atalho.
+ * A propriedade tem linhas de outros programas, que ficam. */
+static void publish_keys(void)
+{
+    static const char own[] = "big-wm-zoom in\tControl+Mod1+WheelUp\n"
+                              "big-wm-zoom out\tControl+Mod1+WheelDown\n";
+    xcb_atom_t prop = intern("_WMAKER_COMMAND_KEYS"), utf8 = intern("UTF8_STRING");
+
+    xcb_grab_server(z.c);
+    xcb_get_property_reply_t *r = xcb_get_property_reply(
+        z.c, xcb_get_property(z.c, 0, z.root, prop, utf8, 0, 4096), NULL);
+    /* Um picom anterior já as deixou: não mudam. */
+    if (!r || !memmem(xcb_get_property_value(r), (size_t)xcb_get_property_value_length(r),
+                      own, sizeof own - 1))
+        xcb_change_property(z.c, XCB_PROP_MODE_APPEND, z.root, prop, utf8, 8, sizeof own - 1, own);
+    free(r);
+    xcb_ungrab_server(z.c);
 }
 
 /* Canal dos comandos do big-wm-zoom: uma janela InputOnly (nunca mapeada)
@@ -653,6 +675,8 @@ static bool x_setup(void)
                         "o ponteiro quando a tela muda\n");
 
     grab_keys();
+    if (z.keys_grabbed)
+        publish_keys();
     command_setup(screen);
     read_monitors();
     xcb_flush(z.c);

@@ -543,7 +543,8 @@ a opção de deixar de lembrar.
 
 Os atalhos vêm do menu raiz (`~/GNUstep/Defaults/WMRootMenu`), das teclas do
 Window Maker e, no Wayland, do `~/.config/wlmaker/Config.plist`. Super é a
-tecla do Windows (Mod4); Alt é Mod1.
+tecla do Windows (Mod4); Alt é Mod1. O menu raiz mostra, ao lado de cada
+item, o atalho em uso.
 
 | Ação | X11 (Window Maker) | Wayland (wlmaker) |
 |---|---|---|

@@ -288,7 +288,7 @@ negrito a partir de `weight=180`/`bold`, `pixelsize` ou `size` (pontos × 96/72)
 
 | Item do `WMRootMenu` | `RootMenu.plist` | Status |
 |---|---|---|
-| `EXEC`, `SHEXEC` | `ShellExecute` (`arandr` → `big-wm-display-resolution`, `xkill` → `big-wm-kill`, `wmagnify` e `big-wm-zoom in` → `ZoomIn`, `big-wm-zoom out` → `ZoomOut`, `big-wm-lock` → `LockScreen`; `big-wm-locate-pointer` sai, só X11) — ver [menu-configuracoes.md](menu-configuracoes.md) | 🔄 |
+| `EXEC`, `SHEXEC` | `ShellExecute` (`arandr` → `big-wm-display-resolution`, `xkill` → `big-wm-kill`, `big-wm-zoom in` → `ZoomIn`, `big-wm-zoom out` → `ZoomOut`, `wmake-zones CMD` → `Zones, CMD`, `big-wm-lock` → `LockScreen`; `big-wm-locate-pointer` sai, só X11) — ver [menu-configuracoes.md](menu-configuracoes.md) | 🔄 |
 | `SHORTCUT` | atalho no `KeyBindings` | 🔄 |
 | `OPEN_PLMENU "\|\| big-wm-appmenu …"` | `GeneratePlistMenu "big-wm-appmenu --wlmaker …"` | 🔄 |
 | `OPEN_PLMENU` (outro comando ou arquivo), `OPEN_MENU` (diretórios `WITH` comando, arquivo de menu no formato antigo, `\| comando`) | `GeneratePlistMenu "big-wm-wprefs-sync --open-…"`, convertido ao abrir a sessão; `WITH setstyle` sincroniza o estilo, `WITH wmsetbg` vira `big-wm-wallpaper` | 🔄 |
