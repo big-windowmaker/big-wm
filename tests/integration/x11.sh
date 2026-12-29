@@ -307,7 +307,8 @@ fi
 # estilo na hora (ícone do Dock mais escuro), o Kvantum e o color-scheme
 # trocam, e um aplicativo GTK aberto depois sai com o OneStepBack-Dark.
 # Volta ao claro no fim.
-tile() { magick "$1" -crop 8x8+$((width - 55))+140 -resize '1x1!' -format '%[hex:u]' info: 2>/dev/null; }
+# O canto do ladrilho do logo, que nenhum dockapp cobre.
+tile() { magick "$1" -crop 8x8+$((width - 60))+4 -resize '1x1!' -format '%[hex:u]' info: 2>/dev/null; }
 import -window root -depth 8 "$OUT/x11-light.png" 2>/dev/null
 light_tile=$(tile "$OUT/x11-light.png")
 big-wm-theme dark
