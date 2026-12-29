@@ -37,6 +37,7 @@
   [wmcliphist no Wayland](wmcliphist-wayland.md) ·
   [Spectacle com vários monitores](spectacle-multimonitor.md)
 - Instalação e live: [Calamares](bigwindowmaker-calamares.md) ·
+  [login automático](login-automatico.md) ·
   [live pelo wdm](live-wdm-integration.md)
 - Desempenho: [decisões](performance-decisions.md) ·
   [orçamento de memória](performance-budget.md) ·
