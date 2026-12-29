@@ -3992,6 +3992,17 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	[ "$(openfiles)" = "gtk-launch <org.gnome.Nautilus.desktop> <$fm/home>" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
 	[ "$(openfiles /a "/b c")" = "gtk-launch <org.gnome.Nautilus.desktop> </a> </b c>" ] || fail "big-wm-open files perdeu os caminhos soltos no Clip: $(openfiles /a "/b c")"
+	# big-wm-open printers: a página do CUPS, ou o system-config-printer com
+	# ela desligada ou sem resposta.
+	for f in lpstat xdg-open system-config-printer; do printf '#!/bin/sh\necho "%s $*" >&3\n' "$f" >"$fm/bin/$f"; done
+	printf '#!/bin/sh\nprintenv PAGE\n' >"$fm/bin/curl"
+	chmod +x "$fm"/bin/{lpstat,xdg-open,system-config-printer,curl}
+	openprinters() { env "${fmenv[@]}" PAGE="$1" PATH="$fm/bin:$PATH" BIGWM_LIBDIR=session/lib \
+		bash session/bin/big-wm-open printers 3>&1 | paste -sd ' '; }
+	[ "$(openprinters '<TITLE>Printers - CUPS</TITLE>')" = "lpstat -r xdg-open http://localhost:631/" ] &&
+		[ "$(openprinters '<H1>Web Interface is Disabled</H1>')" = "lpstat -r system-config-printer " ] &&
+		[ "$(openprinters '')" = "lpstat -r system-config-printer " ] || fail "big-wm-open printers: $(openprinters '')"
+	rm "$fm"/bin/{lpstat,xdg-open,system-config-printer,curl}
 	# Vídeos: o Big Video Player, com o mimeapps.list da BigLinux (SMPlayer e
 	# VLC) e o mpv instalado; a escolha do usuário (mpv) vale mais.
 	vidapp() { # id

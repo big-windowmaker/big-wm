@@ -49,7 +49,7 @@
   ("Monitores", ShellExecute, "big-wm-display-resolution"),
   ("Configurações avançadas de rede", ShellExecute, "nm-connection-editor"),
   ("Configurações da impressão", ShellExecute, "system-config-printer"),
-  ("Gerenciador de impressão", ShellExecute, "xdg-open http://localhost:631/"),
+  ("Gerenciador de impressão", ShellExecute, "big-wm-open printers"),
   ("Controle de Volume", ShellExecute, "pavucontrol"),
   ("Gerenciador de Bluetooth", ShellExecute, "blueman-manager"),
   ("Gerenciamento de Hardware", ShellExecute, "big-driver-manager"),

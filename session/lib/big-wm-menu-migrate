@@ -172,7 +172,8 @@ SETTINGS_ORDER = [
     ("monitors", _prog("big-wm-display-resolution", "arandr", "wdisplays")),
     ("network", _prog("nm-connection-editor")),
     ("printsettings", _prog("system-config-printer")),
-    ("printmanager", _arg_has("localhost:631")),
+    ("printmanager", lambda action, arg: arg == "big-wm-open printers"
+     or _arg_has("localhost:631")(action, arg)),
     ("volume", _prog("pavucontrol")),
     ("bluetooth", _prog("blueman-manager")),
     ("hardware", _prog("big-driver-manager")),
@@ -191,7 +192,7 @@ NEW_ITEMS = {
     "printsettings": ("system-config-printer", "Configurações da impressão", "Print settings",
                       "system-config-printer"),
     "printmanager": ("xdg-open", "Gerenciador de impressão", "Print manager",
-                     "xdg-open http://localhost:631/"),
+                     "big-wm-open printers"),
     "bluetooth": ("blueman-manager", "Gerenciador de Bluetooth", "Bluetooth manager",
                   "blueman-manager"),
     "hardware": ("big-driver-manager", "Gerenciamento de Hardware", "Hardware management",

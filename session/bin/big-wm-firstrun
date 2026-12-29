@@ -968,17 +968,20 @@ migrate_shortcut_items() {
 # Itens padrão num menu editado pelo usuário, nas duas sessões: a Lupa é o
 # wmagnify; "Editar zonas..." chama o mesmo comando do atalho (Super+Alt+Z)
 # e "Escolher a zona" não traz a tecla no nome, porque o menu mostra ao lado
-# de cada item o atalho em uso.
+# de cada item o atalho em uso. O endereço do CUPS só responde com o cupsd
+# acordado, o que o big-wm-open faz.
 migrate_menu_commands() {
 	local menu=$1
 	[ -w "$menu" ] || return 0
 	grep -q -e '("\?\(Lupa\|Magnifier\)"\?, ZoomIn)' -e '"wmake-zones-prefs --editor")' \
-		-e '"\(Escolher a zona\|Choose a zone\) (Super+Z)"' "$menu" || return 0
+		-e '"\(Escolher a zona\|Choose a zone\) (Super+Z)"' \
+		-e '"xdg-open http://localhost:631/"' "$menu" || return 0
 	sed -i -e 's/("\?\(Lupa\|Magnifier\)"\?, ZoomIn)/("\1", ShellExecute, "wmagnify")/' \
 		-e 's/, EXEC, "wmake-zones-prefs --editor")/, EXEC, "wmake-zones editor")/' \
 		-e 's/, ShellExecute, "wmake-zones-prefs --editor")/, Zones, "editor")/' \
-		-e 's/"\(Escolher a zona\|Choose a zone\) (Super+Z)"/"\1"/' "$menu"
-	log "menu: Lupa e zonas em $menu"
+		-e 's/"\(Escolher a zona\|Choose a zone\) (Super+Z)"/"\1"/' \
+		-e 's|"xdg-open http://localhost:631/"|"big-wm-open printers"|' "$menu"
+	log "menu: Lupa, zonas e impressão em $menu"
 }
 
 # Canto ativo de bloqueio das versões anteriores (loginctl lock-session só

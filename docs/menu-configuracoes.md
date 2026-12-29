@@ -69,7 +69,7 @@ Relatado na sessão real do usuário (09/11):
 | Monitores | Displays | `big-wm-display-resolution` | igual |
 | Configurações avançadas de rede | Advanced network settings | `nm-connection-editor` | igual |
 | Configurações da impressão | Print settings | `system-config-printer` | igual |
-| Gerenciador de impressão | Print manager | `xdg-open http://localhost:631/` (o `cups.desktop`) | igual |
+| Gerenciador de impressão | Print manager | `big-wm-open printers` (a página do CUPS; com ela desligada, o `system-config-printer`) | igual |
 | Controle de Volume | Volume control | `pavucontrol` | igual |
 | Gerenciador de Bluetooth | Bluetooth manager | `blueman-manager` | igual |
 | Gerenciamento de Hardware | Hardware management | `big-driver-manager` (biglinux-driver-manager) | igual |
@@ -92,7 +92,9 @@ Decisões:
 - **Configurações da impressão × Gerenciador de impressão:** programas
   diferentes — o `system-config-printer` (impressoras, filas) e a página de
   administração do CUPS (`cups.desktop`, "Gerenciador de impressão", abre o
-  navegador em `localhost:631`). Os dois ficam.
+  navegador em `localhost:631`). Os dois ficam. A BigLinux desliga a página
+  numa máquina instalada sem impressora, e o item abre então o
+  `system-config-printer`.
 - **Gerenciamento de Hardware:** o `big-driver-manager`
   (`br.com.biglinux.drivermanager.desktop`, que já se chama assim). O Big
   Hardware Info é informação, não gerenciamento: fica em Aplicativos.

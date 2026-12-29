@@ -73,7 +73,7 @@
     (Monitores, EXEC, "big-wm-display-resolution"),
     ("Configurações avançadas de rede", EXEC, "nm-connection-editor"),
     ("Configurações da impressão", EXEC, "system-config-printer"),
-    ("Gerenciador de impressão", EXEC, "xdg-open http://localhost:631/"),
+    ("Gerenciador de impressão", EXEC, "big-wm-open printers"),
     ("Controle de Volume", EXEC, pavucontrol),
     ("Gerenciador de Bluetooth", EXEC, "blueman-manager"),
     ("Gerenciamento de Hardware", EXEC, "big-driver-manager"),
