@@ -95,8 +95,9 @@ package_big-wm-session() {
 		'big-wm-display-resolution'
 		# 0.3.1: mosaico confiável em vários monitores, dockapp com o modo;
 		# 0.5.0: Rolagem, memória por modo e Ctrl+Alt (atalhos Super+Shift+R...);
-		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri
-		'wmake-zones>=0.6.0'
+		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri;
+		# 0.6.2: o menu raiz com os atalhos das zonas e o editor sem o serviço
+		'wmake-zones>=0.6.2'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt); 29: CommandKeys, as teclas
 		# multimídia e as do Sun Type 6; 32: a Central de DockApps vê e muda
@@ -259,6 +260,7 @@ package_big-wm-session() {
 		'wmudmount: dockapp discos e pendrives'
 		'mountapp: dockapp montar partições do fstab'
 		'wmshutdown: dockapp desligar e reiniciar'
+		'wmeyes: dockapp dos olhos que seguem o ponteiro'
 		'big-keyboard: dockapp teclado e controle na tela (Central de DockApps)'
 	)
 

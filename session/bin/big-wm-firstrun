@@ -59,7 +59,8 @@ discard_lost_files() {
 		[ -f "$f" ] && [ ! -s "$f" ] && rm -f "$f"
 	done
 	[ -e "$defaults/WMState" ] ||
-		rm -f "$config_home"/big-wm/{wmake-zones-dock,dock-wmcliphist,dock-wmshutdown,dock-wmeyes}
+		rm -f "$config_home"/big-wm/{wmake-zones-dock,dock-wmcliphist,dock-wmshutdown,dock-wmeyes} \
+			"$config_home/big-wm/migrations/dock-layout-2026-12-x11"
 	[ -e "$wayland/Config.plist" ] ||
 		rm -f "$wayland/.wprefs-sync.json" "$config_home/big-wm/migrations/special-keys-wayland"
 }
@@ -452,8 +453,9 @@ migrate_window_over_dock() {
 	local prefs=$1 mark=$config_home/big-wm/migrations/window-over-dock
 	[ -e "$mark" ] || [ ! -w "$prefs" ] && return 0
 	if ! grep -q '^[[:space:]]*NoWindowOverDock = ' "$prefs"; then
-		sed -i '0,/^{$/s//&\n  NoWindowOverDock = YES;/' "$prefs" &&
-			log "janelas ao lado do Dock e do Clip: $prefs"
+		sed -i '0,/^{$/s//&\n  NoWindowOverDock = YES;/' "$prefs"
+		grep -q '^[[:space:]]*NoWindowOverDock = ' "$prefs" || return 0
+		log "janelas ao lado do Dock e do Clip: $prefs"
 	fi
 	mkdir -p "${mark%/*}" && : >"$mark"
 }

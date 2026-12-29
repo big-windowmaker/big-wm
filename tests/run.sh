@@ -405,6 +405,12 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 			fail "firstrun: $f vazio não voltou ao padrão: $(diff "$home/before/${f##*/}" "$home/$f" | head -5)"
 	done
 	rm -r "$home/before"
+	# O Dock que volta sem o WMState passa de novo pela retirada do que não
+	# está instalado.
+	mark=$home/.config/big-wm/migrations/dock-layout-2026-12-x11
+	mkdir -p "${mark%/*}" && : >"$mark" && rm "$home/GNUstep/Defaults/WMState" &&
+		run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1 && [ ! -e "$mark" ] ||
+		fail "firstrun: o Dock que voltou ao padrão não foi conferido com o que está instalado"
 	grep -q 'Aplicativos' "$home/GNUstep/Defaults/WMRootMenu" || fail "menu pt_BR não foi escolhido"
 	grep -qx 'theme=QTStepOpenStep' "$home/.config/Kvantum/kvantum.kvconfig" || fail "firstrun não escolheu o QTStep no Kvantum"
 	cmp -s "$home/.config/fastfetch/ascii-art" data/fastfetch/ascii-art &&
