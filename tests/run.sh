@@ -5115,7 +5115,7 @@ mkdir -p "$lt/usr/share/mime/packages" "$lt/usr/share/mime/inode" "$lt/usr/share
 	printf '<?xml version="1.0"?>\n'
 	printf '<mime-type xmlns="http://www.freedesktop.org/standards/shared-mime-info" type="inode/directory">\n'
 	printf '<comment>Folder</comment>\n'
-	for lt_tag in pt pt-BR en-GB zh-Hans-CN zh-Hant-TW sr-Cyrl sr-Latn be-Cyrl kk-Cyrl ca-valencia bn-IN de zh_HK; do
+	for lt_tag in pt pt-BR en-GB zh-Hans-CN zh-Hant-TW sr-Cyrl sr-Latn be-Cyrl kk-Cyrl nan-Hant-TW ca-valencia bn-IN de zh_HK; do
 		printf '<comment xml:lang="%s">[%s]</comment>\n' "$lt_tag" "$lt_tag"
 	done
 	printf '</mime-type>\n'
@@ -5124,7 +5124,7 @@ cp "$lt/usr/share/mime/inode/directory.xml" "$lt/usr/share/mime/packages/fonte.x
 cp "$lt/usr/share/mime/inode/directory.xml" "$lt/usr/share/polkit-1/actions/a.policy"
 BIG_WM_LANGUAGE_TAGS_ROOT=$lt bash data/libalpm/big-wm-language-tags || fail "big-wm-language-tags falhou"
 lt_tags=$(sed -n 's/.*xml:lang="\([^"]*\)".*/\1/p' "$lt/usr/share/mime/inode/directory.xml" | tr '\n' ' ')
-[ "$lt_tags" = "pt pt_BR en_GB zh_CN zh_TW sr sr@latin be kk ca@valencia bn_IN de zh_HK " ] ||
+[ "$lt_tags" = "pt pt_BR en_GB zh_CN zh_TW sr sr@latin be kk nan_TW ca@valencia bn_IN de zh_HK " ] ||
 	fail "big-wm-language-tags: $lt_tags"
 cmp -s "$lt/usr/share/mime/inode/directory.xml" "$lt/usr/share/polkit-1/actions/a.policy" ||
 	fail "big-wm-language-tags: a ação do polkit ficou diferente"

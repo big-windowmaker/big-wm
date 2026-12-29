@@ -21,7 +21,7 @@ data=${BIG_WM_LANGUAGE_TAGS_ROOT:-}/usr/share
 	xargs -0r sed -i -E \
 		-e 's/(xml:lang="(be|kk|mn|sr))-Cyrl/\1/' \
 		-e 's/(xml:lang="(az|bs|ha|uz))-Latn/\1/' \
-		-e 's/(xml:lang="(pa|zh))-(Arab|Guru|Hans|Hant)/\1/' \
+		-e 's/(xml:lang="(nan|pa|zh))-(Arab|Guru|Hans|Hant)/\1/' \
 		-e 's/(xml:lang="[a-z]+)-Latn"/\1@latin"/' \
 		-e 's/(xml:lang="[a-z]+)-valencia"/\1@valencia"/' \
 		-e 's/(xml:lang="[a-z]+)-([A-Z]{2})"/\1_\2"/'
