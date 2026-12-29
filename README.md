@@ -642,7 +642,7 @@ wlmaker ainda não tem tudo o que o Window Maker tem. Limites conhecidos:
 | Gravar a tela pelo Spectacle | ✅ | ❌ precisa do KWin; a captura funciona |
 | Compartilhar a tela pelo portal | ✅ | ⚠️ só com GPU (o portal wlr exige linux-dmabuf) |
 | Localizar o ponteiro sacudindo o mouse | ✅ | ✅ |
-| Autologin na sessão Wayland | ✅ | ⚠️ exige o grupo `autologin` |
+| Login automático | ✅ | ✅ entra na última sessão escolhida |
 | Rolagem | ⚠️ só colunas inteiras na tela | ✅ faixa contínua, visão geral, gestos, abas e monitores juntos |
 | Dockapps, bandeja, Dock com Abas, zonas, mosaico, bloqueio, Super+V, modo escuro | ✅ | ✅ |
 

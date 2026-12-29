@@ -22,7 +22,7 @@ Como reproduzir os testes: [wayland-test-lab.md](wayland-test-lab.md).
 | ID | Recurso | X11 | Wayland | Solução / arquivo | Teste | Status |
 |---|---|---|---|---|---|---|
 | L1 | Entrar pelo greeter (slick-greeter) | ✅ | ✅ | `startbigwm-wayland` | VM instalada (captura) | ✅ |
-| L2 | Autologin na sessão Wayland | ✅ | sem o grupo `autologin` o PAM recusa e o LightDM entra em laço tentando um greeter X11 num servidor "wayland" | o live usa a sessão `livecd` (X11); autologin Wayland exige o grupo `autologin` (padrão do Arch) | VM: `lightdm.log` | ❌ P2 (LightDM) |
+| L2 | Autologin na sessão Wayland | ✅ | ✅ | o wdm entra na última sessão que a conta escolheu ([login-automatico.md](login-automatico.md)) | VM: `loginctl show-session` com `Service=wdm-autologin` e `Type=wayland` | ✅ |
 | L3 | Saber qual sessão está escolhida no greeter | igual | igual | emblema próprio `big-wm-wayland.svg` com selo "W" | — | ✅ |
 | L4 | Ambiente no `systemd --user` (`WAYLAND_DISPLAY`, `XDG_SESSION_ID`, `XDG_SESSION_TYPE`) | ✅ | ✅ | `big-wm-session-ctl` | VM: `systemctl --user show-environment` | ✅ |
 | L5 | Novo login depois de uma sessão encerrada sem "stop" (X caiu, LightDM reiniciado) | autostart não subia | idem | `big-wm-session-ctl start` limpa o ambiente velho e reinicia o target | VM: 4 reinícios seguidos | ✅ |
