@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.5.0-informational" alt="Versão 1.5.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.0-informational" alt="Versão 1.6.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%203-2d85c6" alt="ISO RC 3"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%204-2d85c6" alt="ISO RC 4"></a>
 </p>
 
 <p align="center">
@@ -55,8 +55,8 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
   com o mesmo tema, papel de parede, menus, Dock e atalhos.
 - **Pronto no primeiro login.** Dock com Relógio e Calendário, CPU,
   memória, rede, música, volume, desligar e bandeja; Clip com navegador,
-  arquivos, terminal, aplicativos e organização de janelas; menu Aplicativos por categoria, traduzido;
-  boas-vindas com tutorial.
+  arquivos, terminal, aplicativos e organização de janelas; menu
+  Aplicativos por categoria, traduzido; boas-vindas com tutorial.
 - **Aparência NeXTSTEP em tudo.** Qt (QTStep), GTK 2/3/4 e libadwaita
   (OneStepBack + barra de título do Window Maker), Firefox (Netscape 4) e
   ícones redesenhados em SVG.
@@ -200,9 +200,9 @@ Da ISO ao sistema instalado, na mesma VM:
 
 ## 💿 Baixar e instalar
 
-### 📀 ISO (RC 3)
+### 📀 ISO (RC 4)
 
-**Big WindowMaker RC 3** (*release candidate*, x86_64, BIOS e UEFI) fica nas
+**Big WindowMaker RC 4** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
 O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
 no pendrive, iniciar e instalar), está no
@@ -247,7 +247,7 @@ próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
 > [!NOTE]
-> A **RC 3** é a candidata à versão final. Instale num computador com
+> A **RC 4** é a candidata à versão final. Instale num computador com
 > backup e relate os problemas em
 > **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
 > `sudo pacman -Syu`.
@@ -703,6 +703,12 @@ A 1.5.0 (27/12/2026) abre as pastas no
 a prateleira, o caminho de ícones e as colunas do NeXTSTEP, no lugar do Thunar.
 No primeiro login depois da atualização, o lançador do Clip e o item do Dock
 com Abas de quem já usava passam para ele.
+A 1.6.0 (RC 4, 29/12/2026) cabe em telas de 1024×768: nenhuma janela abre atrás
+do Dock, do Clip ou do Dock com Abas, e os botões de cada janela ficam à vista
+([docs/janelas-1024](docs/janelas-1024/05-resultado.md)). O menu raiz mostra o
+atalho de cada item, a Lupa das duas sessões é o `wmagnify`, e o Dock e o Clip
+do X11 têm a mesma ordem do Wayland. O Gerenciador de impressão abre as
+Configurações da impressão quando a página do CUPS está desligada.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -1099,7 +1105,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the RC 3 (release candidate) ISO from
+- Try it: the RC 4 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
   pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))
