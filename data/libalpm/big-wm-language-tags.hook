@@ -1,0 +1,21 @@
+# Big WindowMaker: os tipos de arquivo e os pedidos de senha no idioma do
+# sistema (ver big-wm-language-tags). O nome vem depois do
+# 30-update-mime-database.hook, que gera os arquivos dos tipos.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/mime/packages/*.xml
+Target = usr/share/polkit-1/actions/*.policy
+
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = big-wm-session
+
+[Action]
+Description = Big WindowMaker: translated file types and password prompts...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/big-wm-language-tags

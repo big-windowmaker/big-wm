@@ -407,6 +407,10 @@ install-session: $(MIC_TRAY)
 	# removido, o hook habilita outra instalada (wdm, lightdm...).
 	$(INSTALL_BIN) data/libalpm/big-wm-display-manager $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-display-manager
 	$(INSTALL_DATA) data/libalpm/big-wm-display-manager.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-display-manager.hook
+	# Tipos de arquivo e pedidos de senha traduzidos também para pt_BR, zh_CN,
+	# sr...: o nome do idioma volta à forma que o GLib, o Qt e o polkit procuram.
+	$(INSTALL_BIN) data/libalpm/big-wm-language-tags $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-language-tags
+	$(INSTALL_DATA) data/libalpm/big-wm-language-tags.hook $(DESTDIR)$(DATADIR)/libalpm/hooks/big-wm-language-tags.hook
 	# Blender numa máquina com GPU AMD: avisa que o hip-runtime-amd (render na GPU)
 	# pode ser instalado.
 	$(INSTALL_BIN) data/libalpm/big-wm-blender-hip $(DESTDIR)$(DATADIR)/libalpm/scripts/big-wm-blender-hip

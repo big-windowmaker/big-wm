@@ -51,6 +51,7 @@ if command -v shellcheck >/dev/null; then
 		sc session/zoom/big-wm-picom &&
 		sc themes/boot/grub/gerar.sh themes/boot/plymouth/gerar.sh \
 			themes/boot/plymouth/libalpm/plymouth-theme-big-wm &&
+		sc data/libalpm/big-wm-language-tags &&
 		sc -s bash pkgbuild/*.install &&
 		sc -x -P SCRIPTDIR tests/run.sh tests/integration/*.sh tests/integration/xvfb tests/perf/*.sh \
 			tests/notifications/focus-lab/run.sh tests/sun-type6/*.sh; then
@@ -113,7 +114,7 @@ if make -s install DESTDIR="$destdir" >/dev/null; then
 	# catálogos deste checkout.
 	export BIGWM_LOCALEDIR=$destdir/usr/share/locale
 	[ -s "$BIGWM_LOCALEDIR/pt_BR/LC_MESSAGES/big-wm.mo" ] || fail "make install: sem o big-wm.mo do pt_BR"
-	allowed='^/(usr/bin/(startbigwm|startbigwm-wayland|big-wm-[a-z-]+|grub-resolucao)$|usr/lib/systemd/system/big-wm-(grub-resolucao|intel-gen4)\.service$|usr/lib/big-wm/|usr/lib/qt6/qml/kvantum/qmldir$|usr/lib/udev/rules\.d/70-big-wm-sun-type6-check\.rules$|usr/lib/systemd/user/(big-wm-|(app-[^/]+@autostart|sync-gnome-theme-to-qt|pamac-tray|dunst)\.service\.d/big-wm\.conf$)|etc/xdg/autostart/big-wm-|etc/ufw/applications\.d/big-wm-uxplay$|etc/xdg/(windowmaker|wlmaker)-(mimeapps|xdg-terminals)\.list$|usr/share/(big-wm/|desktop-identity/big-wm\.conf$|xfce4/helpers/big-wm-terminal\.desktop$|backgrounds/big-wm/|icons/hicolor/[a-z0-9]+/apps/big-wm(-tabbed-dock)?\.(png|svg)$|themes/BigWindowMaker/|icons/BigWindowMaker/|slick-greeter/badges/big-wm(-wayland)?\.svg$|xsessions/big-wm|wayland-sessions/big-wm|xdg-desktop-portal/(windowmaker|wlmaker)-portals\.conf|wlmaker/icons/big-wm-|WindowMaker/(Themes|Styles|Icons)/|plymouth/themes/big-wm/|libalpm/(hooks/(80-plymouth-theme-big-wm-(antes|depois)|big-wm-name|big-wm-display-manager|big-wm-blender-hip)\.hook|scripts/(plymouth-theme-big-wm|big-wm-name|big-wm-display-manager|big-wm-blender-hip))$|applications/(big-wm-tabbed-dock-preferences|org\.communitybig\.BigWindowMaker\.About|org\.bigwindowmaker\.(Scrcpy|AirPlay|HPDeviceManager|HPScan|Launcher|Clipboard|LockSettings))\.desktop$|locale/[A-Za-z_@]+/LC_MESSAGES/big-wm(-tabbed-dock)?\.mo$)|boot/grub/themes/big-wm/)'
+	allowed='^/(usr/bin/(startbigwm|startbigwm-wayland|big-wm-[a-z-]+|grub-resolucao)$|usr/lib/systemd/system/big-wm-(grub-resolucao|intel-gen4)\.service$|usr/lib/big-wm/|usr/lib/qt6/qml/kvantum/qmldir$|usr/lib/udev/rules\.d/70-big-wm-sun-type6-check\.rules$|usr/lib/systemd/user/(big-wm-|(app-[^/]+@autostart|sync-gnome-theme-to-qt|pamac-tray|dunst)\.service\.d/big-wm\.conf$)|etc/xdg/autostart/big-wm-|etc/ufw/applications\.d/big-wm-uxplay$|etc/xdg/(windowmaker|wlmaker)-(mimeapps|xdg-terminals)\.list$|usr/share/(big-wm/|desktop-identity/big-wm\.conf$|xfce4/helpers/big-wm-terminal\.desktop$|backgrounds/big-wm/|icons/hicolor/[a-z0-9]+/apps/big-wm(-tabbed-dock)?\.(png|svg)$|themes/BigWindowMaker/|icons/BigWindowMaker/|slick-greeter/badges/big-wm(-wayland)?\.svg$|xsessions/big-wm|wayland-sessions/big-wm|xdg-desktop-portal/(windowmaker|wlmaker)-portals\.conf|wlmaker/icons/big-wm-|WindowMaker/(Themes|Styles|Icons)/|plymouth/themes/big-wm/|libalpm/(hooks/(80-plymouth-theme-big-wm-(antes|depois)|big-wm-name|big-wm-display-manager|big-wm-language-tags|big-wm-blender-hip)\.hook|scripts/(plymouth-theme-big-wm|big-wm-name|big-wm-display-manager|big-wm-language-tags|big-wm-blender-hip))$|applications/(big-wm-tabbed-dock-preferences|org\.communitybig\.BigWindowMaker\.About|org\.bigwindowmaker\.(Scrcpy|AirPlay|HPDeviceManager|HPScan|Launcher|Clipboard|LockSettings))\.desktop$|locale/[A-Za-z_@]+/LC_MESSAGES/big-wm(-tabbed-dock)?\.mo$)|boot/grub/themes/big-wm/)'
 	while IFS= read -r path; do
 		rel=${path#"$destdir"}
 		[[ $rel =~ $allowed ]] || fail "arquivo instalado fora dos caminhos permitidos: $rel"
@@ -5104,6 +5105,43 @@ BIG_WM_DM_ROOT=$dr sh data/libalpm/big-wm-display-manager >/dev/null 2>&1
 	fail "big-wm-display-manager: habilitou uma tela de login sem ninguém pedir"
 rm -rf "$dr"
 pass "big-wm-display-manager: tela de login removida trocada pela instalada"
+
+# Idiomas com região ou escrita (big-wm-language-tags): o nome que o gettext 1.0
+# grava vira o do locale nos tipos de arquivo e no polkit. A fonte do
+# update-mime-database e os idiomas simples não mudam.
+lt=$(mktemp -d)
+mkdir -p "$lt/usr/share/mime/packages" "$lt/usr/share/mime/inode" "$lt/usr/share/polkit-1/actions"
+{
+	printf '<?xml version="1.0"?>\n'
+	printf '<mime-type xmlns="http://www.freedesktop.org/standards/shared-mime-info" type="inode/directory">\n'
+	printf '<comment>Folder</comment>\n'
+	for lt_tag in pt pt-BR en-GB zh-Hans-CN zh-Hant-TW sr-Cyrl sr-Latn be-Cyrl kk-Cyrl ca-valencia bn-IN de zh_HK; do
+		printf '<comment xml:lang="%s">[%s]</comment>\n' "$lt_tag" "$lt_tag"
+	done
+	printf '</mime-type>\n'
+} >"$lt/usr/share/mime/inode/directory.xml"
+cp "$lt/usr/share/mime/inode/directory.xml" "$lt/usr/share/mime/packages/fonte.xml"
+cp "$lt/usr/share/mime/inode/directory.xml" "$lt/usr/share/polkit-1/actions/a.policy"
+BIG_WM_LANGUAGE_TAGS_ROOT=$lt bash data/libalpm/big-wm-language-tags || fail "big-wm-language-tags falhou"
+lt_tags=$(sed -n 's/.*xml:lang="\([^"]*\)".*/\1/p' "$lt/usr/share/mime/inode/directory.xml" | tr '\n' ' ')
+[ "$lt_tags" = "pt pt_BR en_GB zh_CN zh_TW sr sr@latin be kk ca@valencia bn_IN de zh_HK " ] ||
+	fail "big-wm-language-tags: $lt_tags"
+cmp -s "$lt/usr/share/mime/inode/directory.xml" "$lt/usr/share/polkit-1/actions/a.policy" ||
+	fail "big-wm-language-tags: a ação do polkit ficou diferente"
+grep -q 'xml:lang="pt-BR"' "$lt/usr/share/mime/packages/fonte.xml" ||
+	fail "big-wm-language-tags: mudou a fonte do update-mime-database"
+BIG_WM_LANGUAGE_TAGS_ROOT=$lt bash data/libalpm/big-wm-language-tags ||
+	fail "big-wm-language-tags: falhou sem nada para mudar"
+# Quem lê é o GLib, no idioma de cada pessoa.
+if python3 -c 'import gi' 2>/dev/null; then
+	for lt_case in 'pt_BR [pt-BR]' 'pt_PT [pt]' 'zh_CN [zh-Hans-CN]' 'zh_TW [zh-Hant-TW]' 'sr_RS [sr-Cyrl]' 'de_AT [de]' 'fr Folder'; do
+		out=$(XDG_DATA_HOME=$lt/none XDG_DATA_DIRS=$lt/usr/share LC_ALL=C.UTF-8 LANGUAGE=${lt_case%% *} \
+			python3 -c 'from gi.repository import Gio; print(Gio.content_type_get_description("inode/directory"))')
+		[ "$out" = "${lt_case#* }" ] || fail "big-wm-language-tags: em ${lt_case%% *} a pasta é '$out'"
+	done
+fi
+rm -rf "$lt"
+pass "big-wm-language-tags: tipos de arquivo e pedidos de senha no idioma com região"
 
 # Blender com GPU AMD (big-wm-blender-hip): só oferece o hip-runtime-amd com
 # uma GPU da AMD, nunca no modo live, e nunca chama o pacman: avisa na saída
