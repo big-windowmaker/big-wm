@@ -68,7 +68,7 @@ em `/etc/wdm/wdm-config`. Quem editou esse arquivo recebe a versão nova em
   sessão usam as mesmas regras do login manual.
 - **A conta é verificada no boot, e não só na instalação.** Uma conta bloqueada ou
   apagada depois deixa de entrar sozinha.
-- **Uma conta que o módulo recusa não interrompe a instalação.** O carregador de
+- **Uma falha ao gravar a escolha não interrompe a instalação.** O carregador de
   boot ainda não foi instalado nesse ponto; sem o arquivo, a tela de login aparece.
 - **O LightDM continua instalado e desativado.** A lista de pacotes comum às edições
   o traz e o hook da tela de login de reserva pode usá-lo. O instalador não escreve
