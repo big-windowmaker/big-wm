@@ -23,7 +23,8 @@ Todas as condições precisam valer; fora delas aparece a tela de login.
 
 - `/etc/wdm/autologin` é um arquivo comum, do root, sem escrita para outros e com
   um só nome.
-- A conta existe, tem UID de pessoa (1000 ou mais) e um shell de `/etc/shells`.
+- A conta é local, com senha em `/etc/shadow`, tem UID de pessoa (1000 ou mais) e
+  um shell de `/etc/shells`. Uma conta de diretório (LDAP) não entra sozinha.
 - A conta não está bloqueada nem vencida, e `/etc/nologin` não existe.
 - A tela é local, e é a primeira vez desde o boot. A marca fica em `/run/wdm` e
   some ao desligar.
@@ -51,6 +52,11 @@ echo maria | sudo tee /etc/wdm/autologin
 # desligar
 sudo rm /etc/wdm/autologin
 ```
+
+Precisa do `wdm` 1.28-20 ou mais novo e da linha `DisplayManager._0.wdmAutoLoginFile`
+em `/etc/wdm/wdm-config`. Quem editou esse arquivo recebe a versão nova em
+`wdm-config.pacnew` e precisa copiar a linha de lá. O motivo de uma recusa fica em
+`journalctl -u wdm`.
 
 ## Decisões
 
