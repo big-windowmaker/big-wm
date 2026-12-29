@@ -33,4 +33,4 @@ cada uma no Wayland. Nenhuma falha.
 
 Ficam só no computador onde os testes rodaram, em
 `evidencias/<sessão>/<resolução>/<projeto>/<tela>/`, como `inicio-antes.png` e
-`inicio-depois.png`. O Git as ignora.
+`inicio-depois.png`.

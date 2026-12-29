@@ -4,7 +4,8 @@
 |---|---|---|
 | Docks de fábrica (Clip à esquerda, Dock à direita, Dock com Abas embaixo) | 896×672 em 64,0 | 896×654 em 64,0 |
 | Dock com Abas oculto automaticamente | 896×786 | 896×768 |
-| Teclado virtual acoplado, X11 e Wayland | 896×462 em 64,0 | 896×449 em 64,0 |
+| Teclado virtual acoplado, X11 | 896×462 em 64,0 | 896×449 em 64,0 |
+| Teclado virtual acoplado, Wayland | 896×462 em 64,0 | 896×444 em 64,0 |
 
 Os valores incluem a moldura da janela.
 
