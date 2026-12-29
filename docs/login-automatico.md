@@ -39,7 +39,7 @@ O instalador não pergunta a sessão.
 ## O que continua pedindo senha
 
 Bloqueio da tela, `sudo`, login depois de sair e a criptografia do disco. O login
-manual usa o serviço PAM `wdm`, que não mudou.
+manual usa o serviço PAM `wdm`.
 
 O **chaveiro** é aberto com a senha digitada no login. No login automático ela não
 existe, e o chaveiro pede a senha dele no primeiro programa que precisar.
@@ -61,7 +61,7 @@ em `/etc/wdm/wdm-config`. Quem editou esse arquivo recebe a versão nova em
 ## Decisões
 
 - **O wdm lê um arquivo, em vez de receber a senha.** Os recursos `wdmAutoLogin` e
-  `wdmDefaultPasswd` exigem a senha em texto e ficaram só no live, onde ela é
+  `wdmDefaultPasswd` exigem a senha em texto: servem só ao live, onde ela é
   pública.
 - **Um serviço PAM próprio, em vez de `nullok` ou de uma regra no serviço `wdm`.**
   Só o caminho do login automático deixa de pedir a senha; conta, limites, logind e
@@ -72,4 +72,4 @@ em `/etc/wdm/wdm-config`. Quem editou esse arquivo recebe a versão nova em
   boot ainda não foi instalado nesse ponto; sem o arquivo, a tela de login aparece.
 - **O LightDM continua instalado e desativado.** A lista de pacotes comum às edições
   o traz e o hook da tela de login de reserva pode usá-lo. O instalador não escreve
-  mais na configuração dele.
+  na configuração dele.
