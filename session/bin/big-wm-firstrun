@@ -59,7 +59,8 @@ discard_lost_files() {
 		[ -f "$f" ] && [ ! -s "$f" ] && rm -f "$f"
 	done
 	[ -e "$defaults/WMState" ] ||
-		rm -f "$config_home"/big-wm/{wmake-zones-dock,dock-wmcliphist,dock-wmshutdown,dock-wmeyes}
+		rm -f "$config_home"/big-wm/{wmake-zones-dock,dock-wmcliphist,dock-wmshutdown,dock-wmeyes} \
+			"$config_home/big-wm/migrations/dock-layout-2026-12-x11"
 	[ -e "$wayland/Config.plist" ] ||
 		rm -f "$wayland/.wprefs-sync.json" "$config_home/big-wm/migrations/special-keys-wayland"
 }
@@ -254,7 +255,9 @@ migrate_menu_default() {
 		d12792ae3fdfc77332e29ede736ef05643681aa399f84a276779f937a7bc4252 | \
 		9b4ddb8637bfa2b8a3a7e30f0f13ca37c008c87b45dc2ff52347996e0caa90bd | \
 		950d033726ab94da28c237a1ef268b68ce4c3d5340d79f0b711f957a7c146996 | \
-		e187ff336c67c4f4d455a32b2bdbe23f5de6d15d37f1de9713820ae10be2e528)
+		e187ff336c67c4f4d455a32b2bdbe23f5de6d15d37f1de9713820ae10be2e528 | \
+		7c5de59c9fd1dfd2df66e07d4810eeeaec705125854b0d237d368f0b04db9793 | \
+		929bd2319fb92eb747f2a4f699c984c2683085f34ad51e6ca5c3b944fb1c5d1d)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu X11 antigo substituído: $menu"
 		;;
@@ -439,6 +442,20 @@ migrate_window_border() {
 	if grep -q '^[[:space:]]*Frame\(Focused\)\?BorderColor = "#b6b6b3";' "$prefs"; then
 		sed -i 's/^\([[:space:]]*Frame\(Focused\)\?BorderColor = \)"#b6b6b3";/\1"#20262a";/' "$prefs" &&
 			log "janelas com borda escura: $prefs"
+	fi
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
+# A coluna do Dock e a do Clip fora da área das janelas, como na sessão
+# Wayland. Sem a chave valia o NO do Window Maker: entra uma vez; um valor já
+# gravado e o que o usuário escolher no WPrefs ficam.
+migrate_window_over_dock() {
+	local prefs=$1 mark=$config_home/big-wm/migrations/window-over-dock
+	[ -e "$mark" ] || [ ! -w "$prefs" ] && return 0
+	if ! grep -q '^[[:space:]]*NoWindowOverDock = ' "$prefs"; then
+		sed -i --follow-symlinks '0,/^{$/s//&\n  NoWindowOverDock = YES;/' "$prefs"
+		grep -q '^[[:space:]]*NoWindowOverDock = ' "$prefs" || return 0
+		log "janelas ao lado do Dock e do Clip: $prefs"
 	fi
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
@@ -702,21 +719,23 @@ migrate_wmake_zones_menu() {
 		title='Organização de janelas'
 		items=('"Zonas: ligar/desligar", EXEC, "wmake-zones zones toggle"'
 			'"Mosaico automático: ligar/desligar", EXEC, "wmake-zones autotile toggle"'
-			'"Escolher a zona (Super+Z)", EXEC, "wmake-zones picker"'
+			'"Escolher a zona", EXEC, "wmake-zones picker"'
 			'"Próximo layout", EXEC, "wmake-zones layout next"'
 			'"Organizar as janelas agora", EXEC, "wmake-zones arrange"'
+			'"Restaurar a janela", EXEC, "wmake-zones restore"'
 			'"Restaurar as janelas", EXEC, "wmake-zones restore-all"'
-			'"Editar zonas...", EXEC, "wmake-zones-prefs --editor"'
+			'"Editar zonas...", EXEC, "wmake-zones editor"'
 			'"Preferências...", EXEC, "wmake-zones-prefs"')
 	else
 		title='Window organization'
 		items=('"Zones on/off", EXEC, "wmake-zones zones toggle"'
 			'"Auto Tiling on/off", EXEC, "wmake-zones autotile toggle"'
-			'"Choose a zone (Super+Z)", EXEC, "wmake-zones picker"'
+			'"Choose a zone", EXEC, "wmake-zones picker"'
 			'"Next layout", EXEC, "wmake-zones layout next"'
 			'"Arrange windows now", EXEC, "wmake-zones arrange"'
+			'"Restore the window", EXEC, "wmake-zones restore"'
 			'"Restore windows", EXEC, "wmake-zones restore-all"'
-			'"Edit zones...", EXEC, "wmake-zones-prefs --editor"'
+			'"Edit zones...", EXEC, "wmake-zones editor"'
 			'"Preferences...", EXEC, "wmake-zones-prefs"')
 	fi
 	block=$(printf '    (\n      "%s"' "$title")
@@ -934,6 +953,37 @@ migrate_display_menu() {
 	sed -i -e 's/^\(    (\(Displays\|Monitores\), EXEC, \)arandr)/\1"big-wm-display-resolution")/' \
 		-e 's/^\(  ("\(Displays\|Monitores\)", ShellExecute, \)"wdisplays")/\1"big-wm-display-resolution")/' "$menu"
 	log "menu: Monitores pelo big-wm-display-resolution em $menu"
+}
+
+# Itens padrão novos num menu editado, uma vez por menu (a marca): Restaurar a
+# janela no do Window Maker; Escolher a zona e Gerenciador de tarefas no do
+# wlmaker.
+#   migrate_shortcut_items MENU x11|wlmaker MARCA
+migrate_shortcut_items() {
+	local menu=$1 flavor=$2 mark=$config_home/big-wm/migrations/shortcut-items-menu-$3
+	[ -e "$mark" ] && return 0
+	[ -w "$menu" ] || return 0
+	"$libdir/big-wm-menu-migrate" shortcut-items-2026-12 "$menu" "$flavor" || return 0
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
+# Itens padrão num menu editado pelo usuário, nas duas sessões: a Lupa é o
+# wmagnify; "Editar zonas..." chama o mesmo comando do atalho (Super+Alt+Z)
+# e "Escolher a zona" não traz a tecla no nome, porque o menu mostra ao lado
+# de cada item o atalho em uso. O endereço do CUPS só responde com o cupsd
+# acordado, o que o big-wm-open faz.
+migrate_menu_commands() {
+	local menu=$1
+	[ -w "$menu" ] || return 0
+	grep -q -e '("\?\(Lupa\|Magnifier\)"\?, ZoomIn)' -e '"wmake-zones-prefs --editor")' \
+		-e '"\(Escolher a zona\|Choose a zone\) (Super+Z)"' \
+		-e '"xdg-open http://localhost:631/"' "$menu" || return 0
+	sed -i -e 's/("\?\(Lupa\|Magnifier\)"\?, ZoomIn)/("\1", ShellExecute, "wmagnify")/' \
+		-e 's/, EXEC, "wmake-zones-prefs --editor")/, EXEC, "wmake-zones editor")/' \
+		-e 's/, ShellExecute, "wmake-zones-prefs --editor")/, Zones, "editor")/' \
+		-e 's/"\(Escolher a zona\|Choose a zone\) (Super+Z)"/"\1"/' \
+		-e 's|"xdg-open http://localhost:631/"|"big-wm-open printers"|' "$menu"
+	log "menu: Lupa, zonas e impressão em $menu"
 }
 
 # Canto ativo de bloqueio das versões anteriores (loginctl lock-session só
@@ -1553,6 +1603,8 @@ setup_wmrootmenu() {
 	migrate_screen_reader_menu "$menu" x11
 	migrate_narrator_menu "$menu" x11
 	migrate_dockapp_center_menu "$menu" x11 x11
+	migrate_menu_commands "$menu"
+	migrate_shortcut_items "$menu" x11 x11
 }
 
 setup_x11() {
@@ -1578,6 +1630,7 @@ setup_x11() {
 	migrate_icon_margin "$defaults/WindowMaker"
 	migrate_smooth_background "$defaults/WindowMaker"
 	migrate_window_border "$defaults/WindowMaker"
+	migrate_window_over_dock "$defaults/WindowMaker"
 	migrate_firefox_x11 "$defaults"
 	migrate_file_manager "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_ashyterm_x11 "$defaults/WMWindowAttributes"
@@ -1675,7 +1728,9 @@ migrate_wayland_menu() {
 		bb6cea671061c2770a7383b5ac1e85cacf2f4369770e16882b992739bb99caaa | \
 		96220e23d8f021fd369d46184b0deed6a963554528645a08a6017af6d9250f97 | \
 		709900d562e7fda8c0ef969a9c13051978b708f70cbdde4cbd3088921a14ce56 | \
-		ed96c3350338cce65aa5a250064cc6747a686f26a78d25128ba2214a6509dd0d)
+		ed96c3350338cce65aa5a250064cc6747a686f26a78d25128ba2214a6509dd0d | \
+		cb1ac92ada5aecf227b2a8f2f603dfd6d3490e2b9190db6a4d04d40343bda392 | \
+		8085ec03c9afb21c517ae73de5984b65b9fcc475061945af796fa73253100e62)
 		mv "$menu" "$menu.bak-$(date +%Y%m%d-%H%M%S)"
 		log "menu Wayland antigo substituído: $menu"
 		;;
@@ -2003,6 +2058,7 @@ setup_wprefs_defaults() {
 	done
 	setup_wmrootmenu
 	migrate_window_border "$gnustep/Defaults/WindowMaker"
+	migrate_window_over_dock "$gnustep/Defaults/WindowMaker"
 	# Sem este diretório o WPrefs não grava a velocidade do mouse
 	# (autostart com "xset m").
 	mkdir -p "$gnustep/Library/WindowMaker"
@@ -2045,8 +2101,10 @@ setup_wayland() {
 		migrate_screen_reader_menu "$dst/RootMenu.plist" wayland
 		migrate_narrator_menu "$dst/RootMenu.plist" wayland
 		migrate_dockapp_center_menu "$dst/RootMenu.plist" wlmaker wayland
+		migrate_menu_commands "$dst/RootMenu.plist"
+		migrate_shortcut_items "$dst/RootMenu.plist" wlmaker wayland
 		# Um wlmaker que não conhece uma ação recusaria o menu inteiro: sem a
-		# ampliação saem a Lupa e Aumentar/Diminuir Escala (ZoomIn/ZoomOut);
+		# ampliação saem Aumentar e Diminuir Escala (ZoomIn/ZoomOut);
 		# sem a caveira, Forçar o fechamento é o big-wm-kill.
 		[ -w "$dst/RootMenu.plist" ] && "$libdir/big-wm-menu-migrate" wlmaker-compat "$dst/RootMenu.plist"
 	fi

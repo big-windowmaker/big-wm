@@ -838,8 +838,10 @@ center_open(void)
         GdkRectangle geo;
         gdk_monitor_get_geometry(gdk_display_get_monitor_at_point(d, px, py), &geo);
         gboolean right = g_str_has_suffix(s->position, "right");
+        int width; /* a long header makes the panel wider than CENTER_WIDTH */
+        gtk_window_get_size(GTK_WINDOW(win), &width, NULL);
         gtk_window_move(GTK_WINDOW(win),
-                        right ? geo.x + geo.width - s->margin_x - CENTER_WIDTH : geo.x + s->margin_x,
+                        right ? geo.x + geo.width - s->margin_x - width : geo.x + s->margin_x,
                         geo.y + s->margin_y);
         gtk_widget_add_events(win, GDK_BUTTON_PRESS_MASK);
         g_signal_connect(win, "button-press-event", G_CALLBACK(on_press), NULL);

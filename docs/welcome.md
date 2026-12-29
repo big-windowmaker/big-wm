@@ -76,7 +76,7 @@ volta à explicação da página, Ctrl+Q sai, Esc fecha os diálogos.
 | Página | Tópicos (ação) |
 |---|---|
 | 1 Bem-vindo | Um clássico, Menu principal, Janelas, Dock, Clip (demonstrações); Atalhos (lista real) |
-| 2 Primeiros Passos | WPrefs; Monitores (Big WM Display Resolution nas duas sessões); Teclado e mouse (WPrefs); Acessibilidade (localizar o ponteiro, Lupa `wmagnify` e Onboard no X11, ampliação Ctrl+Alt+rolagem nas duas, tema escuro); Adicionar/remover programas (`pamac-manager`, o mesmo do botão Instalar); Navegador padrão (`xdg-settings`); Claro e escuro (`big-wm-theme`) |
+| 2 Primeiros Passos | WPrefs; Monitores (Big WM Display Resolution nas duas sessões); Teclado e mouse (WPrefs); Acessibilidade (localizar o ponteiro e Lupa `wmagnify` nas duas, Onboard no X11, ampliação Ctrl+Alt+rolagem nas duas, tema escuro); Adicionar/remover programas (`pamac-manager`, o mesmo do botão Instalar); Navegador padrão (`xdg-settings`); Claro e escuro (`big-wm-theme`) |
 | 3 Conheça o WindowMaker | WMDock; Dock com Abas (`--preferences`); WPrefs; wmake-zones (`wmake-zones-prefs`); wmcliphist; wmshutdown; Atalhos; Dockapps (galeria dos instalados) |
 | 4 Comunidade e Sobre | GitHub; Contribuir (nova issue); Apoiar (copia a chave Pix); Desenvolvedores; Alfredo Kojima (homenagem); Sobre |
 

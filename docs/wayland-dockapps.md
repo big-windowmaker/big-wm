@@ -17,15 +17,20 @@ direita). A diferença de valores (CPU, rede, hora) é só o momento da captura.
 
 ## O que vai no Dock
 
-Padrão do `big-wm-dockapps` (sem `~/.config/big-wm/dockapps`), na ordem do
-Dock do X11 (`Dock.Dockapps` do `State.plist`; o wlmaker põe cada um na sua
-posição, qualquer que seja a ordem em que os programas sobem):
+Padrão do `big-wm-dockapps` (sem `~/.config/big-wm/dockapps`). A ordem no Dock
+e no Clip é a mesma da sessão X11: no Wayland vem do `State.plist`
+(`Dock.Dockapps`, `Clip.Launchers` e `Clip.Dockapps`; o wlmaker põe cada um na
+sua posição, qualquer que seja a ordem em que os programas sobem) e no X11 do
+`WMState`. Numa conta com o Dock e o Clip do padrão anterior, o
+`big-wm-dock-layout` passa o X11 a essa ordem no login, uma vez, e guarda o
+arquivo de antes em `WMState.bak-dock-layout`:
 
 | X11 (Window Maker)   | Wayland                          | Sem XWayland / sem o programa |
 |----------------------|----------------------------------|-------------------------------|
 | big-wm-clock-calendar (senão wmclock) | o mesmo, pelo XWayland | wlmcalclock, wlmclock |
 | wmsystemtray         | big-wm-tray                      | —                             |
-| wmix (big-wm-mixer)  | o mesmo, pelo XWayland           | wlmmixer                      |
+| wmpulsemixer         | o mesmo, pelo XWayland           | wlmmixer                      |
+| wmusic               | o mesmo, pelo XWayland           | —                             |
 | wmcpuload            | o mesmo                          | wlmcpugraph                   |
 | wmmemload            | o mesmo                          | wlmmemgraph                   |
 | wmnet                | `wmnet -w`                       | wlmnetgraph                   |

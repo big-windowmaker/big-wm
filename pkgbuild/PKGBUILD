@@ -14,7 +14,7 @@ pkgname=('big-wm-session' 'big-wm-wayland' 'big-wm-themes' 'big-wm-locate-pointe
 	'big-wm-notifications' 'big-wm-zoom' 'big-wm-lockscreen' 'big-wm-name'
 	'grub-theme-big-wm' 'plymouth-theme-big-wm' 'big-wm-welcome')
 epoch=1
-pkgver=1.5.0
+pkgver=1.6.0
 pkgrel=1
 # locate-pointer, zoom, lockscreen, session (big-wm-mic-tray) e wayland
 # (big-wm-kwin-screenshot) têm binários (x86_64); os demais, arch=any.
@@ -95,13 +95,14 @@ package_big-wm-session() {
 		'big-wm-display-resolution'
 		# 0.3.1: mosaico confiável em vários monitores, dockapp com o modo;
 		# 0.5.0: Rolagem, memória por modo e Ctrl+Alt (atalhos Super+Shift+R...);
-		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri
-		'wmake-zones>=0.6.0'
+		# 0.6.0: Preferências > Rolagem com os monitores juntos e os atalhos do niri;
+		# 0.6.2: o menu raiz com os atalhos das zonas e o editor sem o serviço
+		'wmake-zones>=0.6.2'
 		# 12: dockapp acoplado inicia com a sessão; dicas do Motif mudadas
 		# com a janela aberta (Telegram, Qt); 29: CommandKeys, as teclas
 		# multimídia e as do Sun Type 6; 32: a Central de DockApps vê e muda
-		# o Dock e o Clip
-		'windowmaker>=1:0.96.0.r130.g558e67f-32'
+		# o Dock e o Clip; 36: os atalhos no menu raiz e a Lupa no Wayland
+		'windowmaker>=1:0.96.0.r130.g558e67f-36'
 		# big-wm-app-key: Copiar, Colar, Desfazer... do Sun Type 6 no X11
 		'xdotool'
 		# ss(8): o big-wm-session-ctl confere se o display da sessão do systemd
@@ -259,6 +260,7 @@ package_big-wm-session() {
 		'wmudmount: dockapp discos e pendrives'
 		'mountapp: dockapp montar partições do fstab'
 		'wmshutdown: dockapp desligar e reiniciar'
+		'wmeyes: dockapp dos olhos que seguem o ponteiro'
 		'big-keyboard: dockapp teclado e controle na tela (Central de DockApps)'
 	)
 
@@ -299,8 +301,9 @@ package_big-wm-wayland() {
 		# r96-17: a chave Monitors do wmake-zones 0.6.0 (0210); r96-19:
 		# GeneratePlistMenuOnOpen, o menu Recentes refeito a cada abertura
 		# (0213); r96-29: ações AppKey e WindowRaiseLower, Repeat, opções por
-		# teclado e a cedilha no Chromium (0234, 0235)
-		'wlmaker>=1:0.8.r96.g5576886-35' 'xorg-xwayland' 'swaybg'
+		# teclado e a cedilha no Chromium (0234, 0235); r96-42: os atalhos nos
+		# menus (0255)
+		'wlmaker>=1:0.8.r96.g5576886-42' 'xorg-xwayland' 'swaybg'
 		# startbigwm-wayland, big-wm-dockapps e os atalhos de wayland-bin
 		'bash'
 		# Tela de bloqueio OPENSTEP (ext-session-lock); swaylock de reserva.

@@ -19,6 +19,10 @@
     Icon = "big-wm-fileviewer.png";
     AlwaysUserIcon = YES;
   };
+  "org.communitybig.ashyterm.org.communitybig.ashyterm" = {
+    Icon = "big-wm-terminal.png";
+    AlwaysUserIcon = YES;
+  };
   XTerm = {
     Icon = "big-wm-terminal.png";
   };
@@ -35,6 +39,8 @@
     NoAppIcon = YES;
   };
   "big-wm-launcher.BigWMLauncher" = {
+    Icon = "big-wm-apps.png";
+    AlwaysUserIcon = YES;
     DontSaveSession = YES;
   };
   magnify.Magnify = {

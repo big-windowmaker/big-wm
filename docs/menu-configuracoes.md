@@ -69,14 +69,14 @@ Relatado na sessão real do usuário (09/11):
 | Monitores | Displays | `big-wm-display-resolution` | igual |
 | Configurações avançadas de rede | Advanced network settings | `nm-connection-editor` | igual |
 | Configurações da impressão | Print settings | `system-config-printer` | igual |
-| Gerenciador de impressão | Print manager | `xdg-open http://localhost:631/` (o `cups.desktop`) | igual |
+| Gerenciador de impressão | Print manager | `big-wm-open printers` (a página do CUPS; com ela desligada, o `system-config-printer`) | igual |
 | Controle de Volume | Volume control | `pavucontrol` | igual |
 | Gerenciador de Bluetooth | Bluetooth manager | `blueman-manager` | igual |
 | Gerenciamento de Hardware | Hardware management | `big-driver-manager` (biglinux-driver-manager) | igual |
 | WindowMaker (WPrefs) | WindowMaker (WPrefs) | `WPrefs` | igual (XWayland) |
 | Adicionar/remover programas | Add/remove software | `pamac-manager` | igual |
 | Configurações do BigLinux | BigLinux settings | `biglinux-settings` (big-system-config) | igual |
-| Lupa | Magnifier | `wmagnify` | ação `ZoomIn` |
+| Lupa | Magnifier | `wmagnify` | igual (precisa do `windowmaker` -36, que lê a tela pelo wlmaker) |
 | Localizar o ponteiro ao sacudir | Shake to find the pointer | `big-wm-locate-pointer --toggle` | igual (o wlmaker lê a mesma configuração) |
 | Efeitos visuais (compositor) | Visual effects (compositor) | `big-wm-compositor --toggle` | não tem (o compositor é o próprio wlmaker) |
 
@@ -92,7 +92,9 @@ Decisões:
 - **Configurações da impressão × Gerenciador de impressão:** programas
   diferentes — o `system-config-printer` (impressoras, filas) e a página de
   administração do CUPS (`cups.desktop`, "Gerenciador de impressão", abre o
-  navegador em `localhost:631`). Os dois ficam.
+  navegador em `localhost:631`). Os dois ficam. A BigLinux desliga a página
+  numa máquina instalada sem impressora, e o item abre então o
+  `system-config-printer`.
 - **Gerenciamento de Hardware:** o `big-driver-manager`
   (`br.com.biglinux.drivermanager.desktop`, que já se chama assim). O Big
   Hardware Info é informação, não gerenciamento: fica em Aplicativos.
@@ -137,14 +139,15 @@ Decisões:
   Ctrl+Alt+0 continuam.
 - **Lupa** no X11 volta a ser o `wmagnify` (janela com a área em volta do
   ponteiro, ícone `big-wm-magnify` no Window Maker).
-- **Lupa no Wayland:** não há lupa em janela. O `wmagnify` pelo XWayland
-  mostra só preto, também sobre uma janela X11 (laboratório:
-  [captura](screenshots/menu-configuracoes/wayland-wmagnify-xwayland.png)),
-  e um cliente Wayland não sabe onde está o ponteiro nem pode capturar a tela
-  em volta dele sem protocolos que o wlmaker não oferece a ele. A melhor
-  alternativa honesta é a ampliação de tela inteira do compositor: a Lupa do
-  Wayland é `ZoomIn` (amplia em volta do ponteiro; Diminuir Escala ou
-  Ctrl+Alt+0 voltam). Nunca mais `OutputMagnify`.
+- **Lupa no Wayland:** a mesma janela do `wmagnify`. Pelo XWayland ele só
+  veria preto, então o patch 0046 do `windowmaker` captura a tela pelo
+  `wlr-screencopy` e segue o ponteiro pelo `ext-input-observation`, que o
+  wlmaker oferece. Com a tela parada não gasta CPU. Nunca `OutputMagnify`.
+- **Atalhos no menu:** cada item mostra as teclas da mesma ação. No wlmaker
+  elas saem do `KeyBindings` em uso (patch 0255). No Window Maker, do
+  `SHORTCUT` do item, do `CommandKeys` ou da propriedade
+  `_WMAKER_COMMAND_KEYS` da janela raiz, onde o `wmake-zones` e o zoom do
+  picom publicam as teclas que tomam (patch 0045 do `windowmaker`).
 - O ícone `big-wm-magnify` (a lupa do `Magnify.tiff` do Window Maker) ganhou
   contorno escuro e lente mais contrastada para ler em 16–24 px; vale para a
   janela do `wmagnify`, os avisos do `big-wm-zoom`, a Acessibilidade das

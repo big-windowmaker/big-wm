@@ -18,7 +18,8 @@ técnicos e a tabela completa de atalhos estão no [README](../README.md).
 
 ## Atalhos essenciais
 
-Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões.
+Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões, e o menu
+raiz mostra o atalho ao lado de cada item.
 
 | Para | Aperte |
 | --- | --- |
@@ -34,6 +35,7 @@ Super é a tecla do Windows. Os mesmos atalhos valem nas duas sessões.
 | Gerenciador de tarefas | Ctrl+Shift+Esc |
 | Área de trabalho anterior / seguinte | Ctrl+Alt+← / Ctrl+Alt+→ |
 | Ampliar a tela | Ctrl+Alt+roda do mouse |
+| Ver ampliado o que está embaixo do ponteiro | **Configurações > Lupa** (`+`, `-` ou a roda do mouse mudam o aumento) |
 | Ligar / desligar o leitor de tela (Orca) | Super+Alt+S (também em **Configurações**) |
 | Ler em voz alta o texto selecionado (Narrador) / parar a leitura | Alt+V (também em **Configurações**) |
 
@@ -62,8 +64,10 @@ Para desfazer tudo na sua conta: `big-wm-keyboard undo`. Para pôr de volta:
 
 ## Dock, Clip e dockapps
 
-- O **Dock** fica à direita e guarda os programas que você usa sempre. O
-  **Clip**, no alto à esquerda, guarda os lançadores da área de trabalho.
+- O **Dock** fica à direita, com o relógio, os medidores, a música, o volume e
+  a bandeja. O **Clip**, no alto à esquerda, guarda os lançadores (navegador,
+  arquivos, terminal, aplicativos) e os dockapps da área de trabalho. A ordem
+  é a mesma no X11 e no Wayland.
 - **Para fixar um programa,** arraste o ícone dele (no canto de baixo, com o
   programa aberto) para o Dock ou o Clip. **Para tirar,** arraste o ícone
   para fora.

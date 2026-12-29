@@ -248,6 +248,7 @@ class ConversionTest(unittest.TestCase):
               ["Lupa", "EXEC", "wmagnify"],
               ["Aumentar", "EXEC", "big-wm-zoom in"],
               ["Diminuir", "EXEC", "big-wm-zoom out"],
+              ["Zonas", "EXEC", "wmake-zones autotile toggle"],
               ["Ponteiro", "EXEC", "big-wm-locate-pointer --toggle"],
               ["Fechar", "SHORTCUT", "Control+Mod1+Escape", "EXEC", "big-wm-kill"],
               ["Monitores", "EXEC", "arandr"],
@@ -273,16 +274,17 @@ class ConversionTest(unittest.TestCase):
             ws.shutil.which = real_which
         self.assertEqual(out[0], "Meu menu")
         labels = [x[0] for x in out[1:]]
-        self.assertEqual(labels, ["Terminal", "Lupa", "Aumentar", "Diminuir", "Ponteiro", "Fechar",
+        self.assertEqual(labels, ["Terminal", "Lupa", "Aumentar", "Diminuir", "Zonas", "Ponteiro", "Fechar",
                                   "Monitores", "Bloquear", "Apps", "Recentes", "Outro", "Estilos", "Áreas",
                                   "Reiniciar", "Sair", "Desligar"])
         d = {x[0]: x[1:] for x in out[1:]}
         self.assertEqual(d["Terminal"], ["ShellExecute", "xterm"])
-        # A Lupa e a escala são a ampliação do wlmaker, nunca o OutputMagnify
-        # (que muda a escala da saída); o localizador do ponteiro é só X11.
-        self.assertEqual(d["Lupa"], ["ZoomIn"])
+        # A Lupa é a janela do wmagnify nas duas sessões; a escala é a
+        # ampliação do wlmaker, nunca o OutputMagnify (que muda a da saída).
+        self.assertEqual(d["Lupa"], ["ShellExecute", "wmagnify"])
         self.assertEqual(d["Aumentar"], ["ZoomIn"])
         self.assertEqual(d["Diminuir"], ["ZoomOut"])
+        self.assertEqual(d["Zonas"], ["Zones", "autotile toggle"])
         # O localizador do ponteiro vale nas duas sessões (o wlmaker lê a
         # mesma configuração); Forçar o fechamento é a caveira do wlmaker.
         self.assertEqual(d["Ponteiro"], ["ShellExecute", "big-wm-locate-pointer --toggle"])
@@ -313,12 +315,11 @@ class ConversionTest(unittest.TestCase):
             ws.shutil.which = real_which
         d = {x[0]: x[1:] for x in out[1:]}
         self.assertEqual(d["Monitores"], ["ShellExecute", "big-wm-display-resolution"])
-        # wlmaker sem a ampliação: a Lupa e a escala saem do menu; sem a
-        # caveira, Forçar o fechamento é o big-wm-kill.
+        # wlmaker sem a ampliação: a escala sai do menu; sem a caveira,
+        # Forçar o fechamento é o big-wm-kill.
         ws.Wlmaker._caps = ALL_CAPS - {"zoom", "ForceCloseSelect"}
         out = ws.MenuConverter().menu(wm)
         labels = [x[0] for x in out[1:]]
-        self.assertNotIn("Lupa", labels)
         self.assertNotIn("Aumentar", labels)
         self.assertEqual({x[0]: x[1:] for x in out[1:]}["Fechar"], ["ShellExecute", "big-wm-kill"])
         ws.Wlmaker._caps = ALL_CAPS

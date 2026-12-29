@@ -601,6 +601,8 @@ CAPABILITIES = {
     # Ampliação da tela (ZoomIn, ZoomOut, ZoomReset): wlmaker 24 do Big
     # WindowMaker em diante.
     "zoom": b"ZoomReset",
+    # Organização de janelas dentro do wlmaker.
+    "Zones": b"wmake-zones-prefs --editor",
     # Forçar o fechamento com a caveira do compositor (Ctrl+Alt+Esc).
     "ForceCloseSelect": b"ForceCloseSelect",
 }
@@ -668,16 +670,16 @@ def wayland_command(cmd):
         if "ForceCloseSelect" in Wlmaker.caps():
             return ("ForceCloseSelect", None)
         return ("ShellExecute", "big-wm-kill")
-    if base in ("wmagnify", "big-wm-zoom"):
-        # Lupa e Aumentar/Diminuir Escala: a ampliação da tela do wlmaker. O
-        # wmagnify pelo XWayland mostra só preto (a raiz do XWayland não tem
-        # o conteúdo da tela, nem sobre as janelas X11) e o OutputMagnify
-        # muda a escala da saída (rearranja as janelas): nenhum dos dois é
-        # uma lupa. Sem a ampliação no wlmaker instalado, o item sai.
+    if base == "wmake-zones" and "Zones" in Wlmaker.caps():
+        # Direto no wlmaker, com o mesmo argumento do KeyBindings: o menu
+        # mostra o atalho ao lado do item.
+        return ("Zones", " ".join(command_words(c)[1:]))
+    if base == "big-wm-zoom":
+        # Aumentar/Diminuir Escala: a ampliação da tela do wlmaker (o
+        # OutputMagnify muda a escala da saída e rearranja as janelas). Sem
+        # ela no wlmaker instalado, o item sai.
         if "zoom" not in Wlmaker.caps():
             return None
-        if base == "wmagnify":
-            return ("ZoomIn", None)
         arg = (command_words(c)[1:] or [""])[0]
         action = {"in": "ZoomIn", "out": "ZoomOut", "reset": "ZoomReset"}.get(arg)
         return (action, None) if action else None

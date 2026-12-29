@@ -21,8 +21,8 @@
 # a disposição padrão no próximo login: o Window Maker regrava o WMState ao
 # sair e o wlmaker o Dockapps.plist, então mexer neles com a sessão aberta
 # se perderia. No login, antes do Dock: volume e música no Dock como no
-# Dock padrão da sessão, lido do arquivo instalado (X11: WMState, logo
-# abaixo da bandeja; Wayland: State.plist, acima do desligar e da bandeja):
+# Dock padrão da sessão, lido do arquivo instalado (X11: WMState; Wayland:
+# State.plist), abaixo da rede e acima do desligar e da bandeja:
 # logo depois do ladrilho que os precede no padrão e que o usuário ainda
 # tem no Dock (senão, logo antes do que os segue); wmix trocado, duplicatas
 # tiradas. Sem lugar no Dock (X11, tela baixa) ou sem o padrão, o pedido

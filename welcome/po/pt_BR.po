@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: big-wm-welcome\n"
 "Report-Msgid-Bugs-To: https://github.com/big-windowmaker/big-wm/issues\n"
-"POT-Creation-Date: 2026-12-11 22:52-0300\n"
+"POT-Creation-Date: 2026-12-29 01:50-0300\n"
 "PO-Revision-Date: 2026-11-07 21:00-0300\n"
 "Last-Translator: Big WindowMaker <https://github.com/big-windowmaker>\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -426,9 +426,6 @@ msgstr "Nenhuma ferramenta de acessibilidade nesta sessão."
 
 msgid "Screen zoom: Ctrl+Alt+wheel zooms in and out, Ctrl+Alt+0 goes back to normal; also in the main menu: Appearance > Zoom in and Zoom out."
 msgstr "Ampliação da tela: Ctrl+Alt+rolagem amplia e reduz, Ctrl+Alt+0 volta ao normal; também no menu principal: Aparência > Aumentar Escala e Diminuir Escala."
-
-msgid "The magnifier window is available in the X11 session."
-msgstr "A janela da lupa está na sessão X11."
 
 msgid "The classic is back. Discover a new way to use your desktop."
 msgstr "O clássico está de volta. Descubra uma nova maneira de usar seu desktop."

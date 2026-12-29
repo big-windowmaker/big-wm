@@ -1,0 +1,250 @@
+#!/usr/bin/python3 -Is
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Dock e Clip do X11 com os dockapps e os lançadores nas posições da sessão
+# Wayland: no Dock, relógio, CPU, memória, rede, música, volume, desligar e
+# bandeja; no Clip, olhos, navegador, arquivos, terminal, aplicativos,
+# histórico da área de transferência, organização de janelas e o controlador
+# do Dock com Abas.
+#
+# Contas novas já vêm assim (WMState padrão, lido de BIGWM_DATADIR). Numa
+# conta existente, uma vez (marca em ~/.config/big-wm/migrations), e só com o
+# Dock e o Clip ainda como o padrão anterior os deixou: um ladrilho posto,
+# tirado, movido ou com outro comando é escolha do usuário e nada muda. O
+# lugar do Dock e o do Clip na tela ficam; o WMState anterior fica em
+# WMState.bak-dock-layout.
+#
+# Nos dois casos, um dockapp opcional cujo programa não está instalado, ou
+# que o usuário tirou, fica de fora, e os de baixo sobem.
+#
+#   big-wm-dock-layout x11 [WMState [WMWindowAttributes]]
+#
+# Roda depois do big-wm-firstrun e dos outros big-wm-dock-*, que trazem o
+# Dock de versões mais antigas até o padrão anterior.
+
+import os
+import re
+import shutil
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+_here = os.path.dirname(os.path.realpath(__file__))
+_path = os.environ.get("BIG_WM_DOCK_AUDIO") or os.path.join(_here, "big-wm-dock-audio")
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader("big_wm_dock_audio", _path)
+da = module_from_spec(spec_from_loader("big_wm_dock_audio", _loader))
+_loader.exec_module(da)
+plist = da.plist
+
+MARK = "dock-layout-2026-12-x11"
+TILE = 64       # lado de um ladrilho, em pixels
+
+# O padrão anterior, de cima para baixo.
+OLD_DOCK = ("Logo.WMDock", "big-wm-clock-calendar.DockApp", "big-wm-tabbed-dock-dockapp.DockApp",
+            "wmsystemtray0.wmsystemtray", da.MIXER, da.MUSIC, "wmcpuload.DockApp",
+            "wmmemload.DockApp", "wmnet.WMNET", "wmake-zones.DockApp")
+OLD_CLIP = ("firefox.Firefox", "big-wm-fileviewer.Big-wm-fileviewer")
+# Os que o big-wm-firstrun punha no fim do Dock quando instalados e quando
+# cabiam na tela, e a marca (em ~/.config/big-wm) de que já os pôs.
+ADDED = {"wmcliphist.Wmcliphist": "dock-wmcliphist", "wmshutdown.Wmshutdown": "dock-wmshutdown",
+         "wmeyes.WMeyes": "dock-wmeyes"}
+# Lançadores novos do Clip cujo ícone vem do WMWindowAttributes.
+ICONS = {"org.communitybig.ashyterm.org.communitybig.ashyterm": "big-wm-terminal.png",
+         "big-wm-launcher.BigWMLauncher": "big-wm-apps.png"}
+
+
+def yes(value):
+    return str(value).lower() in ("yes", "true", "y", "1")
+
+
+class Tile:
+    """Uma entrada { } de Applications."""
+
+    def __init__(self, node):
+        value = plist.to_py(node)
+        if not isinstance(value, dict):
+            raise plist.PlistError("ladrilho que não é um dicionário")
+        self.node = node
+        self.name = value.get("Name")
+        self.command = value.get("Command")
+        self.position = value.get("Position")
+        # o que o usuário muda no menu do ladrilho
+        self.autolaunch = yes(value.get("AutoLaunch"))
+        self.everywhere = yes(value.get("Omnipresent"))
+        self.locked = yes(value["Lock"]) if "Lock" in value else None
+        self.paste = value.get("PasteCommand")
+        self.drop = value.get("DropCommand")
+
+    def same_options(self, other):
+        """O Window Maker grava sozinho "comando %s" e "comando %d"."""
+        return (self.command == other.command and self.autolaunch == other.autolaunch and
+                self.locked in (None, other.locked) and
+                self.paste in (None, other.paste, f"{self.command} %s") and
+                self.drop in (None, other.drop, f"{self.command} %d"))
+
+
+def member(node, key):
+    """Valor (Node) de key num dicionário, ou None."""
+    if node is None or node.kind != "dict":
+        return None
+    return next((e.value for e in node.entries if e.key.value == key), None)
+
+
+def tiles(node):
+    if node is None or node.kind != "array":
+        return []
+    return [Tile(item) for item in node.items]
+
+
+class State:
+    """As listas de ladrilhos de um WMState."""
+
+    def __init__(self, text):
+        self.text = text
+        self.root = plist.parse_node(text, "wings", comments=False)
+        self.dock = member(self.root, "Dock")
+        self.dock_lists = [e for e in (self.dock.entries if self.dock else [])
+                           if re.fullmatch(r"Applications\d*", e.key.value)]
+        workspaces = member(self.root, "Workspaces")
+        # Um ícone presente em todas as áreas é gravado na área aberta ao sair.
+        self.clip_lists = [apps for ws in (workspaces.items if workspaces else [])
+                           if (apps := member(member(ws, "Clip"), "Applications")) is not None]
+        self.drawers = member(self.root, "Drawers")
+        if not self.dock_lists or not self.clip_lists:
+            raise plist.PlistError("sem os ladrilhos do Dock ou do Clip")
+
+    def clip_tiles(self):
+        return [tile for apps in self.clip_lists for tile in tiles(apps)]
+
+
+def as_shipped(found, expected, first, known):
+    """found tem os nomes de expected, nesta ordem e sem buracos a partir da
+    linha first, com os comandos e as opções de known; os de ADDED podem
+    faltar."""
+    names = [t.name for t in found]
+    if names != [n for n in expected if n in names or n not in ADDED]:
+        return False
+    return all(t.position == f"0,{first + i}" and t.same_options(known[t.name])
+               for i, t in enumerate(found))
+
+
+def by_row(found):
+    def row(tile):
+        column, _, line = (tile.position or "").partition(",")
+        return (column, int(line)) if line.isdigit() else ("", -1)
+    return sorted(found, key=row)
+
+
+def list_text(chosen, first, indent):
+    """O texto ( ... ) da lista, com as posições seguidas a partir de first."""
+    pad = " " * indent
+    rows = [pad + "  " + da.with_position(text, (0, first + i)) for i, text in enumerate(chosen)]
+    return "(\n" + ",\n".join(rows) + "\n" + pad + ")"
+
+
+def layout(text, default_text):
+    """WMState novo (None: fica como está) e o motivo."""
+    state, default = State(text), State(default_text)
+    default_dock = tiles(default.dock_lists[0].value)
+    default_clip = default.clip_tiles()
+    known = {t.name: t for t in default_dock + default_clip}
+    docks = [by_row(tiles(e.value)) for e in state.dock_lists]
+    clip = by_row(state.clip_tiles())
+    if state.drawers and state.drawers.items:
+        return None, "com gavetas"
+
+    old_dock = OLD_DOCK + tuple(ADDED)
+    new_dock = tuple(t.name for t in default_dock)
+    new_clip = tuple(t.name for t in default_clip)
+    old = (all(as_shipped(d, old_dock, 0, known) for d in docks) and
+           as_shipped(clip, OLD_CLIP, 1, known))
+    new = (all(as_shipped(d, new_dock, 0, known) for d in docks) and
+           as_shipped(clip, new_clip, 1, known))
+    if not (old or new) or not all(t.everywhere for t in clip):
+        return None, "arrumado pelo usuário"
+
+    present = {t.name for t in clip}.union(*({t.name for t in d} for d in docks))
+    # Num Dock que já enche a tela, o que falta não coube: ninguém o tirou.
+    full = any((len(d) + 1) * TILE > int(e.key.value.removeprefix("Applications") or sys.maxsize)
+               for e, d in zip(state.dock_lists, docks, strict=True))
+
+    def wanted(tile):
+        if tile.name not in ADDED:
+            return True
+        put_before = not full and os.path.exists(os.path.join(da.CONFIG, "big-wm", ADDED[tile.name]))
+        return bool(shutil.which(tile.command.split()[0])) and (tile.name in present or not put_before)
+
+    def texts(found):
+        return [default_text[t.node.start:t.node.end] for t in found if wanted(t)]
+
+    if new and all(wanted(t) for t in known.values()):
+        return None, "já é o padrão"
+    dock_text = list_text(texts(default_dock), 0, 4)
+    clip_text = list_text(texts(default_clip), 1, 8)
+    # O Window Maker lê a lista da altura da tela e, sem ela, a comum.
+    edits = [(e.start, e.end, f"Applications = {dock_text};" if i == 0 else "")
+             for i, e in enumerate(state.dock_lists)]
+    edits += [(apps.start, apps.end, clip_text if i == 0 else "()")
+              for i, apps in enumerate(state.clip_lists)]
+    out = da.apply_edits(text, edits)
+    out = re.sub(r"\n[ \t]+(?=\n)", "", out)
+    return out, "nas posições da sessão Wayland" if old else "posições padrão"
+
+
+def attributes(text):
+    """WMWindowAttributes com o ícone dos lançadores novos do Clip; um ícone
+    já escolhido fica."""
+    root = plist.parse_node(text, "wings", comments=False)
+    if root is None or root.kind != "dict":
+        raise plist.PlistError("não é um dicionário")
+    edits, added = [], ""
+    for name, icon in ICONS.items():
+        lines = f'\n    Icon = "{icon}";\n    AlwaysUserIcon = YES;'
+        entry = member(root, name)
+        if entry is None:
+            added += f'  "{name}" = {{{lines}\n  }};\n'
+        elif entry.kind == "dict" and member(entry, "Icon") is None:
+            edits.append((entry.start + 1, entry.start + 1, lines))
+    if added:
+        edits.append((root.end - 1, root.end - 1, added))
+    return da.apply_edits(text, edits)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def x11(state, attrs):
+    if os.path.exists(da.mark(MARK)):
+        return 0
+    try:
+        text = read(state)
+        new, what = layout(text, read(os.path.join(da.DATADIR, "GNUstep", "Defaults", "WMState")))
+        if new is not None and new != text:
+            attrs_text = read(attrs)
+            new_attrs = attributes(attrs_text)
+            shutil.copy2(state, state + ".bak-dock-layout")
+            if new_attrs != attrs_text:
+                da.write_atomic(attrs, new_attrs)
+            da.write_atomic(state, new)
+    except (OSError, ValueError) as e:      # PlistError e UnicodeDecodeError são ValueError
+        da.log(f"{e}: o Dock fica como está")   # sem marca: tenta no próximo login
+        return 0
+    da.log(f"Dock e Clip do X11: {what}")
+    da.set_mark(MARK)
+    return 0
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] != "x11" or len(argv) > 4:
+        print("uso: big-wm-dock-layout x11 [WMState [WMWindowAttributes]]", file=sys.stderr)
+        return 2
+    defaults = os.path.join(da.GNUSTEP, "Defaults")
+    return x11(argv[2] if len(argv) > 2 else os.path.join(defaults, "WMState"),
+               argv[3] if len(argv) > 3 else os.path.join(defaults, "WMWindowAttributes"))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

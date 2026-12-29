@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.5.0-informational" alt="Versão 1.5.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.0-informational" alt="Versão 1.6.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
   <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%203-2d85c6" alt="ISO RC 3"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%204-2d85c6" alt="ISO RC 4"></a>
 </p>
 
 <p align="center">
@@ -53,10 +53,10 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 
 - **Duas sessões, a mesma cara.** Window Maker no X11 e wlmaker no Wayland,
   com o mesmo tema, papel de parede, menus, Dock e atalhos.
-- **Pronto no primeiro login.** Dock com Relógio e Calendário, bandeja,
-  volume, música, CPU, memória, rede e organização de janelas; Clip com
-  navegador e arquivos; menu Aplicativos por categoria, traduzido;
-  boas-vindas com tutorial.
+- **Pronto no primeiro login.** Dock com Relógio e Calendário, CPU,
+  memória, rede, música, volume, desligar e bandeja; Clip com navegador,
+  arquivos, terminal, aplicativos e organização de janelas; menu
+  Aplicativos por categoria, traduzido; boas-vindas com tutorial.
 - **Aparência NeXTSTEP em tudo.** Qt (QTStep), GTK 2/3/4 e libadwaita
   (OneStepBack + barra de título do Window Maker), Firefox (Netscape 4) e
   ícones redesenhados em SVG.
@@ -200,9 +200,9 @@ Da ISO ao sistema instalado, na mesma VM:
 
 ## 💿 Baixar e instalar
 
-### 📀 ISO (RC 3)
+### 📀 ISO (RC 4)
 
-**Big WindowMaker RC 3** (*release candidate*, x86_64, BIOS e UEFI) fica nas
+**Big WindowMaker RC 4** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
 O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
 no pendrive, iniciar e instalar), está no
@@ -247,7 +247,7 @@ próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
 > [!NOTE]
-> A **RC 3** é a candidata à versão final. Instale num computador com
+> A **RC 4** é a candidata à versão final. Instale num computador com
 > backup e relate os problemas em
 > **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
 > `sudo pacman -Syu`.
@@ -339,28 +339,33 @@ mudou. As duas sessões rodam o autostart XDG pelo systemd `--user`.
 
 ### ⚓ Dock, Clip e dockapps
 
-O **Dock** fica à direita, como no NeXTSTEP; o **Clip**, no alto à esquerda,
-guarda os lançadores da área de trabalho (navegador e gerenciador de arquivos
-padrão). Dockapps padrão, de cima para baixo:
+O **Dock** fica à direita, como no NeXTSTEP, com os dockapps do sistema; o
+**Clip**, no alto à esquerda, guarda os lançadores e os dockapps da área de
+trabalho. A ordem é a mesma nas duas sessões. No Dock, de cima para baixo:
 
-| Dockapp | Função | X11 | Wayland |
-|---|---|---|---|
-| `big-wm-clock-calendar` | Relógio e Calendário: hora, data, próximo compromisso, agenda e lembretes; abre o calendário (local, ICS e CalDAV). O `wmclock` volta com `/usr/lib/big-wm/big-wm-dock-clock --undo` | ✅ | ✅ |
-| `big-wm-tabbed-dock-dockapp` | controlador do Dock com Abas: alinhamento, borda, monitor | ✅ | ✅ |
-| bandeja | `wmsystemtray` no X11, `big-wm-tray` no Wayland, com paginação | ✅ | ✅ |
-| `wmpulsemixer` | volume da saída e do microfone (PulseAudio/PipeWire) | ✅ | ✅ |
-| `wmusic` | controle de música (MPRIS) | ✅ | ✅ |
-| `wmcpuload`, `wmmemload`, `wmnet` | CPU, memória e rede | ✅ | ✅ |
-| `wmake-zones` | modo da organização de janelas (Zonas, Mosaico, Rolagem, desligado) | ✅ | ✅ (`wmake-zones-wl`) |
-| `wmcliphist` | histórico da área de transferência (os mesmos favoritos da janela do Super+V); vem com o `big-wm-session` e entra no Dock | ✅ | ✅ |
-| `wmshutdown`, `wlmeyes` | desligar e os olhos que seguem o ponteiro | — | ✅ |
+| Dockapp | Função |
+|---|---|
+| `big-wm-clock-calendar` | Relógio e Calendário: hora, data, próximo compromisso, agenda e lembretes; abre o calendário (local, ICS e CalDAV). O `wmclock` volta com `/usr/lib/big-wm/big-wm-dock-clock --undo` |
+| `wmcpuload`, `wmmemload`, `wmnet` | CPU, memória e rede |
+| `wmusic` | controle de música (MPRIS) |
+| `wmpulsemixer` | volume da saída e do microfone (PulseAudio/PipeWire) |
+| `wmshutdown` | desligar e reiniciar, com confirmação |
+| bandeja | `wmsystemtray` no X11, `big-wm-tray` no Wayland, com paginação |
 
-No Wayland, a ordem padrão de uma conta nova é: Clip com `wlmeyes`,
-navegador, arquivos, terminal, aplicativos (`rofi`), `wmcliphist`,
-`wmake-zones-wl` e o controlador do Dock com Abas; Dock com `big-wm-clock-calendar`,
-`wmcpuload`, `wmmemload`, `wmnet`, `wmusic`, `wmpulsemixer`, `wmshutdown` e
-a bandeja. Soltar um ícone em cima de outro, no Dock ou no Clip, põe o ícone
-ali e empurra os de baixo uma posição.
+E no Clip:
+
+| Ícone | Função |
+|---|---|
+| `wmeyes` (X11), `wlmeyes` (Wayland) | os olhos que seguem o ponteiro |
+| navegador, arquivos, terminal, aplicativos | lançadores; abrem os programas padrão |
+| `wmcliphist` | histórico da área de transferência (os mesmos favoritos da janela do Super+V) |
+| `wmake-zones` (X11), `wmake-zones-wl` (Wayland) | modo da organização de janelas (Zonas, Mosaico, Rolagem, desligado) |
+| `big-wm-tabbed-dock-dockapp` | controlador do Dock com Abas: alinhamento, borda, monitor |
+
+Numa conta que já existia, o Dock e o Clip do X11 passam a essa ordem no
+próximo login se ainda estiverem como vieram; o que você arrumou fica como
+está. No Wayland, soltar um ícone em cima de outro, no Dock ou no Clip, põe o
+ícone ali e empurra os de baixo uma posição.
 
 Nas duas sessões, segurar o primeiro quadrado do Dock ou o do Clip e arrastar
 leva tudo o que está acoplado, também para outro monitor. O Clip fica onde for
@@ -543,7 +548,8 @@ a opção de deixar de lembrar.
 
 Os atalhos vêm do menu raiz (`~/GNUstep/Defaults/WMRootMenu`), das teclas do
 Window Maker e, no Wayland, do `~/.config/wlmaker/Config.plist`. Super é a
-tecla do Windows (Mod4); Alt é Mod1.
+tecla do Windows (Mod4); Alt é Mod1. O menu raiz mostra, ao lado de cada
+item, o atalho em uso.
 
 | Ação | X11 (Window Maker) | Wayland (wlmaker) |
 |---|---|---|
@@ -697,6 +703,12 @@ A 1.5.0 (27/12/2026) abre as pastas no
 a prateleira, o caminho de ícones e as colunas do NeXTSTEP, no lugar do Thunar.
 No primeiro login depois da atualização, o lançador do Clip e o item do Dock
 com Abas de quem já usava passam para ele.
+A 1.6.0 (RC 4, 29/12/2026) cabe em telas de 1024×768: nenhuma janela abre atrás
+do Dock, do Clip ou do Dock com Abas, e os botões de cada janela ficam à vista
+([docs/janelas-1024](docs/janelas-1024/05-resultado.md)). O menu raiz mostra o
+atalho de cada item, a Lupa das duas sessões é o `wmagnify`, e o Dock e o Clip
+do X11 têm a mesma ordem do Wayland. O Gerenciador de impressão abre as
+Configurações da impressão quando a página do CUPS está desligada.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -1093,7 +1105,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the RC 3 (release candidate) ISO from
+- Try it: the RC 4 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
   pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))

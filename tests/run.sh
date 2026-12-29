@@ -66,7 +66,7 @@ for f in "${shell_bins[@]}"; do
 done
 
 # 1b. Scripts de Python.
-for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-send-key session/lib/big-wm-menu-migrate \
+for f in "${python_bins[@]}" session/lib/big-wm-plist session/lib/big-wm-wmstyle session/lib/big-wm-dockapps-autolaunch session/lib/big-wm-dock-audio session/lib/big-wm-dock-controller session/lib/big-wm-dock-clock session/lib/big-wm-dock-layout session/lib/big-wm-dock-commands session/lib/big-wm-clip-add session/lib/big-wm-send-key session/lib/big-wm-menu-migrate \
 	tests/integration/*.py tests/perf/*.py tests/apps.py; do
 	python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 		fail "sintaxe: $f"
@@ -405,6 +405,12 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 			fail "firstrun: $f vazio não voltou ao padrão: $(diff "$home/before/${f##*/}" "$home/$f" | head -5)"
 	done
 	rm -r "$home/before"
+	# O Dock que volta sem o WMState passa de novo pela retirada do que não
+	# está instalado.
+	mark=$home/.config/big-wm/migrations/dock-layout-2026-12-x11
+	mkdir -p "${mark%/*}" && : >"$mark" && rm "$home/GNUstep/Defaults/WMState" &&
+		run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1 && [ ! -e "$mark" ] ||
+		fail "firstrun: o Dock que voltou ao padrão não foi conferido com o que está instalado"
 	grep -q 'Aplicativos' "$home/GNUstep/Defaults/WMRootMenu" || fail "menu pt_BR não foi escolhido"
 	grep -qx 'theme=QTStepOpenStep' "$home/.config/Kvantum/kvantum.kvconfig" || fail "firstrun não escolheu o QTStep no Kvantum"
 	cmp -s "$home/.config/fastfetch/ascii-art" data/fastfetch/ascii-art &&
@@ -562,10 +568,11 @@ EOF
 	# Configurações reorganizado (novembro de 2026) num menu editado, nas duas
 	# sessões e nos dois idiomas: Organização de janelas, Tela de bloqueio e
 	# Dockapps saem de Aparência; rótulos padrão renomeados; rede, impressão,
-	# Bluetooth e hardware entram (com o programa instalado); Lupa (ZoomIn) no
-	# wlmaker; Ampliar/Reduzir a tela (escala da saída) saem; ordem nova; o
+	# Bluetooth e hardware entram (com o programa instalado); a Lupa é o
+	# wmagnify; Ampliar/Reduzir a tela (escala da saída) saem; ordem nova; o
 	# item do usuário fica depois do que o precedia; Aumentar/Diminuir Escala
-	# em Aparência. Uma vez: tirado pelo usuário depois, não volta.
+	# em Aparência; os itens com atalho que faltavam (Restaurar a janela,
+	# Escolher a zona, Gerenciador de tarefas) entram. Uma vez: tirado pelo usuário depois, não volta.
 	for lang in pt_BR.UTF-8 C; do
 		case $lang in pt_BR*) sfx=.pt_BR ;; *) sfx= ;; esac
 		rm -rf "$home"/.config/big-wm/migrations
@@ -597,15 +604,17 @@ EOF
 		[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-x11" ] &&
 			[ -e "$home/.config/big-wm/migrations/tabbed-dock-menu-x11" ] &&
 			[ -e "$home/.config/big-wm/migrations/settings-menu-2026-11-wayland" ] &&
-			[ -e "$home/.config/big-wm/migrations/tabbed-dock-menu-wayland" ] ||
+			[ -e "$home/.config/big-wm/migrations/tabbed-dock-menu-wayland" ] &&
+			[ -e "$home/.config/big-wm/migrations/shortcut-items-menu-x11" ] &&
+			[ -e "$home/.config/big-wm/migrations/shortcut-items-menu-wayland" ] ||
 			fail "firstrun ($lang): marcas da migração do Configurações: $(ls "$home/.config/big-wm/migrations")"
 	done
 	# Tirados pelo usuário depois (Bluetooth, Dock com Abas): não voltam.
 	git show "6804286:data/GNUstep/Defaults/WMRootMenu" >"$old_menu"
 	mm_firstrun C x11
-	sed -i -e '/blueman-manager/d' -e '/big-wm-tabbed-dock --preferences/d' "$old_menu"
+	sed -i -e '/blueman-manager/d' -e '/big-wm-tabbed-dock --preferences/d' -e '/wmake-zones restore"/d' "$old_menu"
 	mm_firstrun C x11
-	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' "$old_menu" &&
+	grep -q -e blueman-manager -e 'big-wm-tabbed-dock --preferences' -e 'wmake-zones restore"' "$old_menu" &&
 		fail "firstrun: itens do Configurações tirados pelo usuário voltaram"
 	# Configurações > Dockapps passa à Central de DockApps, uma vez; o que o
 	# usuário mudou nele fica.
@@ -674,7 +683,7 @@ EOF
 		grep -q '("Preferências do Dock com Abas", ShellExecute, "big-wm-tabbed-dock --preferences")' "$wl_menu" &&
 		grep -q '("Gerenciador de Bluetooth", ShellExecute, "blueman-manager")' "$wl_menu" &&
 		grep -q '(Monitores, ShellExecute, "big-wm-display-resolution")' "$wl_menu" &&
-		grep -q '(Lupa, ZoomIn)' "$wl_menu" && grep -q '("Aumentar Escala", ZoomIn)' "$wl_menu" &&
+		grep -q '(Lupa, ShellExecute, wmagnify)' "$wl_menu" && grep -q '("Aumentar Escala", ZoomIn)' "$wl_menu" &&
 		! grep -q 'OutputMagnify' "$wl_menu" ||
 		fail "firstrun wayland: Configurações não chegou ao menu do wlmaker convertido: $(sed -n '/Aparência/,/Captura/p' "$wl_menu")"
 	ls "$home"/.config/wlmaker/RootMenu.plist.bak-* >/dev/null 2>&1 &&
@@ -1145,6 +1154,25 @@ EOF
 			fail "firstrun ($mask): desfez a cor da borda escolhida pelo usuário"
 	done
 	sed -i 's/^\( *FrameBorderColor = \).*/\1"#20262a";/' "$prefs"
+	# A coluna do Dock fora da área das janelas: entra uma vez no arquivo sem a
+	# chave; um valor já gravado fica.
+	for mask in x11 wayland; do
+		rm -f "$home/.config/big-wm/migrations/window-over-dock"
+		sed -i '/^ *NoWindowOverDock = /d' "$prefs"
+		# dotfiles: o arquivo de um atalho muda no lugar dele
+		mv "$prefs" "$home/dotfiles-WindowMaker" && ln -s "$home/dotfiles-WindowMaker" "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		[ -L "$prefs" ] || fail "firstrun ($mask): o atalho para o WindowMaker virou um arquivo"
+		[ "$(grep -c '^  NoWindowOverDock = YES;$' "$home/dotfiles-WindowMaker")" = 1 ] && python3 -I tests/plistcheck.py "$prefs" >/dev/null ||
+			fail "firstrun ($mask): as janelas continuam por cima do Dock"
+		mv "$home/dotfiles-WindowMaker" "$prefs"
+		rm -f "$home/.config/big-wm/migrations/window-over-dock"
+		sed -i 's/^\( *NoWindowOverDock = \).*/\1NO;/' "$prefs"
+		run_firstrun pt_BR.UTF-8 "$mask"
+		grep -q '^  NoWindowOverDock = NO;$' "$prefs" ||
+			fail "firstrun ($mask): desfez o NoWindowOverDock = NO escolhido pelo usuário"
+	done
+	sed -i 's/^\( *NoWindowOverDock = \).*/\1YES;/' "$prefs"
 	# Lançadores do wlmaker de uma versão anterior (globo, pasta amarela e o
 	# terminal do wlmaker), com um lançador do usuário que também usa o
 	# terminal-56x56.png e deve ficar como está.
@@ -1927,6 +1955,20 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q 
 else
 	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
+# Dois vizinhos do mesmo item novo num submenu: ele entra uma vez.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Sessão",
+    ("Fechar um programa", ForceCloseSelect),
+    ("Forçar o fechamento", ShellExecute, "big-wm-kill")),
+  ("Sair", Quit))
+MENU
+python3 -I session/lib/big-wm-menu-migrate shortcut-items-2026-12 "$bx/menu.plist" wlmaker 2>/dev/null
+if [ "$(grep -c 'big-wm-open taskmanager' "$bx/menu.plist")" = 1 ] && python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null; then
+	pass "big-wm-menu-migrate: um item novo entra uma vez em cada submenu"
+else
+	fail "big-wm-menu-migrate: item novo repetido: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
 # Comentários entre os itens do Configurações reorganizado vão junto com o
 # item que vem depois deles.
 cat >"$bx/menu.plist" <<'MENU'
@@ -1943,7 +1985,8 @@ BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
 if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
 	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&
-	grep -q '("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))' "$bx/menu.plist"; then
+	grep -A1 '("WindowMaker (WPrefs)", ShellExecute, "WPrefs"),' "$bx/menu.plist" |
+	grep -q '("Lupa", ShellExecute, "wmagnify")))'; then
 	pass "big-wm-menu-migrate: comentários do usuário ficam no Configurações reorganizado"
 else
 	fail "big-wm-menu-migrate: comentários do Configurações reorganizado: $(tr '\n' ' ' <"$bx/menu.plist")"
@@ -1969,7 +2012,8 @@ if out=$(diff - "$bx/menu.plist" <<'MENU'
        em duas linhas */
     ("Meu item", ShellExecute, "meu"),
     // a lupa antiga
-    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs")))
+    ("WindowMaker (WPrefs)", ShellExecute, "WPrefs"),
+    ("Lupa", ShellExecute, "wmagnify")))
 MENU
 ); then
 	pass "big-wm-menu-migrate: comentários de um item tirado do Configurações ficam"
@@ -2303,6 +2347,11 @@ if out=$(python3 -I tests/dockapps/test_dock_clock.py 2>&1); then
 	pass "big-wm-dock-clock: Relógio e Calendário no lugar do wmclock (X11 e Wayland), uma vez, e a volta"
 else
 	fail "big-wm-dock-clock: $out"
+fi
+if out=$(python3 -I tests/dockapps/test_dock_layout.py 2>&1); then
+	pass "big-wm-dock-layout: Dock e Clip do X11 nas posições da sessão Wayland, escolhas do usuário respeitadas"
+else
+	fail "big-wm-dock-layout: $out"
 fi
 if out=$(python3 -I tests/dockapps/test_dock_settings.py 2>&1); then
 	pass "big-wm-dock-settings: grava o lançador editado, nunca o vizinho"
@@ -3429,9 +3478,10 @@ sed -n '/^  Clip = {$/,/^  };$/p' data/wlmaker/State.plist | tr -d ' \n' | grep 
 	"firefox 0,2 big-wm-fileviewer 0,3 org.communitybig.ashyterm 0,4 rofi 0,5" ] ||
 	fail "State.plist: lançadores do Clip (navegador, arquivos, terminal, aplicativos) nas células 0,2 a 0,5"
 grep -q 'Name = "wmake-zones.DockApp";' data/GNUstep/Defaults/WMState ||
-	fail "WMState: o ladrilho do wmake-zones no Dock do X11"
+	fail "WMState: o ladrilho do wmake-zones no Clip do X11"
 
-# Dockapps padrão (wmcliphist, wmshutdown, wmeyes): entram no Dock uma vez,
+# Dockapps padrão (wmcliphist, wmshutdown, wmeyes) numa conta com o Dock
+# anterior, que não os tinha: entram no Dock uma vez,
 # na primeira posição livre, com o WM_CLASS que o Window Maker casa com o
 # programa; sem cópia de quem já está no Clip; quem o usuário tirou não
 # volta; Dock cheio (a coluna passa da tela) fica de fora, sem marca.
@@ -3441,6 +3491,7 @@ for c in wmcliphist wmshutdown wmeyes wmake-zones; do printf '#!/bin/sh\n' >"$dk
 # shellcheck disable=SC2016 # o $DK_HEIGHT é do xwininfo falso, não daqui
 printf '#!/bin/sh\necho "  Height: ${DK_HEIGHT:-1080}"\n' >"$dk/bin/xwininfo"
 chmod +x "$dk"/bin/*
+git show b274d12:data/GNUstep/Defaults/WMState >"$dk/WMState.antes"
 dock_run() {
 	# shellcheck disable=SC2016
 	PATH=$dk/bin:$PATH config_home=$dk/cfg bash -c '
@@ -3448,7 +3499,7 @@ dock_run() {
 		eval "$(sed -n "/^dock_add_once()/,/^}/p; /^migrate_wmake_zones_dock()/,/^}/p; /^migrate_default_dockapps()/,/^}/p" session/bin/big-wm-firstrun)"
 		migrate_wmake_zones_dock "$1"; migrate_default_dockapps "$1"' _ "$dk/d"
 }
-cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
+cp "$dk/WMState.antes" "$dk/d/WMState"
 dock_run
 dock_run
 for n in wmcliphist.Wmcliphist wmshutdown.Wmshutdown wmeyes.WMeyes; do
@@ -3470,14 +3521,14 @@ dock_run
 grep -q 'wmeyes' "$dk/d/WMState" && fail "Dock padrão: o wmeyes tirado pelo usuário voltou"
 # Conta antiga com o wmcliphist no Clip: o Dock não ganha outro.
 rm -f "$dk"/cfg/big-wm/dock-*
-cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
+cp "$dk/WMState.antes" "$dk/d/WMState"
 sed -i 's|            Name = "big-wm-fileviewer.Big-wm-fileviewer";|            Name = wmcliphist.Wmcliphist;|' "$dk/d/WMState"
 dock_run
 [ "$(grep -c 'wmcliphist.Wmcliphist' "$dk/d/WMState")" = 1 ] || fail "Dock padrão: wmcliphist duplicado (já estava no Clip)"
 # Tela de 720 linhas: a coluna já vai até a posição 9 (controlador do Dock
 # com Abas acima da bandeja, volume e música abaixo); cabe só a 10.
 rm -f "$dk"/cfg/big-wm/dock-*
-cp data/GNUstep/Defaults/WMState "$dk/d/WMState"
+cp "$dk/WMState.antes" "$dk/d/WMState"
 DK_HEIGHT=720 dock_run
 grep -q 'wmcliphist.Wmcliphist' "$dk/d/WMState" && ! grep -q 'wmshutdown\|wmeyes' "$dk/d/WMState" &&
 	[ ! -e "$dk/cfg/big-wm/dock-wmshutdown" ] ||
@@ -3965,6 +4016,17 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	[ "$(openfiles)" = "gtk-launch <org.gnome.Nautilus.desktop> <$fm/home>" ] || fail "big-wm-open files ignorou a escolha do usuário: $(openfiles)"
 	[ "$(openfiles /a "/b c")" = "gtk-launch <org.gnome.Nautilus.desktop> </a> </b c>" ] || fail "big-wm-open files perdeu os caminhos soltos no Clip: $(openfiles /a "/b c")"
+	# big-wm-open printers: a página do CUPS, ou o system-config-printer com
+	# ela desligada ou sem resposta.
+	for f in lpstat xdg-open system-config-printer; do printf '#!/bin/sh\necho "%s $*" >&3\n' "$f" >"$fm/bin/$f"; done
+	printf '#!/bin/sh\nprintenv PAGE\n' >"$fm/bin/curl"
+	chmod +x "$fm"/bin/{lpstat,xdg-open,system-config-printer,curl}
+	openprinters() { env "${fmenv[@]}" PAGE="$1" PATH="$fm/bin:$PATH" BIGWM_LIBDIR=session/lib \
+		bash session/bin/big-wm-open printers 3>&1 | paste -sd ' '; }
+	[ "$(openprinters '<TITLE>Printers - CUPS</TITLE>')" = "lpstat -r xdg-open http://localhost:631/" ] &&
+		[ "$(openprinters '<H1>Web Interface is Disabled</H1>')" = "lpstat -r system-config-printer " ] &&
+		[ "$(openprinters '')" = "lpstat -r system-config-printer " ] || fail "big-wm-open printers: $(openprinters '')"
+	rm "$fm"/bin/{lpstat,xdg-open,system-config-printer,curl}
 	# Vídeos: o Big Video Player, com o mimeapps.list da BigLinux (SMPlayer e
 	# VLC) e o mpv instalado; a escolha do usuário (mpv) vale mais.
 	vidapp() { # id
@@ -4918,7 +4980,7 @@ printf '#!/bin/sh\necho "$1 W=${WAYLAND_DISPLAY:-} D=${DISPLAY:-}" >>"$SW_LOG"\n
 for f in big-wm-monitors big-wm-theme setxkbmap xrdb wmaker big-wm-appmenu; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
 done
-for f in big-wm-dock-clock big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
+for f in big-wm-dock-clock big-wm-dock-layout big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"
 done
 printf 'big_wm_keyboard() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"

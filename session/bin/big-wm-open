@@ -6,7 +6,7 @@
 # e pelos menus das duas sessões.
 #
 #   big-wm-open browser | files [CAMINHO...] | terminal | apps | run | music | clipboard |
-#               taskmanager | preferences
+#               taskmanager | printers | preferences
 
 # Modo claro/escuro escolhido depois do login (big-wm-theme): o aplicativo
 # aberto daqui já sai com o tema GTK do modo atual.
@@ -92,6 +92,19 @@ taskmanager)
 	fi
 	exec big-wm-terminal -e top
 	;;
+printers)
+	# A página do CUPS. Na BigLinux o cupsd só roda enquanto é usado (o
+	# lpstat o acorda, a porta 631 não) e, numa máquina instalada sem
+	# impressora, a página fica desligada: aí, as Configurações da impressão.
+	page=http://localhost:631/
+	lpstat -r >/dev/null 2>&1
+	answer=$(curl -s -m 5 -H 'Accept-Language: en' "${page}printers/")
+	if [[ -z $answer || $answer == *'Web Interface is Disabled'* ]] &&
+		command -v system-config-printer >/dev/null; then
+		exec system-config-printer
+	fi
+	exec xdg-open "$page"
+	;;
 preferences)
 	# Tecla Props na área de trabalho: as preferências do Window Maker, que
 	# valem para as duas sessões; sem o WPrefs, Configurações > Monitores.
@@ -110,7 +123,7 @@ music)
 	exit 1
 	;;
 *)
-	echo "uso: ${0##*/} browser|files|terminal|apps|run|music|clipboard|taskmanager|preferences" >&2
+	echo "uso: ${0##*/} browser|files|terminal|apps|run|music|clipboard|taskmanager|printers|preferences" >&2
 	exit 2
 	;;
 esac
