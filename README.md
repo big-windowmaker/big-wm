@@ -894,8 +894,10 @@ flowchart LR
   instalação e nenhum hook instala pacotes. Os hooks agem em casos precisos: o
   do `big-wm-name` mantém o nome do sistema (e o devolve ao remover), o
   `big-wm-display-manager` troca o wdm ou o lightdm removido por outra tela
-  de login só quando o boot cairia no console, e o `big-wm-blender-hip` só
-  avisa como instalar o `hip-runtime-amd` para o Blender usar a GPU AMD. A
+  de login só quando o boot cairia no console, o `big-wm-language-tags` deixa
+  os tipos de arquivo e os pedidos de senha no idioma do sistema, e o
+  `big-wm-blender-hip` só avisa como instalar o `hip-runtime-amd` para o
+  Blender usar a GPU AMD. A
   exceção é o initramfs: os hooks e o `.install` do Plymouth o refazem, só
   para manter o tema `big-wm` que já estava escolhido ou voltar ao padrão ao
   removê-lo.
