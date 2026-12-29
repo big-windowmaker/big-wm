@@ -453,7 +453,7 @@ migrate_window_over_dock() {
 	local prefs=$1 mark=$config_home/big-wm/migrations/window-over-dock
 	[ -e "$mark" ] || [ ! -w "$prefs" ] && return 0
 	if ! grep -q '^[[:space:]]*NoWindowOverDock = ' "$prefs"; then
-		sed -i '0,/^{$/s//&\n  NoWindowOverDock = YES;/' "$prefs"
+		sed -i --follow-symlinks '0,/^{$/s//&\n  NoWindowOverDock = YES;/' "$prefs"
 		grep -q '^[[:space:]]*NoWindowOverDock = ' "$prefs" || return 0
 		log "janelas ao lado do Dock e do Clip: $prefs"
 	fi

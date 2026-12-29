@@ -72,6 +72,16 @@ class Tile:
         # o que o usuário muda no menu do ladrilho
         self.autolaunch = yes(value.get("AutoLaunch"))
         self.everywhere = yes(value.get("Omnipresent"))
+        self.locked = yes(value["Lock"]) if "Lock" in value else None
+        self.paste = value.get("PasteCommand")
+        self.drop = value.get("DropCommand")
+
+    def same_options(self, other):
+        """O Window Maker grava sozinho "comando %s" e "comando %d"."""
+        return (self.command == other.command and self.autolaunch == other.autolaunch and
+                self.locked in (None, other.locked) and
+                self.paste in (None, other.paste, f"{self.command} %s") and
+                self.drop in (None, other.drop, f"{self.command} %d"))
 
 
 def member(node, key):
@@ -115,8 +125,8 @@ def as_shipped(found, expected, first, known):
     names = [t.name for t in found]
     if names != [n for n in expected if n in names or n not in ADDED]:
         return False
-    return all(t.position == f"0,{first + i}" and t.command == known[t.name].command and
-               t.autolaunch == known[t.name].autolaunch for i, t in enumerate(found))
+    return all(t.position == f"0,{first + i}" and t.same_options(known[t.name])
+               for i, t in enumerate(found))
 
 
 def by_row(found):

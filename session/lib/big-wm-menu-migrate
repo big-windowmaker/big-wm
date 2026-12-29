@@ -722,6 +722,7 @@ def shortcut_items(path, flavor):
             new, label_pt, label_en, side = SHORTCUT_ITEMS[flavor].get(command(n), (None,) * 4)
             if new is None or new in have:
                 continue
+            have.add(new)
             action, arg = ("Zones", new.partition(" ")[2]) if command_of(n)[0] == "Zones" else ("ShellExecute", new)
             item = item_text(label_pt if pt else label_en, action, arg, flavor)
             around = [item, text[n.start:n.end]] if side == "before" else [text[n.start:n.end], item]

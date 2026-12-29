@@ -57,8 +57,12 @@ def everywhere(entry):
     return entry.replace("Lock = ", "Omnipresent = Yes;\n        Lock = ", 1)
 
 
+def drops(entry, command):
+    return entry.replace("Lock = ", f'DropCommand = "{command}";\n        Lock = ', 1)
+
+
 def old_dock(extra=()):
-    return [LOGO] + [tile(name, command, i)
+    return [LOGO.replace("Lock = Yes", "Lock = No")] + [tile(name, command, i)
                      for i, (name, command) in enumerate(OLD_DOCK + list(extra), 1)]
 
 
@@ -174,6 +178,15 @@ class Layout(Base):
         self.run_layout()
         self.assertEqual(self.read(self.state), before)
 
+    def test_commands_window_maker_adds_are_no_choice(self):
+        dock, clip = old_dock(ADDED), old_clip()
+        dock[-1] = drops(dock[-1], "wmeyes -w %d")
+        clip[1] = drops(clip[1], "big-wm-open files %d")
+        self.write(self.state, wmstate(dock, clip))
+        self.assert_wings(self.state)
+        self.run_layout()
+        self.assert_shipped(self.read(self.state))
+
     def test_launchers_saved_in_another_workspace(self):
         text = wmstate(old_dock(ADDED), old_clip())
         first = text[text.index("Workspaces = (") + len("Workspaces = ("):text.rindex(");")].strip()
@@ -198,6 +211,8 @@ class Layout(Base):
             "launcher only in one workspace": wmstate(dock, clip).replace("Omnipresent = Yes", "Omnipresent = No", 1),
             "launcher started with the session":
                 wmstate(dock, [clip[0].replace("AutoLaunch = No", "AutoLaunch = Yes"), clip[1]]),
+            "other drop command": wmstate(dock, [clip[0], drops(clip[1], "sort-files %d")]),
+            "unlocked": wmstate(dock, clip).replace("Lock = Yes", "Lock = No", 1),
             "drawers": wmstate(dock, clip).replace(
                 "  Workspaces = ", "  Drawers = (\n    {\n      Name = gaveta;\n    }\n  );\n  Workspaces = "),
         }

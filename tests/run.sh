@@ -1159,9 +1159,13 @@ EOF
 	for mask in x11 wayland; do
 		rm -f "$home/.config/big-wm/migrations/window-over-dock"
 		sed -i '/^ *NoWindowOverDock = /d' "$prefs"
+		# dotfiles: o arquivo de um atalho muda no lugar dele
+		mv "$prefs" "$home/dotfiles-WindowMaker" && ln -s "$home/dotfiles-WindowMaker" "$prefs"
 		run_firstrun pt_BR.UTF-8 "$mask"
-		[ "$(grep -c '^  NoWindowOverDock = YES;$' "$prefs")" = 1 ] && python3 -I tests/plistcheck.py "$prefs" >/dev/null ||
+		[ -L "$prefs" ] || fail "firstrun ($mask): o atalho para o WindowMaker virou um arquivo"
+		[ "$(grep -c '^  NoWindowOverDock = YES;$' "$home/dotfiles-WindowMaker")" = 1 ] && python3 -I tests/plistcheck.py "$prefs" >/dev/null ||
 			fail "firstrun ($mask): as janelas continuam por cima do Dock"
+		mv "$home/dotfiles-WindowMaker" "$prefs"
 		rm -f "$home/.config/big-wm/migrations/window-over-dock"
 		sed -i 's/^\( *NoWindowOverDock = \).*/\1NO;/' "$prefs"
 		run_firstrun pt_BR.UTF-8 "$mask"
@@ -1950,6 +1954,20 @@ if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 && ! grep -q 
 	pass "big-wm-menu-migrate wlmaker-compat: edições num submenu e no submenu dentro dele"
 else
 	fail "big-wm-menu-migrate wlmaker-compat com submenus aninhados: $(tr '\n' ' ' <"$bx/menu.plist")"
+fi
+# Dois vizinhos do mesmo item novo num submenu: ele entra uma vez.
+cat >"$bx/menu.plist" <<'MENU'
+("Raiz",
+  ("Sessão",
+    ("Fechar um programa", ForceCloseSelect),
+    ("Forçar o fechamento", ShellExecute, "big-wm-kill")),
+  ("Sair", Quit))
+MENU
+python3 -I session/lib/big-wm-menu-migrate shortcut-items-2026-12 "$bx/menu.plist" wlmaker 2>/dev/null
+if [ "$(grep -c 'big-wm-open taskmanager' "$bx/menu.plist")" = 1 ] && python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null; then
+	pass "big-wm-menu-migrate: um item novo entra uma vez em cada submenu"
+else
+	fail "big-wm-menu-migrate: item novo repetido: $(tr '\n' ' ' <"$bx/menu.plist")"
 fi
 # Comentários entre os itens do Configurações reorganizado vão junto com o
 # item que vem depois deles.
