@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.0-informational" alt="Versão 1.6.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.1-informational" alt="Versão 1.6.1">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -642,7 +642,7 @@ wlmaker ainda não tem tudo o que o Window Maker tem. Limites conhecidos:
 | Gravar a tela pelo Spectacle | ✅ | ❌ precisa do KWin; a captura funciona |
 | Compartilhar a tela pelo portal | ✅ | ⚠️ só com GPU (o portal wlr exige linux-dmabuf) |
 | Localizar o ponteiro sacudindo o mouse | ✅ | ✅ |
-| Autologin na sessão Wayland | ✅ | ⚠️ exige o grupo `autologin` |
+| Login automático | ✅ | ✅ entra na última sessão escolhida |
 | Rolagem | ⚠️ só colunas inteiras na tela | ✅ faixa contínua, visão geral, gestos, abas e monitores juntos |
 | Dockapps, bandeja, Dock com Abas, zonas, mosaico, bloqueio, Super+V, modo escuro | ✅ | ✅ |
 
@@ -709,6 +709,11 @@ do Dock, do Clip ou do Dock com Abas, e os botões de cada janela ficam à vista
 atalho de cada item, a Lupa das duas sessões é o `wmagnify`, e o Dock e o Clip
 do X11 têm a mesma ordem do Wayland. O Gerenciador de impressão abre as
 Configurações da impressão quando a página do CUPS está desligada.
+A 1.6.1 (29/12/2026) mostra os tipos de arquivo e os pedidos de senha no idioma
+do sistema também em português do Brasil, chinês e nos outros idiomas com região
+ou escrita. A primeira inicialização de um computador lento não deixa mais o
+pacman travado. Com o `wdm` 1.28-20, a opção **Entrar automaticamente** do
+instalador funciona ([docs/login-automatico.md](docs/login-automatico.md)).
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -894,8 +899,10 @@ flowchart LR
   instalação e nenhum hook instala pacotes. Os hooks agem em casos precisos: o
   do `big-wm-name` mantém o nome do sistema (e o devolve ao remover), o
   `big-wm-display-manager` troca o wdm ou o lightdm removido por outra tela
-  de login só quando o boot cairia no console, e o `big-wm-blender-hip` só
-  avisa como instalar o `hip-runtime-amd` para o Blender usar a GPU AMD. A
+  de login só quando o boot cairia no console, o `big-wm-language-tags` deixa
+  os tipos de arquivo e os pedidos de senha no idioma do sistema, e o
+  `big-wm-blender-hip` só avisa como instalar o `hip-runtime-amd` para o
+  Blender usar a GPU AMD. A
   exceção é o initramfs: os hooks e o `.install` do Plymouth o refazem, só
   para manter o tema `big-wm` que já estava escolhido ou voltar ao padrão ao
   removê-lo.

@@ -9,7 +9,7 @@ a senha **`big`**, que só vale na sessão live.
 
 | Peça | Onde | O que faz |
 |---|---|---|
-| `displaymanager="wdm"` | `iso-profiles/bigcommunity/wmaker/profile.conf` | O manjaro-tools (`util.sh`, `enable_systemd+=("${displaymanager}")`) habilita o `wdm.service` na imagem. O LightDM continua instalado, porque o módulo `displaymanager` do Calamares precisa de um que ele conheça, mas não é habilitado. |
+| `displaymanager="wdm"` | `iso-profiles/bigcommunity/wmaker/profile.conf` | O manjaro-tools (`util.sh`, `enable_systemd+=("${displaymanager}")`) habilita o `wdm.service` na imagem. O LightDM continua instalado, mas não é habilitado. O login automático do sistema instalado é outro caminho, sem senha guardada: [login automático](login-automatico.md). |
 | `username="bigwindowmaker"`, `password="big"` | mesmo `profile.conf` | O `manjaro-live-setup` cria o usuário na camada **live** (livefs). O Calamares não copia essa camada (unpackfs: root e desktop), então o sistema instalado não herda o usuário nem a senha. |
 | `live-overlay/etc/wdm/wdm-config` | iso-profiles | É a configuração do pacote wdm com o login automático do live (`wdmAutoLogin`, `wdmDefaultUser`), a sessão padrão `x11/big-wm-live` e a ajuda (F1) em `live-help.txt` com o usuário e a senha. Vale só no live; o sistema instalado usa a do pacote. |
 | `live-overlay/usr/share/xsessions/big-wm-live.desktop` | iso-profiles | Roda o `startbiglive` (assistente de idioma, teclado e tema, depois o Window Maker). O `livecd.desktop` da BigLinux tem `TryExec=startplasma-x11`, e o wdm, seguindo a especificação, esconde a sessão: sem este arquivo, o assistente não aparecia na lista. |

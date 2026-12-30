@@ -30,9 +30,10 @@ libsecret.
 
 ## Casos especiais
 
-- **Login automático** (sessão live): sem senha digitada, o PAM não abre o
-  chaveiro. O primeiro programa que guardar uma senha faz o chaveiro pedir uma
-  senha nova para ele. Em instalação com login por senha isso não acontece.
+- **Login automático** (sessão live, ou **Entrar automaticamente** marcado no
+  instalador): sem senha digitada, o PAM não abre o chaveiro. O primeiro
+  programa que guardar uma senha faz o chaveiro pedir uma senha para ele. Em
+  instalação com login por senha isso não acontece.
 - **Trocar a senha do usuário** com `passwd` não troca a do chaveiro *login*
   (o `/etc/pam.d/passwd` não chama o `pam_gnome_keyring`): no próximo login
   o chaveiro fica trancado e pede a senha antiga. Digitá-la só destranca o

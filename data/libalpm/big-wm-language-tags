@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# big-wm-language-tags - os tipos de arquivo e os pedidos de senha no idioma do
+# sistema também quando ele tem região ou escrita (pt_BR, zh_CN, zh_TW, en_GB,
+# sr, be, kk...).
+#
+# O gettext 1.0 grava xml:lang="pt-BR" nos arquivos que traduz. O GLib, o Qt e o
+# polkit comparam esse nome, letra por letra, com o do locale (pt_BR) e caem no
+# inglês ou em outro português. Aqui o nome volta à forma do locale, nos
+# arquivos que o update-mime-database gera e nas ações do polkit. Chamado pelo
+# big-wm-language-tags.hook, porque os dois voltam a cada atualização.
+#
+# BIG_WM_LANGUAGE_TAGS_ROOT: raiz alternativa, para os testes.
+set -euo pipefail
+
+data=${BIG_WM_LANGUAGE_TAGS_ROOT:-}/usr/share
+
+# mime/packages fica de fora: é a fonte do update-mime-database, não o que os
+# programas leem.
+{ grep -rlZE --include='*.xml' --include='*.policy' --exclude-dir=packages \
+	'xml:lang="[a-z]+-' "$data/mime" "$data/polkit-1/actions" || [ $? -eq 1 ]; } |
+	xargs -0r sed -i -E \
+		-e 's/(xml:lang="(be|kk|mn|sr))-Cyrl/\1/' \
+		-e 's/(xml:lang="(az|bs|ha|uz))-Latn/\1/' \
+		-e 's/(xml:lang="(nan|pa|zh))-(Arab|Guru|Hans|Hant)/\1/' \
+		-e 's/(xml:lang="[a-z]+)-Latn"/\1@latin"/' \
+		-e 's/(xml:lang="[a-z]+)-valencia"/\1@valencia"/' \
+		-e 's/(xml:lang="[a-z]+)-([A-Z]{2})"/\1_\2"/'
