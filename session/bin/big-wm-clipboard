@@ -934,9 +934,10 @@ def wayland_session():
     return os.environ.get("XDG_SESSION_TYPE") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY"))
 
 
-def copy_to_clipboard(data, mime=None):
+def copy_to_clipboard(data, mime=None, selection="clipboard"):
     """Põe o texto (ou data do tipo mime, só no Wayland) na área de
-    transferência e a mantém depois que a janela fecha."""
+    transferência e a mantém depois que a janela fecha. No X11, selection
+    também pode ser "primary", o texto selecionado."""
     if isinstance(data, str):
         data = data.encode("utf-8")
     if wayland_session():
@@ -944,7 +945,7 @@ def copy_to_clipboard(data, mime=None):
     elif mime:
         return False
     else:
-        commands = (["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"])
+        commands = (["xclip", "-selection", selection], ["xsel", f"--{selection}", "--input"])
     for cmd in commands:
         try:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -1816,6 +1817,8 @@ def gui(conf):
                 return
             update_item(self.conf, it, used=time.time())
             if paste:
+                # O Shift+Insert do XTerm e do terminal do VS Code cola a PRIMARY.
+                copy_to_clipboard(it.text, selection="primary")
                 self.hide()
                 # O foco volta à janela de antes quando esta some.
                 GLib.timeout_add(200, paste_now, self)
