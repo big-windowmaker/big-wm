@@ -63,6 +63,11 @@ fi
 # Terminal padrão.
 [ -z "$TERMINAL" ] && command -v xdg-terminal-exec >/dev/null && export TERMINAL=xdg-terminal-exec
 
+# Ctrl+V sem querer antes de colar no terminal não estraga a colagem.
+if [ -z "$INPUTRC" ] && [ -r "${BIGWM_DATADIR:-/usr/share/big-wm}/inputrc" ]; then
+	export INPUTRC="${BIGWM_DATADIR:-/usr/share/big-wm}/inputrc"
+fi
+
 # Renderizador do GTK 4 por software (cairo) no Mesa amber (placas antigas,
 # sem OpenGL 3) e em máquinas virtuais. Medido numa VM QEMU (virtio-gpu sem
 # 3D): a calculadora ocupa 66 MB com cairo e 121 MB com GL, que carrega o

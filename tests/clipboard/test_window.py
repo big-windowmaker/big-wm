@@ -414,6 +414,12 @@ def scenario():
         if "iota" in shown(win):
             break
     check("iota" in shown(win), "the window follows the database on disk after Preferences")
+
+    # Paste: Shift+Insert reads PRIMARY in xterm and in the VS Code terminal.
+    copied = []
+    cb.copy_to_clipboard = lambda data, mime=None, selection="clipboard": copied.append((selection, data)) or True
+    win.copy_item(next(it for it in win.data if it.text == "iota"), paste=True)
+    check(copied == [("clipboard", "iota"), ("primary", "iota")], "Paste sets CLIPBOARD and PRIMARY")
     win.destroy()
 
 

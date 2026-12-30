@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.1-informational" alt="Versão 1.6.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.2-informational" alt="Versão 1.6.2">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -514,6 +514,15 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 [docs/clipboard-spectacle/](docs/clipboard-spectacle/README.md) e
 [docs/clipboard-root-cause.md](docs/clipboard-root-cause.md).
 
+No terminal, colar é **Ctrl+Shift+V** (no XTerm, **Shift+Insert**). Um Ctrl+V ou
+um Insert apertado antes não faz nada no bash das duas sessões
+(`/usr/share/big-wm/inputrc`): o padrão dele estragaria a colagem, com `^[[200~`
+na frente do comando. O seu `~/.inputrc` vale por cima; se ele inclui o
+`/etc/inputrc`, acrescente depois `"\e[2~": redraw-current-line`, ou o Insert
+volta ao padrão. Num contêiner que herda as variáveis da sessão, `unset INPUTRC`
+devolve o `~/.inputrc`. No X11, Ctrl+Enter na janela do histórico cola na janela
+de antes, com o atalho que o programa dela usa.
+
 ### 🕘 Menu Recentes
 
 Recentes, no menu raiz depois de Área de transferência, lista os aplicativos
@@ -714,6 +723,10 @@ do sistema também em português do Brasil, chinês e nos outros idiomas com reg
 ou escrita. A primeira inicialização de um computador lento não deixa mais o
 pacman travado. Com o `wdm` 1.28-20, a opção **Entrar automaticamente** do
 instalador funciona ([docs/login-automatico.md](docs/login-automatico.md)).
+A 1.6.2 (30/12/2026) corrige a colagem no terminal: um Ctrl+V ou um Insert
+apertado antes não põe mais `^[[200~` na frente do comando. No X11, o Colar do
+histórico (Super+V) funciona também nos terminais, e o Shift+Insert do XTerm cola
+o que foi copiado, não o que está selecionado.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|

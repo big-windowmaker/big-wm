@@ -11,6 +11,10 @@
 #
 #   big-wm-app-key TECLA                   Help, Stop, Again, Props, Undo,
 #                                          Copy, Open, Paste, Find ou Cut
+#   big-wm-app-key --type TECLA            chamado por uma janela, não pela tecla:
+#                                          solta os modificadores ainda
+#                                          apertados e, onde a regra é native,
+#                                          digita o atalho de [default]
 #   big-wm-app-key --show TECLA [CLASSE]   só mostra o que faria (sem CLASSE:
 #                                          sem janela em foco)
 
@@ -120,15 +124,15 @@ keysym() {
 	esac
 }
 
-show=0
-if [ "${1:-}" = --show ]; then
-	show=1
-	shift
-fi
+show=0 type=0
+case "${1:-}" in
+--show) show=1 && shift ;;
+--type) type=1 && shift ;;
+esac
 case "${1:-}" in
 Help | Stop | Again | Props | Undo | Copy | Open | Paste | Find | Cut) key=$1 ;;
 *)
-	echo "uso: ${0##*/} [--show] Help|Stop|Again|Props|Undo|Copy|Open|Paste|Find|Cut" >&2
+	echo "uso: ${0##*/} [--show|--type] Help|Stop|Again|Props|Undo|Copy|Open|Paste|Find|Cut" >&2
 	exit 2
 	;;
 esac
@@ -152,6 +156,11 @@ if window=$(xdotool getactivewindow 2>/dev/null); then
 else
 	lookup "$key" || exit 0
 fi
+release=()
+if [ "$type" = 1 ]; then
+	release=(--clearmodifiers)
+	[[ $REPLY == native ]] && { value default "$key" || exit 0; }
+fi
 
 case $REPLY in
 none) ;;
@@ -173,6 +182,6 @@ exec:*)
 	# xdotool: letras minúsculas, as outras teclas como no XKB.
 	last=${REPLY##*+}
 	[ ${#last} -gt 1 ] && combo=${combo%"${last,,}"}$last
-	exec xdotool key "$combo"
+	exec xdotool key "${release[@]}" "$combo"
 	;;
 esac
