@@ -1295,9 +1295,10 @@ def gui(conf):
         return loader.get_pixbuf()
 
     def paste_now(window):
-        """Ctrl+V na janela que recebeu o foco quando esta sumiu."""
+        """O atalho de colar da janela que recebeu o foco quando esta sumiu
+        (Ctrl+V, ou Ctrl+Shift+V num terminal: app-keys.conf)."""
         try:
-            subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], stdout=subprocess.DEVNULL,
+            subprocess.run(["big-wm-app-key", "--type", "Paste"], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, timeout=5, check=False)
         except (OSError, subprocess.SubprocessError):
             pass

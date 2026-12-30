@@ -217,13 +217,18 @@ printf '#!/bin/sh\ncase $1 in getactivewindow) echo 4242 ;; getwindowclassname) 
 # shellcheck disable=SC2016
 printf '#!/bin/sh\necho "send-key $*" >>"$AK_LOG"\n' >"$tmp/ak/big-wm-send-key"
 chmod +x "$tmp"/ak/*
-ak() { # classe tecla
+ak() { # classe [--type] tecla
 	: >"$tmp/ak.log"
-	HOME=$tmp AK_CLASS=$1 AK_LOG=$tmp/ak.log BIGWM_LIBDIR=$tmp/ak PATH=$tmp/ak:$PATH session/bin/big-wm-app-key "$2"
+	HOME=$tmp AK_CLASS=$1 AK_LOG=$tmp/ak.log BIGWM_LIBDIR=$tmp/ak PATH=$tmp/ak:$PATH session/bin/big-wm-app-key "${@:2}"
 	tr '\n' '|' <"$tmp/ak.log"
 }
 check "native no X11: XSendEvent, sem XTEST" "$(ak virt-manager Copy)" "send-key XF86Copy 4242|"
 check "atalho no X11: pelo xdotool" "$(ak gedit Copy)" "xdotool key ctrl+c|"
+# Colar do histórico (big-wm-clipboard): Ctrl ainda apertado, e a máquina
+# virtual recebe o atalho, porque nenhuma tecla Paste foi apertada.
+check "colar do histórico num terminal (regra do usuário)" "$(ak foot --type Paste)" "xdotool key --clearmodifiers shift+Insert|"
+check "colar do histórico num editor" "$(ak gedit --type Paste)" "xdotool key --clearmodifiers ctrl+v|"
+check "colar do histórico numa máquina virtual" "$(ak virt-manager --type Paste)" "xdotool key --clearmodifiers ctrl+v|"
 # Com um X de verdade (fora do CI), a tecla chega a uma janela só nossa.
 if [ -n "${DISPLAY:-}" ] && got=$(python3 -I - <<'P'
 import ctypes, ctypes.util, subprocess, sys, time

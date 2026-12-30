@@ -27,6 +27,10 @@ XTerm*metaSendsEscape:     true
 XTerm*backarrowKey:        false
 XTerm*ttyModes:            erase ^?
 
+! Shift+Insert cola o que foi copiado (o padrão é o texto selecionado): é o
+! Colar do histórico (Super+V) e o da tecla Paste neste terminal.
+XTerm*VT100.translations:  #override Shift <Key>Insert: insert-selection(CLIPBOARD, PRIMARY)
+
 ! Cursor: barra visível que pisca devagar.
 XTerm*cursorColor:         #ffb000
 XTerm*cursorBlink:         true
