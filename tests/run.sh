@@ -1530,6 +1530,11 @@ grep -qF "dunstctl reload $destdir/usr/share/big-wm/dunstrc" "$th/calls" || fail
 mv "$th_link" "$th/link-guardado" && mkdir "$th_link"
 [ "$(env_gtk_theme)" = OneStepBack ] && [ -d "$th_link" ] && [ ! -L "$th_link" ] ||
 	fail "big-wm-env.sh: trocou o diretório BigWindowMaker do usuário"
+# INPUTRC da sessão; o do usuário fica.
+# shellcheck disable=SC2016 # código para o bash filho
+[ "$(env -i "${theme_env[@]}" bash -c '. session/lib/big-wm-env.sh; echo "$INPUTRC"')" = "$destdir/usr/share/big-wm/inputrc" ] &&
+	[ "$(env -i "${theme_env[@]}" INPUTRC=/meu bash -c '. session/lib/big-wm-env.sh; echo "$INPUTRC"')" = /meu ] ||
+	fail "big-wm-env.sh: INPUTRC"
 rmdir "$th_link" && mv "$th/link-guardado" "$th_link"
 # Kvantum gravado pelo assistente do BigLinux ou pela sincronização com o
 # tema do GNOME (BigAdwaitaRoundGtk*) ou sem tema: não é escolha do usuário.
@@ -2852,6 +2857,12 @@ printf 'novo' | cb --store
 	fail "big-wm-clipboard: migração do banco da versão 1 ($(cbsql "SELECT kind, detail, favorite FROM items ORDER BY id" | tr '\n' ' '))"
 rm -rf "$cbt"
 pass "big-wm-clipboard (imagem, arquivos, HTML, senha, modo privado, fixados, limite de espaço, migração)"
+# Colar no terminal depois de um Ctrl+V ou de um Insert sem querer.
+if python3 -I tests/inputrc.py >&2; then
+	pass "inputrc (colagem no bash)"
+else
+	fail "inputrc (tests/inputrc.py)"
+fi
 # A janela (Super+V) num Xvfb: menu do botão direito (Copiar, Adicionar aos
 # favoritos/Remover dos favoritos, Excluir), a estrela e a janela que
 # acompanha o banco (o wmcliphist o muda com ela aberta).

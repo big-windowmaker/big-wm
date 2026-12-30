@@ -1,0 +1,17 @@
+# Colar no terminal do Big WindowMaker: vale para o bash e os outros
+# programas com a readline abertos nas duas sessões (INPUTRC, big-wm-env.sh).
+# O seu ~/.inputrc é lido por último e vale por cima deste.
+
+$include /etc/inputrc
+
+# Ctrl+V e Insert inserem a próxima tecla ao pé da letra (quoted-insert). Um
+# deles apertado antes de colar estraga a marca do início da colagem: o
+# comando sai com ^[[200~ na frente e ~ no fim. Aqui não fazem nada; para ter
+# o Ctrl+V de volta, no ~/.inputrc: "\C-v": quoted-insert
+# Sem o "off", a readline devolve ao Ctrl+V a função que o terminal (stty
+# lnext) dá a ele a cada comando.
+set bind-tty-special-chars off
+"\C-v": redraw-current-line
+"\e[2~": redraw-current-line
+
+$include ~/.inputrc

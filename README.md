@@ -514,6 +514,12 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 [docs/clipboard-spectacle/](docs/clipboard-spectacle/README.md) e
 [docs/clipboard-root-cause.md](docs/clipboard-root-cause.md).
 
+No terminal, colar é **Ctrl+Shift+V**. Um Ctrl+V ou um Insert apertado antes
+não faz nada no bash das duas sessões (`/usr/share/big-wm/inputrc`): o padrão
+dele estragaria a colagem, com `^[[200~` na frente do comando. O seu
+`~/.inputrc` vale por cima. No X11, Ctrl+Enter na janela do histórico cola na
+janela de antes, com o atalho que o programa dela usa.
+
 ### 🕘 Menu Recentes
 
 Recentes, no menu raiz depois de Área de transferência, lista os aplicativos

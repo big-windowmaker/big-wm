@@ -459,6 +459,7 @@ install-session: $(MIC_TRAY)
 	# login, o autostart; ao conectar, a regra do udev pede ao systemd --user o
 	# big-wm-sun-type6-check.service).
 	$(INSTALL_DATA) data/app-keys.conf $(DESTDIR)$(PKGDATADIR)/app-keys.conf
+	$(INSTALL_DATA) data/inputrc $(DESTDIR)$(PKGDATADIR)/inputrc
 	$(INSTALL_DATA) session/udev/70-big-wm-sun-type6-check.rules $(DESTDIR)$(LIBDIR)/udev/rules.d/70-big-wm-sun-type6-check.rules
 	$(INSTALL_DATA) session/systemd/big-wm-sun-type6-check.service $(DESTDIR)$(LIBDIR)/systemd/user/big-wm-sun-type6-check.service
 	$(INSTALL_DATA) data/fastfetch/ascii-art $(DESTDIR)$(PKGDATADIR)/fastfetch/ascii-art
