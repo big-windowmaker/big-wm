@@ -517,7 +517,9 @@ janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, n
 No terminal, colar é **Ctrl+Shift+V**. Um Ctrl+V ou um Insert apertado antes
 não faz nada no bash das duas sessões (`/usr/share/big-wm/inputrc`): o padrão
 dele estragaria a colagem, com `^[[200~` na frente do comando. O seu
-`~/.inputrc` vale por cima. No X11, Ctrl+Enter na janela do histórico cola na
+`~/.inputrc` vale por cima; se ele inclui o `/etc/inputrc`, acrescente depois
+`"\e[2~": redraw-current-line`, ou o Insert volta ao padrão. Num contêiner que
+herda as variáveis da sessão, `unset INPUTRC` devolve o `~/.inputrc`. No X11, Ctrl+Enter na janela do histórico cola na
 janela de antes, com o atalho que o programa dela usa.
 
 ### 🕘 Menu Recentes

@@ -14,4 +14,14 @@ set bind-tty-special-chars off
 "\C-v": redraw-current-line
 "\e[2~": redraw-current-line
 
+# O mesmo para quem liga o modo vi no ~/.inputrc.
+set keymap vi-insert
+"\C-v": redraw-current-line
+"\e[2~": redraw-current-line
+$if mode=emacs
+set keymap emacs
+$endif
+
+# Um "$include /etc/inputrc" no ~/.inputrc devolve ao Insert o quoted-insert:
+# depois dele, repita a linha "\e[2~" daqui.
 $include ~/.inputrc

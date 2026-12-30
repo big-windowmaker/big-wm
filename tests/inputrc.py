@@ -49,6 +49,8 @@ for name, keys, user_inputrc, pasted in (
         ("colagem simples", b"", None, True),
         ("Ctrl+V antes de colar", b"\x16", None, True),
         ("Insert antes de colar", b"\x1b[2~", None, True),
+        ("Ctrl+V antes de colar, modo vi", b"\x16", "set editing-mode vi\n", True),
+        ("Insert antes de colar, modo vi", b"\x1b[2~", "set editing-mode vi\n", True),
         ("quoted-insert devolvido pelo usuário", b"\x16", '"\\C-v": quoted-insert\n', False)):
     result = paste_after(keys, user_inputrc)
     if (b"\r\ncolado\r\n" in result.replace(b"\x1b[?2004l\r", b"")) != pasted:
