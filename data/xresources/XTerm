@@ -28,8 +28,9 @@ XTerm*backarrowKey:        false
 XTerm*ttyModes:            erase ^?
 
 ! Shift+Insert cola o que foi copiado (o padrão é o texto selecionado): é o
-! Colar do histórico (Super+V) e o da tecla Paste neste terminal. O nome
-! genérico deixa valer qualquer "translations" do ~/.Xresources do usuário.
+! Colar do histórico (Super+V) e o da tecla Paste neste terminal. No
+! ~/.Xresources do usuário, XTerm*translations e *VT100.translations valem por
+! cima; *translations, sem o programa, não.
 *VT100.Translations:       #override Shift <Key>Insert: insert-selection(CLIPBOARD, PRIMARY)
 
 ! Cursor: barra visível que pisca devagar.
