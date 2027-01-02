@@ -5142,6 +5142,12 @@ cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-rel
 	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
 [ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
 [ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+# O aviso do administrador no /etc/issue fica quando o hook roda.
+printf 'Acesso restrito\n\\n \\r (\\l)\n' >"$nr/etc/issue"
+cp "$nr/etc/issue" "$nr/base/aviso"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou com um aviso no /etc/issue"
+cmp -s "$nr/etc/issue" "$nr/base/aviso" || fail "big-wm-name: trocou o aviso do administrador no /etc/issue"
+cp "$nr/base/issue" "$nr/etc/issue"
 # Devolve só o que ainda tem o nome: um /etc/issue que o administrador
 # reescreveu fica, e a sobra de uma cópia interrompida não vai para o /etc.
 BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
@@ -5153,6 +5159,7 @@ BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-nam
 	fail "big-wm-name --restore: trocou um arquivo reescrito depois ou copiou uma sobra"
 # Nome posto por uma versão que não guardava as cópias: o --restore avisa
 # qual arquivo continua com ele, em vez de sair calado.
+cp "$nr/base/issue" "$nr/etc/issue"
 BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
 rm -rf "$nr/var/lib/big-wm-name"
 nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2>&1 >/dev/null) ||
