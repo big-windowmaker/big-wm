@@ -257,7 +257,7 @@ static struct {
     } while (0)
 
 static void update(void);
-static void spawn_lock(const char *reason, bool again);
+static void spawn_lock(bool idle, bool again);
 static void start_suspend(void);
 static void fade_start(void);
 static void fade_stop(const char *why);
@@ -491,7 +491,7 @@ on_x_lock(gpointer again)
 {
     S.x_lock_timer = 0;
     LOG("X11: bloqueando por inatividade\n");
-    spawn_lock("--idle", again != NULL);
+    spawn_lock(true, again != NULL);
     return G_SOURCE_REMOVE;
 }
 
@@ -1248,19 +1248,19 @@ on_sender_vanished(GDBusConnection *c, const char *name, gpointer data)
         update();
 }
 
-// reason "--idle": por inatividade (X11); o big-wm-lock só bloqueia se a
-// sessão tem o bloqueio automático (a sessão live não tem).
+// idle: por inatividade (X11); o big-wm-lock só bloqueia se a sessão tem o
+// bloqueio automático (a sessão live não tem).
 static void
-spawn_lock(const char *reason, bool again)
+spawn_lock(bool idle, bool again)
 {
     GError *err = NULL;
     GPid pid;
-    char *argv[] = {"big-wm-lock", (char *)reason, again ? "again" : NULL, NULL};
-    GSpawnFlags flags = G_SPAWN_SEARCH_PATH | (reason ? G_SPAWN_DO_NOT_REAP_CHILD : 0);
-    if (!g_spawn_async(NULL, argv, NULL, flags, NULL, NULL, reason ? &pid : NULL, &err)) {
+    char *argv[] = {"big-wm-lock", idle ? "--idle" : NULL, again ? "again" : NULL, NULL};
+    GSpawnFlags flags = G_SPAWN_SEARCH_PATH | (idle ? G_SPAWN_DO_NOT_REAP_CHILD : 0);
+    if (!g_spawn_async(NULL, argv, NULL, flags, NULL, NULL, idle ? &pid : NULL, &err)) {
         g_printerr("big-wm-idle: big-wm-lock: %s\n", err->message);
         g_error_free(err);
-    } else if (reason) {
+    } else if (idle) {
         g_child_watch_add(pid, on_x_lock_done, NULL);
     }
 }
@@ -1268,7 +1268,7 @@ spawn_lock(const char *reason, bool again)
 static void
 start_lock(void)
 {
-    spawn_lock(NULL, false);
+    spawn_lock(false, false);
 }
 
 static void

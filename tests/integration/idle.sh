@@ -48,8 +48,14 @@ for c in systemctl loginctl reboot poweroff halt shutdown systemd-run dbus-updat
 	chmod +x "$dir/safebin/$c"
 done
 # O bloqueio de mentira só anota; com o arquivo menu (um menu aberto segura o
-# teclado), ele falha.
-printf '#!/bin/sh\necho "big-wm-lock $*" >>"%s/lock.log"\n[ ! -e "%s/menu" ]\n' "$dir" "$dir" >"$dir/safebin/big-wm-lock"
+# teclado), ele falha depois dos segundos escritos no arquivo.
+cat >"$dir/safebin/big-wm-lock" <<EOF2
+#!/bin/sh
+echo "big-wm-lock \$*" >>"$dir/lock.log"
+[ -e "$dir/menu" ] || exit 0
+sleep "\$(cat "$dir/menu")"
+exit 1
+EOF2
 chmod +x "$dir/safebin/big-wm-lock"
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
 export HOME=$dir/home XDG_CONFIG_HOME=$dir/home/.config XDG_RUNTIME_DIR=$dir/rt PATH=$dir/safebin:$PATH
@@ -361,23 +367,30 @@ EOF2
 		conf LockAfter=3 ScreenOff=0 SuspendAfter=0 Fade=false Gamepad=false Inhibit=true
 		sleep 0.7
 		: >"$dir/lock.log"
-		: >"$dir/menu"
+		echo 0 >"$dir/menu"
 		xset s reset
 		sleep 20
 		rm "$dir/menu"
 		[ "$(tr '\n' '|' <"$dir/lock.log")" = 'big-wm-lock --idle|big-wm-lock --idle again|' ] ||
 			fail "X11: bloqueio que não abriu, esperado um de novo em 15 s: $(cat "$dir/lock.log")"
-		: >"$dir/menu"
-		: >"$dir/lock.log"
-		xset s reset
-		sleep 4
-		for _ in $(seq 17); do
+		# O bloqueador demora a desistir: falha quando a pessoa já voltou. O
+		# ponteiro, e não o "xset s reset": este manda um OFF a cada vez, que
+		# cancela qualquer nova tentativa.
+		if command -v xdotool >/dev/null; then
+			echo 2 >"$dir/menu"
+			: >"$dir/lock.log"
 			xset s reset
-			sleep 1
-		done
-		rm "$dir/menu"
-		[ "$(cat "$dir/lock.log")" = 'big-wm-lock --idle' ] ||
-			fail "X11: tentou bloquear de novo com alguém usando: $(cat "$dir/lock.log")"
+			sleep 4
+			for i in $(seq 20); do
+				xdotool mousemove "$((100 + i))" 100
+				sleep 1
+			done
+			[ "$(cat "$dir/lock.log")" = 'big-wm-lock --idle' ] ||
+				fail "X11: tentou bloquear de novo com alguém usando: $(cat "$dir/lock.log")"
+		else
+			echo "idle: sem xdotool: o teste do bloqueio depois que alguém volta pulado" >&2
+		fi
+		rm -f "$dir/menu"
 		conf LockAfter=6 ScreenOff=0 SuspendAfter=8 Fade=true FadeSeconds=5 Gamepad=false Inhibit=true
 		sleep 0.7
 		# Um pedido que chega com a tela já escurecendo (o protetor ativo) tira
