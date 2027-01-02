@@ -922,8 +922,8 @@ PLIST_WORD = re.compile(r"[^\s{}()=;,\"]+")
 def user_attribute_entries(text):
     """Chaves de primeiro nível de WMWindowAttributes (minúsculas): a posição
     logo depois do "{" do valor (None se o valor não é um dicionário) e o Icon
-    dele (None sem Icon)."""
-    entries, depth, i, last, current, icon = {}, 0, 0, None, None, False
+    dele (None sem Icon, "" quando é do usuário: AlwaysUserIcon)."""
+    entries, depth, i, last, current, icon, chosen = {}, 0, 0, None, None, False, set()
     while i < len(text):
         c = text[i]
         if c == '"':
@@ -945,6 +945,8 @@ def user_attribute_entries(text):
             entries[current] = [None, None]
         elif c == "=" and depth == 2 and current is not None and last is not None:
             icon = last.lower() == "icon"
+            if last.lower() == "alwaysusericon":
+                chosen.add(current)
         elif not c.isspace():
             m = PLIST_WORD.match(text, i)
             if m:
@@ -955,6 +957,9 @@ def user_attribute_entries(text):
                 continue
             last = None
         i += 1
+    for key in chosen:
+        if entries[key][1] is not None:
+            entries[key][1] = ""
     return entries
 
 
