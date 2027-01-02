@@ -915,9 +915,10 @@ def directory_menu(dirs, with_cmd, noext):
             p = os.path.join(d, n)
             label = os.path.splitext(n)[0] if noext else n
             label = re.sub(r"\.(themed|style)$", "", label)
-            entries.setdefault(shown(label), p)
+            entries.setdefault(label, p)
     items = []
     for label, p in entries.items():
+        label = shown(label)
         if with_cmd:
             base = with_cmd.split()[0]
             if os.path.basename(base) == "wmsetbg":

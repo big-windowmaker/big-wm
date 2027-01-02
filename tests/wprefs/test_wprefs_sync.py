@@ -358,6 +358,11 @@ class ConversionTest(unittest.TestCase):
             self.assertTrue(items[0][2].endswith("&& big-wm-wprefs-sync"))
             items = ws.directory_menu([d], "wmsetbg -u -s", True)
             self.assertTrue(all(i[2].startswith("big-wm-wallpaper ") for i in items))
+            # Dois arquivos que só se escrevem igual na tela.
+            for name in (b"caf\xe9.jpg", "café.jpg".encode()):
+                open(os.path.join(os.fsencode(d), name), "w").close()
+            items = ws.directory_menu([d], "wmsetbg -u -s", True)
+            self.assertEqual([i[0] for i in items].count("café"), 2)
 
     def test_capabilities(self):
         ws.Wlmaker._caps = set()
