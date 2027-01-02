@@ -1436,11 +1436,14 @@ migrate_icons_x11() {
 # reconhecer o programa novo. Um ícone escolhido pelo usuário fica; o do
 # pacote do Thunar, que não existe mais, e a pasta padrão viram o do programa.
 # O comando vira o "big-wm-open files", que segue o gerenciador de arquivos
-# escolhido, com os mesmos argumentos.
-#   migrate_file_manager ARQUIVO...
+# escolhido, com os mesmos argumentos. Uma vez por sessão (a marca): um
+# lançador do Thunar posto depois fica.
+#   migrate_file_manager x11|wayland ARQUIVO...
 migrate_file_manager() {
 	local file icon class='"big-wm-fileviewer.Big-wm-fileviewer"'
-	command -v big-wm-fileviewer >/dev/null || return 0
+	local mark=$config_home/big-wm/migrations/file-manager-$1
+	shift
+	[ ! -e "$mark" ] && command -v big-wm-fileviewer >/dev/null || return 0
 	for file; do
 		{ [ -w "$file" ] && grep -qi 'thunar' "$file"; } || continue
 		icon=big-wm-fileviewer.png
@@ -1461,9 +1464,11 @@ migrate_file_manager() {
 				"$file.tmp"; } || cmp -s "$file" "$file.tmp"; then
 			rm -f "$file.tmp"
 		else
-			mv "$file.tmp" "$file" && log "Big WM FileViewer no lugar do Thunar: $file"
+			mv "$file.tmp" "$file" || return 0
+			log "Big WM FileViewer no lugar do Thunar: $file"
 		fi
 	done
+	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
 # O Firefox agrupa as janelas sob um líder "firefox.Firefox" (a janela do
@@ -1587,24 +1592,28 @@ migrate_session_attrs_x11() {
 # conta nova, padrão antigo sem edição trocado pelo novo, e as migrações de
 # linha num menu editado. Roda no login das duas sessões: no Wayland o menu
 # do wlmaker é convertido deste pelo big-wm-wprefs-sync logo depois (um item
-# posto só no RootMenu.plist sumiria na próxima conversão).
+# posto só no RootMenu.plist sumiria na próxima conversão). As que põem um item
+# ou um atalho rodam uma vez: o que o usuário tirar depois não volta.
 setup_wmrootmenu() {
 	local src=$datadir/GNUstep/Defaults defaults=$gnustep/Defaults
-	local menu=$gnustep/Defaults/WMRootMenu
+	local menu=$gnustep/Defaults/WMRootMenu mark=$config_home/big-wm/migrations/menu-items-x11
 	migrate_menu_default "$menu"
 	install_default "$(localized "$src/WMRootMenu")" "$menu"
 	migrate_menu "$menu"
-	migrate_kill_shortcut "$menu"
-	migrate_clipboard_shortcut "$menu" "$defaults/WindowMaker"
 	migrate_wallpaper_menu "$menu"
-	migrate_reset_dock "$menu"
 	migrate_icon_sets_menu "$menu"
-	migrate_locate_pointer_menu "$menu"
-	migrate_compositor_menu "$menu"
 	migrate_display_menu "$menu"
-	migrate_shortcuts_2026_11 "$menu" "$defaults/WindowMaker"
-	migrate_wmake_zones_menu "$menu"
-	migrate_lock_settings_menu "$menu" EXEC
+	if [ ! -e "$mark" ] && [ -w "$menu" ]; then
+		migrate_kill_shortcut "$menu"
+		migrate_clipboard_shortcut "$menu" "$defaults/WindowMaker"
+		migrate_reset_dock "$menu"
+		migrate_locate_pointer_menu "$menu"
+		migrate_compositor_menu "$menu"
+		migrate_shortcuts_2026_11 "$menu" "$defaults/WindowMaker"
+		migrate_wmake_zones_menu "$menu"
+		migrate_lock_settings_menu "$menu" EXEC
+		mkdir -p "${mark%/*}" && : >"$mark"
+	fi
 	migrate_report_menu "$menu" EXEC x11
 	migrate_settings_menu "$menu" x11 x11
 	migrate_tabbed_dock_menu "$menu" x11 x11
@@ -1641,7 +1650,7 @@ setup_x11() {
 	migrate_window_border "$defaults/WindowMaker"
 	migrate_window_over_dock "$defaults/WindowMaker"
 	migrate_firefox_x11 "$defaults"
-	migrate_file_manager "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
+	migrate_file_manager x11 "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_ashyterm_x11 "$defaults/WMWindowAttributes"
 	migrate_session_attrs_x11 "$defaults/WMWindowAttributes"
 	migrate_noappicon_x11 "$defaults/WMWindowAttributes" big-wm-tabbed-dock.Big-wm-tabbed-dock \
@@ -1847,10 +1856,12 @@ migrate_wayland_pointer_tools() {
 # Atalhos novos do wlmaker (captura de janela, Forçar o fechamento, ampliação
 # da tela com Ctrl+Alt+rolagem) num Config.plist que ainda não os tem:
 # entram logo depois de "KeyBindings = {";
-# uma tecla que o usuário já usa para outra coisa fica como está.
+# uma tecla que o usuário já usa para outra coisa fica como está. Cada tecla
+# é oferecida uma vez (a lista em ~/.config/big-wm/migrations): um atalho que
+# o usuário tirar depois não volta.
 #   migrate_wayland_keys CONFIG [WMROOTMENU]
 migrate_wayland_keys() {
-	local config=$1 menu=${2:-} key line lines=()
+	local config=$1 menu=${2:-} given=$config_home/big-wm/migrations/wayland-keys key line lines=() offered=()
 	[ -w "$config" ] && grep -q '^[[:space:]]*KeyBindings = {' "$config" || return 0
 	for line in '"Alt+Print" = (ShellExecute, "big-wm-screenshot window");' \
 		"$(wlmaker_force_close_key)" \
@@ -1921,7 +1932,9 @@ migrate_wayland_keys() {
 		'"Ctrl+Alt+WheelDown" = ZoomOut;' \
 		'"Ctrl+Alt+0" = ZoomReset;'; do
 		key=${line%% =*}
+		grep -qxF -- "$key" "$given" 2>/dev/null && continue
 		case $line in *'= Zoom'*) wlmaker_has_zoom || continue ;; esac
+		offered+=("$key")
 		# O narrador já numa tecla escolhida pelo usuário, no wlmaker ou no
 		# menu X11 (o big-wm-wprefs-sync leva os atalhos dele para o
 		# KeyBindings), ou sem atalho no menu X11: nada de um segundo atalho.
@@ -1932,11 +1945,12 @@ migrate_wayland_keys() {
 		esac
 		grep -qF "$key =" "$config" || lines+=("$line")
 	done
-	[ ${#lines[@]} -gt 0 ] || return 0
-	for line in "${lines[@]}"; do
-		sed -i "0,/^\([[:space:]]*\)KeyBindings = {\$/s##&\\n\\1    $line#" "$config"
+	[ ${#offered[@]} -gt 0 ] || return 0
+	for line in ${lines[@]+"${lines[@]}"}; do
+		sed -i "0,/^\([[:space:]]*\)KeyBindings = {\$/s##&\\n\\1    $line#" "$config" || return 0
 	done
-	log "atalhos novos do wlmaker em $config: ${lines[*]}"
+	[ ${#lines[@]} -eq 0 ] || log "atalhos novos do wlmaker em $config: ${lines[*]}"
+	mkdir -p "${given%/*}" && printf '%s\n' "${offered[@]}" >>"$given"
 }
 
 # A bandeja como dockapp do Dock (o wlmaker a adota: Dock.Dockapps diz que
@@ -2089,7 +2103,7 @@ acute_cedilla() {
 }
 
 setup_wayland() {
-	local dst=$config_home/wlmaker
+	local dst=$config_home/wlmaker mark=$config_home/big-wm/migrations/menu-items-wayland
 	[ "$reset" = 1 ] && backup "$dst"
 	discard_lost_files
 	setup_wprefs_defaults
@@ -2098,8 +2112,11 @@ setup_wayland() {
 	install_default "$datadir/wlmaker/State.plist" "$dst/State.plist"
 	migrate_wayland_menu "$dst/RootMenu.plist"
 	if ! wayland_menu_converted "$dst/RootMenu.plist"; then
-		migrate_lock_settings_menu "$dst/RootMenu.plist" ShellExecute
 		install_default "$(localized "$datadir/wlmaker/RootMenu.plist")" "$dst/RootMenu.plist"
+		if [ ! -e "$mark" ] && [ -w "$dst/RootMenu.plist" ]; then
+			migrate_lock_settings_menu "$dst/RootMenu.plist" ShellExecute
+			mkdir -p "${mark%/*}" && : >"$mark"
+		fi
 		migrate_display_menu "$dst/RootMenu.plist"
 		migrate_settings_menu "$dst/RootMenu.plist" wlmaker wayland
 		migrate_tabbed_dock_menu "$dst/RootMenu.plist" wlmaker wayland
@@ -2126,7 +2143,7 @@ setup_wayland() {
 	migrate_browser_wayland "$dst/State.plist"
 	migrate_wayland_icons "$dst/State.plist"
 	migrate_wayland_dock_keys "$dst/State.plist"
-	migrate_file_manager "$dst/State.plist" "$config_home/big-tabbed-dock/dock.conf"
+	migrate_file_manager wayland "$dst/State.plist" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_app_launchers "$dst/State.plist" wlmaker wayland
 
 	# O layout de teclado vem do sistema (localectl ou console), como na sessão X11.
@@ -2144,6 +2161,8 @@ setup_wayland() {
 		wlmaker_has_zoom || sed -i '/= Zoom\(In\|Out\|Reset\);/d' "$dst/Config.plist"
 		wlmaker_has_force_close ||
 			sed -i 's#"Ctrl+Alt+Escape" = ForceCloseSelect;#"Ctrl+Alt+Escape" = (ShellExecute, "big-wm-kill");#' "$dst/Config.plist"
+		# O padrão já traz os atalhos: só a lista deles.
+		migrate_wayland_keys "$dst/Config.plist"
 	fi
 	# Depois de criar o Config.plist: num wlmaker sem as teclas especiais,
 	# elas saem (ele não abriria com uma ação que não conhece).

@@ -373,6 +373,11 @@ run_firstrun() {
 		-e "s|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|" \
 		-e "s|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|" \
 		session/bin/big-wm-firstrun >"$home/firstrun" || return 1
+	# Cada chamada é o primeiro login da sessão depois da atualização, menos
+	# com KEEP_OFFERS: o que já foi oferecido uma vez continua marcado.
+	[ -n "${KEEP_OFFERS:-}" ] ||
+		rm -f "$home/.config/big-wm/migrations"/{menu-items,file-manager}-"${*: -1}" \
+			"$home/.config/big-wm/migrations/${*: -1}-keys"
 	PATH=$center_bin:$PATH HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
 		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm bash "$home/firstrun" "${@:2}"
 }
@@ -513,8 +518,16 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		[ "$(grep -c '"Logo+O" = (Zones, "overview toggle");' "$wlconfig")" = 1 ] &&
 		[ "$(grep -c '"Logo+Ctrl+9" = (Zones, "workspace move-column 9");' "$wlconfig")" = 1 ] &&
 		python3 -I tests/plistcheck.py "$wlconfig" || fail "firstrun não acrescentou os atalhos novos do wlmaker"
-	# Menu de uma versão anterior: só as linhas quebradas mudam.
+	# O que o usuário tirou do menu ou dos atalhos não volta no login seguinte.
 	old_menu=$home/GNUstep/Defaults/WMRootMenu
+	sed -i -e '/RESET_DOCK/d' -e '/big-wm-open taskmanager/d' -e '/big-wm-open clipboard/d' "$old_menu"
+	sed -i -e '/"Logo+O"/d' -e '/"Alt+Print"/d' "$wlconfig"
+	KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 x11
+	KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 wayland
+	! grep -q -e RESET_DOCK -e 'big-wm-open taskmanager' -e 'big-wm-open clipboard' "$old_menu" &&
+		! grep -q -e '"Logo+O"' -e '"Alt+Print"' "$wlconfig" ||
+		fail "firstrun: um item de menu ou um atalho tirado pelo usuário voltou"
+	# Menu de uma versão anterior: só as linhas quebradas mudam.
 	cat >"$old_menu" <<'EOF'
 (
   "Meu menu",
@@ -979,6 +992,12 @@ EOF
 			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
 		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
 		fail "firstrun: FileViewer sem o ícone ou fora do Dock com Abas"
+	# Um lançador do Thunar posto depois da troca fica nos logins seguintes.
+	old_files
+	KEEP_OFFERS=1 PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	KEEP_OFFERS=1 PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	grep -q 'Name = thunar\.Thunar;' "$x11_state" && grep -q 'AppID = "thunar"' "$wl_state" ||
+		fail "firstrun: trocou de novo um lançador do Thunar posto pelo usuário"
 	# Um ícone escolhido e um lançador arrastado pelo usuário, com o ícone do
 	# pacote que saiu.
 	cat >"$attrs" <<'EOF'
