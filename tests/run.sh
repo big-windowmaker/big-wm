@@ -2640,7 +2640,7 @@ printf '#!/bin/sh\nprintf parte\n: >"%s/stalled"\nexec sleep 30\n' "$cbt" >"$cbt
 chmod +x "$cbt/bin/wl-paste"
 if ! out=$(XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" XDG_RUNTIME_DIR="$cbt/rt" PATH="$cbt/bin:$PATH" \
 	timeout 120 python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
-import os, sqlite3, sys, threading, time
+import os, sqlite3, struct, sys, threading, time, zlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 loader = SourceFileLoader("cb", sys.argv[1])
@@ -2858,6 +2858,40 @@ cb.set_last_copy(cb.digest("/tmp/g"))
 cb.give_back_last(conf)
 assert cb.private_on() and not os.path.exists(fake + "/copied"), "devolveu a última cópia com o modo privado ligado"
 cb.set_private(False)
+# Uma senha copiada no meio das leituras: os tipos mudam, e nada é gravado.
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write(f"""#!/bin/sh
+case "$1" in
+--list-types) [ -e {fake}/listed ] && echo x-kde-passwordManagerHint; : >{fake}/listed; echo text/uri-list ;;
+*) printf 'file:///tmp/senha\\r\\n' ;;
+esac
+""")
+r, w = os.pipe()
+os.close(w)
+sys.stdin = os.fdopen(r, "rb")
+before = len(cb.items(conf))
+cb.cmd_store(conf)
+assert os.path.exists(fake + "/listed") and len(cb.items(conf)) == before, "gravou uma cópia que virou senha no meio"
+# Uma imagem acima do limite de MiB ou de pixels não entra.
+def png(width, height, filler=b""):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = zlib.compress((b"\0" + b"\0" * ((width + 7) // 8)) * height)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0))
+            + chunk(b"teXt", filler) + chunk(b"IDAT", rows) + chunk(b"IEND", b""))
+space = dict(conf, storage_mib="8", image_mib="1")
+assert cb.store_item(space, None, {"image/png": png(8, 8)}) is not None, "imagem pequena recusada"
+assert cb.store_item(space, None, {"image/png": png(8, 9, b"x" * 1100000)}) is None, "imagem acima do limite de MiB"
+cb.MAX_PIXELS = 64
+assert cb.store_item(space, None, {"image/png": png(8, 10)}) is None, "imagem com pixels demais"
+# Limpar o histórico mantém os favoritos e os fixados.
+cb.clear(space, False)
+for text in ("solto", "favorito", "fixado"):
+    cb.store(space, text)
+cb.update_item(space, next(i for i in cb.items(space) if i.text == "favorito"), favorite=1)
+cb.update_item(space, next(i for i in cb.items(space) if i.text == "fixado"), pinned=1)
+cb.clear(space, True)
+assert sorted(i.text for i in cb.items(space)) == ["favorito", "fixado"], "limpar apagou um favorito ou um fixado"
 PY
 ); then
 	fail "big-wm-clipboard (módulo): $out"
@@ -2910,6 +2944,12 @@ if [ -n "$cbw_xvfb" ] && python3 -c 'import gi; gi.require_version("Gtk", "3.0")
 	else
 		grep -E '^(FAIL|Traceback)|Error' "$cbw/log" >&2
 		fail "big-wm-clipboard: janela (tests/clipboard/test_window.py)"
+	fi
+	if DISPLAY=:$(cat "$cbw/dpy") timeout 60 python3 tests/clipboard/test_capture.py \
+		"$PWD/session/bin/big-wm-clipboard" >"$cbw/log" 2>&1; then
+		pass "big-wm-clipboard --capture: texto formatado entra, cópia com a marca de senha não"
+	else
+		fail "big-wm-clipboard --capture (tests/clipboard/test_capture.py): $(cat "$cbw/log")"
 	fi
 	kill "$cbw_x" 2>/dev/null
 	wait "$cbw_x" 2>/dev/null
