@@ -29,6 +29,10 @@
 #   make mo                             compila em po/build (para testar:
 #                                       BIGWM_LOCALEDIR=$PWD/po/build)
 
+# Um arquivo que falta no meio de um laço de instalação para o make: sem o -e,
+# só o último comando do laço conta e o pacote sai sem ele.
+.SHELLFLAGS = -ec
+
 PREFIX     ?= /usr
 SYSCONFDIR ?= /etc
 BINDIR      = $(PREFIX)/bin

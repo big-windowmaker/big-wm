@@ -107,6 +107,9 @@ pass "autostart restrito às sessões Big WindowMaker"
 # 5. Instalação: nada fora dos caminhos permitidos. O Big WindowMaker não
 #    pode tocar /etc/skel, binários do Window Maker nem arquivos de outros pacotes.
 destdir=$(mktemp -d)
+if make -s install-session SESSION_BIN="big-wm-ausente big-wm-open" DESTDIR="$destdir" >/dev/null 2>&1; then
+	fail "make install-session: um programa que falta não parou a instalação"
+fi
 if make -s install DESTDIR="$destdir" >/dev/null; then
 	pass "make install"
 	# As ferramentas leem as traduções do domínio big-wm daqui (não do
@@ -4907,7 +4910,7 @@ mkdir -p "$sw/bin" "$sw/lib" "$sw/home"
 for f in big-wm-firstrun big-wm-wprefs-sync big-wm-session-ctl logger; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
 done
-for f in big-wm-dock-audio big-wm-dock-controller; do printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"; done
+for f in big-wm-dock-audio big-wm-dock-clock big-wm-dock-controller; do printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"; done
 printf 'big_wm_nocsd() { :; }\nbig_wm_step() { shift; "$@"; }\n' >"$sw/lib/big-wm-env.sh"
 # wlmaker falso: como o de verdade, zera o ~/.cache/wlmaker.log ao iniciar
 # (até com --help); anota o WLR_RENDERER de cada vez; falha sem o pixman
@@ -5005,7 +5008,7 @@ done
 for f in big-wm-dock-clock big-wm-dock-layout big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"
 done
-printf 'big_wm_keyboard() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"
+printf 'big_wm_keyboard_x11() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"
 printf 'big_wm_use_xsettings() { false; }\n' >>"$sw/lib/big-wm-env.sh"
 chmod +x "$sw/bin"/* "$sw/lib"/*
 sed "s|/usr/lib/big-wm|$sw/lib|g" session/bin/startbigwm >"$sw/start-x11"
