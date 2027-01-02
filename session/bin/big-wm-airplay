@@ -403,8 +403,10 @@ class Window(Gtk.ApplicationWindow):
     def on_line(self, stream, result, _data):
         try:
             line, _len = stream.read_line_finish_utf8(result)
-        except GLib.Error:
-            line = None
+        except GLib.Error as exc:
+            # Uma linha que não é UTF-8 (o nome de um aparelho) se perde; parar
+            # de ler nela encheria o pipe e travaria o uxplay.
+            line = "" if exc.matches(GLib.convert_error_quark(), GLib.ConvertError.ILLEGAL_SEQUENCE) else None
         if line is None:
             return
         line = line.rstrip()
