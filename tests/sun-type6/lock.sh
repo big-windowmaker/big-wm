@@ -86,4 +86,35 @@ rm -f "$tmp/swaylock"
 env -u XDG_RUNTIME_DIR session/bin/big-wm-lock 2>/dev/null
 check "sem XDG_RUNTIME_DIR: o swaylock é chamado" "$(cat "$tmp/swaylock" 2>/dev/null)" ran
 check "sem XDG_RUNTIME_DIR: tenta e avisa" "$(wc -l <"$tmp/avisos" 2>/dev/null)" 2
+
+# X11: o bloqueador que não abre devolve erro e é avisado, no xsecurelock e no
+# i3lock (pelo menu e pelo xss-lock, com a trava de suspensão), e nenhum herda
+# a vez do big-wm-lock.
+mkdir "$tmp/helpers"
+for h in auth_big_wm saver_big_wm; do
+	printf '#!/bin/sh\n' >"$tmp/helpers/$h"
+	chmod +x "$tmp/helpers/$h"
+done
+for c in xsecurelock i3lock; do
+	# shellcheck disable=SC2016
+	printf '#!/bin/bash\nls -l "/proc/$$/fd" >"$TMP_TEST/fds"\nexit 1\n' >"$tmp/bin/$c"
+	chmod +x "$tmp/bin/$c"
+done
+x11_lock() { # diretório dos módulos do xsecurelock, [env...]
+	sed "s|^helpers=.*|helpers=$1|" session/bin/big-wm-lock >"$tmp/big-wm-lock"
+	: >"$tmp/avisos"
+	: >"$tmp/fds"
+	env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 DISPLAY=:teste-$$ "${@:2}" bash "$tmp/big-wm-lock" 2>/dev/null
+	echo "$? $(wc -l <"$tmp/avisos") $(grep -c / "$tmp/fds") $(grep -c 'big-wm-lock.turn' "$tmp/fds")"
+}
+exec {sleep_lock}>"$tmp/sleep-lock"
+for c in "xsecurelock que falha:$tmp/helpers" "i3lock que falha:$tmp/nenhum" \
+	"i3lock que falha ao suspender:$tmp/nenhum:XSS_SLEEP_LOCK_FD=$sleep_lock"; do
+	IFS=: read -r what dir var <<<"$c"
+	read -r code notices fds turn <<<"$(x11_lock "$dir" ${var:+"$var"})"
+	check "$what devolve erro" "$code" 1
+	check "$what é avisado" "$notices" 1
+	check "$what rodou sem a vez do big-wm-lock" "$((fds > 0)) $turn" "1 0"
+done
+exec {sleep_lock}>&-
 exit "$status"

@@ -117,10 +117,15 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ] && { exec {turn}>"$XDG_RUNTIME_DIR/big-wm-lock.
 		# espera até 5 s); com a máquina carregada leva mais. Se nem assim
 		# ela terminar, esta só segue se não houver bloqueio nenhum.
 		if flock -w 30 "$turn"; then
-			sleep 0.2 # o programa de bloqueio da primeira chamada aparece
+			# No X11 a vez é solta antes de o programa de bloqueio da
+			# primeira chamada aparecer na lista de processos.
+			for _ in $(seq 20); do
+				already_locked && exit 0
+				sleep 0.1
+			done
 		fi
-		already_locked && exit 0
 	fi
+	already_locked && exit 0
 else
 	exec {turn}</dev/null
 fi
@@ -280,8 +285,8 @@ if command -v xsecurelock >/dev/null && [ -x "$helpers/auth_big_wm" ] && [ -x "$
 	# assim que bloqueia. O módulo de autenticação vai com o caminho
 	# completo: só o nome não passa na conferência do xsecurelock, que
 	# então usaria o auth_x11 dele.
-	# Com a tela bloqueada, as teclas de volume e brilho continuam valendo.
 	release_turn
+	# Com a tela bloqueada, as teclas de volume e brilho continuam valendo.
 	if command -v big-wm-media >/dev/null; then
 		export XSECURELOCK_KEY_XF86AudioMute_COMMAND="big-wm-media mute" \
 			XSECURELOCK_KEY_XF86AudioRaiseVolume_COMMAND="big-wm-media volume up" \
@@ -307,11 +312,12 @@ if make_background; then
 	args+=(-i "$image")
 fi
 
+status=0
 release_turn
 if [[ -e /dev/fd/${XSS_SLEEP_LOCK_FD:--1} ]]; then
 	# O i3lock não pode herdar a trava de suspensão: ao fechar a nossa
 	# (a única cópia), o logind sabe que já pode suspender.
-	i3lock "${args[@]}" {XSS_SLEEP_LOCK_FD}<&-
+	i3lock "${args[@]}" {XSS_SLEEP_LOCK_FD}<&- || lock_failed "i3lock" || status=1
 	exec {XSS_SLEEP_LOCK_FD}<&-
 	# O i3lock bloqueou e se soltou; o xss-lock espera este script até o
 	# desbloqueio.
@@ -322,6 +328,7 @@ else
 	stopped=
 	trap 'stopped=1; kill %% 2>/dev/null' TERM INT
 	i3lock -n "${args[@]}" &
-	wait $! || [ -n "$stopped" ] || lock_failed "i3lock"
+	wait $! || [ -n "$stopped" ] || lock_failed "i3lock" || status=1
 fi
 cleanup
+exit "$status"

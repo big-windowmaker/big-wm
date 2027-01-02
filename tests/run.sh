@@ -5785,7 +5785,8 @@ while True:
 				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
 				# Um Enter digitado enquanto o authproto confere uma senha
 				# errada chega no mesmo poll que o novo pedido (o auth_big_wm
-				# parado enquanto os dois chegam): não vira uma senha vazia.
+				# parado enquanto os dois chegam): não vira uma senha vazia, nem
+				# os Enter no campo vazio, que gastariam tentativas do PAM.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
 					. "$AUTH_LOG.ask"
@@ -5803,7 +5804,7 @@ while True:
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
 				prompted 1
-				printf 'errada\r' >&7
+				printf '\r\rerrada\r' >&7
 				for _ in $(seq 100); do [ -s "$AUTH_LOG" ] && break; sleep 0.05; done
 				kill -STOP "$au"
 				printf '\r' >&7
