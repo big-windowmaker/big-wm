@@ -130,7 +130,7 @@ on_group_clear(GtkButton *b, gpointer data)
 }
 
 /* A click on an entry takes the user to it (as a click on its balloon) and
- * the entry leaves the center, as on GNOME. On a collapsed group: expands. */
+ * the entry leaves the center, as on GNOME (but for a resident one). On a collapsed group: expands. */
 static void
 on_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer data)
 {
@@ -147,7 +147,8 @@ on_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer data)
         return;
     bwn_notif_ref(n);
     bwn_activate(n, GTK_WIDGET(row));
-    bwn_store_remove(id);
+    if (!n->active) /* a resident one stays until its sender closes it */
+        bwn_store_remove(id);
     bwn_notif_unref(n);
     center_close(); /* the user goes to the application */
 }

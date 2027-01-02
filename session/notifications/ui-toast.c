@@ -180,6 +180,11 @@ build_content(Toast *t)
 {
     BwnNotif *n = t->n;
     if (t->win) { /* the window speaks for what it shows now */
+        GtkStyleContext *sc = gtk_widget_get_style_context(t->win);
+        if (n->urgency == BWN_URGENCY_CRITICAL)
+            gtk_style_context_add_class(sc, "bwn-critical");
+        else
+            gtk_style_context_remove_class(sc, "bwn-critical");
         AtkObject *acc = gtk_widget_get_accessible(t->win);
         atk_object_set_name(acc, n->summary);
         atk_object_set_description(acc, n->body_plain);
@@ -336,12 +341,7 @@ new_window(Toast *t)
     g_signal_connect(win, "leave-notify-event", G_CALLBACK(on_leave), t);
     GtkStyleContext *sc = gtk_widget_get_style_context(win);
     gtk_style_context_add_class(sc, "bwn-toast");
-    if (t->n->urgency == BWN_URGENCY_CRITICAL)
-        gtk_style_context_add_class(sc, "bwn-critical");
-    AtkObject *acc = gtk_widget_get_accessible(win);
-    atk_object_set_role(acc, ATK_ROLE_NOTIFICATION);
-    atk_object_set_name(acc, t->n->summary);
-    atk_object_set_description(acc, t->n->body_plain);
+    atk_object_set_role(gtk_widget_get_accessible(win), ATK_ROLE_NOTIFICATION);
     return win;
 }
 
@@ -493,7 +493,8 @@ next_from_queue(void)
 {
     while ((int)g_list_length(toasts) < bwn_settings()->max_visible && !g_queue_is_empty(&queue)) {
         BwnNotif *n = g_queue_pop_head(&queue);
-        if (n->active && !bwn_settings()->dnd)
+        BwnSettings *s = bwn_settings();
+        if (n->active && (!s->dnd || (n->urgency == BWN_URGENCY_CRITICAL && s->dnd_critical)))
             present(n);
         bwn_notif_unref(n);
     }

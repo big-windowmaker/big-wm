@@ -254,6 +254,16 @@ del signals[:]
 check(notify(summary="quiet again", timeout=-1, rid=f) == f, "dnd: the replacement keeps the id")
 pump(0.3)
 check([s[1][1] for s in closed(f)] == [1], "dnd: a replacement with no balloon expires too")
+alarm = new_sender()
+crit = [notify(app="Alarm", summary=f"critical {i}", hints={"urgency": GLib.Variant("y", 2)}, conn=alarm)
+        for i in range(4)]
+pump(0.3)
+check(status()["toasts"] == 3, f"dnd: critical ones pop up: {status()}")
+call(FDO, "CloseNotification", GLib.Variant("(u)", (crit[0],)), conn=alarm)
+pump(0.3)
+check(status()["toasts"] == 3, f"dnd: the critical one that waited pops up: {status()}")
+for i in crit[1:]:
+    call(FDO, "CloseNotification", GLib.Variant("(u)", (i,)), conn=alarm)
 with open(conf_path, encoding="utf-8") as fh:
     conf = fh.read()
 check(conf == hand.replace("Spotify;\n", "Spotify;\nDoNotDisturb=true\n"), f"dnd persisted, hand edits kept: {conf!r}")
