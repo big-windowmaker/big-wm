@@ -150,10 +150,13 @@ if ! command -v xdotool >/dev/null; then
 	logger -t big-wm-app-key -- "sem o xdotool: a tecla $key não faz nada no X11"
 	exit 1
 fi
-if window=$(xdotool getactivewindow 2>/dev/null); then
-	class=$(xdotool getwindowclassname "$window" 2>/dev/null)
+# O Window Maker deixa o _NET_ACTIVE_WINDOW na última janela depois que ela
+# fecha: a que não existe mais é a área de trabalho.
+if window=$(xdotool getactivewindow 2>/dev/null) &&
+	class=$(xdotool getwindowclassname "$window" 2>/dev/null); then
 	lookup "$key" "$class" || exit 0
 else
+	window=
 	lookup "$key" || exit 0
 fi
 release=()
@@ -168,7 +171,7 @@ native)
 	# Para a janela, por XSendEvent: pelo teclado (o XTEST, que o xdotool
 	# usa com a janela em foco) o Window Maker pegaria a tecla e chamaria
 	# isto de novo, sem fim. Sem janela em foco não há a quem entregar.
-	[ -n "${window:-}" ] || exit 0
+	[ -n "$window" ] || exit 0
 	keysym "$key"
 	exec "${BIGWM_LIBDIR:-/usr/lib/big-wm}/big-wm-send-key" "$REPLY" "$window"
 	;;

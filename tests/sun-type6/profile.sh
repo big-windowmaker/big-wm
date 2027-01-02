@@ -213,7 +213,7 @@ load "$1"; for i in "${!names[@]}"; do printf "%s|%s|%s;" "${sections[i]}" "${na
 # dele passaria pela CommandKey do Window Maker, que chamaria tudo de novo).
 mkdir -p "$tmp/ak"
 # shellcheck disable=SC2016
-printf '#!/bin/sh\ncase $1 in getactivewindow) echo 4242 ;; getwindowclassname) echo "$AK_CLASS" ;; *) echo "xdotool $*" >>"$AK_LOG" ;; esac\n' >"$tmp/ak/xdotool"
+printf '#!/bin/sh\ncase $1 in getactivewindow) echo 4242 ;; getwindowclassname) [ "$AK_CLASS" != fechada ] && echo "$AK_CLASS" ;; *) echo "xdotool $*" >>"$AK_LOG" ;; esac\n' >"$tmp/ak/xdotool"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\necho "send-key $*" >>"$AK_LOG"\n' >"$tmp/ak/big-wm-send-key"
 chmod +x "$tmp"/ak/*
@@ -224,6 +224,11 @@ ak() { # classe [--type] tecla
 }
 check "native no X11: XSendEvent, sem XTEST" "$(ak virt-manager Copy)" "send-key XF86Copy 4242|"
 check "atalho no X11: pelo xdotool" "$(ak gedit Copy)" "xdotool key ctrl+c|"
+# A última janela fechada ainda é a "ativa" do Window Maker: vale [desktop].
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "welcome $*" >>"$AK_LOG"\n' >"$tmp/ak/big-wm-welcome"
+chmod +x "$tmp/ak/big-wm-welcome"
+check "janela ativa que já fechou: a regra da área de trabalho" "$(ak fechada Help)" "welcome --shortcuts|"
 # Colar do histórico (big-wm-clipboard): Ctrl ainda apertado, e a máquina
 # virtual recebe o atalho, porque nenhuma tecla Paste foi apertada.
 check "colar do histórico num terminal (regra do usuário)" "$(ak foot --type Paste)" "xdotool key --clearmodifiers shift+Insert|"
@@ -248,8 +253,13 @@ x.XLookupKeysym.restype = ctypes.c_ulong
 x.XLookupKeysym.argtypes = [ctypes.c_void_p, ctypes.c_int]
 x.XKeysymToString.restype = ctypes.c_char_p
 x.XKeysymToString.argtypes = [ctypes.c_ulong]
-w = x.XCreateSimpleWindow(d, x.XDefaultRootWindow(d), 0, 0, 1, 1, 0, 0, 0)  # sem mapear
-x.XSelectInput(d, w, 3)
+# Sem mapear. A de cima é de outro cliente e pede teclas, como a moldura do
+# Window Maker; a do programa não, como a do GTK 3 (que usa o XInput2).
+wm = x.XOpenDisplay(None)
+frame = x.XCreateSimpleWindow(wm, x.XDefaultRootWindow(wm), 0, 0, 1, 1, 0, 0, 0)
+x.XSelectInput(wm, frame, 3)
+x.XSync(wm, 0)
+w = x.XCreateSimpleWindow(d, frame, 0, 0, 1, 1, 0, 0, 0)
 x.XSync(d, 0)
 rc = subprocess.run(["session/lib/big-wm-send-key", "--to", str(w), "XF86Copy"]).returncode
 ev, got, end = (ctypes.c_long * 24)(), [], time.time() + 3
@@ -261,10 +271,11 @@ while len(got) < 2 and time.time() < end:
     raw = bytes(ev)
     name = x.XKeysymToString(x.XLookupKeysym(ev, 0)) or b"?"
     got.append(f"{raw[0]}:{raw[16]}:{name.decode()}")  # tipo, send_event, tecla
-print(rc, *got)
+x.XSync(wm, 0)
+print(rc, *got, x.XPending(wm))
 P
 ); then
-	check "big-wm-send-key no X: aperta e solta, sintético" "$got" "0 2:1:XF86Copy 3:1:XF86Copy"
+	check "big-wm-send-key no X: aperta e solta na janela, nada na moldura" "$got" "0 2:1:XF86Copy 3:1:XF86Copy 0"
 fi
 
 # A lua (hwdb) e a Compose do X11 só no Sun vêm no pacote big-wm-sun-type6

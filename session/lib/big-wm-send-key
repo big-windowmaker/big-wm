@@ -16,7 +16,6 @@ import ctypes.util
 import sys
 
 KEY_PRESS, KEY_RELEASE = 2, 3
-KEY_PRESS_MASK, KEY_RELEASE_MASK = 1, 2
 
 
 class XKeyEvent(ctypes.Structure):
@@ -109,9 +108,13 @@ def main(argv):
         key.x = key.y = key.x_root = key.y_root = 1
         key.keycode = keycode
         key.same_screen = 1
-        for kind, mask in ((KEY_PRESS, KEY_PRESS_MASK), (KEY_RELEASE, KEY_RELEASE_MASK)):
+        # Sem propagar e sem máscara, o evento vai a quem criou a janela. Com
+        # a máscara de teclas, a janela de um programa que usa o XInput2
+        # (GTK 3) não a pede, e a tecla subiria à moldura do Window Maker,
+        # que chamaria a CommandKey de novo.
+        for kind in (KEY_PRESS, KEY_RELEASE):
             key.type = kind
-            if not x.XSendEvent(dpy, window, 1, mask, ctypes.byref(ev)):
+            if not x.XSendEvent(dpy, window, 0, 0, ctypes.byref(ev)):
                 return 1
         x.XSync(dpy, 0)
         return 0
