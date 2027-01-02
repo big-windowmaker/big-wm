@@ -104,8 +104,10 @@
 #define FADE_GRACE_MS 1500
 // O maior tempo do protetor do X (XSetScreenSaver: 16 bits com sinal).
 #define X_MAX_SECONDS 32767
-// Segundos até tentar de novo um bloqueio que não abriu (X11).
+// Segundos até tentar de novo um bloqueio que não abriu (X11); o dobro a cada
+// falha, até o máximo.
 #define LOCK_RETRY 15
+#define LOCK_RETRY_MAX 120
 
 static const char introspection_xml[] =
     "<node>"
@@ -217,6 +219,7 @@ static struct {
     int x_start;           // o protetor do X ativa aos x_start s (0: nunca)
     guint x_lock_timer, x_suspend_timer;
     bool x_idle; // entre o ON do protetor e a atividade
+    guint lock_retry;
     xcrtc *crtcs;
     int ncrtcs;
     guint x_source;
@@ -499,8 +502,10 @@ on_x_lock_done(GPid pid, gint status, gpointer data)
 {
     (void)data;
     g_spawn_close_pid(pid);
-    if (status != 0 && S.x_idle && !S.x_lock_timer)
-        S.x_lock_timer = g_timeout_add_seconds(LOCK_RETRY, on_x_lock, GINT_TO_POINTER(1));
+    if (status != 0 && S.x_idle && !S.x_lock_timer) {
+        S.x_lock_timer = g_timeout_add_seconds(S.lock_retry, on_x_lock, GINT_TO_POINTER(1));
+        S.lock_retry = MIN(S.lock_retry * 2, LOCK_RETRY_MAX);
+    }
 }
 
 static gboolean
@@ -525,6 +530,7 @@ x_saver_event(const XScreenSaverNotifyEvent *e)
             fade_start();
         x_cancel_timers();
         S.x_idle = true;
+        S.lock_retry = LOCK_RETRY;
         if (S.lock_after > 0)
             S.x_lock_timer = g_timeout_add((guint)(S.lock_after - S.x_start) * 1000u, on_x_lock, NULL);
         if (S.suspend_after > 0)

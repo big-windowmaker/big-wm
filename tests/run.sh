@@ -6068,9 +6068,9 @@ printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDat
 got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/p" session/bin/big-wm-lock)
 	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
 [ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
-# O swayidle que cai depois de subir (aqui, por um sinal) termina o --watch
-# com erro, para a unidade o religar: só ele bloqueia ao suspender.
-printf '#!/bin/sh\nkill -KILL $$\n' >"$bl_dir/bin/swayidle"
+# O swayidle que cai depois de subir termina o --watch com erro, para a
+# unidade o religar: só ele bloqueia ao suspender.
+printf '#!/bin/sh\nsleep 6\nexit 1\n' >"$bl_dir/bin/swayidle"
 # shellcheck disable=SC2016 # expandido pelo programa de mentira
 printf '#!/bin/sh\n: >"$BL_DIR/monitor"\n' >"$bl_dir/bin/gdbus"
 chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus"

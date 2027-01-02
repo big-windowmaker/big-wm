@@ -60,13 +60,10 @@ if [ "${1:-}" = --watch ]; then
 	children=$!
 	started=$SECONDS
 	wait "$children"
-	code=$?
 	children=
-	# Caiu depois de subir, ou por um sinal (até 128 + 64): o Restart da
-	# unidade o traz de volta. Só ele bloqueia antes de suspender.
-	if [ $((SECONDS - started)) -gt 5 ] || { [ "$code" -gt 128 ] && [ "$code" -le 192 ]; }; then
-		exit 1
-	fi
+	# Caiu depois de subir: o Restart da unidade o traz de volta. Só ele
+	# bloqueia antes de suspender.
+	[ $((SECONDS - started)) -le 5 ] || exit 1
 	# Sem o protocolo de inatividade (ext-idle-notify) no compositor o
 	# swayidle não sobe: atende só o "loginctl lock-session". O caminho da
 	# sessão vem do logind (o de um id como "c1" não é "_3" + id).
