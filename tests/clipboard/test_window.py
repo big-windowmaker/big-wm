@@ -16,6 +16,7 @@ import os
 import shutil
 import sqlite3
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -426,6 +427,21 @@ def scenario():
 Gtk.main = scenario
 Gtk.main_quit = lambda *_: None
 cb.gui(conf)
+
+# Super+V twice in a hurry: the second start signals a window still being
+# built. A runtime directory of their own: this process holds the lock of tmp.
+os.makedirs(tmp + "/rt2", mode=0o700)
+env = dict(os.environ, XDG_RUNTIME_DIR=tmp + "/rt2")
+for delay in (0.05, 0.1, 0.15, 0.2):
+    first = subprocess.Popen([sys.executable, "-I", sys.argv[1]], env=env, stderr=subprocess.DEVNULL)
+    time.sleep(delay)
+    second = subprocess.Popen([sys.executable, "-I", sys.argv[1]], env=env, stderr=subprocess.DEVNULL)
+    time.sleep(1.5)
+    alive = [p.poll() is None for p in (first, second)]
+    check(sum(alive) == 1, f"two starts {delay} s apart leave one window: {alive}")
+    for p in (first, second):
+        p.terminate()
+        p.wait()
 shutil.rmtree(tmp)
 print("ok" if not failures else f"{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)
