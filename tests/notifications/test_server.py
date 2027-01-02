@@ -250,6 +250,10 @@ pump(0.3)
 st = status()
 check(st["dnd"] and st["toasts"] == 0 and st["total"] >= before["total"], f"dnd: {st}")
 check([s[1][1] for s in closed(f)] == [1], "dnd: no balloon, expired for the sender")
+del signals[:]
+check(notify(summary="quiet again", timeout=-1, rid=f) == f, "dnd: the replacement keeps the id")
+pump(0.3)
+check([s[1][1] for s in closed(f)] == [1], "dnd: a replacement with no balloon expires too")
 with open(conf_path, encoding="utf-8") as fh:
     conf = fh.read()
 check(conf == hand.replace("Spotify;\n", "Spotify;\nDoNotDisturb=true\n"), f"dnd persisted, hand edits kept: {conf!r}")

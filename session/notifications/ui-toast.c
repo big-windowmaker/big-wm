@@ -552,20 +552,21 @@ bwn_toast_update(BwnNotif *n)
 }
 
 /* A replacement that pops nothing up: only a balloon already shown (or
- * waiting) gets the new content. */
-void
+ * waiting) gets the new content. FALSE when there is none. */
+gboolean
 bwn_toast_refresh(BwnNotif *n)
 {
     if (find(n->id)) {
         bwn_toast_update(n);
-        return;
+        return TRUE;
     }
     for (GList *l = queue.head; l; l = l->next)
         if (((BwnNotif *)l->data)->id == n->id) {
             bwn_notif_unref(l->data);
             l->data = bwn_notif_ref(n);
-            return;
+            return TRUE;
         }
+    return FALSE;
 }
 
 static gboolean

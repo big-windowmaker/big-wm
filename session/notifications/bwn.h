@@ -146,7 +146,7 @@ void bwn_toast_init(void);
 void bwn_toast_show(BwnNotif *n);
 void bwn_toast_close(guint32 id);
 void bwn_toast_update(BwnNotif *n);
-void bwn_toast_refresh(BwnNotif *n);
+gboolean bwn_toast_refresh(BwnNotif *n);
 void bwn_toast_hide_all(void);
 int bwn_toast_count(void);
 
