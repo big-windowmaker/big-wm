@@ -1027,7 +1027,7 @@ def install_icons(desktops):
     for low, (key, icon) in sorted(wanted.items()):
         if low in clash:
             continue
-        png = os.path.join(cache, hashlib.sha1(icon.encode()).hexdigest()[:16] + ".png")
+        png = os.path.join(cache, hashlib.sha1(icon.encode(), usedforsecurity=False).hexdigest()[:16] + ".png")
         if not os.path.exists(png):
             try:
                 if os.path.isabs(icon):
