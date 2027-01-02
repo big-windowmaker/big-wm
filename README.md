@@ -675,8 +675,9 @@ versão.
 - O `fastfetch` mostra esse logo como imagem, ao lado de quatro seções em
   caixas (Sistema, Desktop, Hardware e Status) com barras de memória, swap e
   disco.
-- O item de menu, o atalho ou o lançador que você tirou não volta no login
-  seguinte.
+- O item de menu ou o atalho que você tirou não volta no login seguinte.
+- Correções no Forçar o fechamento (Wayland), nas teclas de função (X11), no
+  bloqueio por inatividade, no Executar e nas notificações.
 
 O que mudou em cada versão: [docs/versoes.md](docs/versoes.md).
 

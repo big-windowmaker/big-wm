@@ -11,6 +11,18 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
 - O `fastfetch` mostra esse logo como imagem, ao lado de quatro seções em
   caixas (Sistema, Desktop, Hardware e Status) com barras de memória, swap e
   disco.
+- O item de menu ou o atalho que você tirou não volta mais no login seguinte.
+- No Wayland, **Forçar o fechamento** encerra o programa escolhido também
+  quando ele é achado pelo D-Bus; antes o sinal podia ir para outro processo.
+- No X11, as teclas de função (Copiar, Colar, Desfazer…) funcionam nos
+  programas GTK 3 que as tratam sozinhos, como o Virt-Manager; antes elas
+  travavam num laço.
+- A tela que não trava por inatividade (um menu aberto no X11, o `swayidle`
+  que caiu no Wayland) é travada de novo assim que possível, e a falha do
+  bloqueio ao suspender é avisada.
+- O Executar mostra o erro de um comando legível e abre sem espaço vazio, e as
+  janelas de configuração do Dock e do bloqueio avisam quando não conseguem
+  gravar.
 
 ## 1.6.2 (30/12/2026)
 
