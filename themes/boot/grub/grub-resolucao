@@ -344,9 +344,8 @@ aplicar() {
 	}
 	if ! regenerar_grub "$lista"; then
 		log "voltando à configuração anterior"
-		# Devolvido, o backup sai: o --restaurar volta ao anterior a ele.
-		voltar_backup "$b" && rm -f "$b"
-		regenerar_grub ""
+		# Devolvido e gerado, o backup sai: o --restaurar volta ao anterior.
+		voltar_backup "$b" && regenerar_grub "" && rm -f "$b"
 		exit 4
 	fi
 	log "GRUB_GFXMODE=\"$lista\" (monitor $monitor, $nativa, $origem)"
