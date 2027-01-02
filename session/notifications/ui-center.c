@@ -130,7 +130,7 @@ on_group_clear(GtkButton *b, gpointer data)
 }
 
 /* A click on an entry takes the user to it (as a click on its balloon) and
- * the entry leaves the center, as on GNOME (but for a resident one). On a collapsed group: expands. */
+ * the entry leaves the center, as on GNOME. On a collapsed group: expands. */
 static void
 on_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer data)
 {

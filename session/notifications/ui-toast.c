@@ -496,6 +496,8 @@ next_from_queue(void)
         BwnSettings *s = bwn_settings();
         if (n->active && (!s->dnd || (n->urgency == BWN_URGENCY_CRITICAL && s->dnd_critical)))
             present(n);
+        else
+            expire_later(n, duration_ms(n));
         bwn_notif_unref(n);
     }
 }

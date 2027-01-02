@@ -262,7 +262,12 @@ check(status()["toasts"] == 3, f"dnd: critical ones pop up: {status()}")
 call(FDO, "CloseNotification", GLib.Variant("(u)", (crit[0],)), conn=alarm)
 pump(0.3)
 check(status()["toasts"] == 3, f"dnd: the critical one that waited pops up: {status()}")
-for i in crit[1:]:
+waits = notify(app="Alarm", summary="critical 4", hints={"urgency": GLib.Variant("y", 2)}, conn=alarm)
+notify(app="Alarm", summary="not critical any more", timeout=300, rid=waits, conn=alarm)
+call(FDO, "CloseNotification", GLib.Variant("(u)", (crit[1],)), conn=alarm)
+pump(2)
+check([s[1][1] for s in closed(waits)] == [1], "dnd: one that waited and lost its balloon expires")
+for i in crit[2:]:
     call(FDO, "CloseNotification", GLib.Variant("(u)", (i,)), conn=alarm)
 with open(conf_path, encoding="utf-8") as fh:
     conf = fh.read()
