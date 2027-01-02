@@ -21,6 +21,10 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
   teclado) é tentado de novo enquanto ninguém usa o computador. No Wayland, o
   `swayidle` que cai volta sozinho, e a suspensão continua bloqueando a tela. A
   falha do bloqueio ao suspender é avisada.
+- O Super+V apertado duas vezes seguidas abre o histórico; antes não abria
+  nada.
+- Com o Não perturbe ligado, a notificação crítica que espera lugar na tela
+  aparece quando outra fecha.
 - O Executar mostra o erro de um comando legível e abre sem espaço vazio, e as
   janelas de configuração do Dock e do bloqueio avisam quando não conseguem
   gravar.
