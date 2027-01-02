@@ -47,6 +47,8 @@
 # Live, 6 nada para restaurar.
 
 set -u
+# Os textos do menu saem no idioma do sistema; só a leitura aqui é no C.
+locale_menu=${LC_ALL:-}
 LC_ALL=C
 export LC_ALL
 
@@ -54,6 +56,10 @@ raiz=
 modo=interativo
 regenerar=1
 primeiro_boot=0
+uso() {
+	echo "uso: ${0##*/} [--auto | --listar | --restaurar] [--sem-regenerar] [--raiz DIR]" >&2
+	exit 1
+}
 while [ $# -gt 0 ]; do
 	case $1 in
 	--auto) modo=auto ;;
@@ -62,18 +68,19 @@ while [ $# -gt 0 ]; do
 	--sem-regenerar) regenerar=0 ;;
 	--primeiro-boot) modo=auto primeiro_boot=1 ;;
 	--raiz)
-		raiz=${2:-}
+		[ -n "${2:-}" ] || uso
+		raiz=$2
 		shift
 		;;
-	--raiz=*) raiz=${1#--raiz=} ;;
+	--raiz=*)
+		raiz=${1#--raiz=}
+		[ -n "$raiz" ] || uso
+		;;
 	-h | --help)
 		sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
-	*)
-		echo "uso: ${0##*/} [--auto | --listar | --restaurar] [--sem-regenerar] [--raiz DIR]" >&2
-		exit 1
-		;;
+	*) uso ;;
 	esac
 	shift
 done
@@ -306,7 +313,10 @@ voltar_backup() {
 regenerar_grub() {
 	local esperado=$1 saida
 	[ "$regenerar" = 1 ] || return 0
-	saida=$("$mkconfig" -o "$grubcfg" 2>&1) || {
+	saida=$(
+		if [ -n "$locale_menu" ]; then LC_ALL=$locale_menu; else unset LC_ALL; fi
+		"$mkconfig" -o "$grubcfg" 2>&1
+	) || {
 		log "grub-mkconfig falhou: $(tail -n3 <<<"$saida" | tr '\n' ' ')"
 		return 1
 	}
@@ -334,7 +344,8 @@ aplicar() {
 	}
 	if ! regenerar_grub "$lista"; then
 		log "voltando à configuração anterior"
-		voltar_backup "$b"
+		# Devolvido, o backup sai: o --restaurar volta ao anterior a ele.
+		voltar_backup "$b" && rm -f "$b"
 		regenerar_grub ""
 		exit 4
 	fi
