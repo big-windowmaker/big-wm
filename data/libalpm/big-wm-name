@@ -116,7 +116,8 @@ lsb_release() {
 # aviso escrito pelo administrador fica.
 issue() {
 	[ -f "$root/etc/issue" ] || return 0
-	[ "$(grep -c . "$root/etc/issue")" = 1 ] && grep -qF '\r (\l)' "$root/etc/issue" || return 0
+	[ "$(grep -c . "$root/etc/issue")" = 1 ] &&
+		grep -qE '^(\\S\{PRETTY_NAME\}|(Arch|Big|Manjaro)[^\\]*) \\r +(\(\\n\) )?\(\\l\)$' "$root/etc/issue" || return 0
 	keep_base "$root/etc/issue"
 	printf '%s \\r (\\l)\n\n' "$pretty" >"$root/etc/issue"
 }

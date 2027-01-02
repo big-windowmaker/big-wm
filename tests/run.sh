@@ -5159,10 +5159,13 @@ cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-rel
 [ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
 [ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
 # O aviso do administrador no /etc/issue fica quando o hook roda.
-printf 'Acesso restrito\n\\n \\r (\\l)\n' >"$nr/etc/issue"
-cp "$nr/etc/issue" "$nr/base/aviso"
-BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou com um aviso no /etc/issue"
-cmp -s "$nr/etc/issue" "$nr/base/aviso" || fail "big-wm-name: trocou o aviso do administrador no /etc/issue"
+for aviso in 'Acesso restrito\n\\n \\r (\\l)\n' 'Servidor da sala 2 - \\n \\r (\\l)\n'; do
+	# shellcheck disable=SC2059 # o aviso traz as quebras de linha
+	printf "$aviso" >"$nr/etc/issue"
+	cp "$nr/etc/issue" "$nr/base/aviso"
+	BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou com um aviso no /etc/issue"
+	cmp -s "$nr/etc/issue" "$nr/base/aviso" || fail "big-wm-name: trocou o aviso do administrador no /etc/issue: $aviso"
+done
 cp "$nr/base/issue" "$nr/etc/issue"
 # Devolve só o que ainda tem o nome: um /etc/issue que o administrador
 # reescreveu fica, e a sobra de uma cópia interrompida não vai para o /etc.
