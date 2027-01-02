@@ -1438,7 +1438,7 @@ migrate_icons_x11() {
 	log "ícones do tema Window Maker nos atributos: $attrs"
 }
 
-# O Big WM FileViewer no lugar do Thunar, que saiu da edição: o lançador do
+# O Big FilesViewer no lugar do Thunar, que saiu da edição: o lançador do
 # Clip e do Dock, os atributos da janela e o item do Dock com Abas passam a
 # reconhecer o programa novo. Um ícone escolhido pelo usuário fica; o do
 # pacote do Thunar, que não existe mais, e a pasta padrão viram o do programa.
@@ -1477,7 +1477,7 @@ migrate_file_manager() {
 			rm -f "$file.tmp"
 		else
 			mv "$file.tmp" "$file" || return 0
-			log "Big WM FileViewer no lugar do Thunar: $file"
+			log "Big FilesViewer no lugar do Thunar: $file"
 		fi
 	done
 	mkdir -p "${mark%/*}" && : >"$mark"
@@ -1556,6 +1556,24 @@ migrate_frames_x11() {
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
+# As janelas do XMMS (player, lista e equalizador) são desenhadas pela skin e se
+# encaixam uma na outra; a barra de título as separa. As preferências dele
+# continuam com a moldura. Uma vez só: quem apagar não vê voltar.
+migrate_wayland_xmms_frames() {
+	local config=$1 mark=$config_home/big-wm/migrations/wayland-xmms-frames window add=''
+	[ -w "$config" ] && [ ! -e "$mark" ] || return 0
+	grep -q '^    WindowAttributes = {$' "$config" || return 0
+	for window in Player Playlist Equalizer; do
+		grep -q "^[[:space:]]*\"\?XMMS_$window\.xmms\"\? = " "$config" ||
+			add="$add\n        \"XMMS_$window.xmms\" = { ServerDecoration = No; };"
+	done
+	if [ -n "$add" ]; then
+		sed -i "0,/^    WindowAttributes = {\$/s//&$add/" "$config" || return 0
+		log "XMMS sem barra de título: $config"
+	fi
+	mkdir -p "${mark%/*}" && : >"$mark"
+}
+
 # O Dock com Abas sem appicon (NoAppIcon): ele é aberto e ocultado pelo
 # controlador no Dock, e o ícone dele ficava acoplado no Clip; tirado de lá
 # (11/2026), aparecia solto no canto da tela e o dock recuava para dar lugar
@@ -1563,22 +1581,27 @@ migrate_frames_x11() {
 # appicon ao líder do grupo, que continua vivo no daemon; depois de ocultar o
 # teclado, o ícone ficava solto, repetindo o dockapp. O pedido de senha do
 # polkit-gnome idem: o agente fica rodando e o ícone continuava no canto da
-# tela depois de digitar a senha. Uma vez só, sem reordenar o arquivo do
-# usuário.
-migrate_noappicon_x11() {
-	local attrs=$1 class=$2 mark=$config_home/big-wm/migrations/$3 what=$4
-	local entry="^  \"\\?${class//./\\.}\"\\? = {\$"
+# tela depois de digitar a senha.
+#
+# As janelas do XMMS seguem a moldura que o programa pede (nenhuma), como no
+# migrate_wayland_xmms_frames.
+#
+# Uma vez só, sem reordenar o arquivo do usuário.
+migrate_window_attr_x11() { # arquivo classe atributo valor marca aviso
+	local attrs=$1 class=$2 attr=$3 value=$4 mark=$config_home/big-wm/migrations/$5 what=$6
+	local key="\"\\?${class//./\\.}\"\\? = "
+	local entry="^  $key{\$" before
 	[ -w "$attrs" ] && [ ! -e "$mark" ] || return 0
+	before=$(<"$attrs")
 	if grep -q "$entry" "$attrs"; then
-		if ! sed -n "/$entry/,/^  };\$/p" "$attrs" | grep -q 'NoAppIcon'; then
-			sed -i "0,/$entry/s//&\n    NoAppIcon = YES;/" "$attrs" || return 0
+		if ! sed -n "/$entry/,/^  };\$/p" "$attrs" | grep -q "$attr"; then
+			sed -i "0,/$entry/s//&\n    $attr = $value;/" "$attrs" || return 0
 		fi
-	elif [ "$(tail -n1 "$attrs")" = "}" ]; then
-		sed -i "\$ s#^}\$#  \"$class\" = {\n    NoAppIcon = YES;\n  };\n}#" "$attrs" || return 0
-	else
-		return 0
+	elif ! grep -q "^[[:space:]]*$key" "$attrs"; then # fora desse formato, fica como está
+		[ "$(tail -n1 "$attrs")" = "}" ] || return 0
+		sed -i "\$ s#^}\$#  \"$class\" = {\n    $attr = $value;\n  };\n}#" "$attrs" || return 0
 	fi
-	log "$what sem appicon: $attrs"
+	[ "$before" = "$(<"$attrs")" ] || log "$what: $attrs"
 	mkdir -p "${mark%/*}" && : >"$mark"
 }
 
@@ -1644,6 +1667,7 @@ setup_x11() {
 	local src=$datadir/GNUstep
 	local defaults=$gnustep/Defaults
 	local library=$gnustep/Library/WindowMaker
+	local window
 
 	for f in WindowMaker WMGLOBAL WMState WMWindowAttributes; do
 		install_default "$src/Defaults/$f" "$defaults/$f"
@@ -1665,14 +1689,18 @@ setup_x11() {
 	migrate_file_manager x11 "$defaults/WMState" "$defaults/WMWindowAttributes" "$config_home/big-tabbed-dock/dock.conf"
 	migrate_ashyterm_x11 "$defaults/WMWindowAttributes"
 	migrate_session_attrs_x11 "$defaults/WMWindowAttributes"
-	migrate_noappicon_x11 "$defaults/WMWindowAttributes" big-wm-tabbed-dock.Big-wm-tabbed-dock \
-		x11-tabbed-noappicon "Dock com Abas"
-	migrate_noappicon_x11 "$defaults/WMWindowAttributes" big-keyboard.Big-keyboard \
-		x11-keyboard-noappicon "Teclado na tela"
-	migrate_noappicon_x11 "$defaults/WMWindowAttributes" \
+	migrate_window_attr_x11 "$defaults/WMWindowAttributes" big-wm-tabbed-dock.Big-wm-tabbed-dock \
+		NoAppIcon YES x11-tabbed-noappicon "Dock com Abas sem appicon"
+	migrate_window_attr_x11 "$defaults/WMWindowAttributes" big-keyboard.Big-keyboard \
+		NoAppIcon YES x11-keyboard-noappicon "Teclado na tela sem appicon"
+	migrate_window_attr_x11 "$defaults/WMWindowAttributes" \
 		polkit-gnome-authentication-agent-1.Polkit-gnome-authentication-agent-1 \
-		x11-polkit-noappicon "Pedido de senha (polkit)"
+		NoAppIcon YES x11-polkit-noappicon "Pedido de senha (polkit) sem appicon"
 	migrate_frames_x11 "$defaults/WMWindowAttributes"
+	for window in Player Playlist Equalizer; do
+		migrate_window_attr_x11 "$defaults/WMWindowAttributes" "XMMS_$window.xmms" \
+			IgnoreDecorationChanges NO "x11-xmms-frames-$window" "XMMS ($window) sem barra de título"
+	done
 	migrate_hot_corner "$defaults/WindowMaker"
 	setup_special_keys x11
 	# Sem autostart/exitscript padrão: os serviços da sessão vêm do XDG
@@ -2150,6 +2178,7 @@ setup_wayland() {
 	migrate_wayland_pointer_tools "$dst/Config.plist"
 	migrate_wayland_dock_settings "$dst/Config.plist"
 	migrate_wayland_frames "$dst/Config.plist"
+	migrate_wayland_xmms_frames "$dst/Config.plist"
 	migrate_wayland_idle "$dst/Config.plist"
 	migrate_browser_wayland "$dst/State.plist"
 	migrate_wayland_icons "$dst/State.plist"

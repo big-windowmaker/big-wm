@@ -75,7 +75,7 @@ que abre depois da troca sai no modo novo, venha de onde vier.
 | Portal (`org.freedesktop.appearance color-scheme`) | `xdg-desktop-portal-gtk` lê o dconf | idem | na hora (Firefox, Chromium, Qt pelo portal) |
 | dunst | `dunstctl reload` | idem | na hora |
 | rofi (Buscar aplicativos) | `big-wm-dark.rasi` | idem | na próxima abertura |
-| Big WM FileViewer, Pamac, apps BigLinux | GTK 3/libadwaita, acima | acima | uma janela do FileViewer já aberta muda ao reabrir |
+| Big FilesViewer, Pamac, apps BigLinux | GTK 3/libadwaita, acima | acima | uma janela do Big FilesViewer já aberta muda ao reabrir |
 | D-Bus, systemd `--user` | sem `GTK_THEME` | `BigWindowMaker` | — |
 
 No X11 o libadwaita continua com o Adwaita (claro/escuro pelo

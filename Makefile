@@ -474,7 +474,7 @@ install-session: $(MIC_TRAY)
 	$(INSTALL_DATA) data/xdg-desktop-portal/windowmaker-portals.conf $(DESTDIR)$(DATADIR)/xdg-desktop-portal/windowmaker-portals.conf
 	# Estilo "kvantum" do Qt Quick Controls (QT_STYLE_OVERRIDE=kvantum da sessão)
 	$(INSTALL_DATA) data/qt6-qml/kvantum/qmldir $(DESTDIR)$(LIBDIR)/qt6/qml/kvantum/qmldir
-	# Aplicativos padrão só das sessões Big WindowMaker (pastas no Big WM FileViewer):
+	# Aplicativos padrão só das sessões Big WindowMaker (pastas no Big FilesViewer):
 	# o XDG lê <sessão>-mimeapps.list antes do mimeapps.list do sistema.
 	$(INSTALL_DATA) data/xdg/windowmaker-mimeapps.list $(DESTDIR)$(SYSCONFDIR)/xdg/windowmaker-mimeapps.list
 	$(INSTALL_DATA) data/xdg/wlmaker-mimeapps.list $(DESTDIR)$(SYSCONFDIR)/xdg/wlmaker-mimeapps.list

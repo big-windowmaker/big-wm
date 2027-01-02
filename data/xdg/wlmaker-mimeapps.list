@@ -4,7 +4,7 @@
 # O mimeapps.list da BigLinux (biglinux-mime) aponta pastas para o Dolphin.
 # Sem o Dolphin, o XDG escolhia o primeiro aplicativo que se registra para
 # inode/directory, e o Kate (editor de texto) virava o gerenciador de
-# arquivos. Aqui o Big WM FileViewer é o padrão; a escolha do usuário (Abrir
+# arquivos. Aqui o Big FilesViewer é o padrão; a escolha do usuário (Abrir
 # com > Definir como padrão, xdg-mime default) fica no
 # ~/.config/mimeapps.list e vale mais que este arquivo.
 #
@@ -13,6 +13,10 @@
 # Big WindowMaker não traz, e o mpv (dependência do Big Video Player) virava
 # o padrão sem ninguém escolher. O mpv continua em "Abrir com".
 #
+# Áudio: o Big Audio Player (biglinux), e o XMMS se ele faltar. O
+# mimeapps.list da BigLinux aponta áudio para o Clementine e o VLC, que o Big
+# WindowMaker não traz, e o mpv abria a música.
+#
 # Programas e pacotes baixados (.exe, .msi, .deb, .rpm, AppImage, scripts,
 # .jar, .flatpakref): o Big Trust Alt primeiro. Ele identifica o arquivo sem
 # executá-lo e oferece o pacote nativo, o Flatpak, o big-pkg-installer ou o
@@ -20,6 +24,55 @@
 # mimeapps.list da BigLinux já usava), então nada fica sem programa.
 [Default Applications]
 inode/directory=big-wm-fileviewer.desktop;
+application/ogg=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/aac=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/ac3=br.com.biglinux.AudioPlayer.desktop;
+audio/aiff=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/amr=br.com.biglinux.AudioPlayer.desktop;
+audio/amr-wb=br.com.biglinux.AudioPlayer.desktop;
+audio/basic=br.com.biglinux.AudioPlayer.desktop;
+audio/flac=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/matroska=br.com.biglinux.AudioPlayer.desktop;
+audio/mp2=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/mp3=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/mp4=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/mpeg=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/mpegurl=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/ogg=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/opus=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/usac=br.com.biglinux.AudioPlayer.desktop;
+audio/vnd.dts=br.com.biglinux.AudioPlayer.desktop;
+audio/vnd.dts.hd=br.com.biglinux.AudioPlayer.desktop;
+audio/vnd.wave=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/vorbis=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/wav=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/webm=br.com.biglinux.AudioPlayer.desktop;
+audio/x-aac=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-aifc=br.com.biglinux.AudioPlayer.desktop;
+audio/x-aiff=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-ape=br.com.biglinux.AudioPlayer.desktop;
+audio/x-dff=br.com.biglinux.AudioPlayer.desktop;
+audio/x-dsf=br.com.biglinux.AudioPlayer.desktop;
+audio/x-flac=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-flac+ogg=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-it=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-m4a=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-m4b=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-matroska=br.com.biglinux.AudioPlayer.desktop;
+audio/x-mod=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-mp3=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-mpegurl=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-ms-wma=br.com.biglinux.AudioPlayer.desktop;
+audio/x-musepack=br.com.biglinux.AudioPlayer.desktop;
+audio/x-opus+ogg=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-s3m=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-scpls=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-speex+ogg=br.com.biglinux.AudioPlayer.desktop;
+audio/x-tta=br.com.biglinux.AudioPlayer.desktop;
+audio/x-vorbis+ogg=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-wav=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
+audio/x-wavpack=br.com.biglinux.AudioPlayer.desktop;
+audio/x-xm=br.com.biglinux.AudioPlayer.desktop;xmms.desktop;
 application/mxf=br.com.biglinux.VideoPlayer.desktop;
 application/vnd.apple.mpegurl=br.com.biglinux.VideoPlayer.desktop;
 application/vnd.ms-asf=br.com.biglinux.VideoPlayer.desktop;

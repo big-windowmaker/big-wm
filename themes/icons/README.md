@@ -10,7 +10,7 @@ os ícones ficam nítidos em 22, 32, 48, 56, 64 e 128 px.
 | `clip.svg` | `clip.tiff` (com o arame de `fornecidos/clipe.svg`) | Clip (X11 `Logo.WMClip`, Wayland `Clip.Icon`) |
 | `netscape.svg` | — (`fornecidos/Netscape_icon_2007.svg`) | Firefox no Clip (`Navigator.firefox`, lançador Wayland) |
 | `folder.svg`, `folder-home.svg` | — (pasta no estilo NeXTSTEP/GNUstep) | pastas do tema |
-| `fileviewer.svg` | — (ícone do [Big WM FileViewer](https://github.com/big-windowmaker/big-wm-fileviewer)) | gerenciador de arquivos no Clip |
+| `fileviewer.svg` | — (ícone do [Big FilesViewer](https://github.com/big-windowmaker/big-wm-fileviewer)) | gerenciador de arquivos no Clip |
 | `terminal.svg` | `Terminal.tiff` (com o prompt na tela) | terminal do Dock Wayland, `XTerm` |
 | `apps.svg` | — (ladrilhos do Window Maker em miniatura) | botão Aplicativos do Dock Wayland |
 | `tabbed-dock.svg` | — (prateleira com abas do OPENSTEP 4.0 beta) | Big Tabbed Dock |
