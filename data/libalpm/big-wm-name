@@ -81,6 +81,8 @@ set_key() { # arquivo chave valor
 	if grep -q "^[[:space:]]*$key=" "$file"; then
 		sed -i "s|^[[:space:]]*$key=.*|$key=\"$value\"|" "$file"
 	else
+		# Sem a quebra de linha no fim, a chave grudaria na última.
+		[ -z "$(tail -c1 "$file")" ] || echo >>"$file"
 		printf '%s="%s"\n' "$key" "$value" >>"$file"
 	fi
 }

@@ -227,7 +227,7 @@ grreset() { # novo sistema falso; $1 = uefi|bios
 }
 cat >"$gr/mkconfig" <<'EOF'
 #!/bin/bash
-echo chamado >>"$RAIZ/../mkconfig.log"
+echo "chamado LC_ALL=${LC_ALL-nenhum}" >>"$RAIZ/../mkconfig.log"
 [ -n "${FALHAR:-}" ] && { echo "erro de teste" >&2; exit 1; }
 . "$RAIZ/etc/default/grub"
 for x in "$RAIZ"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
@@ -301,6 +301,16 @@ printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm
 FALHAR=1 grrun --auto
 [ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
 	fail "grub-resolucao: falha do grub-mkconfig não restaurou a configuração anterior"
+[ "$(nbackups)" = 0 ] || fail "grub-resolucao: a falha devolvida deixou o backup para o --restaurar"
+# O menu sai no idioma do sistema, não no C da leitura deste script.
+rm -f "$gr/mkconfig.log"
+(unset LC_ALL; grrun --auto)
+[ "$(cat "$gr/mkconfig.log")" = 'chamado LC_ALL=nenhum' ] || fail "grub-resolucao: grub-mkconfig com $(cat "$gr/mkconfig.log")"
+# Um --raiz vazio não vale como o sistema em execução.
+for a in "--raiz" "--raiz="; do
+	bash "$grtool" --listar "$a" >/dev/null 2>&1
+	[ $? = 1 ] || fail "grub-resolucao: aceitou $a sem o diretório"
+done
 # Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
 # boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
 # volta a cada boot).
@@ -5189,6 +5199,10 @@ nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2
 grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
 	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
 	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"
+# Um arquivo sem quebra de linha no fim: a chave que falta vai numa linha dela.
+printf 'DISTRIB_RELEASE="1.8.0"' >"$nr/etc/lsb-release"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou sem a quebra de linha no fim"
+grep -qx 'DISTRIB_RELEASE="1.8.0"' "$nr/etc/lsb-release" || fail "big-wm-name: chave grudada na última linha: $(cat "$nr/etc/lsb-release")"
 rm -rf "$nr"
 pass "big-wm-name (os-release, lsb-release, /etc/issue; removido, devolve os da base)"
 
