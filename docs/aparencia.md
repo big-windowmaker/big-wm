@@ -636,13 +636,15 @@ quando o usuário ainda não tem nenhum dos dois; o wrapper
 `/usr/local/bin/fastfetch` da BigCommunity usa esses arquivos e traduz os rótulos.
 
 O VTE da distribuição não tem sixel nem o protocolo de imagens do Kitty. Por isso
-a imagem é desenhada com blocos Unicode em cores de 24 bits, que funcionam em
-qualquer terminal. Ela é gerada do `themes/logo/big-wm.svg`, com 36 colunas e 17
-linhas (o `side-columns` do `config.jsonc` é a largura dela com as margens):
+a imagem é desenhada com blocos Unicode (sextantes) em cores de 24 bits, que o
+VTE e o Konsole desenham sem depender da fonte. Ela é gerada do
+`themes/logo/big-wm.svg`, com 36 colunas e 17 linhas; quando não sobram para o
+texto as colunas do `side-columns` do `config.jsonc`, o wrapper tira o logo:
 
     rsvg-convert -w 1024 themes/logo/big-wm.svg -o /tmp/logo.png
     python3 -I data/fastfetch/gerar-ascii.py /tmp/logo.png 36 17 >data/fastfetch/ascii-art
 
 Ao trocar o `ascii-art` ou o `config.jsonc`, acrescente o sha256 do anterior ao
 `FASTFETCH_OLD_LOGO_SHA256` ou ao `FASTFETCH_OLD_SHA256` do `big-wm-firstrun`:
-quem não editou o seu recebe o novo. Para voltar ao fastfetch padrão: apague `~/.config/fastfetch`.
+quem não editou o seu recebe o novo. Para voltar ao fastfetch padrão: apague
+`~/.config/fastfetch`.
