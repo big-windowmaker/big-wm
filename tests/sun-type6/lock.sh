@@ -90,6 +90,21 @@ SECONDS=0
 session/bin/big-wm-lock 2>/dev/null
 check "gtklock travado: o swaylock é chamado" "$(cat "$tmp/swaylock" 2>/dev/null)" ran
 check "gtklock travado: em menos de 10 s" "$((SECONDS < 10))" 1
+# A suspensão pedida enquanto ele está travado espera o bloqueio de verdade.
+mv "$tmp/bin/swaylock" "$tmp/swaylock-falha"
+# shellcheck disable=SC2016
+printf '#!/bin/bash\n(while :; do sleep 0.2; done) &\necho $! >>"$TMP_TEST/pids"\necho ran >>"$TMP_TEST/swaylock"\n' \
+	>"$tmp/bin/swaylock"
+chmod +x "$tmp/bin/swaylock"
+rm -f "$tmp/swaylock"
+session/bin/big-wm-lock 2>/dev/null &
+a=$!
+sleep 1
+session/bin/big-wm-lock --before-sleep 2>/dev/null
+check "gtklock travado: a suspensão só segue bloqueada" "$?:$(cat "$tmp/swaylock" 2>/dev/null)" 0:ran
+wait "$a"
+kill "$(tail -1 "$tmp/pids")"
+mv "$tmp/swaylock-falha" "$tmp/bin/swaylock"
 mv "$tmp/gtklock" "$tmp/bin/gtklock"
 : >"$tmp/quebrado"
 echo >"$tmp/avisos"

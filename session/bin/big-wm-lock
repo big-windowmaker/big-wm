@@ -110,7 +110,8 @@ already_locked() {
 	done
 	return 1
 }
-already_locked && exit 0
+# No Wayland só depois da vez: o processo aparece antes de a tela bloquear.
+[ "$wayland" = 0 ] && already_locked && exit 0
 
 # Duas chamadas quase juntas (a tecla de bloquear e o Super+L, a inatividade
 # e a suspensão) ainda não se veem no already_locked e abririam duas telas de
@@ -134,6 +135,7 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ] && { exec {turn}>"$XDG_RUNTIME_DIR/big-wm-lock.
 	fi
 	already_locked && exit 0
 else
+	already_locked && exit 0
 	exec {turn}</dev/null
 fi
 release_turn() { exec {turn}>&-; }
