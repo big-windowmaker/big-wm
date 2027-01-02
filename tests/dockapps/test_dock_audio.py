@@ -283,11 +283,13 @@ class Wayland(Base):
         mark = os.path.join(self.config, "big-wm", "migrations", "dock-audio-2026-11-wayland")
         state = os.path.join(self.config, "wlmaker", "State.plist")
         text = '{\n  Dock = {\n    Dockapps = (wmclock, "big-wm-tray", wmix);\n  };\n}\n'
-        with open(state, "wb") as f:
-            f.write(b"/* caf\xe9 */" + text.encode())
-        self.run_helper("--restore")
-        self.run_helper("wayland")
-        self.assertFalse(os.path.exists(mark))
+        for broken in (b"/* caf\xe9 */" + text.encode(), text.replace(");", "").encode()):
+            with self.subTest(broken=broken):
+                with open(state, "wb") as f:
+                    f.write(broken)
+                self.run_helper("--restore")
+                self.run_helper("wayland")
+                self.assertFalse(os.path.exists(mark))
         self.write(state, text)
         self.run_helper("wayland")
         self.assertIn("wmpulsemixer", self.read(state))

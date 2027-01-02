@@ -510,10 +510,7 @@ def state_plist_layout(text, restore):
         return text[:m.start(2)] + clock + ", " + NEW_STATE_DOCKAPPS + text[m.end(2):]
     # Regravado pelo wlmaker ou pelo big-wm-dock-settings (sem comentários):
     # pelo leitor de property list.
-    try:
-        doc = plist.loads(text, "wlmaker")
-    except plist.PlistError:
-        return None
+    doc = plist.loads(text, "wlmaker")
     dock = doc.get("Dock") if isinstance(doc, dict) else None
     if not isinstance(dock, dict) or not isinstance(dock.get("Dockapps"), list):
         return None
@@ -540,7 +537,7 @@ def wayland(restore):
             log("State.plist do wlmaker: volume e música no Dock.Dockapps")
     except FileNotFoundError:
         pass
-    except (OSError, UnicodeDecodeError) as e:
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
         # Sem marca nem pedido atendido: tenta de novo no próximo login.
         log(f"{state} ilegível ({e}): fica como está")
         return 0

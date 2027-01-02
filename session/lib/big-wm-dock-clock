@@ -129,10 +129,7 @@ def wayland_layout(doc, old, new, undo):
 
 def state_plist_layout(text, old, new):
     """Dock.Dockapps do State.plist com old trocado por new (ou None)."""
-    try:
-        doc = da.plist.loads(text, "wlmaker")
-    except da.plist.PlistError:
-        return None
+    doc = da.plist.loads(text, "wlmaker")
     dock = doc.get("Dock") if isinstance(doc, dict) else None
     names = dock.get("Dockapps") if isinstance(dock, dict) else None
     if not isinstance(names, list) or old not in names or new in names:
@@ -180,13 +177,12 @@ def wayland(undo):
     state = os.path.join(wl, "State.plist")
     try:
         with open(state, encoding="utf-8") as f:
-            text = f.read()
+            out = state_plist_layout(f.read(), old, new)
     except FileNotFoundError:
-        text = None
-    except (OSError, UnicodeDecodeError) as e:
+        out = None
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
         da.log(f"{state} ilegível ({e}): fica como está")     # sem marca: tenta de novo
         return 0
-    out = state_plist_layout(text, old, new) if text is not None else None
     if out is not None:
         da.write_atomic(state, out)
         da.log(f"State.plist do wlmaker: {old} trocado por {new} no Dock.Dockapps")

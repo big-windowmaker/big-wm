@@ -120,10 +120,7 @@ def wayland_layout(doc):
 
 
 def state_plist_layout(text):
-    try:
-        doc = da.plist.loads(text, "wlmaker")
-    except da.plist.PlistError:
-        return None
+    doc = da.plist.loads(text, "wlmaker")
     if not isinstance(doc, dict):
         return None
 
@@ -164,7 +161,7 @@ def wayland():
             da.log("State.plist do wlmaker: controlador no Dock.Dockapps")
     except FileNotFoundError:
         pass
-    except (OSError, UnicodeDecodeError) as e:
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
         da.log(f"{state} ilegível ({e}): fica como está")     # sem marca: tenta de novo
         return 0
     dockapps = os.path.join(wl, "Dockapps.plist")
