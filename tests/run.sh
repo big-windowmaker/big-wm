@@ -6068,6 +6068,7 @@ got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/
 # O swayidle que cai depois de subir (aqui, por um sinal) termina o --watch
 # com erro, para a unidade o religar: só ele bloqueia ao suspender.
 printf '#!/bin/sh\nkill -KILL $$\n' >"$bl_dir/bin/swayidle"
+# shellcheck disable=SC2016 # expandido pelo programa de mentira
 printf '#!/bin/sh\n: >"$BL_DIR/monitor"\n' >"$bl_dir/bin/gdbus"
 chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus"
 env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_SESSION_TYPE=wayland XDG_RUNTIME_DIR="$bl_dir/run" \
