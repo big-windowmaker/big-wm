@@ -47,8 +47,9 @@ for c in systemctl loginctl reboot poweroff halt shutdown systemd-run dbus-updat
 	printf '#!/bin/sh\nexit 1\n' >"$dir/safebin/$c"
 	chmod +x "$dir/safebin/$c"
 done
-# O bloqueio de mentira só anota.
-printf '#!/bin/sh\necho "big-wm-lock $*" >>"%s/lock.log"\n' "$dir" >"$dir/safebin/big-wm-lock"
+# O bloqueio de mentira só anota; com o arquivo menu (um menu aberto segura o
+# teclado), ele falha.
+printf '#!/bin/sh\necho "big-wm-lock $*" >>"%s/lock.log"\n[ ! -e "%s/menu" ]\n' "$dir" "$dir" >"$dir/safebin/big-wm-lock"
 chmod +x "$dir/safebin/big-wm-lock"
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
 export HOME=$dir/home XDG_CONFIG_HOME=$dir/home/.config XDG_RUNTIME_DIR=$dir/rt PATH=$dir/safebin:$PATH
@@ -355,6 +356,30 @@ EOF2
 		sleep 9
 		grep -qx 'big-wm-lock --idle' "$dir/lock.log" || fail "X11: sem o big-wm-lock --idle aos 6 s: $(cat "$dir/lock.log")"
 		grep -q Suspend "$dir/suspend.log" || fail "X11: sem o Suspend do logind aos 8 s"
+		# O bloqueador que não abriu é tentado de novo enquanto a tela está
+		# parada, e não depois de alguém voltar.
+		conf LockAfter=3 ScreenOff=0 SuspendAfter=0 Fade=false Gamepad=false Inhibit=true
+		sleep 0.7
+		: >"$dir/lock.log"
+		: >"$dir/menu"
+		xset s reset
+		sleep 20
+		rm "$dir/menu"
+		[ "$(tr '\n' '|' <"$dir/lock.log")" = 'big-wm-lock --idle|big-wm-lock --idle again|' ] ||
+			fail "X11: bloqueio que não abriu, esperado um de novo em 15 s: $(cat "$dir/lock.log")"
+		: >"$dir/menu"
+		: >"$dir/lock.log"
+		xset s reset
+		sleep 4
+		for _ in $(seq 17); do
+			xset s reset
+			sleep 1
+		done
+		rm "$dir/menu"
+		[ "$(cat "$dir/lock.log")" = 'big-wm-lock --idle' ] ||
+			fail "X11: tentou bloquear de novo com alguém usando: $(cat "$dir/lock.log")"
+		conf LockAfter=6 ScreenOff=0 SuspendAfter=8 Fade=true FadeSeconds=5 Gamepad=false Inhibit=true
+		sleep 0.7
 		# Um pedido que chega com a tela já escurecendo (o protetor ativo) tira
 		# os prazos: suspender o protetor do X não o desativa.
 		: >"$dir/lock.log"

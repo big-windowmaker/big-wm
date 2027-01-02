@@ -13,7 +13,8 @@
 #                         Wayland, o ScreenLock do wlmaker por inatividade)
 #   big-wm-lock --idle    inatividade no X11 (big-wm-idle): só se a sessão
 #                         tem o bloqueio automático (o xss-lock do autostart;
-#                         a sessão live não o inicia)
+#                         a sessão live não o inicia). Com "again" depois, é
+#                         outra tentativa de um bloqueio que já foi avisado
 #   big-wm-lock --watch   bloqueio pelo logind (suspensão, loginctl
 #                         lock-session); iniciado pelo autostart
 #
@@ -57,8 +58,15 @@ if [ "${1:-}" = --watch ]; then
 	trap 'kill $children 2>/dev/null; trap - TERM; kill -TERM $$' TERM
 	swayidle -w before-sleep "$0 --before-sleep" lock "$0" &
 	children=$!
+	started=$SECONDS
 	wait "$children"
+	code=$?
 	children=
+	# Caiu depois de subir, ou por um sinal (até 128 + 64): o Restart da
+	# unidade o traz de volta. Só ele bloqueia antes de suspender.
+	if [ $((SECONDS - started)) -gt 5 ] || { [ "$code" -gt 128 ] && [ "$code" -le 192 ]; }; then
+		exit 1
+	fi
 	# Sem o protocolo de inatividade (ext-idle-notify) no compositor o
 	# swayidle não sobe: atende só o "loginctl lock-session". O caminho da
 	# sessão vem do logind (o de um id como "c1" não é "_3" + id).
@@ -83,6 +91,8 @@ idle_off() {
 if [ "${1:-}" = --before-sleep ] || [ -n "${XSS_SLEEP_LOCK_FD:-}" ]; then
 	idle_off LockOnSuspend && exit 0
 fi
+again=0
+[ "$*" = "--idle again" ] && again=1
 if [ "${1:-}" = --idle ] && [ "$wayland" = 0 ]; then
 	pgrep -u "$EUID" -x xss-lock >/dev/null || exit 0
 fi
@@ -146,6 +156,7 @@ cleanup() {
 lock_failed() {
 	already_locked && return 0
 	logger -t big-wm-lock -p user.err -- "a tela NÃO foi bloqueada ($1)"
+	[ "$again" = 1 ] && return 1
 	notify-send -u critical -a "Big WindowMaker" -i dialog-error \
 		"$(_t "The screen was not locked")" \
 		"$(_t "The lock screen could not start. Your session is still open.")" 2>/dev/null
@@ -306,11 +317,9 @@ if command -v xsecurelock >/dev/null && [ -x "$helpers/auth_big_wm" ] && [ -x "$
 	exit "$status"
 fi
 
-# Sem o xsecurelock: i3lock, com o mesmo fundo.
+# Sem o xsecurelock: i3lock, só com a cor (ele não amplia o fundo, que é
+# gravado em tamanho reduzido).
 args=(-c "$color" -e -f)
-if make_background; then
-	args+=(-i "$image")
-fi
 
 status=0
 release_turn
