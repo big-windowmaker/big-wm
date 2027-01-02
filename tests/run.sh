@@ -2303,6 +2303,7 @@ mkdir -p "$wld/run" "$wld/cfg/big-wm"
 chmod 700 "$wld/run"
 python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$wld/run/wayland-t"
 echo wmclock >"$wld/cfg/big-wm/dockapps"
+echo '{}' >"$wld/cfg/wlmaker/Dockapps.plist" # só o wmclock falso, nenhum instalado
 rm -f "$wld/log" "$wld/fechar"
 fake_xwayland
 x1=$(cat "$wld/xpid")
@@ -2368,6 +2369,21 @@ kill "$(cat "$wld/xpid")" "${xparents[@]}" 2>/dev/null
 wait "$da" "${xparents[@]}" 2>/dev/null
 rm -f "$wld/cfg/big-wm/dockapps"
 rm -rf "$wld"
+
+# Um WMState que não é UTF-8 fica como está, com uma linha de aviso em vez de
+# um erro do Python, e sem marca: o próximo login tenta de novo.
+bad=$(mktemp -d)
+printf '{\n  Dock = {\n    Nome = "\xe7";\n  };\n}\n' >"$bad/WMState"
+cp "$bad/WMState" "$bad/antes"
+for c in "lib/big-wm-dockapps-autolaunch $bad/WMState" "lib/big-wm-dock-commands $bad/WMState" \
+	"lib/big-wm-dock-controller x11 $bad/WMState" "lib/big-wm-clip-add --remove a.B a"; do
+	read -ra c <<<"$c"
+	out=$(HOME=$bad XDG_CONFIG_HOME=$bad/cfg XDG_STATE_HOME=$bad/state BIGWM_WMSTATE=$bad/WMState \
+		python3 -I "session/${c[0]}" "${c[@]:1}" 2>&1) && [ "$(wc -l <<<"$out")" = 1 ] &&
+		[[ $out == *"$bad/WMState"* ]] && cmp -s "$bad/WMState" "$bad/antes" && [ -z "$(find "$bad" -type f -newer "$bad/antes" ! -name WMState)" ] ||
+		fail "${c[0]}: WMState que não é UTF-8: $out"
+done
+rm -rf "$bad"
 
 # 6a1b2. big-wm-dock-audio: volume e música logo abaixo da bandeja nas contas
 #        existentes (X11 e Wayland) e a disposição recomendada pedida no menu.

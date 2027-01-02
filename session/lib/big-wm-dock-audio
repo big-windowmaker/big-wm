@@ -538,8 +538,10 @@ def wayland(restore):
         if new and new != text:
             write_atomic(state, new)
             log("State.plist do wlmaker: volume e música no Dock.Dockapps")
-    except OSError:
+    except FileNotFoundError:
         pass
+    except (OSError, UnicodeDecodeError) as e:
+        log(f"{state} ilegível ({e}): fica como está")
     try:
         with open(dockapps, encoding="utf-8") as f:
             doc = plist.loads(f.read(), "wlmaker")

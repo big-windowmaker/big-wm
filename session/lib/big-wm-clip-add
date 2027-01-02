@@ -121,7 +121,10 @@ def remove(name, command):
     try:
         with open(state, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except FileNotFoundError:
+        return 0
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"{state}: {e}", file=sys.stderr)
         return 0
     span = clip_applications(text)
     if span:

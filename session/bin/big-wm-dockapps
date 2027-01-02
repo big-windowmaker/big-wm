@@ -101,7 +101,7 @@ if start:
     sys.exit(0)
 try:
     doc = plist.loads(open(os.path.join(config, "wlmaker", "Dockapps.plist"), encoding="utf-8").read(), "wlmaker")
-except (OSError, plist.PlistError):
+except (OSError, ValueError):  # PlistError e UnicodeDecodeError são ValueError
     doc = None
 def names(key):
     value = doc.get(key) if isinstance(doc, dict) else None

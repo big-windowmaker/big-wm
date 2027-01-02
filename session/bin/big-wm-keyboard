@@ -504,9 +504,8 @@ def apply():
 
 
 def undo():
-    undo_wmaker()
-    undo_wlmaker()
-    undo_xcompose()
+    if not any([undo_wmaker(), undo_wlmaker(), undo_xcompose()]):
+        log("nenhuma tecla a retirar")
     # A marca fica: o próximo login não põe de novo.
     for session in ("x11", "wayland", "compose"):
         set_mark(session, "undone\n")
