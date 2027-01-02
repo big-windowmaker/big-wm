@@ -412,6 +412,13 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		.config/picom/picom.conf; do
 		[ -e "$home/$f" ] || fail "firstrun não criou $f"
 	done
+	# Um atalho padrão tirado de uma conta nova não volta no login seguinte.
+	wlconfig=$home/.config/wlmaker/Config.plist
+	cp "$wlconfig" "$home/Config.plist"
+	sed -i '/"Logo+V" = /d' "$wlconfig"
+	KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 wayland
+	grep -q '"Logo+V" = ' "$wlconfig" && fail "firstrun: um atalho tirado de uma conta nova voltou"
+	mv "$home/Config.plist" "$wlconfig"
 	# Desligado logo depois do primeiro login, os arquivos ficam vazios: com o
 	# menu assim, o wlmaker não abre.
 	lost=(GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState .config/picom/picom.conf
@@ -2039,6 +2046,12 @@ cat >"$bx/menu.plist" <<'MENU'
 MENU
 BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
 	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+# Dois itens do mesmo tipo: o do usuário entre eles sai uma vez só.
+printf '("Raiz",\n  ("Configurações",\n    ("Monitores", ShellExecute, "big-wm-display-resolution"),\n    ("Arandr", ShellExecute, "arandr"),\n    ("Meu item", ShellExecute, "meu"),\n    ("Volume", ShellExecute, "pavucontrol")))\n' >"$bx/dois.plist"
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/dois.plist" wlmaker 2>/dev/null
+[ "$(grep -c '"Meu item"' "$bx/dois.plist")" = 1 ] && [ "$(grep -c 'big-wm-display-resolution\|arandr' "$bx/dois.plist")" = 2 ] ||
+	fail "big-wm-menu-migrate: item do usuário repetido ou perdido: $(tr '\n' ' ' <"$bx/dois.plist")"
 if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
 	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&

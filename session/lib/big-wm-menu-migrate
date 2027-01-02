@@ -446,18 +446,13 @@ def settings_2026_11(path, flavor):
         items[-1] = (items[-1][0], pending + items[-1][1])
 
     # Ordem nova dos itens padrão; um item do usuário segue o que o precedia.
-    known = sorted((it for it in items if it[0]), key=lambda it: ORDER_INDEX[it[0]])
-    followers, prev = {}, None
+    groups = [[]]
     for it in items:
         if it[0]:
-            prev = it[0]
-        else:
-            followers.setdefault(prev, []).append(it)
-    result = list(followers.get(None, []))
-    for it in known:
-        result.append(it)
-        result.extend(followers.get(it[0], []))
-    texts = [t for _k, t in result]
+            groups.append([])
+        groups[-1].append(it)
+    groups[1:] = sorted(groups[1:], key=lambda g: ORDER_INDEX[g[0][0]])
+    texts = [t for g in groups for _k, t in g]
     old = [ed.lead(n, prev, indent) + src(n) for prev, n in zip(settings.items, settings.items[1:])]
     if texts != old:
         ed.replace_children(settings, texts, indent)
