@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 import gi
+os.environ["GDK_BACKEND"] = "x11"  # never the Wayland session of whoever runs the test
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
 gi.require_version("Gtk", "3.0")
