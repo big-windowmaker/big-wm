@@ -14,9 +14,6 @@
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-1.7.0-informational" alt="Versão 1.7.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
-  <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
-  <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
-  <img src="https://img.shields.io/badge/arch-x86__64-555" alt="x86_64">
   <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%204-2d85c6" alt="ISO RC 4"></a>
 </p>
 
@@ -176,7 +173,7 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/rc1/wayland-monitores.png" width="640" alt="Configurações > Monitores na sessão Wayland: perfil, o monitor desenhado em escala, resolução, frequência, escala e orientação à esquerda e as informações do monitor à direita (fabricante, modelo, conector, resolução nativa e atual, tamanho e ano)"><br>
+  <img src="docs/screenshots/rc1/wayland-monitores.png" width="640" alt="Configurações, Monitores, na sessão Wayland: perfil, o monitor desenhado em escala, resolução, frequência, escala e orientação à esquerda e as informações do monitor à direita (fabricante, modelo, conector, resolução nativa e atual, tamanho e ano)"><br>
   <sub><b>Configurações &gt; Monitores</b> (Big WM Display Resolution), abas Monitores e Inatividade</sub>
 </p>
 
@@ -477,15 +474,15 @@ Wayland).
   monitor, bloquear a tela e suspender o computador (cada um com o seu
   tempo, ou nunca), escurecer a tela aos poucos antes do primeiro deles (10 s
   a 1 min; mexer o mouse, digitar ou usar o controle traz o brilho de volta)
-  e se a suspensão (menu, tampa, botão) bloqueia a tela. O `big-wm-idle`
-  cuida de tudo isso (no Wayland o wlmaker bloqueia e o monitor fica
-  ligado: no wlroots um monitor desligado é tratado como desconectado) e
-  atende o
-  `org.freedesktop.ScreenSaver`: enquanto a Steam, um jogo SDL, o Firefox, o
-  Chromium, o VLC ou o mpv pedem, nada acontece; e o controle (joystick)
-  conta como atividade por 30 s, para jogos em janela. Ao fim do pedido ou
-  da atividade a contagem recomeça do zero. Na sessão live não há bloqueio
-  automático.
+  e se a suspensão (menu, tampa, botão) bloqueia a tela.
+  - O `big-wm-idle` cuida de tudo isso. No Wayland o wlmaker bloqueia e o
+    monitor fica ligado: no wlroots um monitor desligado é tratado como
+    desconectado.
+  - Ele atende o `org.freedesktop.ScreenSaver`: enquanto a Steam, um jogo SDL,
+    o Firefox, o Chromium, o VLC ou o mpv pedem, nada acontece.
+  - O controle (joystick) conta como atividade por 30 s, para jogos em janela.
+  - Ao fim do pedido ou da atividade a contagem recomeça do zero. Na sessão
+    live não há bloqueio automático.
 
 Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 [docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md](docs/AUDITORIA-2026-11-BLOQUEIO-TECLADO-MOSAICO.md).
@@ -494,23 +491,26 @@ Detalhes: [docs/aparencia.md](docs/aparencia.md) e
 
 `big-wm-clipboard` guarda o que é copiado num banco SQLite em
 `~/.local/share/big-wm/clipboard.db` (permissão 0600), com busca sem acento e
-sem maiúscula, favoritos, limite de itens, retenção em dias, tamanho máximo,
-pausa e a opção de não manter o histórico depois de reiniciar (o banco vai
-para `$XDG_RUNTIME_DIR`). Ao lado do texto, cada cópia guarda a lista de
-arquivos e o HTML que oferece, e uma imagem (com miniatura) quando não traz
-texto, e os devolve como vieram. A janela ordena por coluna, filtra por tipo,
-fixa itens, dá etiquetas, edita o texto (com desfazer), mostra a imagem, gera
-o código QR e salva a imagem; o modo privado interrompe toda a gravação até
-ser desligado. Não
-grava conteúdo marcado como senha pelo gerenciador de senhas nem grande
-demais. No X11 quem grava é o
-dockapp `wmcliphist` (dependência do `big-wm-session`, no Dock por padrão);
-se ele for fechado, a janela avisa. No Wayland, o `wl-paste --watch` pelo
-data-control do wlmaker. Na janela, o botão direito do mouse num item abre
-Copiar, Adicionar aos favoritos (ou Remover dos favoritos) e Excluir (sai do
-histórico e dos favoritos); um clique na estrela também marca o favorito. O
-`wmcliphist` mostra os mesmos favoritos (em vermelho, o cadeado dele) e a
-janela aberta acompanha o que ele muda. O Ctrl+V sempre cola a última cópia, nunca um favorito. Detalhes:
+sem maiúscula, favoritos, limite de itens, retenção em dias, tamanho máximo e
+pausa. Com a opção de não manter o histórico depois de reiniciar, o banco vai
+para `$XDG_RUNTIME_DIR`.
+
+- **Formatos.** Ao lado do texto, cada cópia guarda a lista de arquivos e o
+  HTML que oferece, e uma imagem (com miniatura) quando não traz texto, e os
+  devolve como vieram.
+- **Janela.** Ordena por coluna, filtra por tipo, fixa itens, dá etiquetas,
+  edita o texto (com desfazer), mostra e salva a imagem e gera o código QR. O
+  botão direito do mouse num item abre as opções, entre elas Copiar, Adicionar
+  aos favoritos e Excluir; um clique na estrela também marca o favorito.
+- **Privacidade.** Não grava conteúdo marcado como senha pelo gerenciador de
+  senhas nem grande demais. O modo privado interrompe toda a gravação até ser
+  desligado.
+- **Quem grava.** No X11, o dockapp `wmcliphist` (no Dock por padrão); se ele
+  for fechado, a janela avisa. No Wayland, o `wl-paste --watch` pelo
+  data-control do wlmaker. O `wmcliphist` mostra os mesmos favoritos (em
+  vermelho, o cadeado dele) e a janela aberta acompanha o que ele muda.
+
+O Ctrl+V sempre cola a última cópia, nunca um favorito. Detalhes:
 [docs/clipboard-spectacle/](docs/clipboard-spectacle/README.md) e
 [docs/clipboard-root-cause.md](docs/clipboard-root-cause.md).
 
@@ -594,11 +594,12 @@ Undo, Front, Copy, Open, Paste, Find e Cut: cada uma faz a ação do
 aplicativo em foco (Copy é Ctrl+C num editor e Ctrl+Shift+C num terminal, e
 nunca interrompe o programa). Front alterna a janela entre a frente e o
 fundo, Compose compõe acentos e a **lua bloqueia a tela**, como Super+L, sem
-desligar o computador. A lua e a Compose só nele vêm no pacote opcional
-`big-wm-sun-type6`: com o teclado conectado e sem o pacote, a sessão avisa e
-oferece a instalação (no login e ao conectar o teclado). Para mudar o que
-uma tecla faz num programa, crie
-`~/.config/big-wm/app-keys.conf`; o padrão, comentado, está em
+desligar o computador.
+
+A lua e a Compose só nele vêm no pacote opcional `big-wm-sun-type6`: com o
+teclado conectado e sem o pacote, a sessão avisa e oferece a instalação (no
+login e ao conectar o teclado). Para mudar o que uma tecla faz num programa,
+crie `~/.config/big-wm/app-keys.conf`; o padrão, comentado, está em
 `/usr/share/big-wm/app-keys.conf`. `big-wm-keyboard` mostra se a lua está
 protegida e `big-wm-keyboard undo` desfaz tudo na sua conta
 ([detalhes](docs/sun-type6/02-implementacao.md)).
@@ -665,72 +666,19 @@ Comparação item a item, com evidências e pendências:
 O [`pkgbuild/PKGBUILD`](pkgbuild/PKGBUILD) gera onze pacotes. A versão vem da
 última tag `vX.Y.Z` (`git describe`), com `epoch=1`: `1:1.0.0` na tag e
 `1:1.0.0.r3.g1deee08` três commits depois. O mesmo commit gera sempre a mesma
-versão. Até a 1.0.0 (26/11/2026), a versão era a data do build
-(`AA.MM.DD-HHMM`). A 1.0.1 (27/11/2026) corrige os acentos do menu
-convertido do Window Maker na sessão Wayland ("SessÃ£o"). A 1.1.0
-(01/12/2026) traz a inatividade (`big-wm-idle`: vídeos, jogos e o controle
-mantêm a tela ligada; escurecer antes do bloqueio; monitor, bloqueio e
-suspensão com tempos próprios) e guarda o log da sessão Wayland que caiu em
-`~/.cache/big-wm-crash`. A 1.2.0 (07/12/2026) deixa o bloqueio mais robusto
-(ignora controles virtuais como os do Sunshine e do Steam Input), protege as
-notificações e o histórico da área de transferência contra imagens, arquivos e
-erros que os travavam ou apagavam, põe aspas nos comandos dos menus e do Dock,
-não muda o picom nem o login de outros desktops, abre o AirPlay só para a rede
-local e tira IPs e números de série do "Relatar problema". A 1.3.0
-(11/12/2026) traz os atalhos da Rolagem contínua na sessão Wayland (visão
-geral, abas e áreas de trabalho dinâmicas) e mostra no bloqueio do X11 o aviso
-de conta bloqueada por tentativas erradas. Também troca o `wmclock` pelo
-Relógio e Calendário (`big-wm-clock-calendar`) no Dock das duas sessões,
-põe o menu Recentes (aplicativos recentes, arquivos e pastas, mais usados)
-no menu raiz e deixa a área de transferência guardar imagens, arquivos e HTML,
-com modo privado e edição. A 1.3.1 (RC 1) mostra no bloqueio do X11 o nome
-do layout de teclado traduzido, põe o ícone do programa nas janelas que
-já tinham atributos próprios sem ícone (o AshyTerm mostrava o cubo genérico)
-e tira a dica do sininho enquanto a central de notificações está aberta.
-A 1.3.2 (15/12/2026) deixa arrastar o Dock e o Clip na sessão Wayland, com
-tudo o que está acoplado, e os balões e menus da bandeja abrem ao lado deles
-onde estiverem (wlmaker `1:0.8.r96.g5576886-27` ou mais novo).
-A 1.4.0 (RC 2, 20/12/2026) traz o Narrador (Alt+V lê em voz alta o texto
-selecionado, com o BigLinux TTS, nas duas sessões) e não deixa um compositor
-de teste ou aninhado (wlmaker sem monitor, Xephyr) tomar nem encerrar os
-serviços da sessão em uso. Com o wlmaker `1:0.8.r96.g5576886-29`, trocar o
-Dock e o Clip de monitor guarda os dois lugares juntos, e a gaveta do Dock
-abre para o lado oposto ao da borda em que ele está. O teclado Sun Type 6
-USB ganha as teclas de função por aplicativo e a lua que bloqueia a tela, e
-as teclas de volume e brilho mostram o valor na tela.
-A 1.4.2 (RC 3, 24/12/2026) sugere o
-[`big-recovery`](https://github.com/big-windowmaker/big-recovery), que na tela
-de login oferece a **Recuperação do sistema**: ela conhece as duas sessões do
-Big WindowMaker e devolve ao padrão a tela, o Dock, o menu e as preferências de
-cada uma. Os balões de notificação respondem ao clique mesmo com o disco ocupado:
-o servidor não espera mais por ele ao guardar o histórico. No X11, a tela
-de bloqueio não fica mais piscando com o aviso "INCOMPATIBLE COMPOSITOR" ao
-acordar o monitor ou por cima de um vídeo em tela cheia. O AshyTerm não avisa
-mais, na primeira abertura, que a configuração estava corrompida.
-A 1.5.0 (27/12/2026) abre as pastas no
-[Big WM FileViewer](https://github.com/big-windowmaker/big-wm-fileviewer), com
-a prateleira, o caminho de ícones e as colunas do NeXTSTEP, no lugar do Thunar.
-No primeiro login depois da atualização, o lançador do Clip e o item do Dock
-com Abas de quem já usava passam para ele.
-A 1.6.0 (RC 4, 29/12/2026) cabe em telas de 1024×768: nenhuma janela abre atrás
-do Dock, do Clip ou do Dock com Abas, e os botões de cada janela ficam à vista
-([docs/janelas-1024](docs/janelas-1024/05-resultado.md)). O menu raiz mostra o
-atalho de cada item, a Lupa das duas sessões é o `wmagnify`, e o Dock e o Clip
-do X11 têm a mesma ordem do Wayland. O Gerenciador de impressão abre as
-Configurações da impressão quando a página do CUPS está desligada.
-A 1.6.1 (29/12/2026) mostra os tipos de arquivo e os pedidos de senha no idioma
-do sistema também em português do Brasil, chinês e nos outros idiomas com região
-ou escrita. A primeira inicialização de um computador lento não deixa mais o
-pacman travado. Com o `wdm` 1.28-20, a opção **Entrar automaticamente** do
-instalador funciona ([docs/login-automatico.md](docs/login-automatico.md)).
-A 1.6.2 (30/12/2026) corrige a colagem no terminal: um Ctrl+V ou um Insert
-apertado antes não põe mais `^[[200~` na frente do comando. No X11, o Colar do
-histórico (Super+V) funciona também nos terminais, e o Shift+Insert do XTerm cola
-o que foi copiado, não o que está selecionado.
-A 1.7.0 (02/01/2027) traz o logo novo do Big WindowMaker no menu, no Sobre, nas
-telas de início, de login e de bloqueio, nos ícones e nas boas-vindas. O
-`fastfetch` mostra esse logo como imagem, ao lado de quatro seções em caixas
-(Sistema, Desktop, Hardware e Status) com barras de memória, swap e disco.
+versão.
+
+**Novidades da 1.7.0** (02/01/2027):
+
+- O logo novo do Big WindowMaker no menu, no Sobre, nas telas de início, de
+  login e de bloqueio, nos ícones e nas boas-vindas.
+- O `fastfetch` mostra esse logo como imagem, ao lado de quatro seções em
+  caixas (Sistema, Desktop, Hardware e Status) com barras de memória, swap e
+  disco.
+- O item de menu, o atalho ou o lançador que você tirou não volta no login
+  seguinte.
+
+O que mudou em cada versão: [docs/versoes.md](docs/versoes.md).
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
@@ -913,16 +861,16 @@ flowchart LR
   `OnlyShowIn=WindowMaker;` e/ou `wlmaker;`; os testes garantem isso e também
   que nada é instalado fora dos caminhos do projeto.
 - **Instalar não muda o sistema.** Os pacotes da sessão não têm scripts de
-  instalação e nenhum hook instala pacotes. Os hooks agem em casos precisos: o
-  do `big-wm-name` mantém o nome do sistema (e o devolve ao remover), o
-  `big-wm-display-manager` troca o wdm ou o lightdm removido por outra tela
-  de login só quando o boot cairia no console, o `big-wm-language-tags` deixa
-  os tipos de arquivo e os pedidos de senha no idioma do sistema, e o
-  `big-wm-blender-hip` só avisa como instalar o `hip-runtime-amd` para o
-  Blender usar a GPU AMD. A
-  exceção é o initramfs: os hooks e o `.install` do Plymouth o refazem, só
-  para manter o tema `big-wm` que já estava escolhido ou voltar ao padrão ao
-  removê-lo.
+  instalação e nenhum hook instala pacotes. Os hooks agem em casos precisos:
+  - o do `big-wm-name` mantém o nome do sistema (e o devolve ao remover);
+  - o `big-wm-display-manager` troca o wdm ou o lightdm removido por outra
+    tela de login só quando o boot cairia no console;
+  - o `big-wm-language-tags` deixa os tipos de arquivo e os pedidos de senha no
+    idioma do sistema;
+  - o `big-wm-blender-hip` só avisa como instalar o `hip-runtime-amd` para o
+    Blender usar a GPU AMD;
+  - os do Plymouth refazem o initramfs, só para manter o tema `big-wm` que já
+    estava escolhido ou voltar ao padrão ao removê-lo.
 - **Leve.** Em VM o GTK 4 desenha por software e serviços sem hardware não
   sobem. Números e decisões em [docs/memoria.md](docs/memoria.md) e
   [docs/performance-decisions.md](docs/performance-decisions.md).
@@ -1042,6 +990,7 @@ relatórios datados: [docs/README.md](docs/README.md).
 | Documento | Assunto |
 |---|---|
 | [docs/guia-do-usuario.md](docs/guia-do-usuario.md) | **Guia do usuário**: primeiros passos, atalhos essenciais, Dock e Clip, janelas, aparência, bloqueio, atualizações, relatar problema, perguntas frequentes |
+| [docs/versoes.md](docs/versoes.md) | O que mudou em cada versão |
 | [docs/aparencia.md](docs/aparencia.md) | Aparência retrô dos aplicativos, modo escuro, bloqueio, Flatpak, Firefox, ícones |
 | [docs/tema-claro-escuro.md](docs/tema-claro-escuro.md) | Como o modo claro/escuro troca cada componente |
 | [docs/wayland-parity.md](docs/wayland-parity.md) | Paridade entre as sessões X11 e Wayland, item a item |

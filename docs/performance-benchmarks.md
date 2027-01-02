@@ -392,7 +392,7 @@ depois de cada logout. Análise: `tests/perf/bigwm-perf-cycles.py`.
 ## Etapa B/F: serviços do sistema
 
 Medição de 2026-10-28 das mudanças de sistema aceitas na Etapa B/F
-([decisões](performance-decisions.md#decisões-da-etapa-bf-serviços-do-sistema)):
+([decisões](performance-decisions.md#decisões-da-etapa-bf-serviços-do-sistema-2026-10-28)):
 
 - ModemManager só com modem;
 - primeira verificação do pamac 10 min depois do login;
