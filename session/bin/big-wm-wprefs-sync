@@ -711,7 +711,7 @@ _SKIP_COMMANDS = {"HIDE_OTHERS", "SHOW_ALL", "ARRANGE_ICONS", "REFRESH",
 
 def shown(text):
     """Texto que o wlmaker desenha: os bytes que não são UTF-8, lidos como Latin-1."""
-    return re.sub("[\udc80-\udcff]", lambda m: chr(ord(m[0]) - 0xDC00), text)
+    return "".join(chr(ord(c) - 0xDC00) if 0xDC80 <= ord(c) <= 0xDCFF else c for c in text)
 
 
 class MenuConverter:
