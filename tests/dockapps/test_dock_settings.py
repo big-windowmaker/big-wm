@@ -71,12 +71,14 @@ class DockSettings(unittest.TestCase):
         self.assertEqual(self.read(self.ds.STATE), before)
 
     def test_unreadable_launchers_are_reported(self):
-        self.write(self.ds.STATE, "{ Clip = (")
-        errors = []
-        self.ds.show_error = lambda win, text: errors.append(text)
-        self.assertEqual(self.ds.run_dialog("launcher", ["Clip", "0"]), 1)
-        self.assertEqual(len(errors), 1)
-        self.assertIn(self.ds.STATE, errors[0])
+        for text in ("{ Clip = (", "", "(Clip)"):
+            with self.subTest(text=text):
+                self.write(self.ds.STATE, text)
+                errors = []
+                self.ds.show_error = lambda win, text, errors=errors: errors.append(text)
+                self.assertEqual(self.ds.run_dialog("launcher", ["Clip", "0"]), 1)
+                self.assertEqual(len(errors), 1)
+                self.assertIn(self.ds.STATE, errors[0])
 
     def test_window_icon_key_any_case(self):
         """Guards: persisted data: WINGs keys ignore case, one entry per app."""

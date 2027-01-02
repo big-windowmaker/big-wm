@@ -175,7 +175,10 @@ def set_window_icon(key, icon, path=None):
 def load_state():
     try:
         with open(STATE, encoding='utf-8') as f:
-            return plist.loads(f.read(), 'wlmaker')
+            doc = plist.loads(f.read(), 'wlmaker')
+        if not isinstance(doc, dict):
+            raise plist.PlistError('o documento não é um dicionário')
+        return doc
     except FileNotFoundError:
         for d in ['/usr/share/big-wm/wlmaker'] + [os.path.join(x, 'wlmaker') for x in data_dirs()]:
             p = os.path.join(d, 'State.plist')

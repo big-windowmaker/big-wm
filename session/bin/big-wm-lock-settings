@@ -95,7 +95,7 @@ def load():
     # Guarda também as chaves que esta tela não mostra (OnScreenGamepad).
     conf = dict(DEFAULTS)
     try:
-        with open(CONF, encoding="utf-8") as f:
+        with open(CONF, encoding="utf-8", errors="surrogateescape") as f:
             for line in f:
                 line = line.strip()
                 if "=" in line and not line.startswith(("#", "[")):
@@ -112,7 +112,7 @@ def save(conf):
     text = "[Lock]\n" + "".join(f"{k}={v}\n" for k, v in conf.items()
                                  if not (k == "KeyboardTheme" and v == "auto"))
     fd, tmp = tempfile.mkstemp(dir=CONF_DIR, prefix=".lock.conf.")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
     os.replace(tmp, CONF)
 
