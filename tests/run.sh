@@ -228,10 +228,11 @@ grreset() { # novo sistema falso; $1 = uefi|bios
 cat >"$gr/mkconfig" <<'EOF'
 #!/bin/bash
 echo "chamado LC_ALL=${LC_ALL-nenhum}" >>"$RAIZ/../mkconfig.log"
-[ -n "${FALHAR:-}" ] && { echo "erro de teste" >&2; exit 1; }
+[ "${FALHAR:-}" = 1 ] && { echo "erro de teste" >&2; exit 1; }
 . "$RAIZ/etc/default/grub"
 for x in "$RAIZ"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
 # como o 00_header: o gfxmode só com a saída gfxterm (a padrão)
+[ "${FALHAR:-}" = lista ] && GRUB_GFXMODE=auto
 case " ${GRUB_TERMINAL:-${GRUB_TERMINAL_OUTPUT:-gfxterm}} " in
 *" gfxterm "*) printf 'set gfxmode=%s\n' "$GRUB_GFXMODE" >"$2" ;;
 *) : >"$2" ;;
@@ -301,7 +302,10 @@ printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm
 FALHAR=1 grrun --auto
 [ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
 	fail "grub-resolucao: falha do grub-mkconfig não restaurou a configuração anterior"
-[ "$(nbackups)" = 0 ] || fail "grub-resolucao: a falha devolvida deixou o backup para o --restaurar"
+[ "$(nbackups)" = 1 ] && grrun --restaurar && grcfg | grep -qx 'set gfxmode=1280x1024,auto' ||
+	fail "grub-resolucao: o grub.cfg não devolvido ficou sem o --restaurar: $(grcfg)"
+FALHAR=lista grrun --auto
+[ $? = 4 ] && [ "$(nbackups)" = 0 ] || fail "grub-resolucao: a falha devolvida deixou o backup para o --restaurar"
 # O menu sai no idioma do sistema, não no C da leitura deste script.
 rm -f "$gr/mkconfig.log"
 (unset LC_ALL; grrun --auto)
@@ -1010,6 +1014,26 @@ EOF
 			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
 		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
 		fail "firstrun: FileViewer sem o ícone ou fora do Dock com Abas"
+	# Uma gravação que falha (disco cheio) fica para o login seguinte: sem marca.
+	full=$home/full-bin menu=$home/GNUstep/Defaults/WMRootMenu
+	mkdir -p "$full"
+	cat >"$full/sed" <<-EOF
+		#!/bin/bash
+		case "\$*" in *-i*', RESET_DOCK)'* | *-i*'big-wm-open files'*) exit 4 ;; esac
+		exec $(command -v sed) "\$@"
+	EOF
+	chmod +x "$full/sed"
+	rm -f "$home/.config/big-wm/migrations"/file-manager-*
+	old_files
+	cp "$menu" "$home/menu.orig"
+	sed -i '/RESET_DOCK/d' "$menu"
+	PATH=$full:$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	grep -q 'RESET_DOCK' "$menu" && fail "teste: a gravação do menu devia falhar"
+	PATH=$fv:$PATH KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 x11
+	grep -q 'RESET_DOCK' "$menu" || fail "firstrun: o item do menu que não pôde ser gravado não é tentado de novo"
+	grep -qi thunar "$x11_state" && fail "firstrun: a troca do Thunar que não pôde ser gravada não é tentada de novo"
+	mv "$home/menu.orig" "$menu"
+	rm -r "$full"
 	# O dock.conf é das duas sessões: a segunda não refaz a troca da primeira.
 	rm -f "$home/.config/big-wm/migrations"/file-manager-*
 	old_files
@@ -3203,6 +3227,8 @@ loader.exec_module(menu)
 text = '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = {\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n}\n'
 entries = menu.user_attribute_entries(text)
 assert entries["org.communitybig.ashyterm"][1] is None and entries["thunar"][1] == "user.png", entries
+chosen = menu.user_attribute_entries('{Thunar = {Icon = "user.png"; AlwaysUserIcon = YES;}; xterm = {AlwaysUserIcon = NO;};}')
+assert chosen["thunar"][1] == "" and chosen["xterm"][1] is None, chosen
 out = menu.add_icon_attributes(text, entries, [("org.communitybig.ashyterm", "a.png"), ("calc", "c.png")])
 assert out == '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = { Icon = "a.png";\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n  "calc" = {Icon = "c.png";};\n}\n', out
 PY
@@ -6740,7 +6766,7 @@ for caso in menu prefs wlmaker wlmaker-tts wlmaker-caminho wlmaker-linhas wlmake
 done
 # No Wayland, o Alt+V do narrador entra no KeyBindings só quando o menu X11
 # não o tem noutra tecla (o big-wm-wprefs-sync levaria as duas).
-na_keys() { bash -c 'log() { :; }; wlmaker_has_zoom() { return 1; }; wlmaker_force_close_key() { echo "\"Ctrl+Alt+Escape\" = ForceClose;"; }; eval "$(sed -n "/^migrate_wayland_keys()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_wayland_keys "$1" "$2"' _ "$@"; }
+na_keys() { bash -c 'log() { :; }; config_home=$1.conf; wlmaker_has_zoom() { return 1; }; wlmaker_force_close_key() { echo "\"Ctrl+Alt+Escape\" = ForceClose;"; }; eval "$(sed -n "/^migrate_wayland_keys()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_wayland_keys "$1" "$2"' _ "$@"; }
 printf '{\n  KeyBindings = {\n  };\n}\n' >"$na/keys-padrao"
 cp "$na/keys-padrao" "$na/keys-n"
 na_keys "$na/keys-padrao" data/GNUstep/Defaults/WMRootMenu.pt_BR
@@ -6751,6 +6777,9 @@ sed 's/SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator"/SHORTCUT, "Mod1+n", EXEC, "\/
 na_keys "$na/keys-n" "$na/menu-n"
 grep -q 'big-wm-narrator' "$na/keys-n" && fail "big-wm-firstrun: Alt+V no Wayland com o narrador no Alt+N do menu X11"
 grep -q '"Ctrl+Alt+Escape" = ForceClose;' "$na/keys-n" || fail "teste: migrate_wayland_keys não rodou"
+printf '{\n  KeyBindings = { // meus atalhos\n  };\n}\n' >"$na/keys-coment"
+na_keys "$na/keys-coment" "$na/menu-n"
+[ ! -e "$na/keys-coment.conf" ] || fail "big-wm-firstrun: atalhos que não entraram no Config.plist contados como oferecidos"
 grep -q "'\"Alt+V\" = (ShellExecute, \"big-wm-narrator\");'" session/bin/big-wm-firstrun ||
 	fail "big-wm-firstrun: contas existentes do Wayland não ganham o atalho do narrador"
 rm -rf "$na"
