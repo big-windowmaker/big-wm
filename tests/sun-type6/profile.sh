@@ -136,6 +136,10 @@ check "outro idioma: ć continua" "$(test -e "$home/.XCompose" && echo sim) $(va
 # Um arquivo quebrado fica como está; perfil sem wlmaker não ganha um.
 profile e; echo "{ Keyboard = {" >"$cfg"; kb migrate wayland
 check "arquivo inválido intocado" "$(cat "$cfg")" "{ Keyboard = {"
+profile undo; kb apply; cp "$wm" "$tmp/wm"; echo "{ CommandKeys = {" >"$wm"; kb undo
+check "undo: arquivo inválido é erro" "$?" 1
+cp "$tmp/wm" "$wm"; kb undo
+check "undo: com o arquivo de volta, tira as teclas" "$? $(value "$wm" wings CommandKeys XF86Copy)" "0 None"
 profile f; rm "$cfg"; kb migrate wayland
 check "sem Config.plist: não cria" "$(test -e "$cfg" && echo sim)" ""
 
