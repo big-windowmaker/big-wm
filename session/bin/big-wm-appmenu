@@ -72,7 +72,7 @@ def N_(text):
     return text
 
 
-CACHE_VERSION = "9"
+CACHE_VERSION = "10"
 
 # Categorias principais da especificação (e as dos webapps do BigLinux), na
 # ordem em que desempatam: um aplicativo com "Settings;System;" vai para
@@ -981,7 +981,7 @@ def install_icons(desktops):
     gnustep = os.environ.get("WMAKER_USER_ROOT") or os.path.expanduser("~/GNUstep")
     attributes = os.path.join(gnustep, "Defaults", "WMWindowAttributes")
     try:
-        with open(attributes, encoding="utf-8") as f:
+        with open(attributes, encoding="utf-8", errors="surrogateescape") as f:
             text = f.read()
     except OSError:
         return
@@ -989,15 +989,17 @@ def install_icons(desktops):
         return
 
     # Nada mudou desde a última vez (aplicativos, tema de ícones, arquivo do
-    # usuário): não carrega o GTK à toa a cada login.
+    # usuário, cada ícone copiado): não carrega o GTK à toa a cada login.
     stamp_file = os.path.join(os.path.dirname(cache_path()), "icons.stamp")
     stamp = hash_stamp(fingerprint("icons", desktops) + "\x1f" + gtk_icon_theme()
                        + "\x1f" + hash_stamp(text))
     try:
-        with open(stamp_file, encoding="utf-8") as f:
-            if f.read().strip() == stamp:
-                return
-    except OSError:
+        with open(stamp_file, encoding="utf-8", errors="surrogateescape") as f:
+            head, *sources = f.read().splitlines()
+        if head == stamp and all(os.stat(path).st_mtime_ns == int(mtime)
+                                 for mtime, _sp, path in (line.partition(" ") for line in sources)):
+            return
+    except (OSError, ValueError):
         pass
 
     import gi
@@ -1010,6 +1012,28 @@ def install_icons(desktops):
                          "big-wm", "icons")
     os.makedirs(cache, exist_ok=True)
 
+    sources = {}
+
+    def icon_copy(icon, png):
+        """Grava em png o ícone, com a data dele: um pacote que o troca renova a
+        cópia. False sem ícone nem cópia."""
+        path = icon
+        if not os.path.isabs(icon):
+            info = theme.lookup_icon(icon, 64, 0)
+            path = info.get_filename() if info else None
+        try:
+            mtime = os.stat(path or "").st_mtime_ns
+            if not os.path.exists(png) or os.stat(png).st_mtime_ns != mtime:
+                GdkPixbuf.Pixbuf.new_from_file_at_size(path, 64, 64).savev(png, "png", [], [])
+                os.utime(png, ns=(mtime, mtime))
+            sources[path] = mtime
+        except (OSError, GLib.Error):
+            return os.path.exists(png)
+        return True
+
+    def copy_path(icon):
+        return os.path.join(cache, hashlib.sha1(icon.encode(), usedforsecurity=False).hexdigest()[:16] + ".png")
+
     existing = user_attribute_entries(text)
     wanted, clash = {}, set()
     for app_id, entry in visible_entries(desktops):
@@ -1019,6 +1043,8 @@ def install_icons(desktops):
         for key in window_keys(app_id, entry):
             low = key.lower()
             if low in existing and (existing[low][0] is None or existing[low][1]):
+                if os.path.exists(copy_path(icon)):
+                    icon_copy(icon, copy_path(icon))
                 continue
             if low in wanted and wanted[low][1] != icon:
                 clash.add(low)
@@ -1028,32 +1054,21 @@ def install_icons(desktops):
     for low, (key, icon) in sorted(wanted.items()):
         if low in clash:
             continue
-        png = os.path.join(cache, hashlib.sha1(icon.encode(), usedforsecurity=False).hexdigest()[:16] + ".png")
-        path = icon
-        if not os.path.isabs(icon):
-            info = theme.lookup_icon(icon, 64, 0)
-            path = info.get_filename() if info else None
-        try:
-            # A cópia leva a data do ícone: um pacote que o troca a renova.
-            source = os.stat(path or "").st_mtime_ns
-            if not os.path.exists(png) or os.stat(png).st_mtime_ns != source:
-                GdkPixbuf.Pixbuf.new_from_file_at_size(path, 64, 64).savev(png, "png", [], [])
-                os.utime(png, ns=(source, source))
-        except (OSError, GLib.Error):
-            if not os.path.exists(png):
-                continue
+        png = copy_path(icon)
+        if not icon_copy(icon, png):
+            continue
         added.append((key, png))
 
     if added:
         text = add_icon_attributes(text, existing, added)
         tmp = f"{attributes}.{os.getpid()}"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(text)
         os.replace(tmp, attributes)
         stamp = hash_stamp(fingerprint("icons", desktops) + "\x1f" + gtk_icon_theme()
                            + "\x1f" + hash_stamp(text))
-    with open(stamp_file, "w", encoding="utf-8") as f:
-        f.write(stamp + "\n")
+    with open(stamp_file, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write("\n".join([stamp, *(f"{mtime} {path}" for path, mtime in sources.items())]) + "\n")
 
 
 def gtk_icon_theme():
@@ -1148,7 +1163,7 @@ def fingerprint(lang, desktops):
 
 
 def hash_stamp(stamp):
-    return hashlib.sha256(stamp.encode()).hexdigest()
+    return hashlib.sha256(stamp.encode("utf-8", "surrogateescape")).hexdigest()
 
 
 def main():

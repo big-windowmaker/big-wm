@@ -3216,14 +3216,13 @@ if [ -n "$xvfb" ] && python3 -I -c 'import gi; gi.require_version("Gtk", "3.0");
 	ln -s /usr/share/{glycin-loaders,mime,glib-2.0,icons} "$ic/share/"
 	printf '[Desktop Entry]\nType=Application\nName=Calc\nExec=true\nIcon=%s\nStartupWMClass=calc\nCategories=Utility;\n' \
 		"$ic/calc.svg" >"$ic/share/applications/calc.desktop"
-	"$xvfb" -displayfd 3 -screen 0 320x240x24 -nolisten tcp 3>"$ic/display" >/dev/null 2>&1 &
+	tests/integration/xvfb -displayfd 3 -screen 0 320x240x24 -nolisten tcp -noreset 3>"$ic/display" >/dev/null 2>&1 &
 	ic_x=$!
 	for _ in $(seq 50); do [ -s "$ic/display" ] && break; sleep 0.1; done
 	ic_icon() { # cor: troca o ícone, gera e diz a cor da cópia e a data dela
 		[ -z "$1" ] || printf '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="%s"/></svg>\n' "$1" >"$ic/calc.svg"
-		printf '{\n}\n' >"$ic/home/GNUstep/Defaults/WMWindowAttributes"
 		env -u WAYLAND_DISPLAY -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u WMAKER_USER_ROOT GDK_BACKEND=x11 DISPLAY=":$(<"$ic/display")" \
-			HOME="$ic/home" XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME="$ic/home/share" XDG_DATA_DIRS="$ic/share" \
+			DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent GIO_USE_VFS=local HOME="$ic/home" XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME="$ic/home/share" XDG_DATA_DIRS="$ic/share" \
 			python3 -I session/bin/big-wm-appmenu --icons
 		python3 -I - "$ic/home/.cache/big-wm/icons/$(printf %s "$ic/calc.svg" | sha1sum | cut -c1-16).png" <<'EOF'
 import os, sys
@@ -3233,11 +3232,17 @@ from gi.repository import GdkPixbuf
 print(GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]).get_pixels()[:3].hex(), os.stat(sys.argv[1]).st_ctime_ns)
 EOF
 	}
+	# Uma conta de verdade: o arquivo fica entre os logins, e um nome em Latin-1
+	# dele também.
+	printf '{\n  "caf\xe9" = {NoTitlebar = YES;};\n}\n' >"$ic/home/GNUstep/Defaults/WMWindowAttributes"
 	ic_old=$(ic_icon '#ff0000')
 	ic_same=$(ic_icon '')
 	ic_new=$(ic_icon '#0000ff')
 	[ "${ic_old%% *}:${ic_new%% *}" = ff0000:0000ff ] ||
 		fail "big-wm-appmenu --icons: o ícone trocado pelo pacote não chegou à cópia ($ic_old; $ic_new)"
+	LC_ALL=C grep -qa $'"caf\xe9" = {NoTitlebar = YES;};' "$ic/home/GNUstep/Defaults/WMWindowAttributes" &&
+		[ "$(LC_ALL=C grep -ca 'Icon = ' "$ic/home/GNUstep/Defaults/WMWindowAttributes")" -ge 1 ] ||
+		fail "big-wm-appmenu --icons: WMWindowAttributes com um nome em Latin-1"
 	[ "$ic_old" = "$ic_same" ] || fail "big-wm-appmenu --icons: refez a cópia de um ícone que não mudou"
 	kill "$ic_x" 2>/dev/null
 	wait "$ic_x" 2>/dev/null
