@@ -253,7 +253,8 @@ EOF2
 		xset s reset
 		client 5 show >"$dir/cookie" &
 		cpid=$!
-		for _ in $(seq 30); do [ -s "$dir/cookie" ] && break; sleep 0.1; done
+		for _ in $(seq 200); do [ -s "$dir/cookie" ] && break; sleep 0.1; done
+		xset s reset # num computador ocupado o pedido pode demorar mais que o prazo
 		python3 -I -c 'import sys
 from gi.repository import Gio, GLib
 Gio.bus_get_sync(Gio.BusType.SESSION).call_sync("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
