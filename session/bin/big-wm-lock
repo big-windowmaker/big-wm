@@ -269,7 +269,10 @@ if [ "$wayland" = 1 ]; then
 			disown -a
 			exit 0
 		fi
+		# O swaylock só depois de ele sair: um que bloqueou agora ainda teria
+		# a tela, e o swaylock seria recusado.
 		kill "$pid" 2>/dev/null
+		wait "$pid" 2>/dev/null
 	fi
 	# Sem o gtklock (ou ele não conseguiu bloquear): swaylock, com o fundo.
 	args=(-f -c "$color" --ignore-empty-password --show-failed-attempts)
