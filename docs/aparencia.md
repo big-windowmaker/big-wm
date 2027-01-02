@@ -144,6 +144,24 @@ data, aviso de Caps Lock, layout do teclado) e os caracteres da senha, com
 uma prévia montada sobre o papel de parede (nunca uma captura da tela). Fica
 em `~/.config/big-wm/lock.conf`.
 
+| Chave do `lock.conf` | Valores (o padrão em negrito) |
+|---|---|
+| `Background` | **`blur`**, `black`, `gray`, `wallpaper`, `image` |
+| `Image` | caminho da imagem do fundo `image` |
+| `Blur`, `Dim` | desfoque de 1 a 10 (**4**); escurecimento de 0 a 90 % (**45**) |
+| `ShowLogo`, `ShowUser`, `ShowClock`, `ShowDate`, `ShowCapsLock`, `ShowKeyboardLayout` | **`true`**, `false` |
+
+A aba *Inatividade* das Preferências grava no `~/.config/big-wm/idle.conf`:
+
+| Chave do `idle.conf` | Valores (o padrão em negrito) |
+|---|---|
+| `LockAfter` | segundos até bloquear (**600**); 0, nunca |
+| `ScreenOff` | segundos até desligar o monitor, só no X11; 0, nunca; sem a chave, junto com o bloqueio |
+| `SuspendAfter` | segundos até suspender; **0**, nunca |
+| `Fade`, `FadeSeconds` | escurecer antes do bloqueio (**`true`**) por 5 a 120 segundos (**30**) |
+| `Gamepad`, `Inhibit` | o controle e os pedidos dos programas (vídeo) seguram a tela (**`true`**) |
+| `LockOnSuspend` | bloquear ao suspender (**`true`**) |
+
 ### Teclado na tela
 
 O botão ⌨ no fim do campo de senha abre o mesmo teclado do
