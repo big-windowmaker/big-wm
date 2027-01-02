@@ -278,6 +278,21 @@ class Wayland(Base):
         r = subprocess.run([sys.executable, "-I", PLISTCHECK, self.dockapps()], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_unreadable_state_retried_next_login(self):
+        """Guards: persisted data: no mark, restore request kept."""
+        mark = os.path.join(self.config, "big-wm", "migrations", "dock-audio-2026-11-wayland")
+        state = os.path.join(self.config, "wlmaker", "State.plist")
+        text = '{\n  Dock = {\n    Dockapps = (wmclock, "big-wm-tray", wmix);\n  };\n}\n'
+        with open(state, "wb") as f:
+            f.write(b"/* caf\xe9 */" + text.encode())
+        self.run_helper("--restore")
+        self.run_helper("wayland")
+        self.assertFalse(os.path.exists(mark))
+        self.write(state, text)
+        self.run_helper("wayland")
+        self.assertIn("wmpulsemixer", self.read(state))
+        self.assertTrue(os.path.exists(mark))
+
     def test_unreadable_retried_next_login(self):
         """Guards: regression: no one-shot mark while Dockapps.plist cannot be read."""
         mark = os.path.join(self.config, "big-wm", "migrations", "dock-audio-2026-11-wayland")

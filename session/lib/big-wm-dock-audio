@@ -328,13 +328,13 @@ def x11(state, restore):
     try:
         with open(state, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except FileNotFoundError:
         # conta nova: o padrão já vem assim
         if restore:
             clear_restore("x11")
         return 0
-    except UnicodeDecodeError as e:
-        log(f"Dock do X11: {state} não é UTF-8, fica como está: {e}")
+    except (OSError, UnicodeDecodeError) as e:
+        log(f"Dock do X11: {state} ilegível ({e}): fica como está")
         return 0
     new, what, done = x11_layout(text, restore, screen_height())
     if new is not None and new != text:
@@ -541,14 +541,15 @@ def wayland(restore):
     except FileNotFoundError:
         pass
     except (OSError, UnicodeDecodeError) as e:
+        # Sem marca nem pedido atendido: tenta de novo no próximo login.
         log(f"{state} ilegível ({e}): fica como está")
+        return 0
     try:
         with open(dockapps, encoding="utf-8") as f:
             doc = plist.loads(f.read(), "wlmaker")
     except FileNotFoundError:
         doc = None
     except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
-        # Sem marca nem pedido atendido: tenta de novo no próximo login.
         log(f"{dockapps} ilegível ({e}): fica como está")
         return 0
     if doc is not None and not isinstance(doc, dict):

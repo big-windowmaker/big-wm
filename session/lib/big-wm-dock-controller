@@ -165,7 +165,8 @@ def wayland():
     except FileNotFoundError:
         pass
     except (OSError, UnicodeDecodeError) as e:
-        da.log(f"{state} ilegível ({e}): fica como está")
+        da.log(f"{state} ilegível ({e}): fica como está")     # sem marca: tenta de novo
+        return 0
     dockapps = os.path.join(wl, "Dockapps.plist")
     try:
         with open(dockapps, encoding="utf-8") as f:
