@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.6.2-informational" alt="Versão 1.6.2">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.7.0-informational" alt="Versão 1.7.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/X11-est%C3%A1vel-2d85c6" alt="X11 estável">
   <img src="https://img.shields.io/badge/Wayland-experimental-orange" alt="Wayland experimental">
@@ -727,6 +727,10 @@ A 1.6.2 (30/12/2026) corrige a colagem no terminal: um Ctrl+V ou um Insert
 apertado antes não põe mais `^[[200~` na frente do comando. No X11, o Colar do
 histórico (Super+V) funciona também nos terminais, e o Shift+Insert do XTerm cola
 o que foi copiado, não o que está selecionado.
+A 1.7.0 (02/01/2027) traz o logo novo do Big WindowMaker no menu, no Sobre, nas
+telas de início, de login e de bloqueio, nos ícones e nas boas-vindas. O
+`fastfetch` mostra esse logo como imagem, ao lado de quatro seções em caixas
+(Sistema, Desktop, Hardware e Status) com barras de memória, swap e disco.
 
 | Pacote | Arquitetura | Conteúdo |
 |---|---|---|
