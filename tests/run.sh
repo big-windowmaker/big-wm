@@ -1329,10 +1329,11 @@ sys.stdout.write("\n".join(l for l in t.split("\n") if "DrawerIcon" not in l))' 
 		fail "WMWindowAttributes sem a moldura do Window Maker em todas as janelas"
 	grep -qx 'gtk-decoration-layout=:' "$home/.config/gtk-3.0/settings.ini" ||
 		fail "settings.ini do GTK com os botões de janela do programa"
-	printf '{\n    WindowAttributes = {\n        steam = { NoCloseButton = Yes; };\n    };\n}\n' >"$home/.config/wlmaker/Config.plist"
-	printf '{\n  xterm.XTerm = {\n    NoTitlebar = YES;\n  };\n}\n' >"$home/GNUstep/Defaults/WMWindowAttributes"
+	printf '{\n    WindowAttributes = {\n        steam = { NoCloseButton = Yes; };\n        XMMS_Player.xmms = { ServerDecoration = No; };\n    };\n}\n' >"$home/.config/wlmaker/Config.plist"
+	printf '{\n  xterm.XTerm = {\n    NoTitlebar = YES;\n  };\n  XMMS_Player.xmms = {\n    Omnipresent = YES;\n  };\n  XMMS_Playlist.xmms = {IgnoreDecorationChanges = YES;};\n}\n' >"$home/GNUstep/Defaults/WMWindowAttributes"
 	rm -f "$home/.config/big-wm/migrations/wayland-server-decoration-all" \
-		"$home/.config/big-wm/migrations/x11-frames-all"
+		"$home/.config/big-wm/migrations/x11-frames-all" \
+		"$home/.config/big-wm/migrations/"{wayland-xmms-frames,x11-xmms-frames-{Player,Playlist,Equalizer}}
 	mkdir -p "$home/.config/google-chrome/Default" "$home/.config/google-chrome/Profile 1" \
 		"$home/.config/chromium/Default"
 	echo '{"browser":{"show_home_button":true}}' >"$home/.config/google-chrome/Default/Preferences"
@@ -1346,9 +1347,22 @@ sys.stdout.write("\n".join(l for l in t.split("\n") if "DrawerIcon" not in l))' 
 	[ "$(grep -c 'ServerDecoration = Yes' "$home/.config/wlmaker/Config.plist")" = 1 ] &&
 		grep -q 'steam = { NoCloseButton = Yes; };' "$home/.config/wlmaker/Config.plist" ||
 		fail "firstrun não pôs a moldura do Window Maker no \"*\" do Config.plist (ou mexeu no resto)"
-	[ "$(grep -c 'IgnoreDecorationChanges = YES;' "$home/GNUstep/Defaults/WMWindowAttributes")" = 1 ] &&
+	[ "$(grep -c 'IgnoreDecorationChanges = YES;' "$home/GNUstep/Defaults/WMWindowAttributes")" = 2 ] &&
 		grep -q 'NoTitlebar = YES;' "$home/GNUstep/Defaults/WMWindowAttributes" ||
 		fail "firstrun não pôs a moldura do Window Maker no \"*\" do WMWindowAttributes (ou mexeu no resto)"
+	# As janelas do XMMS sem a moldura, uma vez, nas duas sessões; a moldura
+	# que o usuário escolheu e os outros atributos dele ficam.
+	[ "$(grep -cE '^        (XMMS_Player\.xmms|"XMMS_(Playlist|Equalizer)\.xmms") = \{ ServerDecoration = No; \};$' "$home/.config/wlmaker/Config.plist")" = 3 ] &&
+		python3 -I tests/plistcheck.py "$home/.config/wlmaker/Config.plist" >/dev/null ||
+		fail "firstrun não tirou a moldura das três janelas do XMMS no Config.plist"
+	[ "$(sed -n '/XMMS_/,/"\*"/{/"\*"/!p}' "$home/GNUstep/Defaults/WMWindowAttributes" | tr -d ' \n')" = \
+		'XMMS_Player.xmms={IgnoreDecorationChanges=NO;Omnipresent=YES;};XMMS_Playlist.xmms={IgnoreDecorationChanges=YES;};"XMMS_Equalizer.xmms"={IgnoreDecorationChanges=NO;};}' ] &&
+		python3 -I tests/plistcheck.py "$home/GNUstep/Defaults/WMWindowAttributes" >/dev/null ||
+		fail "firstrun não tirou a moldura das janelas do XMMS no WMWindowAttributes, ou mexeu no que o usuário escolheu"
+	sed -i '/XMMS_/,/};/d' "$home/GNUstep/Defaults/WMWindowAttributes"
+	run_firstrun en_US.UTF-8 x11
+	grep -q 'XMMS_' "$home/GNUstep/Defaults/WMWindowAttributes" &&
+		fail "firstrun devolveu a exceção do XMMS apagada pelo usuário"
 	sed -i '/ServerDecoration/d' "$home/.config/wlmaker/Config.plist"
 	run_firstrun en_US.UTF-8 wayland
 	grep -q 'ServerDecoration' "$home/.config/wlmaker/Config.plist" &&
@@ -4181,7 +4195,7 @@ pass "layout de teclado (localectl, console, padrão)"
 # Gerenciador de arquivos padrão: com o mimeapps.list da BigLinux (pastas
 # no Dolphin) e Kate, VSCodium, Catfish, Dolphin e Nautilus instalados
 # (todos se registram para inode/directory), a sessão abre pastas no
-# Big WM FileViewer;
+# Big FilesViewer;
 # a escolha do usuário (~/.config/mimeapps.list) vale mais.
 if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; then
 	fm=$(mktemp -d)
@@ -4260,6 +4274,28 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	printf '[Default Applications]\nvideo/mp4=mpv.desktop;\n' >"$fm/home/.config/mimeapps.list"
 	got=$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=WindowMaker xdg-mime query default video/mp4 2>/dev/null)
 	[ "$got" = mpv.desktop ] || fail "vídeos: a escolha do usuário (mpv) não valeu: $got"
+	# Áudio: o Big Audio Player com o mpv, o conversor e o XMMS instalados; sem
+	# ele, o XMMS.
+	audioapp() { # id
+		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=sh -c true %%U\nMimeType=audio/mpeg;audio/mp3;application/ogg;\n' \
+			"$1" >"$fm/data/applications/$1.desktop"
+	}
+	for app in br.com.biglinux.AudioPlayer br.com.biglinux.audio.converter mpv xmms; do audioapp "$app"; done
+	update-desktop-database -q "$fm/data/applications" 2>/dev/null
+	printf '[Default Applications]\naudio/mpeg=clementine.desktop;vlc.desktop;\n' >"$fm/etc/mimeapps.list"
+	audiodefaults() { # esperado
+		local desk m got
+		for desk in WindowMaker wlmaker; do
+			for m in audio/mpeg audio/mp3 application/ogg; do
+				got=$(env "${fmenv[@]}" XDG_CURRENT_DESKTOP=$desk gio mime "$m" 2>/dev/null | head -n1)
+				[[ $got == *"$1"* ]] || fail "áudio ($desk, $m): esperado $1, gio diz: $got"
+			done
+		done
+	}
+	audiodefaults br.com.biglinux.AudioPlayer.desktop
+	rm "$fm/data/applications/br.com.biglinux.AudioPlayer.desktop"
+	update-desktop-database -q "$fm/data/applications" 2>/dev/null
+	audiodefaults xmms.desktop
 	# Programas e pacotes baixados: o Big Trust Alt antes dos instaladores
 	# que o mimeapps.list da BigLinux aponta; sem ele, o instalador de antes.
 	pkgapp() { # id, tipos
@@ -4290,7 +4326,7 @@ if command -v gio >/dev/null && command -v update-desktop-database >/dev/null; t
 	cmp -s data/xdg/windowmaker-mimeapps.list data/xdg/wlmaker-mimeapps.list ||
 		fail "aplicativos padrão diferentes nas sessões X11 e Wayland"
 	rm -rf "$fm"
-	pass "pastas no Big WM FileViewer; vídeos no Big Video Player; programas e pacotes baixados no Big Trust Alt (sem ele, no instalador de antes); escolha do usuário respeitada"
+	pass "pastas no Big FilesViewer; músicas no Big Audio Player (sem ele, no XMMS); vídeos no Big Video Player; programas e pacotes baixados no Big Trust Alt (sem ele, no instalador de antes); escolha do usuário respeitada"
 else
 	echo "aviso: gio/update-desktop-database ausentes, padrão de pastas não verificado" >&2
 fi

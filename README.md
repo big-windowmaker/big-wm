@@ -12,9 +12,9 @@
 
 <p align="center">
   <a href="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml"><img src="https://github.com/big-windowmaker/big-wm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.7.0-informational" alt="Versão 1.7.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.7.1-informational" alt="Versão 1.7.1">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--2.0--or--later-blue" alt="Licença GPL-2.0-or-later">
-  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%204-2d85c6" alt="ISO RC 4"></a>
+  <a href="https://github.com/big-windowmaker/build-iso/releases"><img src="https://img.shields.io/badge/ISO-RC%205-2d85c6" alt="ISO RC 5"></a>
 </p>
 
 <p align="center">
@@ -198,9 +198,9 @@ Da ISO ao sistema instalado, na mesma VM:
 
 ## 💿 Baixar e instalar
 
-### 📀 ISO (RC 4)
+### 📀 ISO (RC 5)
 
-**Big WindowMaker RC 4** (*release candidate*, x86_64, BIOS e UEFI) fica nas
+**Big WindowMaker RC 5** (*release candidate*, x86_64, BIOS e UEFI) fica nas
 [releases do build-iso](https://github.com/big-windowmaker/build-iso/releases).
 O passo a passo completo, com capturas de cada tela (baixar, conferir, gravar
 no pendrive, iniciar e instalar), está no
@@ -245,7 +245,7 @@ próprio perfil, fora do chaveiro:
 [docs/chaveiro.md](docs/chaveiro.md).
 
 > [!NOTE]
-> A **RC 4** é a candidata à versão final. Instale num computador com
+> A **RC 5** é a candidata à versão final. Instale num computador com
 > backup e relate os problemas em
 > **Sessão > Relatar problema**. Quem já instalou recebe as correções pelo
 > `sudo pacman -Syu`.
@@ -669,6 +669,12 @@ O [`pkgbuild/PKGBUILD`](pkgbuild/PKGBUILD) gera onze pacotes. A versão vem da
 `1:1.0.0.r3.g1deee08` três commits depois. O mesmo commit gera sempre a mesma
 versão.
 
+**Novidades da 1.7.1** (02/01/2027):
+
+- O XMMS ([big-xmms](https://github.com/big-windowmaker/big-xmms)) vem na ISO,
+  com as três janelas encaixadas como a skin desenha, sem barra de título.
+- As músicas abrem no Big Audio Player, e não no mpv.
+
 **Novidades da 1.7.0** (02/01/2027):
 
 - O logo novo do Big WindowMaker no menu, no Sobre, nas telas de início, de
@@ -740,7 +746,8 @@ Opcionais: `big-recovery` (Recuperação do sistema na tela de login),
 `firefox`, `ashyterm`, `kvantum-qt5`, `indicator-sound-switcher`,
 `network-manager-applet`, `blueman`, `wireplumber`,
 `bigsound`, `fastfetch`, `wdm`,
-`lightdm-slick-greeter`, `xorg-xwininfo`, `big-video-player`, `bigcam`,
+`lightdm-slick-greeter`, `xorg-xwininfo`, `big-video-player`, `big-audio-player`,
+`big-xmms`, `bigcam`,
 `qrencode` (código QR da Área de transferência), `gtksourceview4` (cores de
 sintaxe ao editar um item), `brightnessctl` (brilho do notebook), `ddcutil`
 (brilho do monitor externo), `xorg-xinput` (tecla Compose só no Sun Type 6),
@@ -1080,7 +1087,7 @@ with Window Maker (stable) and **Wayland** with the
 `/usr/bin/wmaker` unchanged and does not break Plasma, XFCE or GNOME on the
 same machine.
 
-- Try it: the RC 4 (release candidate) ISO from
+- Try it: the RC 5 (release candidate) ISO from
   [build-iso releases](https://github.com/big-windowmaker/build-iso/releases),
   or, on a BigLinux/BigCommunity system, install it from the signed `[big-wm]`
   pacman repository ([big-windowmaker/repo](https://github.com/big-windowmaker/repo#ativar))

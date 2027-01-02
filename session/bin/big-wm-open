@@ -44,11 +44,11 @@ browser)
 files)
 	shift
 	[ $# -gt 0 ] || set -- "$HOME"
-	# Pastas abrem no aplicativo padrão de inode/directory (o Big WM
-	# FileViewer, em /etc/xdg/<sessão>-mimeapps.list; o usuário pode trocar).
+	# Pastas abrem no aplicativo padrão de inode/directory (o Big
+	# FilesViewer, em /etc/xdg/<sessão>-mimeapps.list; o usuário pode trocar).
 	# Só vale se for mesmo um gerenciador de arquivos: o Kate e o VSCodium
 	# (editores) e o Catfish (busca) também se registram para pastas e já
-	# viraram o "padrão" por engano; aí, ou sem padrão, vai o Big WM FileViewer.
+	# viraram o "padrão" por engano; aí, ou sem padrão, vai o Big FilesViewer.
 	desktop=$(xdg-mime query default inode/directory 2>/dev/null)
 	if [ -n "$desktop" ] && [ "$(file_manager_category "$desktop")" = yes ]; then
 		exec gtk-launch "$desktop" "$@"

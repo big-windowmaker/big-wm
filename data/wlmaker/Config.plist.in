@@ -272,6 +272,10 @@
     WindowAttributes = {
         "*" = { ServerDecoration = Yes; };
         "big-wm-about" = { NoMiniaturizeButton = Yes; };
+        // As três janelas do XMMS são a skin, e se encaixam uma na outra.
+        "XMMS_Player.xmms" = { ServerDecoration = No; };
+        "XMMS_Playlist.xmms" = { ServerDecoration = No; };
+        "XMMS_Equalizer.xmms" = { ServerDecoration = No; };
     };
 
     // h j k l como as setas nos menus (ViKeyMenus do Window Maker).

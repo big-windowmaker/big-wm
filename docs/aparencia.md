@@ -557,7 +557,7 @@ Para recebê-lo de novo, apague também o `.big-wm-firefox`.
 Clip, Dock e os atalhos deles usam os ícones clássicos do Window Maker
 redesenhados em SVG (`themes/icons`, detalhes e origem no
 `themes/icons/README.md`): o clipe no Clip, o "N" do Netscape no Firefox, o
-arquivo de gavetas no Big WM FileViewer, o monitor no terminal e os ladrilhos no botão Aplicativos.
+arquivo de gavetas no Big FilesViewer, o monitor no terminal e os ladrilhos no botão Aplicativos.
 O build gera os PNG de cada sessão a partir dos SVG: 64 px em
 `/usr/share/WindowMaker/Icons/big-wm-*.png` (X11, `WMWindowAttributes`) e
 56 px em `/usr/share/wlmaker/icons/big-wm-*-56x56.png` (Wayland,

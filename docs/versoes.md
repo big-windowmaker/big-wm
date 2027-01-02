@@ -4,6 +4,14 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
 `vX.Y.Z`; até a 1.0.0 (26/11/2026) a versão era a data do build
 (`AA.MM.DD-HHMM`).
 
+## 1.7.1 (02/01/2027, RC 5)
+
+- O XMMS ([big-xmms](https://github.com/big-windowmaker/big-xmms)) vem na ISO.
+  As três janelas dele ficam sem a barra de título do Window Maker, encaixadas
+  como a skin desenha, nas duas sessões.
+- As músicas abrem no Big Audio Player; antes podiam abrir no mpv. Sem o Big
+  Audio Player instalado, abrem no XMMS.
+
 ## 1.7.0 (02/01/2027)
 
 - Traz o logo novo do Big WindowMaker no menu, no Sobre, nas telas de início,
