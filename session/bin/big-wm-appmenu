@@ -921,9 +921,9 @@ PLIST_WORD = re.compile(r"[^\s{}()=;,\"]+")
 
 def user_attribute_entries(text):
     """Chaves de primeiro nível de WMWindowAttributes (minúsculas): a posição
-    logo depois do "{" do valor (None se o valor não é um dicionário) e se ele
-    já tem Icon."""
-    entries, depth, i, last, current = {}, 0, 0, None, None
+    logo depois do "{" do valor (None se o valor não é um dicionário) e o Icon
+    dele (None sem Icon)."""
+    entries, depth, i, last, current, icon = {}, 0, 0, None, None, False
     while i < len(text):
         c = text[i]
         if c == '"':
@@ -931,6 +931,8 @@ def user_attribute_entries(text):
             while j < len(text) and text[j] != '"':
                 j += 2 if text[j] == "\\" else 1
             last, i = text[i + 1:j], j + 1
+            if icon:
+                entries[current][1], icon = re.sub(r"\\(.)", r"\1", last), False
             continue
         if c in "{(":
             depth += 1
@@ -940,15 +942,16 @@ def user_attribute_entries(text):
             depth -= 1
         elif c == "=" and depth == 1 and last is not None:
             current = last.lower()
-            entries[current] = [None, False]
+            entries[current] = [None, None]
         elif c == "=" and depth == 2 and current is not None and last is not None:
-            if last.lower() == "icon":
-                entries[current][1] = True
+            icon = last.lower() == "icon"
         elif not c.isspace():
             m = PLIST_WORD.match(text, i)
             if m:
                 last = m.group(0)
                 i = m.end()
+                if icon:
+                    entries[current][1], icon = last, False
                 continue
             last = None
         i += 1
@@ -1017,11 +1020,15 @@ def install_icons(desktops):
     def icon_copy(icon, png):
         """Grava em png o ícone, com a data dele: um pacote que o troca renova a
         cópia. False sem ícone nem cópia."""
-        path = icon
+        path, info = icon, None
         if not os.path.isabs(icon):
             info = theme.lookup_icon(icon, 64, 0)
             path = info.get_filename() if info else None
         try:
+            if info and not os.path.exists(path or ""):  # só nos recursos do GTK
+                if not os.path.exists(png):
+                    info.load_icon().savev(png, "png", [], [])
+                return True
             mtime = os.stat(path or "").st_mtime_ns
             if not os.path.exists(png) or os.stat(png).st_mtime_ns != mtime:
                 GdkPixbuf.Pixbuf.new_from_file_at_size(path, 64, 64).savev(png, "png", [], [])
@@ -1035,20 +1042,28 @@ def install_icons(desktops):
         return os.path.join(cache, hashlib.sha1(icon.encode(), usedforsecurity=False).hexdigest()[:16] + ".png")
 
     existing = user_attribute_entries(text)
-    wanted, clash = {}, set()
+    wanted, clash, named = {}, set(), {}
     for app_id, entry in visible_entries(desktops):
         icon = (entry.get("Icon") or "").strip()
         if not icon:
             continue
         for key in window_keys(app_id, entry):
             low = key.lower()
-            if low in existing and (existing[low][0] is None or existing[low][1]):
-                if os.path.exists(copy_path(icon)):
-                    icon_copy(icon, copy_path(icon))
+            if low in existing and (existing[low][0] is None or existing[low][1] is not None):
+                png = existing[low][1]
+                if png and os.path.dirname(png) == cache:
+                    named.setdefault(png, set()).add(icon)
                 continue
             if low in wanted and wanted[low][1] != icon:
                 clash.add(low)
             wanted.setdefault(low, (key, icon))
+
+    # O arquivo que o WMWindowAttributes já cita, com o ícone de agora: o pacote
+    # pode ter mudado o nome dele, e o ~/.cache pode ter sido apagado.
+    for png, icons in named.items():
+        same = [icon for icon in icons if copy_path(icon) == png]
+        if same or len(icons) == 1:
+            icon_copy((same or list(icons))[0], png)
 
     added = []
     for low, (key, icon) in sorted(wanted.items()):

@@ -3202,7 +3202,7 @@ menu = module_from_spec(spec_from_loader("menu", loader))
 loader.exec_module(menu)
 text = '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = {\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n}\n'
 entries = menu.user_attribute_entries(text)
-assert not entries["org.communitybig.ashyterm"][1] and entries["thunar"][1], entries
+assert entries["org.communitybig.ashyterm"][1] is None and entries["thunar"][1] == "user.png", entries
 out = menu.add_icon_attributes(text, entries, [("org.communitybig.ashyterm", "a.png"), ("calc", "c.png")])
 assert out == '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = { Icon = "a.png";\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n  "calc" = {Icon = "c.png";};\n}\n', out
 PY
@@ -3244,6 +3244,15 @@ EOF
 		[ "$(LC_ALL=C grep -ca 'Icon = ' "$ic/home/GNUstep/Defaults/WMWindowAttributes")" -ge 1 ] ||
 		fail "big-wm-appmenu --icons: WMWindowAttributes com um nome em Latin-1"
 	[ "$ic_old" = "$ic_same" ] || fail "big-wm-appmenu --icons: refez a cópia de um ícone que não mudou"
+	# O pacote muda o nome do ícone, e depois o ~/.cache é apagado: o
+	# WMWindowAttributes continua com a cópia de antes, que segue o de agora.
+	sed -i 's/calc\.svg/calc-2.svg/' "$ic/share/applications/calc.desktop"
+	sed 's/#0000ff/#00ff00/' "$ic/calc.svg" >"$ic/calc-2.svg"
+	ic_renamed=$(ic_icon '')
+	rm -rf "$ic/home/.cache"
+	ic_cleared=$(ic_icon '')
+	[ "${ic_renamed%% *}:${ic_cleared%% *}" = 00ff00:00ff00 ] ||
+		fail "big-wm-appmenu --icons: ícone de nome novo ou ~/.cache apagado ($ic_renamed; $ic_cleared)"
 	kill "$ic_x" 2>/dev/null
 	wait "$ic_x" 2>/dev/null
 	rm -rf "$ic"
