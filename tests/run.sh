@@ -4614,6 +4614,9 @@ for e in os.listdir("/proc"):
 		else
 			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
 		fi
+		# A resposta do gdbus(1) traz o tipo antes do número.
+		printf '#!/bin/sh\necho "(uint32 12345,)"\n' >"$xk/gdbus"
+		chmod +x "$xk/gdbus"
 		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/$xk_single" <<'PY' ||
 import importlib.machinery, importlib.util, io, os, subprocess, sys
 loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
@@ -4622,6 +4625,7 @@ loader.exec_module(kill)
 portal, app = int(sys.argv[2]), int(sys.argv[3])
 single = os.path.basename(sys.argv[4])
 assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
+assert kill.pid_from_dbus("org.example.App") == 12345, "PID lido da resposta do gdbus"
 kill.pid_from_dbus = lambda _app_id: 1
 assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
 kill.pid_from_dbus = lambda _app_id: app
