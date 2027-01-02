@@ -3252,6 +3252,11 @@ cat >"$rec/data/recently-used.xbel" <<XBEL
 </xbel>
 XBEL
 recenv python3 -I session/bin/big-wm-appmenu --recent >"$apps/recent.plist"
+# Uma lista de recentes que não se lê (aqui, um diretório no lugar dela) não
+# leva junto os aplicativos recentes.
+mkdir -p "$rec/ilegivel/recently-used.xbel"
+recenv XDG_DATA_HOME="$rec/ilegivel" python3 -I session/bin/big-wm-appmenu --recent 2>/dev/null |
+	grep -q '"Aplicativos recentes"' || fail "big-wm-appmenu --recent: recently-used.xbel ilegível tirou o submenu"
 python3 -I tests/plistcheck.py --wings "$apps/recent.plist" || fail "big-wm-appmenu --recent: plist inválido"
 python3 -I -B - "$apps/recent.plist" "$rec" <<'PY' || fail "big-wm-appmenu --recent"
 import sys

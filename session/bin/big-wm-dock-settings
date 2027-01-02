@@ -292,6 +292,15 @@ T = {
 
 # --- Janela -------------------------------------------------------------------
 
+def show_error(win, text):
+    from gi.repository import Gtk
+    msg = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
+                            buttons=Gtk.ButtonsType.OK, text=T['error'])
+    msg.format_secondary_text(text)
+    msg.run()
+    msg.destroy()
+
+
 def run_dialog(kind, args):
     import gi
     gi.require_version('Gtk', '3.0')
@@ -301,7 +310,11 @@ def run_dialog(kind, args):
     entry = None
     if kind == 'launcher':
         section, index = args[0], int(args[1])
-        state = load_state()
+        try:
+            state = load_state()
+        except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+            show_error(None, T['unreadable'] % {'path': STATE, 'error': e})
+            return 1
         sect = launcher_section(state, section) or {}
         shown = shown_launchers(sect)
         if not 0 <= index < len(shown):
@@ -327,13 +340,6 @@ def run_dialog(kind, args):
     head.set_markup('<b>%s</b>' % GLib_escape(name))
     head.set_xalign(0)
     box.pack_start(head, False, False, 0)
-
-    def show_error(text):
-        msg = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
-                                buttons=Gtk.ButtonsType.OK, text=T['error'])
-        msg.format_secondary_text(text)
-        msg.run()
-        msg.destroy()
 
     def frame(title, child, field):
         """child num quadro de título title; field (o campo de texto do
@@ -417,8 +423,8 @@ def run_dialog(kind, args):
     else:
         try:
             removed = read_dockapps().get('Removed') or []
-        except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
-            show_error(T['unreadable'] % {'path': DOCKAPPS, 'error': e})
+        except (OSError, ValueError) as e:
+            show_error(win, T['unreadable'] % {'path': DOCKAPPS, 'error': e})
             return 1
         autolaunch.set_active(name not in removed)
         box.pack_start(autolaunch, False, False, 0)
@@ -430,7 +436,7 @@ def run_dialog(kind, args):
         if kind == 'launcher':
             icon_value = icon.get_text().strip()
             if not icon_path(icon_value):
-                show_error(T['noicon'] % icon_value)
+                show_error(win, T['noicon'] % icon_value)
                 continue
             entry['CommandLine'] = cmd.get_text().strip()
             if appid.get_text().strip():
@@ -448,15 +454,20 @@ def run_dialog(kind, args):
                     entry[key] = 'Yes'
                 else:
                     entry.pop(key, None)
-            if not save_launcher(section, index, loaded, entry):
-                show_error(T['gone'])
+            try:
+                saved = save_launcher(section, index, loaded, entry)
+            except (OSError, ValueError) as e:
+                show_error(win, T['unsaved'] % {'path': STATE, 'error': e})
+                continue
+            if not saved:
+                show_error(win, T['gone'])
                 return 1
             notify_wlmdock()
         else:
             try:
                 set_dockapp_autolaunch(name, autolaunch.get_active())
             except (OSError, ValueError) as e:
-                show_error(T['unsaved'] % {'path': DOCKAPPS, 'error': e})
+                show_error(win, T['unsaved'] % {'path': DOCKAPPS, 'error': e})
                 return 1
         return 0
 
@@ -497,8 +508,14 @@ def run_icon_chooser(app_id, current):
                 fc.set_current_folder(d)
                 break
     try:
-        if fc.run() == Gtk.ResponseType.OK and fc.get_filename():
-            set_window_icon(app_id, fc.get_filename())
+        while fc.run() == Gtk.ResponseType.OK:
+            if not fc.get_filename():
+                break
+            try:
+                set_window_icon(app_id, fc.get_filename())
+                break
+            except (OSError, ValueError) as e:
+                show_error(fc, T['unsaved'] % {'path': WMATTRS, 'error': e})
     finally:
         fc.destroy()
     return 0

@@ -85,5 +85,14 @@ if os.environ.get("DISPLAY"):
     win.on_reset()
     check("KeyboardTheme" not in conf_text(), "Restore defaults wrote KeyboardTheme")
     check("OnScreenGamepad" not in conf_text(), "Restore defaults kept OnScreenGamepad=false")
+    # A folder that cannot be written: the window says it, until a save works.
+    os.unlink(ls.CONF)
+    os.rmdir(ls.CONF_DIR)
+    open(ls.CONF_DIR, "w", encoding="utf-8").close()
+    win.checks["ShowDate"].set_active(False)
+    check(win.unsaved.get_visible() and ls.CONF in win.unsaved.get_text(), "an unsaved change is not reported")
+    os.unlink(ls.CONF_DIR)
+    win.checks["ShowDate"].set_active(True)
+    check(not win.unsaved.get_visible() and "ShowDate=true" in conf_text(), "the saved change still shows the error")
 
 sys.exit(1 if failures else 0)

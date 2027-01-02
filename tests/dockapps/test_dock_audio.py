@@ -92,6 +92,15 @@ class Base(unittest.TestCase):
 
 
 class X11(Base):
+    def test_state_not_utf8_stays(self):
+        """Guards: persisted data: a launcher name saved in Latin-1."""
+        text = wmstate([LOGO, CLOCK, TRAY, WMIX]).replace("}", "/* caf\xe9 */}", 1).encode("latin-1")
+        with open(self.state, "wb") as f:
+            f.write(text)
+        self.run_helper("x11")
+        with open(self.state, "rb") as f:
+            self.assertEqual(f.read(), text)
+
     def test_default_layout(self):
         self.write(self.state, wmstate([LOGO, CLOCK, TRAY, WMIX, CPU, MEM]))
         self.run_helper("x11")

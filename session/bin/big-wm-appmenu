@@ -598,7 +598,7 @@ def recent_files():
         root = ET.parse(os.path.join(home, "recently-used.xbel")).getroot()
     except FileNotFoundError:
         return []
-    except ET.ParseError as e:
+    except (OSError, ET.ParseError) as e:
         print(f"big-wm-appmenu: recently-used.xbel ilegível: {e}", file=sys.stderr)
         return []
     entries = []

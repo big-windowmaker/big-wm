@@ -333,6 +333,9 @@ def x11(state, restore):
         if restore:
             clear_restore("x11")
         return 0
+    except UnicodeDecodeError as e:
+        log(f"Dock do X11: {state} não é UTF-8, fica como está: {e}")
+        return 0
     new, what, done = x11_layout(text, restore, screen_height())
     if new is not None and new != text:
         write_atomic(state, new)
