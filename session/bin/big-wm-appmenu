@@ -1001,8 +1001,9 @@ def install_icons(desktops):
         pass
 
     import gi
+    gi.require_version("GdkPixbuf", "2.0")
     gi.require_version("Gtk", "3.0")
-    from gi.repository import Gtk
+    from gi.repository import GdkPixbuf, GLib, Gtk
 
     theme = Gtk.IconTheme.get_default()
     cache = os.path.join(os.path.expanduser(os.environ.get("XDG_CACHE_HOME") or "~/.cache"),
@@ -1028,18 +1029,18 @@ def install_icons(desktops):
         if low in clash:
             continue
         png = os.path.join(cache, hashlib.sha1(icon.encode(), usedforsecurity=False).hexdigest()[:16] + ".png")
-        if not os.path.exists(png):
-            try:
-                if os.path.isabs(icon):
-                    from gi.repository import GdkPixbuf
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(icon, 64, 64)
-                else:
-                    info = theme.lookup_icon(icon, 64, Gtk.IconLookupFlags.FORCE_SIZE)
-                    pixbuf = info.load_icon() if info else None
-                if pixbuf is None:
-                    continue
-                pixbuf.savev(png, "png", [], [])
-            except Exception:
+        path = icon
+        if not os.path.isabs(icon):
+            info = theme.lookup_icon(icon, 64, 0)
+            path = info.get_filename() if info else None
+        try:
+            # A cópia leva a data do ícone: um pacote que o troca a renova.
+            source = os.stat(path or "").st_mtime_ns
+            if not os.path.exists(png) or os.stat(png).st_mtime_ns != source:
+                GdkPixbuf.Pixbuf.new_from_file_at_size(path, 64, 64).savev(png, "png", [], [])
+                os.utime(png, ns=(source, source))
+        except (OSError, GLib.Error):
+            if not os.path.exists(png):
                 continue
         added.append((key, png))
 

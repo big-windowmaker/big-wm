@@ -1437,15 +1437,17 @@ migrate_icons_x11() {
 # pacote do Thunar, que não existe mais, e a pasta padrão viram o do programa.
 # O comando vira o "big-wm-open files", que segue o gerenciador de arquivos
 # escolhido, com os mesmos argumentos. Uma vez por sessão (a marca): um
-# lançador do Thunar posto depois fica.
+# lançador do Thunar posto depois fica. O dock.conf é das duas: só na primeira.
 #   migrate_file_manager x11|wayland ARQUIVO...
 migrate_file_manager() {
 	local file icon class='"big-wm-fileviewer.Big-wm-fileviewer"'
-	local mark=$config_home/big-wm/migrations/file-manager-$1
+	local marks=$config_home/big-wm/migrations/file-manager
+	local mark=$marks-$1
 	shift
 	[ ! -e "$mark" ] && command -v big-wm-fileviewer >/dev/null || return 0
 	for file; do
 		{ [ -w "$file" ] && grep -qi 'thunar' "$file"; } || continue
+		[ "${file##*/}" = dock.conf ] && { [ -e "$marks-x11" ] || [ -e "$marks-wayland" ]; } && continue
 		icon=big-wm-fileviewer.png
 		[ "${file##*/}" = State.plist ] && icon=big-wm-fileviewer-56x56.png
 		cp -p -- "$file" "$file.tmp" || return 0

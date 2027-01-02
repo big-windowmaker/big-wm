@@ -983,6 +983,7 @@ EOF
 	}
 	cp "$attrs" "$home/attrs.orig"
 	mkdir -p "${wl_state%/*}"
+	rm -f "$home/.config/big-wm/migrations"/file-manager-*
 	old_files
 	if ! command -v big-wm-fileviewer >/dev/null; then
 		run_firstrun pt_BR.UTF-8 x11
@@ -1002,6 +1003,14 @@ EOF
 			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
 		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
 		fail "firstrun: FileViewer sem o ícone ou fora do Dock com Abas"
+	# O dock.conf é das duas sessões: a segunda não refaz a troca da primeira.
+	rm -f "$home/.config/big-wm/migrations"/file-manager-*
+	old_files
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	sed -i 's/^Target=big-wm-fileviewer\.desktop$/Target=thunar.desktop/' "$tabs"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	grep -q '^Target=thunar\.desktop$' "$tabs" ||
+		fail "firstrun: o Thunar posto no Dock com Abas saiu no primeiro login da outra sessão"
 	# Um lançador do Thunar posto depois da troca fica nos logins seguintes.
 	old_files
 	KEEP_OFFERS=1 PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
@@ -3184,6 +3193,43 @@ assert not entries["org.communitybig.ashyterm"][1] and entries["thunar"][1], ent
 out = menu.add_icon_attributes(text, entries, [("org.communitybig.ashyterm", "a.png"), ("calc", "c.png")])
 assert out == '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = { Icon = "a.png";\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n  "calc" = {Icon = "c.png";};\n}\n', out
 PY
+# A cópia do ícone em ~/.cache/big-wm/icons segue o do pacote: um ícone trocado
+# numa atualização a renova; sem mudança, ela não é refeita.
+xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$xvfb" ] && python3 -I -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
+	ic=$(mktemp -d)
+	mkdir -p "$ic/home/GNUstep/Defaults" "$ic/share/applications"
+	# Os decodificadores de imagem e os schemas do sistema, sem os aplicativos.
+	ln -s /usr/share/{glycin-loaders,mime,glib-2.0,icons} "$ic/share/"
+	printf '[Desktop Entry]\nType=Application\nName=Calc\nExec=true\nIcon=%s\nStartupWMClass=calc\nCategories=Utility;\n' \
+		"$ic/calc.svg" >"$ic/share/applications/calc.desktop"
+	"$xvfb" -displayfd 3 -screen 0 320x240x24 -nolisten tcp 3>"$ic/display" >/dev/null 2>&1 &
+	ic_x=$!
+	for _ in $(seq 50); do [ -s "$ic/display" ] && break; sleep 0.1; done
+	ic_icon() { # cor: troca o ícone, gera e diz a cor da cópia e a data dela
+		[ -z "$1" ] || printf '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="%s"/></svg>\n' "$1" >"$ic/calc.svg"
+		printf '{\n}\n' >"$ic/home/GNUstep/Defaults/WMWindowAttributes"
+		env -u WAYLAND_DISPLAY -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u WMAKER_USER_ROOT GDK_BACKEND=x11 DISPLAY=":$(<"$ic/display")" \
+			HOME="$ic/home" XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME="$ic/home/share" XDG_DATA_DIRS="$ic/share" \
+			python3 -I session/bin/big-wm-appmenu --icons
+		python3 -I - "$ic/home/.cache/big-wm/icons/$(printf %s "$ic/calc.svg" | sha1sum | cut -c1-16).png" <<'EOF'
+import os, sys
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+print(GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]).get_pixels()[:3].hex(), os.stat(sys.argv[1]).st_ctime_ns)
+EOF
+	}
+	ic_old=$(ic_icon '#ff0000')
+	ic_same=$(ic_icon '')
+	ic_new=$(ic_icon '#0000ff')
+	[ "${ic_old%% *}:${ic_new%% *}" = ff0000:0000ff ] ||
+		fail "big-wm-appmenu --icons: o ícone trocado pelo pacote não chegou à cópia ($ic_old; $ic_new)"
+	[ "$ic_old" = "$ic_same" ] || fail "big-wm-appmenu --icons: refez a cópia de um ícone que não mudou"
+	kill "$ic_x" 2>/dev/null
+	wait "$ic_x" 2>/dev/null
+	rm -rf "$ic"
+fi
 # Os arquivos de ajuste: parciais, por ID, nunca com Exec (o .desktop
 # original vale) e fora do XDG_DATA_DIRS.
 for f in data/desktop-overrides/*.desktop; do
