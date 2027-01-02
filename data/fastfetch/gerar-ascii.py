@@ -1,4 +1,3 @@
-#!/usr/bin/python3 -I
 # Gera o logo do fastfetch a partir do PNG do logo (rsvg-convert).
 # Uso: gerar-ascii.py logo.png colunas linhas > ascii-art
 #
@@ -12,19 +11,17 @@ from PIL import Image
 
 LARGURA, ALTURA = 2, 3
 PONTOS = LARGURA * ALTURA
-MEIA_ESQUERDA = (0, 2, 4)
+MEIAS = {0b010101: "▌", 0b101010: "▐"}
 AMOSTRAS = 8  # pixels por ponto em cada direção
+UMA_COR = 300  # erro tolerado: uma segunda cor quase igual só engorda o arquivo
 
 
 def bloco(mascara):
-    if mascara == 0:
-        return " "
-    acesos = [i for i in range(PONTOS) if mascara >> i & 1]
-    if tuple(acesos) == MEIA_ESQUERDA:
-        return "▌"
-    if len(acesos) == 3 and not set(acesos) & set(MEIA_ESQUERDA):
-        return "▐"
-    return unicodedata.lookup("BLOCK SEXTANT-" + "".join(str(i + 1) for i in acesos))
+    # As duas metades ficaram fora dos sextantes do Unicode.
+    if mascara in MEIAS:
+        return MEIAS[mascara]
+    acesos = [str(i + 1) for i in range(PONTOS) if mascara >> i & 1]
+    return unicodedata.lookup("BLOCK SEXTANT-" + "".join(acesos))
 
 
 def media(cores):
@@ -45,20 +42,14 @@ def celula(pontos):
     if len(opacos) < PONTOS:
         return bloco(sum(1 << i for i in opacos)), media([cores[i] for i in opacos]), None
     # Uma cor só vai no fundo: o bloco cheio de algumas fontes deixa frestas.
-    melhor = (0, erro(cores))
+    melhor = (erro(cores) - UMA_COR, " ", None, media(cores))
     for mascara in range(1, 1 << (PONTOS - 1)):
         dentro = [c for i, c in enumerate(cores) if mascara >> i & 1]
         fora = [c for i, c in enumerate(cores) if not mascara >> i & 1]
         custo = erro(dentro) + erro(fora)
-        # Uma segunda cor quase igual só engorda o arquivo.
-        if custo + 300 < melhor[1]:
-            melhor = (mascara, custo)
-    mascara = melhor[0]
-    if not mascara:
-        return " ", None, media(cores)
-    fora = [c for i, c in enumerate(cores) if not mascara >> i & 1]
-    dentro = [c for i, c in enumerate(cores) if mascara >> i & 1]
-    return bloco(mascara), media(dentro), media(fora)
+        if custo < melhor[0]:
+            melhor = (custo, bloco(mascara), media(dentro), media(fora))
+    return melhor[1:]
 
 
 origem, colunas, linhas = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
