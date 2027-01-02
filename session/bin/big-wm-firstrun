@@ -1448,7 +1448,7 @@ migrate_file_manager() {
 		{ [ -w "$file" ] && grep -qi 'thunar' "$file"; } || continue
 		icon=big-wm-fileviewer.png
 		[ "${file##*/}" = State.plist ] && icon=big-wm-fileviewer-56x56.png
-		cp -p -- "$file" "$file.tmp" || continue
+		cp -p -- "$file" "$file.tmp" || return 0
 		# Atributos já gravados para o programa novo valem mais que os do Thunar.
 		grep -q "^[[:space:]]*$class = {" "$file" ||
 			sed -i "s/^\\([[:space:]]*\\)\"\\?[Tt]hunar\\.Thunar\"\\? = {/\\1$class = {/" "$file.tmp"
@@ -1603,7 +1603,7 @@ setup_wmrootmenu() {
 	migrate_wallpaper_menu "$menu"
 	migrate_icon_sets_menu "$menu"
 	migrate_display_menu "$menu"
-	if [ ! -e "$mark" ] && [ -w "$menu" ]; then
+	if [ ! -e "$mark" ] && [ -w "$menu" ] && [ -w "$defaults" ]; then
 		migrate_kill_shortcut "$menu"
 		migrate_clipboard_shortcut "$menu" "$defaults/WindowMaker"
 		migrate_reset_dock "$menu"
@@ -2113,7 +2113,7 @@ setup_wayland() {
 	migrate_wayland_menu "$dst/RootMenu.plist"
 	if ! wayland_menu_converted "$dst/RootMenu.plist"; then
 		install_default "$(localized "$datadir/wlmaker/RootMenu.plist")" "$dst/RootMenu.plist"
-		if [ ! -e "$mark" ] && [ -w "$dst/RootMenu.plist" ]; then
+		if [ ! -e "$mark" ] && [ -w "$dst/RootMenu.plist" ] && [ -w "$dst" ]; then
 			migrate_lock_settings_menu "$dst/RootMenu.plist" ShellExecute
 			mkdir -p "${mark%/*}" && : >"$mark"
 		fi
