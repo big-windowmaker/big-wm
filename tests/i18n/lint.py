@@ -69,6 +69,9 @@ def python(path, src, out, translated=frozenset()):
         elif isinstance(n, ast.Subscript):
             # T["chave"]: a chave não é texto
             marked.add(id(n.slice))
+        elif isinstance(n, ast.Dict):
+            # _("... %(path)s") % {"path": ...}: o nome do campo não é texto
+            marked.update(id(k) for k in n.keys)
 
     def check(node, where):
         for c in ast.walk(node):
