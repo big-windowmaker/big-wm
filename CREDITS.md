@@ -32,7 +32,7 @@ são MPL-2.0 e ficam como estão; o plugin de ampliação que os usa
 | `themes/backgrounds/big-wm-classic.jpg` | `wallpaper-big-wm.jpg`, de Rafael Ruscher (2022) | GPL-2.0-or-later (declarada pelo autor, 11/2026) |
 | `themes/backgrounds/big-retro.jpg` | `Big-retro.jpg`, de Rafael Ruscher (2022) | GPL-2.0-or-later (declarada pelo autor, 11/2026) |
 | `themes/backgrounds/owl.jpg` | `owl-ruscher.jpg`, de Rafael Ruscher (2025) | GPL-2.0-or-later (declarada pelo autor, 11/2026) |
-| `themes/logo/big-wm.svg` | logo oficial do Big WindowMaker, fornecido pelo projeto (Ruscher, 2026); dele são gerados o ícone do Dock, o tema hicolor e os emblemas de sessão | GPL-2.0-or-later (declarada pelo autor, 11/2026) |
+| `themes/logo/big-wm.svg` | logo oficial do Big WindowMaker, fornecido pelo projeto (Ruscher, 2027); dele são gerados o ícone do Dock, o tema hicolor e os emblemas de sessão | GPL-2.0-or-later |
 | `themes/icons/svg/*.svg` | recriações em SVG dos ícones do Window Maker (`WindowMaker/Icons`; vários de Marco van Hylckama Vlieg, ver `themes/icons/README.md`); deles são gerados o tema BigWindowMaker e os PNG do Dock e do Clip | GPL-2.0-or-later |
 | `themes/icons/fornecidos/clipe.svg` | clipe escolhido pelo projeto (Rafael Ruscher, 2026) | GPL-2.0-or-later (declarada pelo autor, 11/2026) |
 | `themes/icons/fornecidos/Netscape_icon_2007.svg` | o "N" do Netscape, mantido como homenagem ao navegador da época do NeXTSTEP | marca registrada de seus titulares; **não** é coberto pela licença livre deste repositório nem é oferecido para outros usos |
