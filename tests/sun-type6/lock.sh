@@ -79,6 +79,21 @@ session/bin/big-wm-lock 2>/dev/null
 check "falha devolve erro" "$?" 1
 check "falha é avisada" "$(wc -l <"$tmp/avisos" 2>/dev/null)" 1
 
+# Um gtklock travado antes de bloquear não atende o TERM: o swaylock entra.
+mv "$tmp/bin/gtklock" "$tmp/gtklock"
+# shellcheck disable=SC2016
+printf '#!/bin/bash\ntrap "" TERM\necho $$ >>"$TMP_TEST/pids"\nfor _ in {1..100}; do sleep 0.2; done\n' \
+	>"$tmp/bin/gtklock"
+chmod +x "$tmp/bin/gtklock"
+rm -f "$tmp/quebrado" "$tmp/swaylock" "$tmp/avisos"
+SECONDS=0
+session/bin/big-wm-lock 2>/dev/null
+check "gtklock travado: o swaylock é chamado" "$(cat "$tmp/swaylock" 2>/dev/null)" ran
+check "gtklock travado: em menos de 10 s" "$((SECONDS < 10))" 1
+mv "$tmp/gtklock" "$tmp/bin/gtklock"
+: >"$tmp/quebrado"
+echo >"$tmp/avisos"
+
 kill "$other"
 sleep 0.4
 # Sem XDG_RUNTIME_DIR continua tentando bloquear.

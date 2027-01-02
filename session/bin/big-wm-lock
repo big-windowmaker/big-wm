@@ -270,8 +270,13 @@ if [ "$wayland" = 1 ]; then
 			exit 0
 		fi
 		# O swaylock só depois de ele sair: um que bloqueou agora ainda teria
-		# a tela, e o swaylock seria recusado.
+		# a tela, e o swaylock seria recusado. Travado, ele não atende o TERM.
 		kill "$pid" 2>/dev/null
+		for _ in $(seq 1 20); do
+			kill -0 "$pid" 2>/dev/null || break
+			sleep 0.05
+		done
+		kill -KILL "$pid" 2>/dev/null
 		wait "$pid" 2>/dev/null
 	fi
 	# Sem o gtklock (ou ele não conseguiu bloquear): swaylock, com o fundo.
