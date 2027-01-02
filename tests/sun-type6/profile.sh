@@ -234,8 +234,13 @@ check "janela ativa que já fechou: a regra da área de trabalho" "$(ak fechada 
 check "colar do histórico num terminal (regra do usuário)" "$(ak foot --type Paste)" "xdotool key --clearmodifiers shift+Insert|"
 check "colar do histórico num editor" "$(ak gedit --type Paste)" "xdotool key --clearmodifiers ctrl+v|"
 check "colar do histórico numa máquina virtual" "$(ak virt-manager --type Paste)" "xdotool key --clearmodifiers ctrl+v|"
-# Com um X de verdade (fora do CI), a tecla chega a uma janela só nossa.
-if [ -n "${DISPLAY:-}" ] && got=$(python3 -I - <<'P'
+# Num servidor X próprio, a tecla chega à janela do programa, e só a ela.
+xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$xvfb" ]; then
+	tests/integration/xvfb -displayfd 3 -screen 0 320x240x24 -nolisten tcp -noreset 3>"$tmp/dpy" >/dev/null 2>&1 &
+	xpid=$!
+	for _ in $(seq 50); do [ -s "$tmp/dpy" ] && break; sleep 0.1; done
+	got=$(DISPLAY=:$(cat "$tmp/dpy") python3 -I - <<'P'
 import ctypes, ctypes.util, subprocess, sys, time
 x = ctypes.CDLL(ctypes.util.find_library("X11") or sys.exit(1))
 x.XOpenDisplay.restype = ctypes.c_void_p
@@ -253,7 +258,9 @@ x.XLookupKeysym.restype = ctypes.c_ulong
 x.XLookupKeysym.argtypes = [ctypes.c_void_p, ctypes.c_int]
 x.XKeysymToString.restype = ctypes.c_char_p
 x.XKeysymToString.argtypes = [ctypes.c_ulong]
-# Sem mapear. A de cima é de outro cliente e pede teclas, como a moldura do
+x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x.XSetInputFocus.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+# A de cima é de outro cliente e pede teclas, como a moldura do
 # Window Maker; a do programa não, como a do GTK 3 (que usa o XInput2).
 wm = x.XOpenDisplay(None)
 frame = x.XCreateSimpleWindow(wm, x.XDefaultRootWindow(wm), 0, 0, 1, 1, 0, 0, 0)
@@ -261,9 +268,16 @@ x.XSelectInput(wm, frame, 3)
 x.XSync(wm, 0)
 w = x.XCreateSimpleWindow(d, frame, 0, 0, 1, 1, 0, 0, 0)
 x.XSync(d, 0)
-rc = subprocess.run(["session/lib/big-wm-send-key", "--to", str(w), "XF86Copy"]).returncode
+send = "session/lib/big-wm-send-key"
+rc = [subprocess.run([send, "--to", str(w), "XF86Copy"]).returncode]
+# A janela enrolada: o foco é da moldura, e a tecla vai à janela ativa.
+x.XMapWindow(wm, frame)
+x.XSync(wm, 0)
+x.XSetInputFocus(wm, frame, 1, 0)
+x.XSync(wm, 0)
+rc.append(subprocess.run([send, "XF86Copy", str(w)]).returncode)
 ev, got, end = (ctypes.c_long * 24)(), [], time.time() + 3
-while len(got) < 2 and time.time() < end:
+while len(got) < 4 and time.time() < end:
     if not x.XPending(d):
         time.sleep(0.01)
         continue
@@ -272,10 +286,13 @@ while len(got) < 2 and time.time() < end:
     name = x.XKeysymToString(x.XLookupKeysym(ev, 0)) or b"?"
     got.append(f"{raw[0]}:{raw[16]}:{name.decode()}")  # tipo, send_event, tecla
 x.XSync(wm, 0)
-print(rc, *got, x.XPending(wm))
+print(*rc, *got, x.XPending(wm))
 P
-); then
-	check "big-wm-send-key no X: aperta e solta na janela, nada na moldura" "$got" "0 2:1:XF86Copy 3:1:XF86Copy 0"
+	)
+	kill "$xpid"
+	wait "$xpid" 2>/dev/null
+	check "big-wm-send-key no X: aperta e solta na janela, nada na moldura" "$got" \
+		"0 0 2:1:XF86Copy 3:1:XF86Copy 2:1:XF86Copy 3:1:XF86Copy 0"
 fi
 
 # A lua (hwdb) e a Compose do X11 só no Sun vêm no pacote big-wm-sun-type6
