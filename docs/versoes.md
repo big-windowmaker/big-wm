@@ -19,7 +19,7 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
   travavam num laço.
 - No X11, o bloqueio por inatividade que não abre (um menu aberto segura o
   teclado) é tentado de novo enquanto ninguém usa o computador. No Wayland, o
-  `swayidle` que cai volta sozinho, e a suspensão continua bloqueando a tela. A
+  `swayidle` que cai com a sessão aberta volta sozinho, e a suspensão continua bloqueando a tela. A
   falha do bloqueio ao suspender é avisada.
 - O Super+V apertado duas vezes seguidas abre o histórico; antes não abria
   nada.

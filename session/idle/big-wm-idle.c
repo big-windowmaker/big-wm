@@ -498,14 +498,21 @@ on_x_lock(gpointer again)
 // O bloqueador do X11 não abre enquanto um menu segura o teclado: com a tela
 // ainda parada, outra tentativa.
 static void
+retry_x_lock(void)
+{
+    if (S.x_idle && !S.x_lock_timer) {
+        S.x_lock_timer = g_timeout_add_seconds(S.lock_retry, on_x_lock, GINT_TO_POINTER(1));
+        S.lock_retry = MIN(S.lock_retry * 2, LOCK_RETRY_MAX);
+    }
+}
+
+static void
 on_x_lock_done(GPid pid, gint status, gpointer data)
 {
     (void)data;
     g_spawn_close_pid(pid);
-    if (status != 0 && S.x_idle && !S.x_lock_timer) {
-        S.x_lock_timer = g_timeout_add_seconds(S.lock_retry, on_x_lock, GINT_TO_POINTER(1));
-        S.lock_retry = MIN(S.lock_retry * 2, LOCK_RETRY_MAX);
-    }
+    if (status != 0)
+        retry_x_lock();
 }
 
 static gboolean
@@ -1260,6 +1267,8 @@ spawn_lock(bool idle, bool again)
     if (!g_spawn_async(NULL, argv, NULL, flags, NULL, NULL, idle ? &pid : NULL, &err)) {
         g_printerr("big-wm-idle: big-wm-lock: %s\n", err->message);
         g_error_free(err);
+        if (idle)
+            retry_x_lock();
     } else if (idle) {
         g_child_watch_add(pid, on_x_lock_done, NULL);
     }
