@@ -17,9 +17,10 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
 - No X11, as teclas de função (Copiar, Colar, Desfazer…) funcionam nos
   programas GTK 3 que as tratam sozinhos, como o Virt-Manager; antes elas
   travavam num laço.
-- A tela que não trava por inatividade (um menu aberto no X11, o `swayidle`
-  que caiu no Wayland) é travada de novo assim que possível, e a falha do
-  bloqueio ao suspender é avisada.
+- No X11, o bloqueio por inatividade que não abre (um menu aberto segura o
+  teclado) é tentado de novo enquanto ninguém usa o computador. No Wayland, o
+  `swayidle` que cai volta sozinho, e a suspensão continua bloqueando a tela. A
+  falha do bloqueio ao suspender é avisada.
 - O Executar mostra o erro de um comando legível e abre sem espaço vazio, e as
   janelas de configuração do Dock e do bloqueio avisam quando não conseguem
   gravar.
@@ -52,7 +53,7 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
 - O Gerenciador de impressão abre as Configurações da impressão quando a
   página do CUPS está desligada.
 
-## 1.5.0 (27/12/2026)
+## 1.5.0 (28/12/2026)
 
 - Abre as pastas no [Big WM
   FileViewer](https://github.com/big-windowmaker/big-wm-fileviewer), com a
@@ -61,7 +62,7 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
 - No primeiro login depois da atualização, o lançador do Clip e o item do Dock
   com Abas de quem já usava passam para ele.
 
-## 1.4.2 (24/12/2026, RC 3)
+## 1.4.1 e 1.4.2 (24/12/2026, RC 3)
 
 - Sugere o [`big-recovery`](https://github.com/big-windowmaker/big-recovery),
   que na tela de login oferece a **Recuperação do sistema**: ela conhece as
@@ -99,7 +100,7 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
   AshyTerm mostrava o cubo genérico) e tira a dica do sininho enquanto a
   central de notificações está aberta.
 
-## 1.3.0 (11/12/2026)
+## 1.3.0 (12/12/2026)
 
 - Traz os atalhos da Rolagem contínua na sessão Wayland (visão geral, abas e
   áreas de trabalho dinâmicas) e mostra no bloqueio do X11 o aviso de conta

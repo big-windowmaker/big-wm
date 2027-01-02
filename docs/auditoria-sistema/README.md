@@ -6,6 +6,7 @@ correção, teste e verificação de novo. Ver [RELATORIO-FINAL.md](RELATORIO-FI
 
 As capturas da sessão real (com janelas e arquivos pessoais) ficaram fora
 do repositório; as de `img/` são de laboratórios (Xvfb, HOME descartável).
+Nelas, só o logo foi trocado depois pelo atual.
 
 | | |
 |---|---|

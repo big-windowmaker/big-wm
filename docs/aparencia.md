@@ -657,7 +657,8 @@ O VTE da distribuição não tem sixel nem o protocolo de imagens do Kitty. Por 
 a imagem é desenhada com blocos Unicode (sextantes) em cores de 24 bits, que o
 VTE e o Konsole desenham sem depender da fonte. Ela é gerada do
 `themes/logo/big-wm.svg`, com 36 colunas e 17 linhas; quando não sobram para o
-texto as colunas do `side-columns` do `config.jsonc`, o wrapper tira o logo:
+texto as colunas do `side-columns` do `config.jsonc`, o wrapper tira o logo. Sem o
+wrapper, o terminal precisa de 85 colunas; mais estreito, ele corta as caixas:
 
     rsvg-convert -w 1024 themes/logo/big-wm.svg -o /tmp/logo.png
     python3 -I data/fastfetch/gerar-ascii.py /tmp/logo.png 36 17 >data/fastfetch/ascii-art

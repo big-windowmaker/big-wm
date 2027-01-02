@@ -104,7 +104,8 @@ autostart XDG), sem quebrar quem usa Plasma, XFCE ou GNOME na mesma máquina.
 ## 📸 Capturas de tela
 
 > Capturas de 12/12/2026 numa VM (QEMU/KVM, 1280×800; o GRUB em 1024×768) instalada pela ISO,
-> com os pacotes do RC 1 e uma conta de teste.
+> com os pacotes do RC 1 e uma conta de teste. O logo foi trocado pelo atual; o `fastfetch` tem
+> desde a 1.7.0 as quatro seções em caixas que não aparecem aqui.
 
 <table>
   <tr>
