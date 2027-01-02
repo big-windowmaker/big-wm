@@ -104,6 +104,10 @@
 #define FADE_GRACE_MS 1500
 // O maior tempo do protetor do X (XSetScreenSaver: 16 bits com sinal).
 #define X_MAX_SECONDS 32767
+// Segundos até tentar de novo um bloqueio que não abriu (X11); o dobro a cada
+// falha, até o máximo.
+#define LOCK_RETRY 15
+#define LOCK_RETRY_MAX 120
 
 static const char introspection_xml[] =
     "<node>"
@@ -214,6 +218,8 @@ static struct {
     int xss_event;
     int x_start;           // o protetor do X ativa aos x_start s (0: nunca)
     guint x_lock_timer, x_suspend_timer;
+    bool x_idle; // entre o ON do protetor e a atividade
+    guint lock_retry;
     xcrtc *crtcs;
     int ncrtcs;
     guint x_source;
@@ -251,7 +257,7 @@ static struct {
     } while (0)
 
 static void update(void);
-static void spawn_lock(bool idle);
+static void spawn_lock(bool idle, bool again);
 static void start_suspend(void);
 static void fade_start(void);
 static void fade_stop(const char *why);
@@ -383,6 +389,7 @@ x_cancel_timers(void)
     if (S.x_suspend_timer)
         g_source_remove(S.x_suspend_timer);
     S.x_lock_timer = S.x_suspend_timer = 0;
+    S.x_idle = false;
 }
 
 static void
@@ -480,13 +487,32 @@ x_gamma_restore(void)
 }
 
 static gboolean
-on_x_lock(gpointer data)
+on_x_lock(gpointer again)
 {
-    (void)data;
     S.x_lock_timer = 0;
     LOG("X11: bloqueando por inatividade\n");
-    spawn_lock(true);
+    spawn_lock(true, again != NULL);
     return G_SOURCE_REMOVE;
+}
+
+// O bloqueador do X11 não abre enquanto um menu segura o teclado: com a tela
+// ainda parada, outra tentativa.
+static void
+retry_x_lock(void)
+{
+    if (S.x_idle && !S.x_lock_timer) {
+        S.x_lock_timer = g_timeout_add_seconds(S.lock_retry, on_x_lock, GINT_TO_POINTER(1));
+        S.lock_retry = MIN(S.lock_retry * 2, LOCK_RETRY_MAX);
+    }
+}
+
+static void
+on_x_lock_done(GPid pid, gint status, gpointer data)
+{
+    (void)data;
+    g_spawn_close_pid(pid);
+    if (status != 0)
+        retry_x_lock();
 }
 
 static gboolean
@@ -510,6 +536,8 @@ x_saver_event(const XScreenSaverNotifyEvent *e)
         if (fade_length())
             fade_start();
         x_cancel_timers();
+        S.x_idle = true;
+        S.lock_retry = LOCK_RETRY;
         if (S.lock_after > 0)
             S.x_lock_timer = g_timeout_add((guint)(S.lock_after - S.x_start) * 1000u, on_x_lock, NULL);
         if (S.suspend_after > 0)
@@ -1230,20 +1258,26 @@ on_sender_vanished(GDBusConnection *c, const char *name, gpointer data)
 // idle: por inatividade (X11); o big-wm-lock só bloqueia se a sessão tem o
 // bloqueio automático (a sessão live não tem).
 static void
-spawn_lock(bool idle)
+spawn_lock(bool idle, bool again)
 {
     GError *err = NULL;
-    char *argv[] = {"big-wm-lock", idle ? "--idle" : NULL, NULL};
-    if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &err)) {
+    GPid pid;
+    char *argv[] = {"big-wm-lock", idle ? "--idle" : NULL, again ? "again" : NULL, NULL};
+    GSpawnFlags flags = G_SPAWN_SEARCH_PATH | (idle ? G_SPAWN_DO_NOT_REAP_CHILD : 0);
+    if (!g_spawn_async(NULL, argv, NULL, flags, NULL, NULL, idle ? &pid : NULL, &err)) {
         g_printerr("big-wm-idle: big-wm-lock: %s\n", err->message);
         g_error_free(err);
+        if (idle)
+            retry_x_lock();
+    } else if (idle) {
+        g_child_watch_add(pid, on_x_lock_done, NULL);
     }
 }
 
 static void
 start_lock(void)
 {
-    spawn_lock(false);
+    spawn_lock(false, false);
 }
 
 static void

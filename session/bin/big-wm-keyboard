@@ -223,10 +223,6 @@ def open_plist(path, dialect):
         return None
 
 
-def keys_text(source, node, width):
-    return [f"{width}{source.source(e.key)} = {source.source(e.value)};" for e in node.entries]
-
-
 # == O que o apply pôs =======================================================
 
 def same(a, b):
@@ -508,9 +504,16 @@ def apply():
 
 
 def undo():
-    undo_wmaker()
-    undo_wlmaker()
-    undo_xcompose()
+    # Um arquivo que não se lê não é um arquivo sem as teclas: nada é marcado.
+    for path, dialect in ((WMAKER, "wings"), (WLMAKER, "wlmaker")):
+        with contextlib.suppress(FileNotFoundError), \
+                open(path, encoding="utf-8", errors="surrogateescape") as f:
+            try:
+                Text(f.read(), dialect)
+            except plist.PlistError as e:
+                raise plist.PlistError(f"{path}: {e}") from e
+    if not any([undo_wmaker(), undo_wlmaker(), undo_xcompose()]):
+        log("nenhuma tecla a retirar")
     # A marca fica: o próximo login não põe de novo.
     for session in ("x11", "wayland", "compose"):
         set_mark(session, "undone\n")

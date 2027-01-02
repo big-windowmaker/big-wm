@@ -154,13 +154,16 @@ class Clock(Base):
         self.assertEqual(got, {"Dock": ["wmclock"], "Removed": ["big-wm-clock-calendar"]})
 
     def test_wayland_unreadable_retried(self):
-        """Guards: regression: no one-shot mark while Dockapps.plist cannot be read."""
-        dockapps = os.path.join(self.config, "wlmaker", "Dockapps.plist")
-        broken = '{\n  Dock = (wmclock)\n  Order = ();\n}\n'
-        self.write(dockapps, broken)
-        self.run_clock("wayland")
-        self.assertEqual(self.read(dockapps), broken)
-        self.assertFalse(os.path.exists(self.mark("wayland")))
+        """Guards: persisted data: no one-shot mark while one of the lists cannot be read."""
+        for name, broken in (("State.plist", '{\n  Dock = {\n    Dockapps = (wmclock\n  };\n}\n'),
+                             ("Dockapps.plist", '{\n  Dock = (wmclock)\n  Order = ();\n}\n')):
+            with self.subTest(name=name):
+                path = os.path.join(self.config, "wlmaker", name)
+                self.write(path, broken)
+                self.run_clock("wayland")
+                self.assertEqual(self.read(path), broken)
+                self.assertFalse(os.path.exists(self.mark("wayland")))
+                os.unlink(path)
 
     def test_shipped_defaults(self):
         """Guards: persisted data: new accounts start with the Clock & Calendar, never wmclock too."""

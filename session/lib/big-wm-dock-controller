@@ -88,8 +88,11 @@ def x11(state):
     try:
         with open(state, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except FileNotFoundError:
         return 0                        # conta nova: o padrão já vem assim
+    except (OSError, UnicodeDecodeError) as e:
+        da.log(f"{state} ilegível ({e}): fica como está")
+        return 0
     new, what, done = x11_layout(text, da.screen_height())
     if new is not None and new != text:
         da.write_atomic(state, new)
@@ -117,10 +120,7 @@ def wayland_layout(doc):
 
 
 def state_plist_layout(text):
-    try:
-        doc = da.plist.loads(text, "wlmaker")
-    except da.plist.PlistError:
-        return None
+    doc = da.plist.loads(text, "wlmaker")
     if not isinstance(doc, dict):
         return None
 
@@ -159,8 +159,11 @@ def wayland():
         if new and new != text:
             da.write_atomic(state, new)
             da.log("State.plist do wlmaker: controlador no Dock.Dockapps")
-    except OSError:
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        da.log(f"{state} ilegível ({e}): fica como está")     # sem marca: tenta de novo
+        return 0
     dockapps = os.path.join(wl, "Dockapps.plist")
     try:
         with open(dockapps, encoding="utf-8") as f:

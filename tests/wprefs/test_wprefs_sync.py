@@ -358,6 +358,11 @@ class ConversionTest(unittest.TestCase):
             self.assertTrue(items[0][2].endswith("&& big-wm-wprefs-sync"))
             items = ws.directory_menu([d], "wmsetbg -u -s", True)
             self.assertTrue(all(i[2].startswith("big-wm-wallpaper ") for i in items))
+            # Dois arquivos que só se escrevem igual na tela.
+            for name in (b"caf\xe9.jpg", "café.jpg".encode()):
+                open(os.path.join(os.fsencode(d), name), "w").close()
+            items = ws.directory_menu([d], "wmsetbg -u -s", True)
+            self.assertEqual([i[0] for i in items].count("café"), 2)
 
     def test_capabilities(self):
         ws.Wlmaker._caps = set()
@@ -877,6 +882,26 @@ class SyncTest(unittest.TestCase):
         with open(os.path.join(ROOT, "data", "wlmaker", "RootMenu.plist.pt_BR"), encoding="utf-8") as f:
             self.assertEqual(self.read(".config/wlmaker/RootMenu.plist"), f.read())
         self.assertNotIn("Logo+F2", self.wl("Config.plist")["KeyBindings"])
+
+    def test_names_that_are_not_utf8(self):
+        self.sync()
+        for name, old, new in (("WMRootMenu", b'"Big WindowMaker",',
+                                b'"Men\xfa", ("Editor", SHORTCUT, "Mod1+\xe7", EXEC, "xedit /home/a/caf\xe9"),'),
+                               ("WindowMaker", b"/usr/share/backgrounds/big-wm/default.jpg", b"/home/a/p\xe1tio.png")):
+            path = os.path.join(self.defaults, name)
+            with open(path, "rb") as f:
+                data = f.read()
+            self.assertIn(old, data)
+            with open(path, "wb") as f:
+                f.write(data.replace(old, new))
+        self.assertIn("wallpaper", self.sync())
+        with open(self.path(".config/big-wm/wallpaper"), "rb") as f:
+            self.assertIn(b"/home/a/p\xe1tio.png", f.read())
+        with open(self.path(".config/wlmaker/RootMenu.plist"), "rb") as f:
+            menu = f.read()
+        self.assertIn("Menú".encode(), menu)
+        self.assertIn(b"/home/a/caf\xe9", menu)
+        self.assertEqual(self.sync(), set())
 
     def test_wallpaper_workspaces_dock(self):
         self.sync()

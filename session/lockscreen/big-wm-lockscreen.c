@@ -10,7 +10,7 @@
  *       parede escurecido ou uma imagem, conforme ~/.config/big-wm/lock.conf.
  *       A captura bruta nunca vai para o disco: só a imagem desfocada, em
  *       tamanho reduzido, num arquivo 0600 do $XDG_RUNTIME_DIR (memória),
- *       apagado pelo big-wm-lock no desbloqueio.
+ *       apagado no desbloqueio.
  *   saver_big_wm   (módulo de tela do xsecurelock, um por monitor)
  *       Fundo e a janela de sessão bloqueada, com o relógio.
  *   auth_big_wm    (módulo de autenticação do xsecurelock)
@@ -480,7 +480,7 @@ make_background(const lockcfg *c, cairo_surface_t *shot)
             return solid(0x202a2e);
         /* O papel de parede quase nunca muda: o fundo pronto fica num cache
          * na memória ($XDG_RUNTIME_DIR, só do usuário). Decodificar o JPEG
-         * pelo gdk-pixbuf (glycin, num processo isolado) leva uns 250 ms;
+         * pelo glycin, num processo isolado, leva uns 250 ms;
          * do cache, poucos. */
         struct stat st;
         const char *rt = getenv("XDG_RUNTIME_DIR");
@@ -1556,7 +1556,10 @@ authproto_take(authproto *a, char *type, char *out, size_t outlen)
     if (!nl)
         return 0;
     size_t len = 0;
-    if (sscanf(a->rbuf, "%c %zu", type, &len) != 2)
+    *nl = '\0'; /* o sscanf pede uma string terminada */
+    int fields = sscanf(a->rbuf, "%c %zu", type, &len);
+    *nl = '\n';
+    if (fields != 2)
         return -1;
     size_t hdr = (size_t)(nl - a->rbuf) + 1;
     /* Um pacote que não cabe no buffer nunca chega inteiro: erro do protocolo. */

@@ -363,6 +363,8 @@ on_draw(GtkWidget *w, cairo_t *cr, gpointer data)
 
 static void build(kbd *k);
 
+static GdkEventSequence *touch_seq; // o dedo que está apertando uma tecla
+
 // Abre ou fecha o teclado em todos os monitores. O diálogo sobe a altura do
 // teclado: os dois cabem sem um cobrir o outro.
 static void
@@ -381,6 +383,7 @@ set_shown(gboolean show)
 	}
 	if (!show) {
 		osk.pressed = -1;
+		touch_seq = NULL; // o fim do toque não chega a um teclado escondido
 		if (repeat_id) {
 			g_source_remove(repeat_id);
 			repeat_id = 0;
@@ -451,8 +454,6 @@ on_button(GtkWidget *w, GdkEventButton *ev, kbd *k)
 		key_up(ev->x, ev->y, FALSE);
 	return TRUE;
 }
-
-static GdkEventSequence *touch_seq; // o dedo que está apertando uma tecla
 
 static gboolean
 on_area_touch(GtkWidget *w, GdkEventTouch *ev, kbd *k)

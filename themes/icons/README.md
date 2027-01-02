@@ -1,9 +1,9 @@
 # Ícones do Window Maker em SVG
 
 Recriações vetoriais dos ícones clássicos do Window Maker, desenhadas à mão
-em SVG (grade de 64 × 64, luz vinda de cima e da esquerda, relevo cinza do
-NeXTSTEP), para ficarem nítidas em 22, 32, 48, 56, 64 e 128 px nas sessões
-X11 (Window Maker) e Wayland (wlmaker).
+em SVG para as sessões X11 (Window Maker) e Wayland (wlmaker). A grade é de
+64 × 64, com luz vinda de cima e da esquerda e o relevo cinza do NeXTSTEP, e
+os ícones ficam nítidos em 22, 32, 48, 56, 64 e 128 px.
 
 | Arquivo (`svg/`) | Original do Window Maker | Uso no Big WindowMaker |
 |---|---|---|

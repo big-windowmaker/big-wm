@@ -278,19 +278,9 @@ app_info(BwnNotif *n)
     return g_desktop_app_info_new(id);
 }
 
-/* The sender's image, its icon, the desktop entry's icon, an icon named as
- * the application, a generic one. */
-GdkPixbuf *
-bwn_icon_for(BwnNotif *n, int size, int scale)
-{
-    int px = size * MAX(scale, 1);
-    if (n->image)
-        return fit(g_object_ref(n->image), px);
-    return bwn_app_icon_for(n, size, scale);
-}
-
-/* The application's icon (never the sender's image: that one goes on the
- * right, as GNOME 46 shows it). */
+/* The icon the sender names, the desktop entry's, one named as the
+ * application, a generic one; never the sender's image, which goes on the
+ * right, as GNOME 46 shows it. */
 GdkPixbuf *
 bwn_app_icon_for(BwnNotif *n, int size, int scale)
 {
@@ -441,23 +431,6 @@ bwn_count_tag(int count)
     g_autofree char *tip = g_strdup_printf(ngettext("%d notification", "%d notifications", count), count);
     gtk_widget_set_tooltip_text(l, tip);
     return l;
-}
-
-GtkWidget *
-bwn_icon_widget(BwnNotif *n, int size)
-{
-    GtkWidget *img = gtk_image_new();
-    int scale = scale_factor();
-    GdkPixbuf *pb = bwn_icon_for(n, size, scale);
-    if (pb) {
-        cairo_surface_t *s = gdk_cairo_surface_create_from_pixbuf(pb, scale, NULL);
-        gtk_image_set_from_surface(GTK_IMAGE(img), s);
-        cairo_surface_destroy(s);
-        g_object_unref(pb);
-    }
-    gtk_widget_set_size_request(img, size, size);
-    gtk_widget_set_valign(img, GTK_ALIGN_START);
-    return img;
 }
 
 char *

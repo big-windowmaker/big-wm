@@ -5,6 +5,7 @@
 ## Para usuários
 
 - [Guia do usuário](guia-do-usuario.md): comece por aqui.
+- [Versões](versoes.md): o que mudou em cada uma.
 - Aparência: [tema claro e escuro](tema-claro-escuro.md) ·
   [aparência retrô dos aplicativos](aparencia.md) ·
   [diálogos de encerramento](dialogos-encerramento.md)

@@ -147,7 +147,8 @@ on_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer data)
         return;
     bwn_notif_ref(n);
     bwn_activate(n, GTK_WIDGET(row));
-    bwn_store_remove(id);
+    if (!n->active) /* a resident one stays until its sender closes it */
+        bwn_store_remove(id);
     bwn_notif_unref(n);
     center_close(); /* the user goes to the application */
 }

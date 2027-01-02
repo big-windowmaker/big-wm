@@ -209,8 +209,11 @@ def main():
     try:
         with open(state, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except FileNotFoundError:
         return 0  # sem WMState ainda: nada a consertar (e tenta de novo)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"{state}: {e}", file=sys.stderr)
+        return 0
     if not shutil.which("gtk-launch"):
         return 0
 

@@ -13,7 +13,8 @@
 #                         Wayland, o ScreenLock do wlmaker por inatividade)
 #   big-wm-lock --idle    inatividade no X11 (big-wm-idle): só se a sessão
 #                         tem o bloqueio automático (o xss-lock do autostart;
-#                         a sessão live não o inicia)
+#                         a sessão live não o inicia). Com "again" depois, é
+#                         outra tentativa de um bloqueio que já foi avisado
 #   big-wm-lock --watch   bloqueio pelo logind (suspensão, loginctl
 #                         lock-session); iniciado pelo autostart
 #
@@ -57,8 +58,12 @@ if [ "${1:-}" = --watch ]; then
 	trap 'kill $children 2>/dev/null; trap - TERM; kill -TERM $$' TERM
 	swayidle -w before-sleep "$0 --before-sleep" lock "$0" &
 	children=$!
+	started=$SECONDS
 	wait "$children"
 	children=
+	# Caiu depois de subir: o Restart da unidade o traz de volta. Só ele
+	# bloqueia antes de suspender.
+	[ $((SECONDS - started)) -le 5 ] || exit 1
 	# Sem o protocolo de inatividade (ext-idle-notify) no compositor o
 	# swayidle não sobe: atende só o "loginctl lock-session". O caminho da
 	# sessão vem do logind (o de um id como "c1" não é "_3" + id).
@@ -83,6 +88,8 @@ idle_off() {
 if [ "${1:-}" = --before-sleep ] || [ -n "${XSS_SLEEP_LOCK_FD:-}" ]; then
 	idle_off LockOnSuspend && exit 0
 fi
+again=0
+[ "$*" = "--idle again" ] && again=1
 if [ "${1:-}" = --idle ] && [ "$wayland" = 0 ]; then
 	pgrep -u "$EUID" -x xss-lock >/dev/null || exit 0
 fi
@@ -103,7 +110,8 @@ already_locked() {
 	done
 	return 1
 }
-already_locked && exit 0
+# No Wayland só depois da vez: o processo aparece antes de a tela bloquear.
+[ "$wayland" = 0 ] && already_locked && exit 0
 
 # Duas chamadas quase juntas (a tecla de bloquear e o Super+L, a inatividade
 # e a suspensão) ainda não se veem no already_locked e abririam duas telas de
@@ -117,11 +125,17 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ] && { exec {turn}>"$XDG_RUNTIME_DIR/big-wm-lock.
 		# espera até 5 s); com a máquina carregada leva mais. Se nem assim
 		# ela terminar, esta só segue se não houver bloqueio nenhum.
 		if flock -w 30 "$turn"; then
-			sleep 0.2 # o programa de bloqueio da primeira chamada aparece
+			# No X11 a vez é solta antes de o programa de bloqueio da
+			# primeira chamada aparecer na lista de processos.
+			for _ in $(seq 20); do
+				already_locked && exit 0
+				sleep 0.1
+			done
 		fi
-		already_locked && exit 0
 	fi
+	already_locked && exit 0
 else
+	already_locked && exit 0
 	exec {turn}</dev/null
 fi
 release_turn() { exec {turn}>&-; }
@@ -141,6 +155,7 @@ cleanup() {
 lock_failed() {
 	already_locked && return 0
 	logger -t big-wm-lock -p user.err -- "a tela NÃO foi bloqueada ($1)"
+	[ "$again" = 1 ] && return 1
 	notify-send -u critical -a "Big WindowMaker" -i dialog-error \
 		"$(_t "The screen was not locked")" \
 		"$(_t "The lock screen could not start. Your session is still open.")" 2>/dev/null
@@ -256,7 +271,15 @@ if [ "$wayland" = 1 ]; then
 			disown -a
 			exit 0
 		fi
+		# O swaylock só depois de ele sair: um que bloqueou agora ainda teria
+		# a tela, e o swaylock seria recusado. Travado, ele não atende o TERM.
 		kill "$pid" 2>/dev/null
+		for _ in $(seq 1 20); do
+			kill -0 "$pid" 2>/dev/null || break
+			sleep 0.05
+		done
+		kill -KILL "$pid" 2>/dev/null
+		wait "$pid" 2>/dev/null
 	fi
 	# Sem o gtklock (ou ele não conseguiu bloquear): swaylock, com o fundo.
 	args=(-f -c "$color" --ignore-empty-password --show-failed-attempts)
@@ -280,8 +303,8 @@ if command -v xsecurelock >/dev/null && [ -x "$helpers/auth_big_wm" ] && [ -x "$
 	# assim que bloqueia. O módulo de autenticação vai com o caminho
 	# completo: só o nome não passa na conferência do xsecurelock, que
 	# então usaria o auth_x11 dele.
-	# Com a tela bloqueada, as teclas de volume e brilho continuam valendo.
 	release_turn
+	# Com a tela bloqueada, as teclas de volume e brilho continuam valendo.
 	if command -v big-wm-media >/dev/null; then
 		export XSECURELOCK_KEY_XF86AudioMute_COMMAND="big-wm-media mute" \
 			XSECURELOCK_KEY_XF86AudioRaiseVolume_COMMAND="big-wm-media volume up" \
@@ -301,17 +324,16 @@ if command -v xsecurelock >/dev/null && [ -x "$helpers/auth_big_wm" ] && [ -x "$
 	exit "$status"
 fi
 
-# Sem o xsecurelock: i3lock, com o mesmo fundo.
+# Sem o xsecurelock: i3lock, só com a cor (ele não amplia o fundo, que é
+# gravado em tamanho reduzido).
 args=(-c "$color" -e -f)
-if make_background; then
-	args+=(-i "$image")
-fi
 
+status=0
 release_turn
 if [[ -e /dev/fd/${XSS_SLEEP_LOCK_FD:--1} ]]; then
 	# O i3lock não pode herdar a trava de suspensão: ao fechar a nossa
 	# (a única cópia), o logind sabe que já pode suspender.
-	i3lock "${args[@]}" {XSS_SLEEP_LOCK_FD}<&-
+	i3lock "${args[@]}" {XSS_SLEEP_LOCK_FD}<&- || lock_failed "i3lock" || status=1
 	exec {XSS_SLEEP_LOCK_FD}<&-
 	# O i3lock bloqueou e se soltou; o xss-lock espera este script até o
 	# desbloqueio.
@@ -322,6 +344,7 @@ else
 	stopped=
 	trap 'stopped=1; kill %% 2>/dev/null' TERM INT
 	i3lock -n "${args[@]}" &
-	wait $! || [ -n "$stopped" ] || lock_failed "i3lock"
+	wait $! || [ -n "$stopped" ] || lock_failed "i3lock" || status=1
 fi
 cleanup
+exit "$status"

@@ -1,11 +1,11 @@
 # Temas de boot do Big WindowMaker
 
-A tela de boot no estilo do "Window Maker Live": cinza chapado, título grande
-em Helvetica (Nimbus Sans), o logo do Big WindowMaker à direita, menu em fonte
-de terminal (Nimbus Mono PS) e a barra de seleção azul-aço com sombra. O
-Plymouth segue o mesmo visual: o logo num ladrilho do Dock, barra de progresso
-afundada e, para disco criptografado, um painel de senha como os do Window
-Maker.
+Os temas do GRUB e do Plymouth, no estilo do "Window Maker Live". O GRUB é cinza
+chapado, com o título grande em Helvetica (Nimbus Sans), o logo do Big
+WindowMaker à direita, o menu em fonte de terminal (Nimbus Mono PS) e a barra
+de seleção azul-aço com sombra. O Plymouth segue o mesmo visual: o logo num
+ladrilho do Dock, barra de progresso afundada e, para disco criptografado, um
+painel de senha como os do Window Maker.
 
 | Pacote | Conteúdo |
 |---|---|

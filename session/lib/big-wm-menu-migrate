@@ -56,8 +56,8 @@
 #       Recentes (aplicativos abertos pelo menu, arquivos e pastas recentes)
 #       logo depois de Área de transferência; no menu do wlmaker, que não
 #       tinha a Área de transferência, ela entra antes, depois de
-#       Executar.... Sai com 0 quando Recentes está no menu (posto agora ou
-#       já estava), 1 quando não se aplica (sem Executar..., ilegível).
+#       Executar.... Um menu sem Executar... foi refeito pelo usuário e fica
+#       como está. Sai com 1 só quando o menu é ilegível.
 #
 #   big-wm-menu-migrate dockapp-center MENU x11|wlmaker
 #       Configurações > Dockapps (o submenu padrão, com o rótulo padrão)
@@ -68,6 +68,14 @@
 #       Sessão > Forçar o fechamento (o item padrão, big-wm-kill) passa à
 #       caveira do wlmaker (ForceCloseSelect), se o wlmaker a conhece. Sai
 #       com 1 quando ele não a conhece.
+#
+#   big-wm-menu-migrate exit-confirm-2026-11 MENU
+#       Sair, Reiniciar e Desligar sem pergunta no menu do wlmaker passam ao
+#       big-wm-exit, que confirma antes. Sai com 1 quando o menu é ilegível.
+#
+#   big-wm-menu-migrate shortcut-items-2026-12 MENU x11|wlmaker
+#       Os itens de SHORTCUT_ITEMS ao lado do vizinho de cada um. Sai com 1
+#       quando o menu é ilegível.
 #
 # O wlmaker tem a ampliação quando o binário (BIGWM_WLMAKER ou o do PATH)
 # conhece a ação ZoomReset. Os programas dos itens novos são procurados no
@@ -438,18 +446,13 @@ def settings_2026_11(path, flavor):
         items[-1] = (items[-1][0], pending + items[-1][1])
 
     # Ordem nova dos itens padrão; um item do usuário segue o que o precedia.
-    known = sorted((it for it in items if it[0]), key=lambda it: ORDER_INDEX[it[0]])
-    followers, prev = {}, None
+    groups = [[]]
     for it in items:
         if it[0]:
-            prev = it[0]
-        else:
-            followers.setdefault(prev, []).append(it)
-    result = list(followers.get(None, []))
-    for it in known:
-        result.append(it)
-        result.extend(followers.get(it[0], []))
-    texts = [t for _k, t in result]
+            groups.append([])
+        groups[-1].append(it)
+    groups[1:] = sorted(groups[1:], key=lambda g: ORDER_INDEX[g[0][0]])
+    texts = [t for g in groups for _k, t in g]
     old = [ed.lead(n, prev, indent) + src(n) for prev, n in zip(settings.items, settings.items[1:])]
     if texts != old:
         ed.replace_children(settings, texts, indent)

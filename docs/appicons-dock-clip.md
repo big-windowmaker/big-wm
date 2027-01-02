@@ -265,31 +265,31 @@ Laboratório Wayland (`mklab.sh dock`, wlmaker/wlmdock deste ramo,
 1280×900; ponteiro pelo xdotool):
 
 1. Firefox (lançador do Clip) para o fim do Dock, depois do `wlmeyes`
-   ![](screenshots/dock-ordem-livre/01-firefox-fim-dock-depois.png)
+   ![Firefox no fim do Dock, abaixo do wlmeyes](screenshots/dock-ordem-livre/01-firefox-fim-dock-depois.png)
 2. `wlmeyes` (dockapp, Alt+arrastar) do fim do Dock para o início do Clip,
-   antes do Thunar ![](screenshots/dock-ordem-livre/05-wlmeyes-para-clip-depois.png)
+   antes do Thunar ![wlmeyes no início do Clip, acima do Thunar](screenshots/dock-ordem-livre/05-wlmeyes-para-clip-depois.png)
 3. Thunar do Clip para o Dock, entre `wmake-zones-wl` e `wmcliphist`
-   ![](screenshots/dock-ordem-livre/06-thunar-entre-zones-cliphist-depois.png)
+   ![Thunar no Dock, entre o wmake-zones-wl e o wmcliphist](screenshots/dock-ordem-livre/06-thunar-entre-zones-cliphist-depois.png)
 4. Appicon da Calculadora (GTK 4, Wayland) para o fim do Clip, depois do
    `wlmeyes` (o caso relatado); fantasma no lugar
-   ![](screenshots/dock-ordem-livre/08-calc-fim-clip-fantasma.png)
+   ![Ícone fantasma da Calculadora no fim do Clip durante o arraste](screenshots/dock-ordem-livre/08-calc-fim-clip-fantasma.png)
 5. Appicon do XTerm (XWayland) para o Dock entre `big-wm-tray` e
-   `wmcpuload` ![](screenshots/dock-ordem-livre/09-xterm-entre-tray-cpu-depois.png)
+   `wmcpuload` ![XTerm no Dock, entre a bandeja e o wmcpuload](screenshots/dock-ordem-livre/09-xterm-entre-tray-cpu-depois.png)
 6. Menu do lançador com vãos (Firefox) e menu do dockapp sobre um vão do
    `wlmdock` (`wmclock`): cada clique chega a quem está ali.
 7. Reinício do wlmaker com o mesmo HOME: `State.plist` e `Dockapps.plist`
-   iguais, layout igual ![](screenshots/dock-ordem-livre/11-depois-reinicio.png)
+   iguais, layout igual ![Dock e Clip com a mesma ordem depois do reinício do wlmaker](screenshots/dock-ordem-livre/11-depois-reinicio.png)
    (o `wlmbattery` que aparece no Clip veio do `big-wm-dockapps`, que inicia
    os dockapps da lista `Order`; ver Limitações).
 8. Dock cheio: lançador do Clip arrastado para o Dock → balão "O Dock está
    cheio", solto → volta ao Clip, `State.plist` inalterado
-   ![](screenshots/dock-ordem-livre/12-dock-cheio-balao.png)
+   ![Balão O Dock está cheio durante o arraste](screenshots/dock-ordem-livre/12-dock-cheio-balao.png)
 9. Esc durante o arraste (Firefox para o topo do Dock): fantasma some, nada
-   muda ![](screenshots/dock-ordem-livre/13-esc-fantasma.png); depois o
+   muda ![Fantasma do Firefox no topo do Dock antes do Esc](screenshots/dock-ordem-livre/13-esc-fantasma.png); depois o
    mesmo arraste solto: Firefox no topo, os outros descem.
 10. "Mover para baixo" no `wlmeyes`: passa para depois da Calculadora
-    ![](screenshots/dock-ordem-livre/15-menu-wlmeyes.png)
-    ![](screenshots/dock-ordem-livre/15-wlmeyes-mover-para-baixo.png)
+    ![Menu do wlmeyes com Mover para baixo](screenshots/dock-ordem-livre/15-menu-wlmeyes.png)
+    ![wlmeyes abaixo da Calculadora no Clip](screenshots/dock-ordem-livre/15-wlmeyes-mover-para-baixo.png)
 
 X11 (Window Maker instalado): conferido que já permite qualquer posição livre
 (imagem acima).

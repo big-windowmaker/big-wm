@@ -107,6 +107,9 @@ pass "autostart restrito às sessões Big WindowMaker"
 # 5. Instalação: nada fora dos caminhos permitidos. O Big WindowMaker não
 #    pode tocar /etc/skel, binários do Window Maker nem arquivos de outros pacotes.
 destdir=$(mktemp -d)
+if make -s install-session SESSION_BIN="big-wm-ausente big-wm-open" DESTDIR="$destdir" >/dev/null 2>&1; then
+	fail "make install-session: um programa que falta não parou a instalação"
+fi
 if make -s install DESTDIR="$destdir" >/dev/null; then
 	pass "make install"
 	# As ferramentas leem as traduções do domínio big-wm daqui (não do
@@ -224,11 +227,12 @@ grreset() { # novo sistema falso; $1 = uefi|bios
 }
 cat >"$gr/mkconfig" <<'EOF'
 #!/bin/bash
-echo chamado >>"$RAIZ/../mkconfig.log"
-[ -n "${FALHAR:-}" ] && { echo "erro de teste" >&2; exit 1; }
+echo "chamado LC_ALL=${LC_ALL-nenhum}" >>"$RAIZ/../mkconfig.log"
+[ "${FALHAR:-}" = 1 ] && { echo "erro de teste" >&2; exit 1; }
 . "$RAIZ/etc/default/grub"
 for x in "$RAIZ"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
 # como o 00_header: o gfxmode só com a saída gfxterm (a padrão)
+[ "${FALHAR:-}" = lista ] && GRUB_GFXMODE=auto
 case " ${GRUB_TERMINAL:-${GRUB_TERMINAL_OUTPUT:-gfxterm}} " in
 *" gfxterm "*) printf 'set gfxmode=%s\n' "$GRUB_GFXMODE" >"$2" ;;
 *) : >"$2" ;;
@@ -298,6 +302,19 @@ printf 'GRUB_GFXMODE="1280x1024,auto"\n' >"$gr/raiz/etc/default/grub.d/zz-big-wm
 FALHAR=1 grrun --auto
 [ $? = 4 ] && [ "$(cat "$gr/raiz/etc/default/grub.d/zz-big-wm-resolucao.cfg")" = 'GRUB_GFXMODE="1280x1024,auto"' ] ||
 	fail "grub-resolucao: falha do grub-mkconfig não restaurou a configuração anterior"
+[ "$(nbackups)" = 1 ] && grrun --restaurar && grcfg | grep -qx 'set gfxmode=1280x1024,auto' ||
+	fail "grub-resolucao: o grub.cfg não devolvido ficou sem o --restaurar: $(grcfg)"
+FALHAR=lista grrun --auto
+[ $? = 4 ] && [ "$(nbackups)" = 0 ] || fail "grub-resolucao: a falha devolvida deixou o backup para o --restaurar"
+# O menu sai no idioma do sistema, não no C da leitura deste script.
+rm -f "$gr/mkconfig.log"
+(unset LC_ALL; grrun --auto)
+[ "$(cat "$gr/mkconfig.log")" = 'chamado LC_ALL=nenhum' ] || fail "grub-resolucao: grub-mkconfig com $(cat "$gr/mkconfig.log")"
+# Um --raiz vazio não vale como o sistema em execução.
+for a in "--raiz" "--raiz="; do
+	bash "$grtool" --listar "$a" >/dev/null 2>&1
+	[ $? = 1 ] || fail "grub-resolucao: aceitou $a sem o diretório"
+done
 # Menu do GRUB em texto (o grub-mkconfig não grava o gfxmode): no primeiro
 # boot, nada muda, o grub-mkconfig não roda e a marca fica (a unidade não
 # volta a cada boot).
@@ -370,6 +387,11 @@ run_firstrun() {
 		-e "s|^ashyterm_frame=.*|ashyterm_frame=$home/ashyterm-lib/wm_frame.py|" \
 		-e "s|^wmicons=.*|wmicons=$fakeroot/usr/share/WindowMaker/Icons|" \
 		session/bin/big-wm-firstrun >"$home/firstrun" || return 1
+	# Cada chamada é o primeiro login da sessão depois da atualização, menos
+	# com KEEP_OFFERS: o que já foi oferecido uma vez continua marcado.
+	[ -n "${KEEP_OFFERS:-}" ] ||
+		rm -f "$home/.config/big-wm/migrations"/{menu-items,file-manager}-"${*: -1}" \
+			"$home/.config/big-wm/migrations/${*: -1}-keys"
 	PATH=$center_bin:$PATH HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share LANG=$1 \
 		BIGWM_LIBDIR=$fakeroot/usr/lib/big-wm bash "$home/firstrun" "${@:2}"
 }
@@ -394,6 +416,13 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		.config/picom/picom.conf; do
 		[ -e "$home/$f" ] || fail "firstrun não criou $f"
 	done
+	# Um atalho padrão tirado de uma conta nova não volta no login seguinte.
+	wlconfig=$home/.config/wlmaker/Config.plist
+	cp "$wlconfig" "$home/Config.plist"
+	sed -i '/"Logo+V" = /d' "$wlconfig"
+	KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 wayland
+	grep -q '"Logo+V" = ' "$wlconfig" && fail "firstrun: um atalho tirado de uma conta nova voltou"
+	mv "$home/Config.plist" "$wlconfig"
 	# Desligado logo depois do primeiro login, os arquivos ficam vazios: com o
 	# menu assim, o wlmaker não abre.
 	lost=(GNUstep/Defaults/WMRootMenu GNUstep/Defaults/WMState .config/picom/picom.conf
@@ -418,13 +447,23 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		python3 -I -c 'import json,sys,re; json.loads(re.sub(r"(?m)^\s*//.*$","",open(sys.argv[1]).read()))' "$home/.config/fastfetch/config.jsonc" ||
 		fail "firstrun não instalou o fastfetch do Big WindowMaker"
 	# A versão anterior, intocada, é trocada; uma editada pelo usuário fica.
-	cp tests/data/fastfetch-config-2026-11.jsonc "$home/.config/fastfetch/config.jsonc"
-	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
-	cmp -s "$home/.config/fastfetch/config.jsonc" data/fastfetch/config.jsonc ||
-		fail "firstrun não atualizou o fastfetch de fábrica (Desktop: Big WindowMaker)"
+	for antigo in tests/data/fastfetch-config-*.jsonc; do
+		cp "$antigo" "$home/.config/fastfetch/config.jsonc"
+		run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+		cmp -s "$home/.config/fastfetch/config.jsonc" data/fastfetch/config.jsonc ||
+			fail "firstrun não atualizou o fastfetch de fábrica (${antigo##*/})"
+	done
 	{ cat tests/data/fastfetch-config-2026-11.jsonc; echo "// meu"; } >"$home/.config/fastfetch/config.jsonc"
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	grep -q '^// meu$' "$home/.config/fastfetch/config.jsonc" || fail "firstrun trocou um fastfetch editado pelo usuário"
+	# O logo antigo, intocado, é trocado pelo atual; um do usuário fica.
+	cp tests/data/fastfetch-ascii-art-2026-11 "$home/.config/fastfetch/ascii-art"
+	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	cmp -s "$home/.config/fastfetch/ascii-art" data/fastfetch/ascii-art ||
+		fail "firstrun não trocou o logo antigo do fastfetch"
+	echo meu >"$home/.config/fastfetch/ascii-art"
+	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	grep -qx meu "$home/.config/fastfetch/ascii-art" || fail "firstrun trocou um logo do fastfetch feito pelo usuário"
 	# Conta sem o arquivo; depois, o que só tinha a transparência é refeito.
 	for conta in nova antiga; do
 		python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {
@@ -500,8 +539,16 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		[ "$(grep -c '"Logo+O" = (Zones, "overview toggle");' "$wlconfig")" = 1 ] &&
 		[ "$(grep -c '"Logo+Ctrl+9" = (Zones, "workspace move-column 9");' "$wlconfig")" = 1 ] &&
 		python3 -I tests/plistcheck.py "$wlconfig" || fail "firstrun não acrescentou os atalhos novos do wlmaker"
-	# Menu de uma versão anterior: só as linhas quebradas mudam.
+	# O que o usuário tirou do menu ou dos atalhos não volta no login seguinte.
 	old_menu=$home/GNUstep/Defaults/WMRootMenu
+	sed -i -e '/RESET_DOCK/d' -e '/big-wm-open taskmanager/d' -e '/big-wm-open clipboard/d' "$old_menu"
+	sed -i -e '/"Logo+O"/d' -e '/"Alt+Print"/d' "$wlconfig"
+	KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 x11
+	KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 wayland
+	! grep -q -e RESET_DOCK -e 'big-wm-open taskmanager' -e 'big-wm-open clipboard' "$old_menu" &&
+		! grep -q -e '"Logo+O"' -e '"Alt+Print"' "$wlconfig" ||
+		fail "firstrun: um item de menu ou um atalho tirado pelo usuário voltou"
+	# Menu de uma versão anterior: só as linhas quebradas mudam.
 	cat >"$old_menu" <<'EOF'
 (
   "Meu menu",
@@ -947,6 +994,7 @@ EOF
 	}
 	cp "$attrs" "$home/attrs.orig"
 	mkdir -p "${wl_state%/*}"
+	rm -f "$home/.config/big-wm/migrations"/file-manager-*
 	old_files
 	if ! command -v big-wm-fileviewer >/dev/null; then
 		run_firstrun pt_BR.UTF-8 x11
@@ -966,6 +1014,40 @@ EOF
 			<<<"$(tr -s ' \n' ' ' <"$wl_state")" && [ "$(grep -c '^Target=big-wm-fileviewer\.desktop$' "$tabs")" = 1 ] &&
 		grep -q '^Target=thunar\.desktop\.bak$' "$tabs" ||
 		fail "firstrun: FileViewer sem o ícone ou fora do Dock com Abas"
+	# Uma gravação que falha (disco cheio) fica para o login seguinte: sem marca.
+	full=$home/full-bin menu=$home/GNUstep/Defaults/WMRootMenu
+	mkdir -p "$full"
+	cat >"$full/sed" <<-EOF
+		#!/bin/bash
+		case "\$*" in *-i*', RESET_DOCK)'* | *-i*'big-wm-open files'*) exit 4 ;; esac
+		exec $(command -v sed) "\$@"
+	EOF
+	chmod +x "$full/sed"
+	rm -f "$home/.config/big-wm/migrations"/file-manager-*
+	old_files
+	cp "$menu" "$home/menu.orig"
+	sed -i '/RESET_DOCK/d' "$menu"
+	PATH=$full:$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	grep -q 'RESET_DOCK' "$menu" && fail "teste: a gravação do menu devia falhar"
+	PATH=$fv:$PATH KEEP_OFFERS=1 run_firstrun pt_BR.UTF-8 x11
+	grep -q 'RESET_DOCK' "$menu" || fail "firstrun: o item do menu que não pôde ser gravado não é tentado de novo"
+	grep -qi thunar "$x11_state" && fail "firstrun: a troca do Thunar que não pôde ser gravada não é tentada de novo"
+	mv "$home/menu.orig" "$menu"
+	rm -r "$full"
+	# O dock.conf é das duas sessões: a segunda não refaz a troca da primeira.
+	rm -f "$home/.config/big-wm/migrations"/file-manager-*
+	old_files
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	sed -i 's/^Target=big-wm-fileviewer\.desktop$/Target=thunar.desktop/' "$tabs"
+	PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	grep -q '^Target=thunar\.desktop$' "$tabs" ||
+		fail "firstrun: o Thunar posto no Dock com Abas saiu no primeiro login da outra sessão"
+	# Um lançador do Thunar posto depois da troca fica nos logins seguintes.
+	old_files
+	KEEP_OFFERS=1 PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 x11
+	KEEP_OFFERS=1 PATH=$fv:$PATH run_firstrun pt_BR.UTF-8 wayland
+	grep -q 'Name = thunar\.Thunar;' "$x11_state" && grep -q 'AppID = "thunar"' "$wl_state" ||
+		fail "firstrun: trocou de novo um lançador do Thunar posto pelo usuário"
 	# Um ícone escolhido e um lançador arrastado pelo usuário, com o ícone do
 	# pacote que saiu.
 	cat >"$attrs" <<'EOF'
@@ -1988,6 +2070,12 @@ cat >"$bx/menu.plist" <<'MENU'
 MENU
 BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
 	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/menu.plist" wlmaker 2>/dev/null
+# Dois itens do mesmo tipo: o do usuário entre eles sai uma vez só.
+printf '("Raiz",\n  ("Configurações",\n    ("Monitores", ShellExecute, "big-wm-display-resolution"),\n    ("Arandr", ShellExecute, "arandr"),\n    ("Meu item", ShellExecute, "meu"),\n    ("Volume", ShellExecute, "pavucontrol")))\n' >"$bx/dois.plist"
+BIGWM_WLMAKER="$bx/caps" BIGWM_PROGRAM_PATH="$bx/nada" \
+	python3 -I session/lib/big-wm-menu-migrate settings-2026-11 "$bx/dois.plist" wlmaker 2>/dev/null
+[ "$(grep -c '"Meu item"' "$bx/dois.plist")" = 1 ] && [ "$(grep -c 'big-wm-display-resolution\|arandr' "$bx/dois.plist")" = 2 ] ||
+	fail "big-wm-menu-migrate: item do usuário repetido ou perdido: $(tr '\n' ' ' <"$bx/dois.plist")"
 if python3 -I tests/plistcheck.py "$bx/menu.plist" >/dev/null 2>&1 &&
 	grep -A1 '^    // o volume$' "$bx/menu.plist" | grep -q '("Controle de Volume", ShellExecute, "pavucontrol"),' &&
 	grep -A1 '^    /\* do usuário \*/$' "$bx/menu.plist" | grep -q '("Meu item", ShellExecute, "meu"),' &&
@@ -2271,6 +2359,7 @@ mkdir -p "$wld/run" "$wld/cfg/big-wm"
 chmod 700 "$wld/run"
 python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$wld/run/wayland-t"
 echo wmclock >"$wld/cfg/big-wm/dockapps"
+echo '{}' >"$wld/cfg/wlmaker/Dockapps.plist" # só o wmclock falso, nenhum instalado
 rm -f "$wld/log" "$wld/fechar"
 fake_xwayland
 x1=$(cat "$wld/xpid")
@@ -2336,6 +2425,21 @@ kill "$(cat "$wld/xpid")" "${xparents[@]}" 2>/dev/null
 wait "$da" "${xparents[@]}" 2>/dev/null
 rm -f "$wld/cfg/big-wm/dockapps"
 rm -rf "$wld"
+
+# Um WMState que não é UTF-8 fica como está, com uma linha de aviso em vez de
+# um erro do Python, e sem marca: o próximo login tenta de novo.
+bad=$(mktemp -d)
+printf '{\n  Dock = {\n    Nome = "\xe7";\n  };\n}\n' >"$bad/WMState"
+cp "$bad/WMState" "$bad/antes"
+for c in "lib/big-wm-dockapps-autolaunch $bad/WMState" "lib/big-wm-dock-commands $bad/WMState" \
+	"lib/big-wm-dock-controller x11 $bad/WMState" "lib/big-wm-clip-add --remove a.B a"; do
+	read -ra c <<<"$c"
+	out=$(HOME=$bad XDG_CONFIG_HOME=$bad/cfg XDG_STATE_HOME=$bad/state BIGWM_WMSTATE=$bad/WMState \
+		python3 -I "session/${c[0]}" "${c[@]:1}" 2>&1) && [ "$(wc -l <<<"$out")" = 1 ] &&
+		[[ $out == *"$bad/WMState"* ]] && cmp -s "$bad/WMState" "$bad/antes" && [ -z "$(find "$bad" -type f -newer "$bad/antes" ! -name WMState)" ] ||
+		fail "${c[0]}: WMState que não é UTF-8: $out"
+done
+rm -rf "$bad"
 
 # 6a1b2. big-wm-dock-audio: volume e música logo abaixo da bandeja nas contas
 #        existentes (X11 e Wayland) e a disposição recomendada pedida no menu.
@@ -2608,7 +2712,7 @@ printf '#!/bin/sh\nprintf parte\n: >"%s/stalled"\nexec sleep 30\n' "$cbt" >"$cbt
 chmod +x "$cbt/bin/wl-paste"
 if ! out=$(XDG_DATA_HOME="$cbt/data" XDG_CONFIG_HOME="$cbt/cfg" XDG_RUNTIME_DIR="$cbt/rt" PATH="$cbt/bin:$PATH" \
 	timeout 120 python3 -I -B - "$PWD/session/bin/big-wm-clipboard" 2>&1 <<'PY'
-import os, sqlite3, sys, threading, time
+import os, sqlite3, struct, sys, threading, time, zlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 loader = SourceFileLoader("cb", sys.argv[1])
@@ -2826,6 +2930,40 @@ cb.set_last_copy(cb.digest("/tmp/g"))
 cb.give_back_last(conf)
 assert cb.private_on() and not os.path.exists(fake + "/copied"), "devolveu a última cópia com o modo privado ligado"
 cb.set_private(False)
+# Uma senha copiada no meio das leituras: os tipos mudam, e nada é gravado.
+with open(fake + "/wl-paste", "w", encoding="utf-8") as f:
+    f.write(f"""#!/bin/sh
+case "$1" in
+--list-types) [ -e {fake}/listed ] && echo x-kde-passwordManagerHint; : >{fake}/listed; echo text/uri-list ;;
+*) printf 'file:///tmp/senha\\r\\n' ;;
+esac
+""")
+r, w = os.pipe()
+os.close(w)
+sys.stdin = os.fdopen(r, "rb")
+before = len(cb.items(conf))
+cb.cmd_store(conf)
+assert os.path.exists(fake + "/listed") and len(cb.items(conf)) == before, "gravou uma cópia que virou senha no meio"
+# Uma imagem acima do limite de MiB ou de pixels não entra.
+def png(width, height, filler=b""):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = zlib.compress((b"\0" + b"\0" * ((width + 7) // 8)) * height)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0))
+            + chunk(b"teXt", filler) + chunk(b"IDAT", rows) + chunk(b"IEND", b""))
+space = dict(conf, storage_mib="8", image_mib="1")
+assert cb.store_item(space, None, {"image/png": png(8, 8)}) is not None, "imagem pequena recusada"
+assert cb.store_item(space, None, {"image/png": png(8, 9, b"x" * 1100000)}) is None, "imagem acima do limite de MiB"
+cb.MAX_PIXELS = 64
+assert cb.store_item(space, None, {"image/png": png(8, 10)}) is None, "imagem com pixels demais"
+# Limpar o histórico mantém os favoritos e os fixados.
+cb.clear(space, False)
+for text in ("solto", "favorito", "fixado"):
+    cb.store(space, text)
+cb.update_item(space, next(i for i in cb.items(space) if i.text == "favorito"), favorite=1)
+cb.update_item(space, next(i for i in cb.items(space) if i.text == "fixado"), pinned=1)
+cb.clear(space, True)
+assert sorted(i.text for i in cb.items(space)) == ["favorito", "fixado"], "limpar apagou um favorito ou um fixado"
 PY
 ); then
 	fail "big-wm-clipboard (módulo): $out"
@@ -2878,6 +3016,12 @@ if [ -n "$cbw_xvfb" ] && python3 -c 'import gi; gi.require_version("Gtk", "3.0")
 	else
 		grep -E '^(FAIL|Traceback)|Error' "$cbw/log" >&2
 		fail "big-wm-clipboard: janela (tests/clipboard/test_window.py)"
+	fi
+	if DISPLAY=:$(cat "$cbw/dpy") timeout 60 python3 tests/clipboard/test_capture.py \
+		"$PWD/session/bin/big-wm-clipboard" >"$cbw/log" 2>&1; then
+		pass "big-wm-clipboard --capture: texto formatado entra, cópia com a marca de senha não"
+	else
+		fail "big-wm-clipboard --capture (tests/clipboard/test_capture.py): $(cat "$cbw/log")"
 	fi
 	kill "$cbw_x" 2>/dev/null
 	wait "$cbw_x" 2>/dev/null
@@ -3082,10 +3226,63 @@ menu = module_from_spec(spec_from_loader("menu", loader))
 loader.exec_module(menu)
 text = '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = {\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n}\n'
 entries = menu.user_attribute_entries(text)
-assert not entries["org.communitybig.ashyterm"][1] and entries["thunar"][1], entries
+assert entries["org.communitybig.ashyterm"][1] is None and entries["thunar"][1] == "user.png", entries
+chosen = menu.user_attribute_entries('{Thunar = {Icon = "user.png"; AlwaysUserIcon = YES;}; xterm = {AlwaysUserIcon = NO;};}')
+assert chosen["thunar"][1] == "" and chosen["xterm"][1] is None, chosen
 out = menu.add_icon_attributes(text, entries, [("org.communitybig.ashyterm", "a.png"), ("calc", "c.png")])
 assert out == '{\n  "*" = {Icon = "default.png";};\n  "org.communitybig.ashyterm" = { Icon = "a.png";\n    IgnoreDecorationChanges = YES;\n  };\n  Thunar = {Icon = "user.png";};\n  "calc" = {Icon = "c.png";};\n}\n', out
 PY
+# A cópia do ícone em ~/.cache/big-wm/icons segue o do pacote: um ícone trocado
+# numa atualização a renova; sem mudança, ela não é refeita.
+xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$xvfb" ] && python3 -I -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
+	ic=$(mktemp -d)
+	mkdir -p "$ic/home/GNUstep/Defaults" "$ic/share/applications"
+	# Os decodificadores de imagem e os schemas do sistema, sem os aplicativos.
+	ln -s /usr/share/{glycin-loaders,mime,glib-2.0,icons} "$ic/share/"
+	printf '[Desktop Entry]\nType=Application\nName=Calc\nExec=true\nIcon=%s\nStartupWMClass=calc\nCategories=Utility;\n' \
+		"$ic/calc.svg" >"$ic/share/applications/calc.desktop"
+	tests/integration/xvfb -displayfd 3 -screen 0 320x240x24 -nolisten tcp -noreset 3>"$ic/display" >/dev/null 2>&1 &
+	ic_x=$!
+	for _ in $(seq 50); do [ -s "$ic/display" ] && break; sleep 0.1; done
+	ic_icon() { # cor: troca o ícone, gera e diz a cor da cópia e a data dela
+		[ -z "$1" ] || printf '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="%s"/></svg>\n' "$1" >"$ic/calc.svg"
+		env -u WAYLAND_DISPLAY -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u WMAKER_USER_ROOT GDK_BACKEND=x11 DISPLAY=":$(<"$ic/display")" \
+			DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent GIO_USE_VFS=local HOME="$ic/home" XDG_CURRENT_DESKTOP=WindowMaker XDG_DATA_HOME="$ic/home/share" XDG_DATA_DIRS="$ic/share" \
+			python3 -I session/bin/big-wm-appmenu --icons
+		python3 -I - "$ic/home/.cache/big-wm/icons/$(printf %s "$ic/calc.svg" | sha1sum | cut -c1-16).png" <<'EOF'
+import os, sys
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+print(GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]).get_pixels()[:3].hex(), os.stat(sys.argv[1]).st_ctime_ns)
+EOF
+	}
+	# Uma conta de verdade: o arquivo fica entre os logins, e um nome em Latin-1
+	# dele também.
+	printf '{\n  "caf\xe9" = {NoTitlebar = YES;};\n}\n' >"$ic/home/GNUstep/Defaults/WMWindowAttributes"
+	ic_old=$(ic_icon '#ff0000')
+	ic_same=$(ic_icon '')
+	ic_new=$(ic_icon '#0000ff')
+	[ "${ic_old%% *}:${ic_new%% *}" = ff0000:0000ff ] ||
+		fail "big-wm-appmenu --icons: o ícone trocado pelo pacote não chegou à cópia ($ic_old; $ic_new)"
+	LC_ALL=C grep -qa $'"caf\xe9" = {NoTitlebar = YES;};' "$ic/home/GNUstep/Defaults/WMWindowAttributes" &&
+		[ "$(LC_ALL=C grep -ca 'Icon = ' "$ic/home/GNUstep/Defaults/WMWindowAttributes")" -ge 1 ] ||
+		fail "big-wm-appmenu --icons: WMWindowAttributes com um nome em Latin-1"
+	[ "$ic_old" = "$ic_same" ] || fail "big-wm-appmenu --icons: refez a cópia de um ícone que não mudou"
+	# O pacote muda o nome do ícone, e depois o ~/.cache é apagado: o
+	# WMWindowAttributes continua com a cópia de antes, que segue o de agora.
+	sed -i 's/calc\.svg/calc-2.svg/' "$ic/share/applications/calc.desktop"
+	sed 's/#0000ff/#00ff00/' "$ic/calc.svg" >"$ic/calc-2.svg"
+	ic_renamed=$(ic_icon '')
+	rm -rf "$ic/home/.cache"
+	ic_cleared=$(ic_icon '')
+	[ "${ic_renamed%% *}:${ic_cleared%% *}" = 00ff00:00ff00 ] ||
+		fail "big-wm-appmenu --icons: ícone de nome novo ou ~/.cache apagado ($ic_renamed; $ic_cleared)"
+	kill "$ic_x" 2>/dev/null
+	wait "$ic_x" 2>/dev/null
+	rm -rf "$ic"
+fi
 # Os arquivos de ajuste: parciais, por ID, nunca com Exec (o .desktop
 # original vale) e fora do XDG_DATA_DIRS.
 for f in data/desktop-overrides/*.desktop; do
@@ -3180,6 +3377,11 @@ cat >"$rec/data/recently-used.xbel" <<XBEL
 </xbel>
 XBEL
 recenv python3 -I session/bin/big-wm-appmenu --recent >"$apps/recent.plist"
+# Uma lista de recentes que não se lê (aqui, um diretório no lugar dela) não
+# leva junto os aplicativos recentes.
+mkdir -p "$rec/ilegivel/recently-used.xbel"
+recenv XDG_DATA_HOME="$rec/ilegivel" python3 -I session/bin/big-wm-appmenu --recent 2>/dev/null |
+	grep -q '"Aplicativos recentes"' || fail "big-wm-appmenu --recent: recently-used.xbel ilegível tirou o submenu"
 python3 -I tests/plistcheck.py --wings "$apps/recent.plist" || fail "big-wm-appmenu --recent: plist inválido"
 python3 -I -B - "$apps/recent.plist" "$rec" <<'PY' || fail "big-wm-appmenu --recent"
 import sys
@@ -4537,6 +4739,9 @@ for e in os.listdir("/proc"):
 		else
 			echo "aviso: nenhum processo de outro usuário, recusa por usuário do big-wm-xkill pulada" >&2
 		fi
+		# A resposta do gdbus(1) traz o tipo antes do número.
+		printf '#!/bin/sh\necho "(uint32 12345,)"\n' >"$xk/gdbus"
+		chmod +x "$xk/gdbus"
 		env -u DISPLAY PATH="$xk:$PATH" python3 -I -B - session/bin/big-wm-kill "$xk_portal" "$xk_app" "$xk/$xk_single" <<'PY' ||
 import importlib.machinery, importlib.util, io, os, subprocess, sys
 loader = importlib.machinery.SourceFileLoader("big_wm_kill", sys.argv[1])
@@ -4545,6 +4750,7 @@ loader.exec_module(kill)
 portal, app = int(sys.argv[2]), int(sys.argv[3])
 single = os.path.basename(sys.argv[4])
 assert kill.protected(portal) and not kill.protected(app), "recusa do portal ou do firefox"
+assert kill.pid_from_dbus("org.example.App") == 12345, "PID lido da resposta do gdbus"
 kill.pid_from_dbus = lambda _app_id: 1
 assert kill.find_pid("org.example.BwKillProbe") is None, "PID do D-Bus de outro usuário aceito"
 kill.pid_from_dbus = lambda _app_id: app
@@ -4897,7 +5103,7 @@ mkdir -p "$sw/bin" "$sw/lib" "$sw/home"
 for f in big-wm-firstrun big-wm-wprefs-sync big-wm-session-ctl logger; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/bin/$f"
 done
-for f in big-wm-dock-audio big-wm-dock-controller; do printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"; done
+for f in big-wm-dock-audio big-wm-dock-clock big-wm-dock-controller; do printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"; done
 printf 'big_wm_nocsd() { :; }\nbig_wm_step() { shift; "$@"; }\n' >"$sw/lib/big-wm-env.sh"
 # wlmaker falso: como o de verdade, zera o ~/.cache/wlmaker.log ao iniciar
 # (até com --help); anota o WLR_RENDERER de cada vez; falha sem o pixman
@@ -4995,7 +5201,7 @@ done
 for f in big-wm-dock-clock big-wm-dock-layout big-wm-dockapps-autolaunch big-wm-dock-commands big-wm-clip-add; do
 	printf '#!/bin/sh\nexit 0\n' >"$sw/lib/$f"
 done
-printf 'big_wm_keyboard() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"
+printf 'big_wm_keyboard_x11() { :; }\n' >"$sw/lib/big-wm-keyboard.sh"
 printf 'big_wm_use_xsettings() { false; }\n' >>"$sw/lib/big-wm-env.sh"
 chmod +x "$sw/bin"/* "$sw/lib"/*
 sed "s|/usr/lib/big-wm|$sw/lib|g" session/bin/startbigwm >"$sw/start-x11"
@@ -5061,6 +5267,15 @@ cmp -s "$nr/usr/lib/os-release" "$nr/base/os-release" && cmp -s "$nr/etc/lsb-rel
 	fail "big-wm-name --restore: os arquivos não voltaram às versões da base"
 [ -L "$nr/etc/os-release" ] || fail "big-wm-name --restore trocou o link /etc/os-release por um arquivo"
 [ -e "$nr/var/lib/big-wm-name" ] && fail "big-wm-name --restore: as cópias ficaram"
+# O aviso do administrador no /etc/issue fica quando o hook roda.
+for aviso in 'Acesso restrito\n\\n \\r (\\l)\n' 'Servidor da sala 2 - \\n \\r (\\l)\n'; do
+	# shellcheck disable=SC2059 # o aviso traz as quebras de linha
+	printf "$aviso" >"$nr/etc/issue"
+	cp "$nr/etc/issue" "$nr/base/aviso"
+	BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou com um aviso no /etc/issue"
+	cmp -s "$nr/etc/issue" "$nr/base/aviso" || fail "big-wm-name: trocou o aviso do administrador no /etc/issue: $aviso"
+done
+cp "$nr/base/issue" "$nr/etc/issue"
 # Devolve só o que ainda tem o nome: um /etc/issue que o administrador
 # reescreveu fica, e a sobra de uma cópia interrompida não vai para o /etc.
 BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
@@ -5072,6 +5287,7 @@ BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name --restore || fail "big-wm-nam
 	fail "big-wm-name --restore: trocou um arquivo reescrito depois ou copiou uma sobra"
 # Nome posto por uma versão que não guardava as cópias: o --restore avisa
 # qual arquivo continua com ele, em vez de sair calado.
+cp "$nr/base/issue" "$nr/etc/issue"
 BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou de novo"
 rm -rf "$nr/var/lib/big-wm-name"
 nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2>&1 >/dev/null) ||
@@ -5082,6 +5298,10 @@ nr_aviso=$(BIG_WM_NAME_ROOT=$nr LANG=C bash data/libalpm/big-wm-name --restore 2
 grep -qx '	/usr/share/libalpm/scripts/big-wm-name --restore' pkgbuild/big-wm-name.install &&
 	grep -q '^	install=big-wm-name.install$' pkgbuild/PKGBUILD ||
 	fail "big-wm-name: o pacote não devolve os nomes ao ser removido"
+# Um arquivo sem quebra de linha no fim: a chave que falta vai numa linha dela.
+printf 'DISTRIB_RELEASE="1.8.0"' >"$nr/etc/lsb-release"
+BIG_WM_NAME_ROOT=$nr bash data/libalpm/big-wm-name || fail "big-wm-name falhou sem a quebra de linha no fim"
+grep -qx 'DISTRIB_RELEASE="1.8.0"' "$nr/etc/lsb-release" || fail "big-wm-name: chave grudada na última linha: $(cat "$nr/etc/lsb-release")"
 rm -rf "$nr"
 pass "big-wm-name (os-release, lsb-release, /etc/issue; removido, devolve os da base)"
 
@@ -5189,7 +5409,7 @@ echo 0x1002 >"$hr/sys/class/drm/card1/device/vendor"; echo 0x040300 >"$hr/sys/cl
 echo 0x030000 >"$hr/sys/class/drm/card1/device/class"
 case $(hip) in *"sudo pacman -S --asdeps hip-runtime-amd"*) ;;
 *) fail "big-wm-blender-hip: não ofereceu o hip-runtime-amd com GPU AMD ($(hip))" ;; esac
-[ "$(grep -c '^-u ana -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
+[ "$(grep -c '^-u ana -- timeout 5 env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus notify-send ' "$hr/runuser.log")" = 1 ] ||
 	fail "big-wm-blender-hip: $(grep -c . "$hr/runuser.log") notificações para quem tem sessão aberta (esperada 1)"
 grep -q -- '-u bia' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou um usuário sem barramento"
 grep -q -- '-u lightdm' "$hr/runuser.log" && fail "big-wm-blender-hip: notificou a conta da tela de login"
@@ -5713,7 +5933,8 @@ while True:
 				[ "$(<"$AUTH_LOG")" = 5 ] || { echo "FALHOU: senha entregue depois do pedido: $(<"$AUTH_LOG") (esperado 5)" >&2; exit 1; }
 				# Um Enter digitado enquanto o authproto confere uma senha
 				# errada chega no mesmo poll que o novo pedido (o auth_big_wm
-				# parado enquanto os dois chegam): não vira uma senha vazia.
+				# parado enquanto os dois chegam): não vira uma senha vazia, nem
+				# os Enter no campo vazio, que gastariam tentativas do PAM.
 				cat >"$ls_dir/helpers/authproto_pam" <<-'EOP'
 					#!/bin/bash
 					. "$AUTH_LOG.ask"
@@ -5731,7 +5952,7 @@ while True:
 				"$ls_dir/helpers/auth_big_wm" <"$ls_dir/keys" &
 				au=$!
 				prompted 1
-				printf 'errada\r' >&7
+				printf '\r\rerrada\r' >&7
 				for _ in $(seq 100); do [ -s "$AUTH_LOG" ] && break; sleep 0.05; done
 				kill -STOP "$au"
 				printf '\r' >&7
@@ -5960,6 +6181,16 @@ printf '[Lock]\nShowLogo=No\nShowUser=0\nShowClock=false\nShowClock=yes\nShowDat
 got=$(XDG_CONFIG_HOME=$bl_dir/cfg bash -c 'source <(sed -n "/^lock_opt() {/,/^}/p" session/bin/big-wm-lock)
 	for k in ShowLogo ShowUser ShowClock ShowDate ShowCapsLock; do lock_opt "$k" && printf 1 || printf 0; done')
 [ "$got" = 00111 ] || fail "big-wm-lock: booleanos do lock.conf lidos como $got (esperado 00111)"
+# O swayidle que cai depois de subir termina o --watch com erro, para a
+# unidade o religar: só ele bloqueia ao suspender.
+printf '#!/bin/sh\nsleep 6\nexit 1\n' >"$bl_dir/bin/swayidle"
+# shellcheck disable=SC2016 # expandido pelo programa de mentira
+printf '#!/bin/sh\n: >"$BL_DIR/monitor"\n' >"$bl_dir/bin/gdbus"
+chmod +x "$bl_dir/bin/swayidle" "$bl_dir/bin/gdbus"
+env -i PATH="$bl_dir/bin:/usr/bin:/bin" HOME="$bl_dir" XDG_SESSION_TYPE=wayland XDG_RUNTIME_DIR="$bl_dir/run" \
+	BL_DIR="$bl_dir" bash session/bin/big-wm-lock --watch >/dev/null 2>&1 </dev/null
+[ "$?" = 1 ] && [ ! -e "$bl_dir/monitor" ] ||
+	fail "big-wm-lock --watch: o swayidle que caiu não devolve erro (a unidade não o religa)"
 # Wayland sem o swayidle: o "loginctl lock-session" pelo caminho que o logind
 # dá à sessão (o de um id "c2" não é "_3c2"). Parar a unidade (TERM no bash)
 # leva o gdbus monitor e deixa o bloqueio que ele iniciou.
@@ -6535,7 +6766,7 @@ for caso in menu prefs wlmaker wlmaker-tts wlmaker-caminho wlmaker-linhas wlmake
 done
 # No Wayland, o Alt+V do narrador entra no KeyBindings só quando o menu X11
 # não o tem noutra tecla (o big-wm-wprefs-sync levaria as duas).
-na_keys() { bash -c 'log() { :; }; wlmaker_has_zoom() { return 1; }; wlmaker_force_close_key() { echo "\"Ctrl+Alt+Escape\" = ForceClose;"; }; eval "$(sed -n "/^migrate_wayland_keys()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_wayland_keys "$1" "$2"' _ "$@"; }
+na_keys() { bash -c 'log() { :; }; config_home=$1.conf; wlmaker_has_zoom() { return 1; }; wlmaker_force_close_key() { echo "\"Ctrl+Alt+Escape\" = ForceClose;"; }; eval "$(sed -n "/^migrate_wayland_keys()/,/^}/p" session/bin/big-wm-firstrun)"; migrate_wayland_keys "$1" "$2"' _ "$@"; }
 printf '{\n  KeyBindings = {\n  };\n}\n' >"$na/keys-padrao"
 cp "$na/keys-padrao" "$na/keys-n"
 na_keys "$na/keys-padrao" data/GNUstep/Defaults/WMRootMenu.pt_BR
@@ -6546,6 +6777,9 @@ sed 's/SHORTCUT, "Mod1+v", EXEC, "big-wm-narrator"/SHORTCUT, "Mod1+n", EXEC, "\/
 na_keys "$na/keys-n" "$na/menu-n"
 grep -q 'big-wm-narrator' "$na/keys-n" && fail "big-wm-firstrun: Alt+V no Wayland com o narrador no Alt+N do menu X11"
 grep -q '"Ctrl+Alt+Escape" = ForceClose;' "$na/keys-n" || fail "teste: migrate_wayland_keys não rodou"
+printf '{\n  KeyBindings = { // meus atalhos\n  };\n}\n' >"$na/keys-coment"
+na_keys "$na/keys-coment" "$na/menu-n"
+[ ! -e "$na/keys-coment.conf" ] || fail "big-wm-firstrun: atalhos que não entraram no Config.plist contados como oferecidos"
 grep -q "'\"Alt+V\" = (ShellExecute, \"big-wm-narrator\");'" session/bin/big-wm-firstrun ||
 	fail "big-wm-firstrun: contas existentes do Wayland não ganham o atalho do narrador"
 rm -rf "$na"

@@ -47,8 +47,15 @@ for c in systemctl loginctl reboot poweroff halt shutdown systemd-run dbus-updat
 	printf '#!/bin/sh\nexit 1\n' >"$dir/safebin/$c"
 	chmod +x "$dir/safebin/$c"
 done
-# O bloqueio de mentira só anota.
-printf '#!/bin/sh\necho "big-wm-lock $*" >>"%s/lock.log"\n' "$dir" >"$dir/safebin/big-wm-lock"
+# O bloqueio de mentira só anota; com o arquivo menu (um menu aberto segura o
+# teclado), ele falha depois dos segundos escritos no arquivo.
+cat >"$dir/safebin/big-wm-lock" <<EOF2
+#!/bin/sh
+echo "big-wm-lock \$*" >>"$dir/lock.log"
+[ -e "$dir/menu" ] || exit 0
+sleep "\$(cat "$dir/menu")"
+exit 1
+EOF2
 chmod +x "$dir/safebin/big-wm-lock"
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
 export HOME=$dir/home XDG_CONFIG_HOME=$dir/home/.config XDG_RUNTIME_DIR=$dir/rt PATH=$dir/safebin:$PATH
@@ -98,7 +105,9 @@ conf() { # grava o idle.conf como a janela grava (renomeando por cima)
 }
 # Um programa que pede a tela ligada: segura por $1 s; "uninhibit" termina o
 # pedido e espera mais $3 s; "exit" sai sem terminar; "show" também, mas
-# escreve o cookie do pedido logo que o recebe.
+# escreve o cookie do pedido logo que o recebe. O "uninhibit" escreve
+# "pedido" quando o pedido vale e "fim MS" com a
+# hora em que mandou terminar.
 client() {
 	python3 -I - "$@" <<'EOF'
 import sys, time
@@ -107,13 +116,17 @@ bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 def call(m, args, t):
     return bus.call_sync("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
                          "org.freedesktop.ScreenSaver", m, args,
-                         GLib.VariantType(t) if t else None, 0, 3000, None)
+                         GLib.VariantType(t) if t else None, 0, 20000, None)
 c = call("Inhibit", GLib.Variant("(ss)", ("idle-test", "video")), "(u)")[0]
 if sys.argv[2] == "show":
     print(c, flush=True)
+elif sys.argv[2] == "uninhibit":
+    print("pedido", flush=True)
 time.sleep(float(sys.argv[1]))
 if sys.argv[2] == "uninhibit":
+    end = int(time.time() * 1000)
     call("UnInhibit", GLib.Variant("(u)", (c,)), None)
+    print("fim", end, flush=True)
     time.sleep(float(sys.argv[3]))
 EOF
 }
@@ -253,7 +266,8 @@ EOF2
 		xset s reset
 		client 5 show >"$dir/cookie" &
 		cpid=$!
-		for _ in $(seq 30); do [ -s "$dir/cookie" ] && break; sleep 0.1; done
+		for _ in $(seq 200); do [ -s "$dir/cookie" ] && break; sleep 0.1; done
+		xset s reset # num computador ocupado o pedido pode demorar mais que o prazo
 		python3 -I -c 'import sys
 from gi.repository import Gio, GLib
 Gio.bus_get_sync(Gio.BusType.SESSION).call_sync("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
@@ -348,6 +362,37 @@ EOF2
 		sleep 9
 		grep -qx 'big-wm-lock --idle' "$dir/lock.log" || fail "X11: sem o big-wm-lock --idle aos 6 s: $(cat "$dir/lock.log")"
 		grep -q Suspend "$dir/suspend.log" || fail "X11: sem o Suspend do logind aos 8 s"
+		# O bloqueador que não abriu é tentado de novo enquanto a tela está
+		# parada, e não depois de alguém voltar.
+		conf LockAfter=3 ScreenOff=0 SuspendAfter=0 Fade=false Gamepad=false Inhibit=true
+		sleep 0.7
+		: >"$dir/lock.log"
+		echo 0 >"$dir/menu"
+		xset s reset
+		sleep 20
+		rm "$dir/menu"
+		[ "$(tr '\n' '|' <"$dir/lock.log")" = 'big-wm-lock --idle|big-wm-lock --idle again|' ] ||
+			fail "X11: bloqueio que não abriu, esperado um de novo em 15 s: $(cat "$dir/lock.log")"
+		# O bloqueador demora a desistir: falha quando a pessoa já voltou. O
+		# ponteiro, e não o "xset s reset": este manda um OFF a cada vez, que
+		# cancela qualquer nova tentativa.
+		if command -v xdotool >/dev/null; then
+			echo 2 >"$dir/menu"
+			: >"$dir/lock.log"
+			xset s reset
+			sleep 4
+			for i in $(seq 20); do
+				xdotool mousemove "$((100 + i))" 100
+				sleep 1
+			done
+			[ "$(cat "$dir/lock.log")" = 'big-wm-lock --idle' ] ||
+				fail "X11: tentou bloquear de novo com alguém usando: $(cat "$dir/lock.log")"
+		else
+			echo "idle: sem xdotool: o teste do bloqueio depois que alguém volta pulado" >&2
+		fi
+		rm -f "$dir/menu"
+		conf LockAfter=6 ScreenOff=0 SuspendAfter=8 Fade=true FadeSeconds=5 Gamepad=false Inhibit=true
+		sleep 0.7
 		# Um pedido que chega com a tela já escurecendo (o protetor ativo) tira
 		# os prazos: suspender o protetor do X não o desativa.
 		: >"$dir/lock.log"
@@ -411,7 +456,7 @@ if [ -n "$wlmaker" ] && grep -qa 'LockAfter=' "$wlmaker" && grep -qa 'AppKey' "$
 	sed -e '/^    ScreenLock = {/,/^    };/c\    ScreenLock = {\n        IdleSeconds = 600;\n        Command = "/usr/bin/touch '"$dir"'/locked";\n        SettingsFile = "~/.config/big-wm/idle.conf";\n    };' \
 		-e '/^    Autostart = (/,/^    );/c\    Autostart = ();' \
 		"$here/../../data/wlmaker/Config.plist.in" | sed -e "s/@XKB_LAYOUT@/us/" -e "s/@XKB_[A-Z]*@//g" -e "s/@ACUTE_CEDILLA@/Never/" >"$dir/Config.plist"
-	conf LockAfter=3
+	conf LockAfter=0
 	WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
 		"$wlmaker" --config_file="$dir/Config.plist" --log_to_stderr >"$dir/wlmaker.log" 2>&1 &
 	pids+=($!)
@@ -431,15 +476,22 @@ if [ -n "$wlmaker" ] && grep -qa 'LockAfter=' "$wlmaker" && grep -qa 'AppKey' "$
 			[ "$got" = "$2" ] || fail "Wayland: $1: bloqueado=$got (esperado $2)"
 		}
 		if start_idle; then
-			client 6 uninhibit 5 &
+			# O prazo de 3 s só vale com o pedido já feito, e conta do fim dele
+			# pelo relógio do programa: um computador ocupado atrasa os dois.
+			client 5 uninhibit 0 >"$dir/client.log" &
 			cpid=$!
-			sleep 5
-			locked "com um pedido, 5 s com prazo de 3 s" não
-			sleep 2
-			locked "1 s depois do UnInhibit (não bloqueia na hora)" não
-			sleep 3
-			locked "4 s depois do UnInhibit" sim
+			for _ in $(seq 200); do grep -q pedido "$dir/client.log" && break; sleep 0.1; done
+			conf LockAfter=3
 			wait "$cpid"
+			for _ in $(seq 150); do [ -e "$dir/locked" ] && break; sleep 0.1; done
+			locked "até 15 s depois do UnInhibit" sim
+			released=$(sed -n 's/^fim //p' "$dir/client.log")
+			at=$(LC_ALL=C stat -c %.3Y "$dir/locked" 2>/dev/null | tr -d .)
+			if [ -z "$released" ]; then
+				fail "Wayland: o pedido não terminou com o UnInhibit"
+			elif [ -n "$at" ] && [ $((at - released)) -lt 2500 ]; then
+				fail "Wayland: bloqueou $((at - released)) ms depois do UnInhibit (esperado: 3000)"
+			fi
 			stop_idle
 			# Escurecimento: o aviso aos 3 s (o bloqueio seria aos 33 s).
 			rm -f "$dir/locked"

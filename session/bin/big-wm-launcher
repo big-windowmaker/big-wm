@@ -360,7 +360,7 @@ CSS = b"""
 .bigwm-launcher .app-name { font-weight: bold; }
 .bigwm-launcher .app-desc, .bigwm-launcher .app-cat, .bigwm-launcher .footer { font-size: smaller; }
 .bigwm-launcher .app-desc, .bigwm-launcher .app-cat { opacity: 0.75; }
-.bigwm-launcher .error { color: #c01c28; }
+.bigwm-launcher .run-error { font-weight: bold; }
 .bigwm-launcher list row { padding: 2px 4px; }
 """
 
@@ -650,9 +650,12 @@ def run_run():
     completion.set_match_func(match)
     entry.set_completion(completion)
 
-    error = Gtk.Label(xalign=0)
-    error.get_style_context().add_class("error")
-    error.set_line_wrap(True)
+    error = Gtk.Box(spacing=6)
+    error_text = Gtk.Label(xalign=0, wrap=True)
+    error_text.get_style_context().add_class("run-error")
+    error.pack_start(Gtk.Image(icon_name="dialog-error", icon_size=Gtk.IconSize.MENU), False, False, 0)
+    error.pack_start(error_text, True, True, 0)
+    error.show_all()
     outer.pack_start(error, False, False, 0)
 
     shell = Gtk.CheckButton(label=t["shell"])
@@ -700,7 +703,7 @@ def run_run():
     outer.pack_start(buttons, False, False, 0)
 
     def show_error(msg):
-        error.set_text(msg)
+        error_text.set_text(msg)
         error.set_visible(bool(msg))
 
     def execute(*_):
@@ -772,10 +775,13 @@ def run_run():
     recent_list.connect("row-selected", on_recent_selected)
     win.connect("key-press-event", on_key)
 
-    win.show_all()
-    win.set_default(ok)
+    # Escondidos já antes de a janela abrir: ela não reserva o lugar deles.
     show_error("")
     fill_recent()
+    for hidden in (error, recent_frame, clear):
+        hidden.set_no_show_all(True)
+    win.show_all()
+    win.set_default(ok)
     recent_list.unselect_all()
     entry.grab_focus()
     Gtk.main()

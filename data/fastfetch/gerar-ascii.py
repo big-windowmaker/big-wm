@@ -1,74 +1,77 @@
-#!/usr/bin/python3 -I
-# Gera o logo ASCII do fastfetch a partir do PNG do logo (rsvg-convert).
-# Uso: gerar-ascii.py logo.png colunas > big-wm.txt
+# Gera o logo do fastfetch a partir do PNG do logo (rsvg-convert).
+# Uso: gerar-ascii.py logo.png colunas linhas > ascii-art
 #
-# Classes por célula: gradiente azul ($1) / ciano ($2), letras "big"
-# (recortes transparentes dentro do logo: brancas, $3) e disco preto
-# (espaço: o fundo escuro do terminal faz o papel do preto).
+# O VTE da distribuição não tem sixel, então a imagem é desenhada com blocos: cada
+# célula do terminal vale 2x3 pontos (sextantes) em duas cores de 24 bits. Onde o
+# logo é transparente aparece o fundo do terminal.
 import sys
-from collections import deque
+import unicodedata
 
 from PIL import Image
 
-src, cols = sys.argv[1], int(sys.argv[2])
-img = Image.open(src).convert("RGBA")
-w, h = img.size
-px = img.load()
-
-# Transparência ligada à borda = fora do logo; o resto transparente = letras.
-outside = [[False] * w for _ in range(h)]
-queue = deque()
-for x in range(w):
-    queue.extend([(x, 0), (x, h - 1)])
-for y in range(h):
-    queue.extend([(0, y), (w - 1, y)])
-while queue:
-    x, y = queue.popleft()
-    if not (0 <= x < w and 0 <= y < h) or outside[y][x] or px[x, y][3] >= 128:
-        continue
-    outside[y][x] = True
-    queue.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+LARGURA, ALTURA = 2, 3
+PONTOS = LARGURA * ALTURA
+MEIAS = {0b010101: "▌", 0b101010: "▐"}
+AMOSTRAS = 8  # pixels por ponto em cada direção
+UMA_COR = 300  # erro tolerado: uma segunda cor quase igual só engorda o arquivo
 
 
-def classe(x, y):
-    r, g, b, a = px[x, y]
-    if a < 128:
-        return None if outside[y][x] else "letra"
-    if r + g + b < 120:
-        return "preto"
-    # Gradiente: do azul #2d85c6 (g baixo) ao ciano #04bacc (g alto).
-    return "ciano" if g > 168 else "azul"
+def bloco(mascara):
+    # As duas metades ficaram fora dos sextantes do Unicode.
+    if mascara in MEIAS:
+        return MEIAS[mascara]
+    acesos = [str(i + 1) for i in range(PONTOS) if mascara >> i & 1]
+    return unicodedata.lookup("BLOCK SEXTANT-" + "".join(acesos))
 
 
-rows = round(cols * h / w / 2.1)  # células do terminal ~2,1x mais altas
-cw, ch = w / cols, h / rows
-cor = {"azul": "$1", "ciano": "$2", "letra": "$3"}
-# Densidade pela cobertura da célula: bordas mais suaves.
-rampa = " .:-=+*#%@"
-out = []
-for j in range(rows):
-    line, atual = "", None
-    for i in range(cols):
-        conta = {}
-        amostras = 0
-        for sy in range(4):
-            for sx in range(4):
-                x = min(w - 1, int((i + (sx + 0.5) / 4) * cw))
-                y = min(h - 1, int((j + (sy + 0.5) / 4) * ch))
-                c = classe(x, y)
-                amostras += 1
-                if c and c != "preto":
-                    conta[c] = conta.get(c, 0) + 1
-        if not conta:
-            line += " "
-            continue
-        c = max(conta, key=conta.get)
-        cobertura = sum(conta.values()) / amostras
-        if c != atual:
-            line += cor[c]
-            atual = c
-        line += rampa[max(1, min(9, round(cobertura * 9)))]
-    out.append(line.rstrip())
-while out and not out[-1].strip():
-    out.pop()
-print("\n".join(out))
+def media(cores):
+    return tuple(round(sum(c[i] for c in cores) / len(cores)) for i in range(3))
+
+
+def erro(cores):
+    centro = media(cores)
+    return sum((c[i] - centro[i]) ** 2 for c in cores for i in range(3))
+
+
+def celula(pontos):
+    """O bloco e as cores (texto, fundo) que mais se aproximam dos pontos."""
+    opacos = [i for i, p in enumerate(pontos) if p[3] >= 128]
+    if not opacos:
+        return " ", None, None
+    cores = [p[:3] for p in pontos]
+    if len(opacos) < PONTOS:
+        return bloco(sum(1 << i for i in opacos)), media([cores[i] for i in opacos]), None
+    # Uma cor só vai no fundo: o bloco cheio de algumas fontes deixa frestas.
+    melhor = (erro(cores) - UMA_COR, " ", None, media(cores))
+    for mascara in range(1, 1 << (PONTOS - 1)):
+        dentro = [c for i, c in enumerate(cores) if mascara >> i & 1]
+        fora = [c for i, c in enumerate(cores) if not mascara >> i & 1]
+        custo = erro(dentro) + erro(fora)
+        if custo < melhor[0]:
+            melhor = (custo, bloco(mascara), media(dentro), media(fora))
+    return melhor[1:]
+
+
+origem, colunas, linhas = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+grande = Image.open(origem).convert("RGBa").resize(
+    (colunas * LARGURA * AMOSTRAS, linhas * ALTURA * AMOSTRAS), Image.Resampling.LANCZOS)
+pontos = grande.resize((colunas * LARGURA, linhas * ALTURA), Image.Resampling.BOX).convert("RGBA").load()
+
+for linha in range(linhas):
+    texto, atual = "", (None, None)
+    for coluna in range(colunas):
+        simbolo, frente, fundo = celula([
+            pontos[coluna * LARGURA + x, linha * ALTURA + y]
+            for y in range(ALTURA) for x in range(LARGURA)])
+        if simbolo == " ":
+            frente = atual[0]
+        if (frente, fundo) != atual:
+            if atual[1] and not fundo:
+                texto += "\033[49m"
+            if frente != atual[0]:
+                texto += "\033[38;2;{};{};{}m".format(*frente)
+            if fundo and fundo != atual[1]:
+                texto += "\033[48;2;{};{};{}m".format(*fundo)
+            atual = (frente, fundo)
+        texto += simbolo
+    print(texto + "\033[0m")

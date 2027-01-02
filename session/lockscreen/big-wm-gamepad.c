@@ -141,6 +141,12 @@ open_pad(bwg *g, const char *node)
             g->pad[idx].tr_max[a] = ai.maximum;
         }
     }
+    /* Sem RX nem RY (controles genéricos), Z e RZ são o analógico direito,
+     * parado no meio do curso: não há gatilhos analógicos. */
+    unsigned long axes[NBITS(ABS_MAX + 1)] = { 0 };
+    if (ioctl(fd, EVIOCGBIT(EV_ABS, sizeof axes), axes) >= 0 && !TEST_BIT(ABS_RX, axes) && !TEST_BIT(ABS_RY, axes))
+        for (int a = 0; a < 2; a++)
+            g->pad[idx].tr_max[a] = g->pad[idx].tr_min[a];
     /* O xpad (Xbox) manda o X como BTN_X (= BTN_NORTH) e o Y como BTN_Y
      * (= BTN_WEST); o hid-playstation segue a posição: □ é BTN_WEST e △ é
      * BTN_NORTH. Sem isto, no DualShock/DualSense □ dava espaço e △ apagava. */

@@ -31,7 +31,7 @@ def check(cond, msg):
 
 
 def conf_text():
-    with open(ls.CONF, encoding="utf-8") as f:
+    with open(ls.CONF, encoding="utf-8", errors="surrogateescape") as f:
         return f.read()
 
 
@@ -57,6 +57,13 @@ check("KeyboardTheme" not in text, "Automatic theme wrote a KeyboardTheme key")
 check("OnScreenGamepad=false\n" in text, "a key this screen does not show was dropped")
 check(ls.load()["KeyboardTheme"] == "auto", "no KeyboardTheme key does not read as Automatic")
 
+# A path with a byte that is not UTF-8 opens and stays as it is.
+with open(ls.CONF, "wb") as f:
+    f.write(b"[Lock]\nImage=/x/caf\xe9.png\n")
+ls.save(ls.load())
+with open(ls.CONF, "rb") as f:
+    check(b"Image=/x/caf\xe9.png\n" in f.read(), "a path that is not UTF-8 was changed")
+
 if os.environ.get("DISPLAY"):
     import gi
     gi.require_version("Gtk", "3.0")
@@ -64,6 +71,9 @@ if os.environ.get("DISPLAY"):
 
     with open(ls.CONF, "w", encoding="utf-8") as f:
         f.write("[Lock]\nBlur=4.5\nDim=abc\nOnScreenGamepad=false\n")
+    picture = os.fsencode(tmp) + b"/caf\xe9.png"
+    with open(picture, "wb"), open(ls.CONF, "ab") as f:
+        f.write(b"Background=image\nImage=" + picture + b"\n")
     win = ls.Settings()
     check((win.blur.get_value(), win.dim.get_value()) == (4, 0),
           f"Blur=4.5 Dim=abc shown as {win.blur.get_value()} {win.dim.get_value()}, expected 4 0")
@@ -85,5 +95,14 @@ if os.environ.get("DISPLAY"):
     win.on_reset()
     check("KeyboardTheme" not in conf_text(), "Restore defaults wrote KeyboardTheme")
     check("OnScreenGamepad" not in conf_text(), "Restore defaults kept OnScreenGamepad=false")
+    # A folder that cannot be written: the window says it, until a save works.
+    os.unlink(ls.CONF)
+    os.rmdir(ls.CONF_DIR)
+    open(ls.CONF_DIR, "w", encoding="utf-8").close()
+    win.checks["ShowDate"].set_active(False)
+    check(win.unsaved.get_visible() and ls.CONF in win.unsaved.get_text(), "an unsaved change is not reported")
+    os.unlink(ls.CONF_DIR)
+    win.checks["ShowDate"].set_active(True)
+    check(not win.unsaved.get_visible() and "ShowDate=true" in conf_text(), "the saved change still shows the error")
 
 sys.exit(1 if failures else 0)

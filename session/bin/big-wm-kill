@@ -24,6 +24,7 @@
 
 import gettext
 import os
+import re
 import select
 import signal
 import socket
@@ -222,8 +223,8 @@ def pid_from_dbus(app_id):
             capture_output=True, text=True, timeout=3, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
-    digits = "".join(c for c in out.split(",")[0] if c.isdigit())
-    return int(digits) if digits else None
+    reply = re.fullmatch(r"\(uint32 (\d+),\)", out.strip())
+    return int(reply[1]) if reply else None
 
 
 def dbus_proxy(pid):

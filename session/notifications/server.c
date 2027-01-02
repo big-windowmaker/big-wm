@@ -61,12 +61,6 @@ struct rate {
     guint32 pid; /* cached: one GetConnectionUnixProcessID per sender */
 };
 
-gboolean
-bwn_session_locked(void)
-{
-    return locked;
-}
-
 /* == Signals =============================================================== */
 
 static void
@@ -120,8 +114,6 @@ bwn_server_invoke(BwnNotif *n, const char *key, GtkWidget *from)
     bwn_notif_unref(n);
 }
 
-guint32 bwn_store_max_id(void);
-
 guint32
 bwn_server_new_id(void)
 {
@@ -166,7 +158,7 @@ pixbuf_from_image_data(GVariant *v)
     g_autoptr(GVariant) data_v = NULL;
     g_variant_get(v, "(iiibii@ay)", &w, &h, &stride, &alpha, &bits, &channels, &data_v);
     if (w <= 0 || h <= 0 || w > BWN_MAX_IMAGE_SIDE || h > BWN_MAX_IMAGE_SIDE || bits != 8 ||
-        (channels != 3 && channels != 4) || (alpha && channels != 4) || stride < w * channels)
+        channels != (alpha ? 4 : 3) || stride < w * channels)
         return NULL;
     gsize len = g_variant_get_size(data_v);
     if ((guint64)stride * (h - 1) + (guint64)w * channels > len)
@@ -265,8 +257,6 @@ limit_active(void)
         bwn_server_close(oldest, BWN_CLOSED_UNDEFINED);
     }
 }
-
-guint32 bwn_store_max_id(void);
 
 static guint32
 handle_notify(GVariant *params, const char *sender)
@@ -377,8 +367,8 @@ bwn_server_deliver(BwnNotif *n, gboolean replace, const char *sender)
             bwn_toast_show(n);
         if (s->sound && !n->transient)
             bwn_play_sound(n);
-    } else if (replace) {
-        bwn_toast_refresh(n); /* only a balloon already shown */
+    } else if (replace && bwn_toast_refresh(n)) {
+        /* The balloon already shown has the new content. */
     } else if (n->timeout != 0 && !critical) {
         /* No toast: it expires at once for the sender, and stays in the
          * history (unless transient). */

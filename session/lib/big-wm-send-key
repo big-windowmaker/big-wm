@@ -6,7 +6,8 @@
 # janela é a do foco, e o XTEST passa pelos atalhos do Window Maker: a
 # CommandKey pegaria a tecla de novo, sem fim.
 #
-#   big-wm-send-key KEYSYM [JANELA]       JANELA: a usar quando não há foco
+#   big-wm-send-key KEYSYM [JANELA]       JANELA: a ativa, a usar quando o foco
+#                                         não está nela
 #   big-wm-send-key --to JANELA KEYSYM    só para JANELA (testes)
 #
 # Saída 0: entregue; 1: sem display, sem a tecla no mapa ou sem janela.
@@ -16,7 +17,6 @@ import ctypes.util
 import sys
 
 KEY_PRESS, KEY_RELEASE = 2, 3
-KEY_PRESS_MASK, KEY_RELEASE_MASK = 1, 2
 
 
 class XKeyEvent(ctypes.Structure):
@@ -41,6 +41,20 @@ class XKeyEvent(ctypes.Structure):
 
 class XEvent(ctypes.Union):
     _fields_ = [("xkey", XKeyEvent), ("pad", ctypes.c_long * 24)]
+
+
+def inside(x, dpy, window, ancestor):
+    """A janela é ancestor ou está dentro dela?"""
+    root, parent = ctypes.c_ulong(0), ctypes.c_ulong(0)
+    children, count = ctypes.c_void_p(None), ctypes.c_uint(0)
+    while window and window != ancestor:
+        if not x.XQueryTree(dpy, window, ctypes.byref(root), ctypes.byref(parent),
+                            ctypes.byref(children), ctypes.byref(count)):
+            return False
+        if children:
+            x.XFree(children)
+        window = parent.value
+    return bool(window)
 
 
 def main(argv):
@@ -80,6 +94,15 @@ def main(argv):
         ctypes.c_long,
         ctypes.POINTER(XEvent),
     ]
+    x.XQueryTree.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_ulong,
+        ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_uint),
+    ]
+    x.XFree.argtypes = [ctypes.c_void_p]
     x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
     x.XCloseDisplay.argtypes = [ctypes.c_void_p]
 
@@ -94,11 +117,14 @@ def main(argv):
             return 1
         # A tecla vai aonde iria uma de verdade: à janela do foco (que pode
         # ser uma filha da janela ativa). PointerRoot (1) e None (0) não são
-        # janelas.
+        # janelas. Com a janela enrolada, o foco é da moldura do Window Maker,
+        # que chamaria a CommandKey de novo: a tecla vai à janela ativa.
         focus, revert = ctypes.c_ulong(0), ctypes.c_int(0)
         if not forced:
             x.XGetInputFocus(dpy, ctypes.byref(focus), ctypes.byref(revert))
         window = focus.value if focus.value > 1 else given
+        if given and window != given and not inside(x, dpy, window, given):
+            window = given
         if not window:
             return 1
         ev = XEvent()
@@ -109,9 +135,13 @@ def main(argv):
         key.x = key.y = key.x_root = key.y_root = 1
         key.keycode = keycode
         key.same_screen = 1
-        for kind, mask in ((KEY_PRESS, KEY_PRESS_MASK), (KEY_RELEASE, KEY_RELEASE_MASK)):
+        # Sem propagar e sem máscara, o evento vai a quem criou a janela. Com
+        # a máscara de teclas, a janela de um programa que usa o XInput2
+        # (GTK 3) não a pede, e a tecla subiria à moldura do Window Maker,
+        # que chamaria a CommandKey de novo.
+        for kind in (KEY_PRESS, KEY_RELEASE):
             key.type = kind
-            if not x.XSendEvent(dpy, window, 1, mask, ctypes.byref(ev)):
+            if not x.XSendEvent(dpy, window, 0, 0, ctypes.byref(ev)):
                 return 1
         x.XSync(dpy, 0)
         return 0

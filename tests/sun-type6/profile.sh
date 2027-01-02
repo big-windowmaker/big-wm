@@ -136,6 +136,10 @@ check "outro idioma: ć continua" "$(test -e "$home/.XCompose" && echo sim) $(va
 # Um arquivo quebrado fica como está; perfil sem wlmaker não ganha um.
 profile e; echo "{ Keyboard = {" >"$cfg"; kb migrate wayland
 check "arquivo inválido intocado" "$(cat "$cfg")" "{ Keyboard = {"
+profile undo; kb apply; cp "$wm" "$tmp/wm"; echo "{ CommandKeys = {" >"$wm"; kb undo
+check "undo: arquivo inválido é erro" "$?" 1
+cp "$tmp/wm" "$wm"; kb undo
+check "undo: com o arquivo de volta, tira as teclas" "$? $(value "$wm" wings CommandKeys XF86Copy)" "0 None"
 profile f; rm "$cfg"; kb migrate wayland
 check "sem Config.plist: não cria" "$(test -e "$cfg" && echo sim)" ""
 
@@ -213,7 +217,7 @@ load "$1"; for i in "${!names[@]}"; do printf "%s|%s|%s;" "${sections[i]}" "${na
 # dele passaria pela CommandKey do Window Maker, que chamaria tudo de novo).
 mkdir -p "$tmp/ak"
 # shellcheck disable=SC2016
-printf '#!/bin/sh\ncase $1 in getactivewindow) echo 4242 ;; getwindowclassname) echo "$AK_CLASS" ;; *) echo "xdotool $*" >>"$AK_LOG" ;; esac\n' >"$tmp/ak/xdotool"
+printf '#!/bin/sh\ncase $1 in getactivewindow) echo 4242 ;; getwindowclassname) [ "$AK_CLASS" != fechada ] && echo "$AK_CLASS" ;; *) echo "xdotool $*" >>"$AK_LOG" ;; esac\n' >"$tmp/ak/xdotool"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\necho "send-key $*" >>"$AK_LOG"\n' >"$tmp/ak/big-wm-send-key"
 chmod +x "$tmp"/ak/*
@@ -224,13 +228,23 @@ ak() { # classe [--type] tecla
 }
 check "native no X11: XSendEvent, sem XTEST" "$(ak virt-manager Copy)" "send-key XF86Copy 4242|"
 check "atalho no X11: pelo xdotool" "$(ak gedit Copy)" "xdotool key ctrl+c|"
+# A última janela fechada ainda é a "ativa" do Window Maker: vale [desktop].
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "welcome $*" >>"$AK_LOG"\n' >"$tmp/ak/big-wm-welcome"
+chmod +x "$tmp/ak/big-wm-welcome"
+check "janela ativa que já fechou: a regra da área de trabalho" "$(ak fechada Help)" "welcome --shortcuts|"
 # Colar do histórico (big-wm-clipboard): Ctrl ainda apertado, e a máquina
 # virtual recebe o atalho, porque nenhuma tecla Paste foi apertada.
 check "colar do histórico num terminal (regra do usuário)" "$(ak foot --type Paste)" "xdotool key --clearmodifiers shift+Insert|"
 check "colar do histórico num editor" "$(ak gedit --type Paste)" "xdotool key --clearmodifiers ctrl+v|"
 check "colar do histórico numa máquina virtual" "$(ak virt-manager --type Paste)" "xdotool key --clearmodifiers ctrl+v|"
-# Com um X de verdade (fora do CI), a tecla chega a uma janela só nossa.
-if [ -n "${DISPLAY:-}" ] && got=$(python3 -I - <<'P'
+# Num servidor X próprio, a tecla chega à janela do programa, e só a ela.
+xvfb=${BIG_WM_TEST_XVFB:-$(command -v Xvfb || true)}
+if [ -n "$xvfb" ]; then
+	tests/integration/xvfb -displayfd 3 -screen 0 320x240x24 -nolisten tcp -noreset 3>"$tmp/dpy" >/dev/null 2>&1 &
+	xpid=$!
+	for _ in $(seq 50); do [ -s "$tmp/dpy" ] && break; sleep 0.1; done
+	got=$(DISPLAY=:$(cat "$tmp/dpy") python3 -I - <<'P'
 import ctypes, ctypes.util, subprocess, sys, time
 x = ctypes.CDLL(ctypes.util.find_library("X11") or sys.exit(1))
 x.XOpenDisplay.restype = ctypes.c_void_p
@@ -248,12 +262,26 @@ x.XLookupKeysym.restype = ctypes.c_ulong
 x.XLookupKeysym.argtypes = [ctypes.c_void_p, ctypes.c_int]
 x.XKeysymToString.restype = ctypes.c_char_p
 x.XKeysymToString.argtypes = [ctypes.c_ulong]
-w = x.XCreateSimpleWindow(d, x.XDefaultRootWindow(d), 0, 0, 1, 1, 0, 0, 0)  # sem mapear
-x.XSelectInput(d, w, 3)
+x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x.XSetInputFocus.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+# A de cima é de outro cliente e pede teclas, como a moldura do
+# Window Maker; a do programa não, como a do GTK 3 (que usa o XInput2).
+wm = x.XOpenDisplay(None)
+frame = x.XCreateSimpleWindow(wm, x.XDefaultRootWindow(wm), 0, 0, 1, 1, 0, 0, 0)
+x.XSelectInput(wm, frame, 3)
+x.XSync(wm, 0)
+w = x.XCreateSimpleWindow(d, frame, 0, 0, 1, 1, 0, 0, 0)
 x.XSync(d, 0)
-rc = subprocess.run(["session/lib/big-wm-send-key", "--to", str(w), "XF86Copy"]).returncode
+send = "session/lib/big-wm-send-key"
+rc = [subprocess.run([send, "--to", str(w), "XF86Copy"]).returncode]
+# A janela enrolada: o foco é da moldura, e a tecla vai à janela ativa.
+x.XMapWindow(wm, frame)
+x.XSync(wm, 0)
+x.XSetInputFocus(wm, frame, 1, 0)
+x.XSync(wm, 0)
+rc.append(subprocess.run([send, "XF86Copy", str(w)]).returncode)
 ev, got, end = (ctypes.c_long * 24)(), [], time.time() + 3
-while len(got) < 2 and time.time() < end:
+while len(got) < 4 and time.time() < end:
     if not x.XPending(d):
         time.sleep(0.01)
         continue
@@ -261,10 +289,14 @@ while len(got) < 2 and time.time() < end:
     raw = bytes(ev)
     name = x.XKeysymToString(x.XLookupKeysym(ev, 0)) or b"?"
     got.append(f"{raw[0]}:{raw[16]}:{name.decode()}")  # tipo, send_event, tecla
-print(rc, *got)
+x.XSync(wm, 0)
+print(*rc, *got, x.XPending(wm))
 P
-); then
-	check "big-wm-send-key no X: aperta e solta, sintético" "$got" "0 2:1:XF86Copy 3:1:XF86Copy"
+	)
+	kill "$xpid"
+	wait "$xpid" 2>/dev/null
+	check "big-wm-send-key no X: aperta e solta na janela, nada na moldura" "$got" \
+		"0 0 2:1:XF86Copy 3:1:XF86Copy 2:1:XF86Copy 3:1:XF86Copy 0"
 fi
 
 # A lua (hwdb) e a Compose do X11 só no Sun vêm no pacote big-wm-sun-type6

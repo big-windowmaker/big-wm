@@ -2220,7 +2220,9 @@ def gui(conf):
             return True
 
     # Uma janela só: Super+V de novo traz a aberta para a frente (SIGUSR1),
-    # também quando ela está oculta entregando uma cópia.
+    # também quando ela está oculta entregando uma cópia. O sinal que chega com
+    # a janela ainda sendo montada é ignorado: ela já vai aparecer.
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)
     lock = single_instance()
     if lock is None:
         return 0

@@ -279,7 +279,6 @@ history_path(void)
 static guint32 max_id;
 static gboolean history_newer; /* the file is a newer version's: never written */
 
-guint32 bwn_store_max_id(void);
 guint32
 bwn_store_max_id(void)
 {

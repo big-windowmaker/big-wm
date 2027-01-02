@@ -22,8 +22,8 @@ verdade:
   (github.com/big-windowmaker), pasta EFI `Big`, janela 1000x600 (cabe
   acima do Dock com abas numa tela de 768 de altura), barra lateral cinza.
 - `logo.svg`, `welcome-illustration.svg`, `big-welcome.svg` (+ `.png`):
-  da logomarca oficial `big-wm.svg` (viewBox 270,933; o desenho ocupa a
-  área inteira, sem margem a cortar), sem distorção. O logo entra num `<g>`
+  do logo oficial `big-wm.svg` (viewBox 270,933; o círculo toca as quatro
+  bordas, sem margem a cortar), sem distorção. O logo entra num `<g>`
   com escala: o QtSvg (SVG Tiny 1.2) ignora `<svg>` aninhado.
 - `welcomeq.qml`: o logo parado, sem as órbitas animadas.
 - `calamares-sidebar.qml`: painel cinza com relevo e cantos retos, nas

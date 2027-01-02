@@ -474,7 +474,7 @@ class _Xkb:
         if cls.lib is None:
             return bool(re.fullmatch(r"[A-Za-z0-9_]+", name))
         # 1 = XKB_KEYSYM_CASE_INSENSITIVE, como no wlmaker.
-        return cls.lib.xkb_keysym_from_name(name.encode(), 1) != 0
+        return cls.lib.xkb_keysym_from_name(name.encode("utf-8", "surrogateescape"), 1) != 0
 
 
 def parse_wm_key(spec):
@@ -709,6 +709,11 @@ _SKIP_COMMANDS = {"HIDE_OTHERS", "SHOW_ALL", "ARRANGE_ICONS", "REFRESH",
                   "WINDOWS_MENU"}
 
 
+def shown(text):
+    """Texto que o wlmaker desenha: os bytes que não são UTF-8, lidos como Latin-1."""
+    return "".join(chr(ord(c) - 0xDC00) if 0xDC80 <= ord(c) <= 0xDCFF else c for c in text)
+
+
 class MenuConverter:
     """WMRootMenu (array do Window Maker) -> RootMenu.plist do wlmaker."""
 
@@ -719,7 +724,7 @@ class MenuConverter:
     def item(self, entry):
         if not isinstance(entry, list) or not entry or not isinstance(entry[0], str):
             return None
-        label, rest = entry[0], list(entry[1:])
+        label, rest = shown(entry[0]), list(entry[1:])
         if rest and all(isinstance(x, list) for x in rest):
             sub = [label]
             for x in rest:
@@ -786,7 +791,7 @@ class MenuConverter:
     def menu(self, wm_menu):
         if not isinstance(wm_menu, list) or not wm_menu or not isinstance(wm_menu[0], str):
             return None
-        out = [wm_menu[0]]
+        out = [shown(wm_menu[0])]
         for x in wm_menu[1:]:
             y = self.item(x)
             if y is not None:
@@ -913,6 +918,7 @@ def directory_menu(dirs, with_cmd, noext):
             entries.setdefault(label, p)
     items = []
     for label, p in entries.items():
+        label = shown(label)
         if with_cmd:
             base = with_cmd.split()[0]
             if os.path.basename(base) == "wmsetbg":
@@ -1309,7 +1315,7 @@ def convert(cfg):
     if isinstance(ws, list):
         names = [w.get("Name") for w in ws if isinstance(w, dict) and isinstance(w.get("Name"), str)]
         if names:
-            items[("State", "Workspaces")] = [n[:31] for n in names]
+            items[("State", "Workspaces")] = [shown(n)[:31] for n in names]
     return items
 
 
@@ -1331,7 +1337,7 @@ def _atomic_write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".wprefs-sync-", dir=os.path.dirname(path))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(text)
         try:
             os.chmod(tmp, os.stat(path).st_mode & 0o7777)
@@ -1516,7 +1522,7 @@ class Syncer:
     # -- sincronização ------------------------------------------------------
     def load_state(self):
         try:
-            with open(self.p.state, encoding="utf-8") as f:
+            with open(self.p.state, encoding="utf-8", errors="surrogateescape") as f:
                 s = json.load(f)
             if s.get("version") == STATE_VERSION:
                 return s
@@ -1995,6 +2001,7 @@ def start_watch_unit(paths):
 
 def main(argv):
     args = list(argv)
+    sys.stdout.reconfigure(errors="surrogateescape")  # caminhos que não são UTF-8
     if "-h" in args or "--help" in args:
         print(__doc__ or open(__file__, encoding="utf-8").read().split("\n\n")[0])
         return 0

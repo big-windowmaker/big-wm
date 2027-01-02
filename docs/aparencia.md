@@ -144,6 +144,24 @@ data, aviso de Caps Lock, layout do teclado) e os caracteres da senha, com
 uma prévia montada sobre o papel de parede (nunca uma captura da tela). Fica
 em `~/.config/big-wm/lock.conf`.
 
+| Chave do `lock.conf` | Valores (o padrão em negrito) |
+|---|---|
+| `Background` | **`blur`**, `black`, `gray`, `wallpaper`, `image` |
+| `Image` | caminho da imagem do fundo `image` |
+| `Blur`, `Dim` | desfoque de 1 a 10 (**4**); escurecimento de 0 a 90 % (**45**) |
+| `ShowLogo`, `ShowUser`, `ShowClock`, `ShowDate`, `ShowCapsLock`, `ShowKeyboardLayout` | **`true`**, `false` |
+
+A aba *Inatividade* das Preferências grava no `~/.config/big-wm/idle.conf`:
+
+| Chave do `idle.conf` | Valores (o padrão em negrito) |
+|---|---|
+| `LockAfter` | segundos até bloquear (**600**); 0, nunca |
+| `ScreenOff` | segundos até desligar o monitor, só no X11; 0, nunca; sem a chave, junto com o bloqueio |
+| `SuspendAfter` | segundos até suspender; **0**, nunca |
+| `Fade`, `FadeSeconds` | escurecer antes do bloqueio (**`true`**) por 5 a 120 segundos (**30**) |
+| `Gamepad`, `Inhibit` | o controle e os pedidos dos programas (vídeo) seguram a tela (**`true`**) |
+| `LockOnSuspend` | bloquear ao suspender (**`true`**) |
+
 ### Teclado na tela
 
 O botão ⌨ no fim do campo de senha abre o mesmo teclado do
@@ -627,18 +645,25 @@ de título e bordas do sistema" (ou `custom_chrome_frame: false` no
 
 ## fastfetch
 
-O `fastfetch` mostra o logo do Big WindowMaker em ASCII, com as cores do
-logo também nos textos: azul `#2d85c6` (Sistema), ciano `#04bacc` (Área de
-trabalho e o título) e branco (Hardware e as letras "big" do logo). O
-`big-wm-firstrun` copia `/usr/share/big-wm/fastfetch/{ascii-art,config.jsonc}`
-para `~/.config/fastfetch/` quando o usuário ainda não tem nenhum dos dois; o
-wrapper `/usr/local/bin/fastfetch` da BigCommunity usa esses arquivos e
-continua traduzindo os rótulos (mesmos módulos do `/etc/fastfetch/config.jsonc`).
+O `fastfetch` mostra o logo do Big WindowMaker como imagem, ao lado de quatro
+seções em caixas: Sistema (ciano `#04bacc`), Desktop (azul-claro `#6bb8e8`),
+Hardware (azul `#2d85c6`) e Status (verde `#2ecca0`), com barras para memória,
+swap e disco. O `big-wm-firstrun` copia
+`/usr/share/big-wm/fastfetch/{ascii-art,config.jsonc}` para `~/.config/fastfetch/`
+quando o usuário ainda não tem nenhum dos dois; o wrapper
+`/usr/local/bin/fastfetch` da BigCommunity usa esses arquivos e traduz os rótulos.
 
-O ASCII é gerado do `themes/logo/big-wm.svg`:
+O VTE da distribuição não tem sixel nem o protocolo de imagens do Kitty. Por isso
+a imagem é desenhada com blocos Unicode (sextantes) em cores de 24 bits, que o
+VTE e o Konsole desenham sem depender da fonte. Ela é gerada do
+`themes/logo/big-wm.svg`, com 36 colunas e 17 linhas; quando não sobram para o
+texto as colunas do `side-columns` do `config.jsonc`, o wrapper tira o logo. Sem o
+wrapper, o terminal precisa de 85 colunas; mais estreito, ele corta as caixas:
 
-    rsvg-convert -w 512 -h 512 themes/logo/big-wm.svg -o /tmp/logo.png
-    python3 -I data/fastfetch/gerar-ascii.py /tmp/logo.png 38
+    rsvg-convert -w 1024 themes/logo/big-wm.svg -o /tmp/logo.png
+    python3 -I data/fastfetch/gerar-ascii.py /tmp/logo.png 36 17 >data/fastfetch/ascii-art
 
-(a saída usa `$1`/`$2`/`$3`, que viram as cores azul, ciano e branco no
-`ascii-art`). Para voltar ao fastfetch padrão: apague `~/.config/fastfetch`.
+Ao trocar o `ascii-art` ou o `config.jsonc`, acrescente o sha256 do anterior ao
+`FASTFETCH_OLD_LOGO_SHA256` ou ao `FASTFETCH_OLD_SHA256` do `big-wm-firstrun`:
+quem não editou o seu recebe o novo. Para voltar ao fastfetch padrão: apague
+`~/.config/fastfetch`.

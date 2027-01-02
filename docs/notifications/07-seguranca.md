@@ -28,10 +28,11 @@
   por dias e quantidade; `History=false` apaga o arquivo. Arquivo danificado
   é ignorado; o de uma versão mais nova (depois de voltar o pacote) fica como
   está, e o histórico dessa sessão não é gravado.
-- **Tela bloqueada** (X11): sem balões enquanto o logind indica `LockedHint`,
-  que o xss-lock marca (exceto críticas); as notificações vão para o
-  histórico. No Wayland nada marca o `LockedHint`: os balões ficam sob a tela
-  de bloqueio e expiram sem ser vistos, e vão para o histórico do mesmo jeito.
+- **Tela bloqueada**: sem balões enquanto o logind indica `LockedHint` (exceto
+  críticas). Só o xss-lock o marca, no X11, ao suspender e no
+  `loginctl lock-session`. No Super+L, na inatividade e no Wayland, os balões
+  ficam sob a tela de bloqueio e expiram sem ser vistos. Nos dois casos as
+  notificações vão para o histórico.
 - **Logs**: o servidor não registra o conteúdo das notificações.
 - Sem privilégios: roda como o usuário; o único sinal enviado a outro
   processo é o SIGTERM a um `dunst` que tomou o nome na sessão Big

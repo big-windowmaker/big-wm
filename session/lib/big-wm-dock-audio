@@ -328,10 +328,13 @@ def x11(state, restore):
     try:
         with open(state, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except FileNotFoundError:
         # conta nova: o padrão já vem assim
         if restore:
             clear_restore("x11")
+        return 0
+    except (OSError, UnicodeDecodeError) as e:
+        log(f"Dock do X11: {state} ilegível ({e}): fica como está")
         return 0
     new, what, done = x11_layout(text, restore, screen_height())
     if new is not None and new != text:
@@ -507,10 +510,7 @@ def state_plist_layout(text, restore):
         return text[:m.start(2)] + clock + ", " + NEW_STATE_DOCKAPPS + text[m.end(2):]
     # Regravado pelo wlmaker ou pelo big-wm-dock-settings (sem comentários):
     # pelo leitor de property list.
-    try:
-        doc = plist.loads(text, "wlmaker")
-    except plist.PlistError:
-        return None
+    doc = plist.loads(text, "wlmaker")
     dock = doc.get("Dock") if isinstance(doc, dict) else None
     if not isinstance(dock, dict) or not isinstance(dock.get("Dockapps"), list):
         return None
@@ -535,15 +535,18 @@ def wayland(restore):
         if new and new != text:
             write_atomic(state, new)
             log("State.plist do wlmaker: volume e música no Dock.Dockapps")
-    except OSError:
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
+        # Sem marca nem pedido atendido: tenta de novo no próximo login.
+        log(f"{state} ilegível ({e}): fica como está")
+        return 0
     try:
         with open(dockapps, encoding="utf-8") as f:
             doc = plist.loads(f.read(), "wlmaker")
     except FileNotFoundError:
         doc = None
     except (OSError, ValueError) as e:  # PlistError e UnicodeDecodeError são ValueError
-        # Sem marca nem pedido atendido: tenta de novo no próximo login.
         log(f"{dockapps} ilegível ({e}): fica como está")
         return 0
     if doc is not None and not isinstance(doc, dict):

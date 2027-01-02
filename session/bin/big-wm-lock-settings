@@ -95,7 +95,7 @@ def load():
     # Guarda também as chaves que esta tela não mostra (OnScreenGamepad).
     conf = dict(DEFAULTS)
     try:
-        with open(CONF, encoding="utf-8") as f:
+        with open(CONF, encoding="utf-8", errors="surrogateescape") as f:
             for line in f:
                 line = line.strip()
                 if "=" in line and not line.startswith(("#", "[")):
@@ -112,7 +112,7 @@ def save(conf):
     text = "[Lock]\n" + "".join(f"{k}={v}\n" for k, v in conf.items()
                                  if not (k == "KeyboardTheme" and v == "auto"))
     fd, tmp = tempfile.mkstemp(dir=CONF_DIR, prefix=".lock.conf.")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
     os.replace(tmp, CONF)
 
@@ -252,6 +252,8 @@ class Settings(Gtk.Window):
         close.connect("clicked", lambda *_: self.destroy())
         buttons.pack_end(close, False, False, 0)
         outer.pack_start(buttons, False, False, 0)
+        self.unsaved = Gtk.Label(xalign=0, wrap=True, max_width_chars=40, no_show_all=True)
+        outer.pack_start(self.unsaved, False, False, 0)
         self.connect("destroy", self.on_destroy)
         self.sync_sensitive()
         self.refresh()
@@ -278,9 +280,19 @@ class Settings(Gtk.Window):
             self.conf[key] = combo.get_active_id() or DEFAULTS[key]
         self.conf["PasswordMask"] = self.mask.get_active_id() or DEFAULTS["PasswordMask"]
 
+    def save(self):
+        """Grava as escolhas, ou diz na janela que não deu."""
+        try:
+            save(self.conf)
+        except OSError as e:
+            self.unsaved.set_text(_("Could not update %(path)s: %(error)s") % {"path": CONF, "error": e.strerror})
+            self.unsaved.show()
+        else:
+            self.unsaved.hide()
+
     def on_change(self, *_):
         self.collect()
-        save(self.conf)
+        self.save()
         self.sync_sensitive()
         # Uma prévia por rajada de mudanças (a escala gera muitas).
         if self.pending:
@@ -290,7 +302,7 @@ class Settings(Gtk.Window):
     def on_reset(self, *_):
         # Inclusive as chaves que esta tela não mostra.
         self.conf = dict(DEFAULTS)
-        save(self.conf)
+        self.save()
         self.bg.set_active_id("blur")
         self.blur.set_value(4)
         self.dim.set_value(45)

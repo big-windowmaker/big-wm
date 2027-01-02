@@ -124,6 +124,18 @@ class Controller(Base):
         self.assertIn('"big-wm-tabbed-dock-dockapp"', self.read(dockapps))
         self.assertTrue(os.path.exists(mark))
 
+    def test_wayland_unreadable_state_retried(self):
+        """Guards: persisted data: no one-shot mark while State.plist cannot be read."""
+        state = os.path.join(self.config, "wlmaker", "State.plist")
+        mark = os.path.join(self.config, "big-wm", "migrations", "dock-controller-2026-11-wayland")
+        for text in (b'{ Dock = { Dockapps = ("caf\xe9", "big-wm-tray"); }; }',
+                     b'{ Dock = { Dockapps = (wmclock, "big-wm-tray"'):
+            with self.subTest(text=text):
+                with open(state, "wb") as f:
+                    f.write(text)
+                self.run_ctrl("wayland")
+                self.assertFalse(os.path.exists(mark))
+
     def test_wayland_removed(self):
         dockapps = os.path.join(self.config, "wlmaker", "Dockapps.plist")
         text = '{\n  Dock = ("big-wm-tray", wmclock);\n  Removed = ("big-wm-tabbed-dock-dockapp");\n}\n'
