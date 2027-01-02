@@ -223,10 +223,6 @@ def open_plist(path, dialect):
         return None
 
 
-def keys_text(source, node, width):
-    return [f"{width}{source.source(e.key)} = {source.source(e.value)};" for e in node.entries]
-
-
 # == O que o apply pôs =======================================================
 
 def same(a, b):

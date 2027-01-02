@@ -61,12 +61,6 @@ struct rate {
     guint32 pid; /* cached: one GetConnectionUnixProcessID per sender */
 };
 
-gboolean
-bwn_session_locked(void)
-{
-    return locked;
-}
-
 /* == Signals =============================================================== */
 
 static void
@@ -119,8 +113,6 @@ bwn_server_invoke(BwnNotif *n, const char *key, GtkWidget *from)
         bwn_server_close(n, BWN_CLOSED_DISMISSED);
     bwn_notif_unref(n);
 }
-
-guint32 bwn_store_max_id(void);
 
 guint32
 bwn_server_new_id(void)
@@ -265,8 +257,6 @@ limit_active(void)
         bwn_server_close(oldest, BWN_CLOSED_UNDEFINED);
     }
 }
-
-guint32 bwn_store_max_id(void);
 
 static guint32
 handle_notify(GVariant *params, const char *sender)

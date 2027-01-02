@@ -103,6 +103,7 @@ void bwn_settings_save_dnd(void);
 void bwn_store_init(void);
 void bwn_store_add(BwnNotif *n);   /* takes a reference; replaces same id */
 BwnNotif *bwn_store_lookup(guint32 id);
+guint32 bwn_store_max_id(void);
 GList *bwn_store_list(void);       /* newest first, not owned */
 void bwn_store_remove(guint32 id); /* from the history */
 GList *bwn_store_take_all(void);   /* empties the history (undo) */
@@ -138,7 +139,6 @@ void bwn_server_emit_action(BwnNotif *n, const char *key, const char *token);
 guint32 bwn_server_new_id(void);
 guint32 bwn_sender_pid(const char *sender);
 void bwn_server_deliver(BwnNotif *n, gboolean replace, const char *sender);
-gboolean bwn_session_locked(void);
 void bwn_set_dnd(gboolean on);
 
 /* ui-toast.c */
@@ -160,9 +160,7 @@ gboolean bwn_dark(void);
 void bwn_style_init(void);
 GdkPixbuf *bwn_pixbuf_from_bytes(GBytes *bytes, int px);
 GdkPixbuf *bwn_pixbuf_from_file(const char *name, int px);
-GdkPixbuf *bwn_icon_for(BwnNotif *n, int size, int scale);
 GdkPixbuf *bwn_app_icon_for(BwnNotif *n, int size, int scale);
-GtkWidget *bwn_icon_widget(BwnNotif *n, int size);
 GtkWidget *bwn_app_icon_widget(BwnNotif *n, int size);
 gboolean bwn_image_is_avatar(BwnNotif *n);
 GtkWidget *bwn_avatar_widget(BwnNotif *n, int size);
