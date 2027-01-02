@@ -97,9 +97,11 @@ printf '#!/bin/bash\n(while :; do sleep 0.2; done) &\necho $! >>"$TMP_TEST/pids"
 	>"$tmp/bin/swaylock"
 chmod +x "$tmp/bin/swaylock"
 rm -f "$tmp/swaylock"
+pids=$(wc -l <"$tmp/pids")
 session/bin/big-wm-lock 2>/dev/null &
 a=$!
-sleep 1
+for _ in $(seq 50); do [ "$(wc -l <"$tmp/pids")" -gt "$pids" ] && break; sleep 0.1; done
+check "gtklock travado: o primeiro pedido ainda espera" "$(test -e "$tmp/swaylock" && echo não || echo sim)" sim
 session/bin/big-wm-lock --before-sleep 2>/dev/null
 check "gtklock travado: a suspensão só segue bloqueada" "$?:$(cat "$tmp/swaylock" 2>/dev/null)" 0:ran
 wait "$a"

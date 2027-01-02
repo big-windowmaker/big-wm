@@ -66,6 +66,9 @@ with tempfile.TemporaryDirectory(prefix="bwm-capture-") as tmp:
 
     capture({"UTF8_STRING": b"plain", "text/html": b"<b>plain</b>"})
     assert texts() == ["plain"], f"formatted text not recorded: {texts()}"
+    with sqlite3.connect(tmp + "/data/big-wm/clipboard.db") as db:
+        formats = db.execute("SELECT mime, data FROM formats WHERE mime = 'text/html'").fetchall()
+    assert formats == [("text/html", b"<b>plain</b>")], f"the formatting was lost: {formats}"
     asked = capture({"UTF8_STRING": b"secret", "text/html": b"<b>secret</b>", HINT: b"secret"})
     assert texts() == ["plain"], f"a password entered the history: {texts()}"
     assert not asked, f"a password was read: {asked}"
