@@ -23,6 +23,8 @@ O que mudou para quem usa, da mais nova à mais antiga. Cada versão é uma tag
 - O Executar mostra o erro de um comando legível e abre sem espaço vazio, e as
   janelas de configuração do Dock e do bloqueio avisam quando não conseguem
   gravar.
+- No sistema instalado, o menu do GRUB continua no idioma do sistema depois do
+  ajuste automático da resolução.
 
 ## 1.6.2 (30/12/2026)
 
