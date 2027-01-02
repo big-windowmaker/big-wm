@@ -418,13 +418,23 @@ if run_firstrun pt_BR.UTF-8 x11 && run_firstrun pt_BR.UTF-8 wayland; then
 		python3 -I -c 'import json,sys,re; json.loads(re.sub(r"(?m)^\s*//.*$","",open(sys.argv[1]).read()))' "$home/.config/fastfetch/config.jsonc" ||
 		fail "firstrun não instalou o fastfetch do Big WindowMaker"
 	# A versão anterior, intocada, é trocada; uma editada pelo usuário fica.
-	cp tests/data/fastfetch-config-2026-11.jsonc "$home/.config/fastfetch/config.jsonc"
-	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
-	cmp -s "$home/.config/fastfetch/config.jsonc" data/fastfetch/config.jsonc ||
-		fail "firstrun não atualizou o fastfetch de fábrica (Desktop: Big WindowMaker)"
+	for antigo in tests/data/fastfetch-config-*.jsonc; do
+		cp "$antigo" "$home/.config/fastfetch/config.jsonc"
+		run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+		cmp -s "$home/.config/fastfetch/config.jsonc" data/fastfetch/config.jsonc ||
+			fail "firstrun não atualizou o fastfetch de fábrica (${antigo##*/})"
+	done
 	{ cat tests/data/fastfetch-config-2026-11.jsonc; echo "// meu"; } >"$home/.config/fastfetch/config.jsonc"
 	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
 	grep -q '^// meu$' "$home/.config/fastfetch/config.jsonc" || fail "firstrun trocou um fastfetch editado pelo usuário"
+	# O logo antigo, intocado, é trocado pelo atual; um do usuário fica.
+	cp tests/data/fastfetch-ascii-art-2026-11 "$home/.config/fastfetch/ascii-art"
+	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	cmp -s "$home/.config/fastfetch/ascii-art" data/fastfetch/ascii-art ||
+		fail "firstrun não trocou o logo antigo do fastfetch"
+	echo meu >"$home/.config/fastfetch/ascii-art"
+	run_firstrun pt_BR.UTF-8 x11 >/dev/null 2>&1
+	grep -qx meu "$home/.config/fastfetch/ascii-art" || fail "firstrun trocou um logo do fastfetch feito pelo usuário"
 	# Conta sem o arquivo; depois, o que só tinha a transparência é refeito.
 	for conta in nova antiga; do
 		python3 -I -c 'import json, sys; assert json.load(open(sys.argv[1])) == {

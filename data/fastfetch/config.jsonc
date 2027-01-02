@@ -1,124 +1,219 @@
-// fastfetch do Big WindowMaker: o logo em ASCII (ascii-art, gerado de
-// themes/logo/big-wm.svg por data/fastfetch/gerar-ascii.py) e os textos com
-// as cores do logo: azul #2d85c6 (Sistema), ciano #04bacc (Área de
-// trabalho, título) e branco (Hardware). Mesmos módulos e rótulos do
-// /etc/fastfetch/config.jsonc da BigCommunity, para o wrapper traduzir.
+// fastfetch do Big WindowMaker: o logo desenhado com blocos (ascii-art, gerado de
+// themes/logo/big-wm.svg por data/fastfetch/gerar-ascii.py) e os textos em quatro
+// blocos nas cores do logo. O wrapper da BigCommunity traduz os rótulos que
+// conhece (a última palavra de cada "key") e recalcula a largura deles.
+//
+// Os títulos desenham o traço com folga e o cortam na mesma coluna (salva e volta
+// o cursor, \u001b7 e \u001b8), seja qual for o tamanho do nome traduzido.
+//
+// O wrapper tira o logo quando o terminal não tem estas colunas além dele:
+// side-columns: 44
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "type": "file-raw",
     "source": "~/.config/fastfetch/ascii-art",
     "padding": {
-      "top": 1,
+      "top": 7,
       "left": 2,
       "right": 3
     }
   },
   "display": {
-    "separator": " ",
+    "separator": "",
+    "disableLinewrap": true,
     "color": {
-      "separator": "38;2;4;186;204",
       "title": "38;2;4;186;204",
-      "output": "97"
+      "output": "39"
+    },
+    "key": {
+      "width": 18
+    },
+    "size": {
+      "ndigits": 1
+    },
+    "percent": {
+      "type": 3
+    },
+    "bar": {
+      "width": 12,
+      "char": {
+        "elapsed": "━",
+        "total": "━"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "38;2;4;186;204",
+        "total": "90"
+      }
     }
   },
   "modules": [
     {
       "type": "title",
-      "format": "{user-name-colored}@{host-name-colored}"
+      "format": "  {#38;2;4;186;204}  {user-name-colored}{#}@{host-name-colored}"
     },
-    "separator",
+    {
+      "type": "custom",
+      "key": "\u001b7╭─ 󰍹  System ────────────────────────────────────────",
+      "keyColor": "38;2;4;186;204",
+      "format": "\u001b8\u001b[42C\u001b[K"
+    },
     {
       "type": "os",
-      "key": "{icon} System",
-      "keyColor": "38;2;45;133;198",
+      "key": "│ ├ 󰌽  OS",
+      "keyColor": "38;2;4;186;204",
       "format": "{pretty-name} {arch}"
     },
     {
       "type": "kernel",
-      "key": "│ ├ Kernel",
-      "keyColor": "38;2;45;133;198",
+      "key": "│ ├   Kernel",
+      "keyColor": "38;2;4;186;204",
       "format": "{release}"
     },
     {
-      "type": "uptime",
-      "key": "│ ├󰅐 Uptime",
-      "keyColor": "38;2;45;133;198"
-    },
-    {
       "type": "packages",
-      "key": "│ ├󰏖 Packages",
-      "keyColor": "38;2;45;133;198"
+      "key": "│ ├ 󰏖  Packages",
+      "keyColor": "38;2;4;186;204"
     },
     {
       "type": "shell",
-      "key": "│ └ Shell",
-      "keyColor": "38;2;45;133;198"
+      "key": "│ ├   Shell",
+      "keyColor": "38;2;4;186;204"
     },
     {
-      // O nome do ambiente nas sessões do Big WindowMaker (o módulo "de"
-      // mostraria "WindowMaker" ou "wlmaker"); nas outras, o desktop delas.
-      "type": "command",
-      "key": "󰇄 Desktop",
+      "type": "terminal",
+      "key": "│ ╰   Terminal",
       "keyColor": "38;2;4;186;204",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "custom",
+      "key": "╰─────────────────────────────────────────",
+      "keyColor": "38;2;4;186;204",
+      "format": "{#38;2;4;186;204}─"
+    },
+    {
+      "type": "custom",
+      "key": "\u001b7╭─ 󰇄  Desktop ────────────────────────────────────────",
+      "keyColor": "38;2;107;184;232",
+      "format": "\u001b8\u001b[42C\u001b[K"
+    },
+    {
+      "type": "command",
+      "key": "│ ├ 󰧨  DE",
+      "keyColor": "38;2;107;184;232",
       "shell": "/bin/sh",
       "text": "case \"$XDG_CURRENT_DESKTOP\" in WindowMaker|wlmaker) echo 'Big WindowMaker';; '') echo '-';; *) echo \"$XDG_CURRENT_DESKTOP\";; esac"
     },
     {
       "type": "wm",
-      "key": "│ ├ WM",
-      "keyColor": "38;2;4;186;204"
+      "key": "│ ├ 󰖲  WM",
+      "keyColor": "38;2;107;184;232"
+    },
+    {
+      "type": "display",
+      "key": "│ ├ 󰍹  Display",
+      "keyColor": "38;2;107;184;232"
     },
     {
       "type": "theme",
-      "key": "│ ├󰉼 Theme",
-      "keyColor": "38;2;4;186;204"
+      "key": "│ ├ 󰉼  Theme",
+      "keyColor": "38;2;107;184;232"
     },
     {
       "type": "icons",
-      "key": "│ ├󰀻 Icons",
-      "keyColor": "38;2;4;186;204"
+      "key": "│ ╰ 󰀻  Icons",
+      "keyColor": "38;2;107;184;232"
     },
     {
-      "type": "terminal",
-      "key": "│ └ Terminal",
-      "keyColor": "38;2;4;186;204",
-      "format": "{pretty-name} {version}"
+      "type": "custom",
+      "key": "╰─────────────────────────────────────────",
+      "keyColor": "38;2;107;184;232",
+      "format": "{#38;2;107;184;232}─"
+    },
+    {
+      "type": "custom",
+      "key": "\u001b7╭─ 󰌢  Hardware ────────────────────────────────────────",
+      "keyColor": "38;2;45;133;198",
+      "format": "\u001b8\u001b[42C\u001b[K"
     },
     {
       "type": "host",
-      "key": "󰌢 Hardware",
-      "keyColor": "97",
+      "key": "│ ├ 󰌢  PC",
+      "keyColor": "38;2;45;133;198",
       "format": "{name}"
     },
     {
       "type": "cpu",
-      "key": "│ ├󰻠 CPU",
-      "keyColor": "97",
-      "format": "{name} ({cores-logical}) @ {freq-base}"
+      "key": "│ ├ 󰻠  CPU",
+      "keyColor": "38;2;45;133;198",
+      "temp": true,
+      "format": "{name} ({cores-logical}) @ {freq-max}{?temperature} {temperature}{?}"
     },
     {
       "type": "gpu",
-      "key": "│ ├󰍛 GPU",
-      "keyColor": "97"
+      "key": "│ ├ 󰍛  GPU",
+      "keyColor": "38;2;45;133;198"
     },
     {
       "type": "memory",
-      "key": "│ ├ RAM",
-      "keyColor": "97"
+      "key": "│ ├ 󰍛  RAM",
+      "keyColor": "38;2;45;133;198",
+      "format": "{percentage-bar} {used} / {total} ({percentage})"
+    },
+    {
+      "type": "swap",
+      "key": "│ ├ 󰓡  Swap",
+      "keyColor": "38;2;45;133;198",
+      "format": "{percentage-bar} {used} / {total} ({percentage})"
     },
     {
       "type": "disk",
-      "key": "│ ├ Disk",
-      "keyColor": "97",
-      "folders": "/"
+      "key": "│ ╰ 󰋊  Disk",
+      "keyColor": "38;2;45;133;198",
+      "folders": "/",
+      "format": "{size-percentage-bar} {size-used} / {size-total} ({size-percentage}) · {filesystem}"
     },
     {
-      "type": "display",
-      "key": "│ └󰍹 Display",
-      "keyColor": "97"
+      "type": "custom",
+      "key": "╰─────────────────────────────────────────",
+      "keyColor": "38;2;45;133;198",
+      "format": "{#38;2;45;133;198}─"
     },
-    "break",
+    {
+      "type": "custom",
+      "key": "\u001b7╭─ 󰥔  Status ────────────────────────────────────────",
+      "keyColor": "38;2;46;204;160",
+      "format": "\u001b8\u001b[42C\u001b[K"
+    },
+    {
+      "type": "uptime",
+      "key": "│ ├ 󰥔  Uptime",
+      "keyColor": "38;2;46;204;160"
+    },
+    {
+      "type": "localip",
+      "key": "│ ├ 󰩟  IP",
+      "keyColor": "38;2;46;204;160",
+      "format": "{ipv4}"
+    },
+    {
+      "type": "disk",
+      "key": "│ ╰ 󰃭  Installed",
+      "keyColor": "38;2;46;204;160",
+      "folders": "/",
+      "format": "{create-time:10}"
+    },
+    {
+      "type": "custom",
+      "key": "╰─────────────────────────────────────────",
+      "keyColor": "38;2;46;204;160",
+      "format": "{#38;2;46;204;160}─"
+    },
     {
       "type": "colors",
       "paddingLeft": 2,

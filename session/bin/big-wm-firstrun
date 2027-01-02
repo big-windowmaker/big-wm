@@ -98,14 +98,14 @@ setup_screenshots() {
 	mkdir -p "$pictures/$name" "${link%/*}" && ln -s "$pictures/$name" "$link"
 }
 
-# fastfetch com o logo do Big WindowMaker em ASCII e os textos nas cores do
-# logo. O wrapper /usr/local/bin/fastfetch da BigCommunity usa
+# fastfetch com o logo e as cores do Big WindowMaker. O wrapper
+# /usr/local/bin/fastfetch da BigCommunity usa
 # ~/.config/fastfetch/{ascii-art,config.jsonc} quando existem (e traduz os
 # rótulos). Só para quem ainda não personalizou o fastfetch.
-# Configurações do fastfetch já distribuídas e não editadas são trocadas pela
-# atual (sha256 das versões antigas): a de 2026-11 mostrava "WindowMaker" em
-# Desktop no lugar de "Big WindowMaker".
-FASTFETCH_OLD_SHA256="4e84b7ffa2c1f55733c7e8c28bd207633bcd42cefd34fc881e028286fa99a5a6"
+# Os arquivos já distribuídos e não editados são trocados pelos atuais (sha256
+# das versões antigas).
+FASTFETCH_OLD_SHA256="4e84b7ffa2c1f55733c7e8c28bd207633bcd42cefd34fc881e028286fa99a5a6 25a23b3482b07eb35b808e9e0673ef41b9cdf41f2c9a3ad341b222fc673d41e1"
+FASTFETCH_OLD_LOGO_SHA256="3045ddefaf401b854e4c014b9964184eb6ddafd2c5227f4e8f0492d042b8fcd0"
 setup_fastfetch() {
 	local dir=$config_home/fastfetch src=$datadir/fastfetch sum
 	if [ -f "$dir/config.jsonc" ] && [ -r "$src/config.jsonc" ]; then
@@ -113,7 +113,16 @@ setup_fastfetch() {
 		case " $FASTFETCH_OLD_SHA256 " in
 		*" $sum "*)
 			install -m644 "$src/config.jsonc" "$dir/config.jsonc" &&
-				log "fastfetch: Desktop com o nome do Big WindowMaker"
+				log "fastfetch: configuração atual do Big WindowMaker"
+			;;
+		esac
+	fi
+	if [ -f "$dir/ascii-art" ] && [ -r "$src/ascii-art" ]; then
+		sum=$(sha256sum "$dir/ascii-art" | cut -d' ' -f1)
+		case " $FASTFETCH_OLD_LOGO_SHA256 " in
+		*" $sum "*)
+			install -m644 "$src/ascii-art" "$dir/ascii-art" &&
+				log "fastfetch: logo atual do Big WindowMaker"
 			;;
 		esac
 	fi

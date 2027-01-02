@@ -627,18 +627,22 @@ de título e bordas do sistema" (ou `custom_chrome_frame: false` no
 
 ## fastfetch
 
-O `fastfetch` mostra o logo do Big WindowMaker em ASCII, com as cores do
-logo também nos textos: azul `#2d85c6` (Sistema), ciano `#04bacc` (Área de
-trabalho e o título) e branco (Hardware e as letras "big" do logo). O
-`big-wm-firstrun` copia `/usr/share/big-wm/fastfetch/{ascii-art,config.jsonc}`
-para `~/.config/fastfetch/` quando o usuário ainda não tem nenhum dos dois; o
-wrapper `/usr/local/bin/fastfetch` da BigCommunity usa esses arquivos e
-continua traduzindo os rótulos (mesmos módulos do `/etc/fastfetch/config.jsonc`).
+O `fastfetch` mostra o logo do Big WindowMaker como imagem, ao lado de quatro
+seções em caixas: Sistema (ciano `#04bacc`), Desktop (azul-claro `#6bb8e8`),
+Hardware (azul `#2d85c6`) e Status (verde `#2ecca0`), com barras para memória,
+swap e disco. O `big-wm-firstrun` copia
+`/usr/share/big-wm/fastfetch/{ascii-art,config.jsonc}` para `~/.config/fastfetch/`
+quando o usuário ainda não tem nenhum dos dois; o wrapper
+`/usr/local/bin/fastfetch` da BigCommunity usa esses arquivos e traduz os rótulos.
 
-O ASCII é gerado do `themes/logo/big-wm.svg`:
+O VTE da distribuição não tem sixel nem o protocolo de imagens do Kitty. Por isso
+a imagem é desenhada com blocos Unicode em cores de 24 bits, que funcionam em
+qualquer terminal. Ela é gerada do `themes/logo/big-wm.svg`, com 36 colunas e 17
+linhas (o `side-columns` do `config.jsonc` é a largura dela com as margens):
 
-    rsvg-convert -w 512 -h 512 themes/logo/big-wm.svg -o /tmp/logo.png
-    python3 -I data/fastfetch/gerar-ascii.py /tmp/logo.png 38
+    rsvg-convert -w 1024 themes/logo/big-wm.svg -o /tmp/logo.png
+    python3 -I data/fastfetch/gerar-ascii.py /tmp/logo.png 36 17 >data/fastfetch/ascii-art
 
-(a saída usa `$1`/`$2`/`$3`, que viram as cores azul, ciano e branco no
-`ascii-art`). Para voltar ao fastfetch padrão: apague `~/.config/fastfetch`.
+Ao trocar o `ascii-art` ou o `config.jsonc`, acrescente o sha256 do anterior ao
+`FASTFETCH_OLD_LOGO_SHA256` ou ao `FASTFETCH_OLD_SHA256` do `big-wm-firstrun`:
+quem não editou o seu recebe o novo. Para voltar ao fastfetch padrão: apague `~/.config/fastfetch`.
