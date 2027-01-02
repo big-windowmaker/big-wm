@@ -221,10 +221,10 @@ msgid "Community"
 msgstr "Comunidade"
 
 msgid "Clock and calendar"
-msgstr "Relógio e calendário"
+msgstr "Calendário"
 
 msgid "Classic clock"
-msgstr "Relógio clássico"
+msgstr "Relógio"
 
 msgid "Processor"
 msgstr "Processador"
