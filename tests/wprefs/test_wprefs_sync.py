@@ -878,6 +878,23 @@ class SyncTest(unittest.TestCase):
             self.assertEqual(self.read(".config/wlmaker/RootMenu.plist"), f.read())
         self.assertNotIn("Logo+F2", self.wl("Config.plist")["KeyBindings"])
 
+    def test_names_that_are_not_utf8(self):
+        self.sync()
+        for name, old, new in (("WMRootMenu", b'"Big WindowMaker"', b'"Men\xfa"'),
+                               ("WindowMaker", b"/usr/share/backgrounds/big-wm/default.jpg", b"/home/a/p\xe1tio.png")):
+            path = os.path.join(self.defaults, name)
+            with open(path, "rb") as f:
+                data = f.read()
+            self.assertIn(old, data)
+            with open(path, "wb") as f:
+                f.write(data.replace(old, new))
+        self.assertIn("wallpaper", self.sync())
+        with open(self.path(".config/big-wm/wallpaper"), "rb") as f:
+            self.assertIn(b"/home/a/p\xe1tio.png", f.read())
+        with open(self.path(".config/wlmaker/RootMenu.plist"), "rb") as f:
+            self.assertIn(b"Men\xfa", f.read())
+        self.assertEqual(self.sync(), set())
+
     def test_wallpaper_workspaces_dock(self):
         self.sync()
         self.edit_wm(WorkspaceBack=["tpixmap", "/usr/share/backgrounds/x.png", "black"],

@@ -1331,7 +1331,7 @@ def _atomic_write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".wprefs-sync-", dir=os.path.dirname(path))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(text)
         try:
             os.chmod(tmp, os.stat(path).st_mode & 0o7777)
@@ -1516,7 +1516,7 @@ class Syncer:
     # -- sincronização ------------------------------------------------------
     def load_state(self):
         try:
-            with open(self.p.state, encoding="utf-8") as f:
+            with open(self.p.state, encoding="utf-8", errors="surrogateescape") as f:
                 s = json.load(f)
             if s.get("version") == STATE_VERSION:
                 return s
